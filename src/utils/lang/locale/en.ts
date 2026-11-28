@@ -223,7 +223,7 @@ const en: Lang = {
 	"default-note-for-adding-new-tasks": "Default note for adding new tasks",
 	"default-note-for-new-tasks-description": "Select the default note in which all the newly added tasks through 'task editor' should be saved.",
 	"universal-date": "Universal date",
-	"universal-date-description": "Select what type of date you want task board to consider as your universal date for all the automation operations.",
+	"universal-date-description": "Select which of your date type property you want task board to consider as your universal date for all the automation operations.",
 	"auto-add-created-date": "Auto add created date",
 	"auto-add-created-date-desc": "When enabled, todays date will be automatically added as the created date to the task.",
 	"auto-add-completed-date": "Auto add completed date",
@@ -772,6 +772,7 @@ const en: Lang = {
 	"failed-to-save-priority-order": "Failed to save priority order.",
 	"delete-connection": "Delete connection",
 	"change-connection-color": "Change color (coming soon)",
+	"features-and-board-views": "Features and board views"
 };
 
 export default en;

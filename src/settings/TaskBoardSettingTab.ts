@@ -1154,7 +1154,7 @@ export class TaskBoardSettingTab extends PluginSettingTab {
 			// Views page
 			{
 				type: "page",
-				name: t("views"),
+				name: t("features-and-board-views"),
 				items: [
 					{
 						type: "page",
@@ -2516,57 +2516,24 @@ export class TaskBoardSettingTab extends PluginSettingTab {
 						heading: t("time-and-date"),
 						items: [
 							{
-								name: t("date-format"),
+								name: t("formatting-guide"),
 								desc: createFragmentWithHTML(
-									t("date-format-info") +
-										"<br/>" +
-										"<br/>" +
-										"<b>" +
-										t("note") +
-										" :</b> " +
-										t("date-format-info-note") +
-										"<br/>" +
-										"<br/>" +
-										"<b>" +
-										t("note") +
-										" :</b> " +
-										t("date-format-date-fns-note") +
+									t("date-format-date-fns-note") +
 										"<a href='https://date-fns.org/v4.1.0/docs/Unicode-Tokens'>" +
 										"date-fns library formatting guide." +
 										"</a>",
 								),
+							},
+							{
+								name: t("date-format"),
+								desc: t("date-format-info"),
 								render: (setting) => {
-									const folderSuggestions =
-										getFolderSuggestions(this.app);
-
 									setting
 										.setClass(
 											"taskBoard-settings-wide-input",
 										)
-
 										.setName(t("date-format"))
-										.setDesc(
-											createFragmentWithHTML(
-												t("date-format-info") +
-													"<br/>" +
-													"<br/>" +
-													"<b>" +
-													t("note") +
-													" :</b> " +
-													t("date-format-info-note") +
-													"<br/>" +
-													"<br/>" +
-													"<b>" +
-													t("note") +
-													" :</b> " +
-													t(
-														"date-format-date-fns-note",
-													) +
-													"<a href='https://date-fns.org/v4.1.0/docs/Unicode-Tokens'>" +
-													"date-fns library formatting guide." +
-													"</a>",
-											),
-										)
+										.setDesc(t("date-format-info"))
 										.addText((text) =>
 											text
 												.setValue(
@@ -2671,39 +2638,14 @@ export class TaskBoardSettingTab extends PluginSettingTab {
 							},
 							{
 								name: t("date-time-format"),
-								desc: createFragmentWithHTML(
-									t("date-time-format-info") +
-										"<br/>" +
-										"<br/>" +
-										"<b>" +
-										t("note") +
-										" :</b> " +
-										t("date-format-date-fns-note") +
-										"<a href='https://date-fns.org/v4.1.0/docs/Unicode-Tokens'>" +
-										"date-fns library formatting guide." +
-										"</a>",
-								),
+								desc: t("date-time-format-info"),
 								render: (setting) => {
-									const folderSuggestions =
-										getFolderSuggestions(this.app);
 									setting
-										.setName(t("date-time-format"))
-										.setDesc(
-											createFragmentWithHTML(
-												t("date-time-format-info") +
-													"<br/>" +
-													"<br/>" +
-													"<b>" +
-													t("note") +
-													" :</b> " +
-													t(
-														"date-format-date-fns-note",
-													) +
-													"<a href='https://date-fns.org/v4.1.0/docs/Unicode-Tokens'>" +
-													"date-fns library formatting guide." +
-													"</a>",
-											),
+										.setClass(
+											"taskBoard-settings-wide-input",
 										)
+										.setName(t("date-time-format"))
+										.setDesc(t("date-time-format-info"))
 										.addText((text) =>
 											text
 												.setValue(

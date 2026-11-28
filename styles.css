@@ -1746,13 +1746,13 @@ button.clickable-icon.view-action.taskboardScanVaultBtn.highlight {
 
 .taskItemPropertyID_iconStyle {
 	gap: 0.4rem;
-		padding: 1px 4px;
-		border: 1px solid var(--background-modifier-border);
-		border-radius: 4px;
-		align-items: flex-start;
-		font-size: 0.65rem;
-		display: flex;
-		align-items: center;
+	padding: 1px 4px;
+	border: 1px solid var(--background-modifier-border);
+	border-radius: 4px;
+	align-items: flex-start;
+	font-size: 0.65rem;
+	display: flex;
+	align-items: center;
 }
 
 .taskItemPropertyIDLabel {
@@ -1768,9 +1768,9 @@ button.clickable-icon.view-action.taskboardScanVaultBtn.highlight {
 
 .taskItemPropertyIDLabel_iconStyle {
 	font-size: 0.65rem;
-		display: flex;
-		align-items: center;
-		color: var(--text-muted);
+	display: flex;
+	align-items: center;
+	color: var(--text-muted);
 }
 
 .taskItemPropertyIDLabel svg.svg-icon {
@@ -3535,14 +3535,15 @@ body.taskboard-touch-dragging {
 
 .setting-item.taskBoard-settings-wide-input .setting-item-control {
 	min-width: 80%;
-
 	flex: 1 1 auto;
 	text-align: end;
 	display: flex !important;
 	justify-content: flex-end;
-	align-items: center;
+	align-items: flex-end;
 	gap: var(--size-4-2);
 	flex-wrap: wrap !important;
+	flex-direction: column;
+	align-self: end;
 }
 
 .setting-item.taskBoard-settings-wide-input .setting-item-control input[type='text'] {
