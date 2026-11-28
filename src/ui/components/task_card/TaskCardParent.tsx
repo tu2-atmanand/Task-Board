@@ -778,78 +778,113 @@ const TaskCardParent: React.FC<TaskCardProps> = (props) => {
 		// 	});
 		// });
 
-		// Dates submenu
-		taskItemMenu.addItem((it) => {
-			it.setIcon(TASK_PROPERTIES_TO_ICON_MAPPING.startDate)
-			it.setTitle(t("start-date"));
-			it.onClick(() => {
-				void openDateInputModal(plugin, t("start"), (newDate: string) => {
-					updateTaskItemDate(plugin, task, task, DEFAULT_TASK_CACHE_KEYS.StartDate, newDate);
-				},
-					task[DEFAULT_TASK_CACHE_KEYS.StartDate] === undefined
-						? ""
-						: formatDateStringAsPerSettings(
-							task[DEFAULT_TASK_CACHE_KEYS.StartDate],
-							globalSettings.dateFormat,
-						),
-				)
+		// Default and Custom date type properties
+		const menuExcludedProperties = new Set<string>([
+			DEFAULT_TASK_CACHE_KEYS.CreatedDate,
+			DEFAULT_TASK_CACHE_KEYS.CompletedDate,
+			DEFAULT_TASK_CACHE_KEYS.CancelledDate
+		]);
+		plugin.settings.data.taskProperties
+			.filter((property) => !menuExcludedProperties.has(property.key))
+			.filter((property) => property.type === PropertyTypeConfig.date || property.type === PropertyTypeConfig.dateTime)
+			.sort((first, second) => first.rank - second.rank)
+			.forEach((property) => {
+				taskItemMenu.addItem((item) => {
+					item.setTitle(property.name || property.key);
+					if (property.icon) {
+						item.setIcon(property.icon);
+						if (property.color) {
+							item.titleEl.parentElement
+								?.querySelector<HTMLElement>(".menu-item-icon")
+								?.style.setProperty("color", property.color);
+						}
+					}
+					item.onClick(() => {
+						void openDateInputModal(plugin, property.name, (newDate: string) => {
+							updateTaskItemDate(plugin, task, task, property.key, newDate);
+						},
+							task[property.key] === undefined
+								? ""
+								: formatDateStringAsPerSettings(
+									task[property.key] as number ?? "",
+									globalSettings.dateFormat,
+								),
+						)
+					});
+				});
 			});
-		});
-		taskItemMenu.addItem((it) => {
-			it.setIcon("calendar-clock")
-			it.setTitle(t("scheduled-date"));
-			it.onClick(() => {
-				void openDateInputModal(plugin, t("scheduled"), (newDate: string) => {
-					updateTaskItemDate(plugin, task, task, DEFAULT_TASK_CACHE_KEYS.ScheduledDate, newDate);
-				},
-					task[DEFAULT_TASK_CACHE_KEYS.ScheduledDate] === undefined
-						? ""
-						: formatDateStringAsPerSettings(
-							task[DEFAULT_TASK_CACHE_KEYS.ScheduledDate],
-							globalSettings.dateFormat,
-						),
-				)
-			});
-		});
-		taskItemMenu.addItem((it) => {
-			it.setIcon("calendar")
-			it.setTitle(t("due-date"));
-			it.onClick(() => {
-				void openDateInputModal(plugin, t("due"), (newDate: string) => {
-					updateTaskItemDate(plugin, task, task, DEFAULT_TASK_CACHE_KEYS.DueDate, newDate);
-				},
-					task[DEFAULT_TASK_CACHE_KEYS.DueDate] === undefined
-						? ""
-						: formatDateStringAsPerSettings(
-							task[DEFAULT_TASK_CACHE_KEYS.DueDate],
-							globalSettings.dateFormat,
-						),
-				)
-			});
-		});
 
-		// Reminder item - open prompt for date/time
-		taskItemMenu.addItem((item) => {
-			item.setIcon("clock");
-			item.setTitle(t("reminder"));
-			item.onClick(() => {
-				const reminder = task[DEFAULT_TASK_CACHE_KEYS.Reminder];
-				const modal = new DateTimePickerModal(
-					plugin,
-					t("reminder"),
-					reminder === undefined
-						? ""
-						: formatDateTimeAsPerSettings(
-							reminder,
-							globalSettings.dateTimeFormat,
-						),
-				);
-				modal.onDateTimeSelected = (dateTime) => { // e.g., "2024-01-15T14:30" or "14:30"
-					updateTaskItemReminder(plugin, task, task, dateTime);
-				};
-				modal.open();
-			});
-		});
+		// taskItemMenu.addItem((it) => {
+		// 	it.setIcon(TASK_PROPERTIES_TO_ICON_MAPPING.startDate)
+		// 	it.setTitle(t("start-date"));
+		// 	it.onClick(() => {
+		// 		void openDateInputModal(plugin, t("start"), (newDate: string) => {
+		// 			updateTaskItemDate(plugin, task, task, DEFAULT_TASK_CACHE_KEYS.StartDate, newDate);
+		// 		},
+		// 			task[DEFAULT_TASK_CACHE_KEYS.StartDate] === undefined
+		// 				? ""
+		// 				: formatDateStringAsPerSettings(
+		// 					task[DEFAULT_TASK_CACHE_KEYS.StartDate],
+		// 					globalSettings.dateFormat,
+		// 				),
+		// 		)
+		// 	});
+		// });
+		// taskItemMenu.addItem((it) => {
+		// 	it.setIcon("calendar-clock")
+		// 	it.setTitle(t("scheduled-date"));
+		// 	it.onClick(() => {
+		// 		void openDateInputModal(plugin, t("scheduled"), (newDate: string) => {
+		// 			updateTaskItemDate(plugin, task, task, DEFAULT_TASK_CACHE_KEYS.ScheduledDate, newDate);
+		// 		},
+		// 			task[DEFAULT_TASK_CACHE_KEYS.ScheduledDate] === undefined
+		// 				? ""
+		// 				: formatDateStringAsPerSettings(
+		// 					task[DEFAULT_TASK_CACHE_KEYS.ScheduledDate],
+		// 					globalSettings.dateFormat,
+		// 				),
+		// 		)
+		// 	});
+		// });
+		// taskItemMenu.addItem((it) => {
+		// 	it.setIcon("calendar")
+		// 	it.setTitle(t("due-date"));
+		// 	it.onClick(() => {
+		// 		void openDateInputModal(plugin, t("due"), (newDate: string) => {
+		// 			updateTaskItemDate(plugin, task, task, DEFAULT_TASK_CACHE_KEYS.DueDate, newDate);
+		// 		},
+		// 			task[DEFAULT_TASK_CACHE_KEYS.DueDate] === undefined
+		// 				? ""
+		// 				: formatDateStringAsPerSettings(
+		// 					task[DEFAULT_TASK_CACHE_KEYS.DueDate],
+		// 					globalSettings.dateFormat,
+		// 				),
+		// 		)
+		// 	});
+		// });
+
+		// // Reminder item - open prompt for date/time
+		// taskItemMenu.addItem((item) => {
+		// 	item.setIcon("clock");
+		// 	item.setTitle(t("reminder"));
+		// 	item.onClick(() => {
+		// 		const reminder = task[DEFAULT_TASK_CACHE_KEYS.Reminder];
+		// 		const modal = new DateTimePickerModal(
+		// 			plugin,
+		// 			t("reminder"),
+		// 			reminder === undefined
+		// 				? ""
+		// 				: formatDateTimeAsPerSettings(
+		// 					reminder,
+		// 					globalSettings.dateTimeFormat,
+		// 				),
+		// 		);
+		// 		modal.onDateTimeSelected = (dateTime) => { // e.g., "2024-01-15T14:30" or "14:30"
+		// 			updateTaskItemReminder(plugin, task, task, dateTime);
+		// 		};
+		// 		modal.open();
+		// 	});
+		// });
 
 		taskItemMenu.addSeparator();
 
