@@ -102,7 +102,7 @@ export class TaskBoardView extends ItemView {
 		// 	// 	});
 		// 	// });
 		// 	// menu.addItem((item) => {
-		// 	// 	item.setTitle(t("map-view"));
+		// 	// 	item.setTitle(t("dependency-map-view"));
 		// 	// 	item.setIcon("network");
 		// 	// 	item.onClick(async () => {
 		// 	// 		eventEmitter.emit("SWITCH_VIEW", 'map');

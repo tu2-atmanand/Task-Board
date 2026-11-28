@@ -1475,7 +1475,7 @@ export const TaskEditorRC: React.FC<{
 								</div>
 								{/* <div className="EditTaskModalTabHeaderRightBtnSec">
 									{taskExists && (
-										<div className="EditTaskModalTabHeaderOpenMapBtn" onClick={handleOpenTaskInMapView} aria-placeholder={t("open-in-map-view")}>
+										<div className="EditTaskModalTabHeaderOpenMapBtn" onClick={handleOpenTaskInMapView} aria-placeholder={t("open-in-dependency-map-view")}>
 											<Network height={17} />
 										</div>
 									)}
@@ -1507,7 +1507,7 @@ export const TaskEditorRC: React.FC<{
 									<div className="EditTaskModalHomePreviewHeaderBtnSec">
 										<button className="EditTaskModalTabHeaderOpenMapBtn"
 											onClick={() => { void handleOpenTaskInMapView(); }}
-											aria-label={t("open-in-map-view")}>
+											aria-label={t("open-in-dependency-map-view")}>
 											<Network height={17} />
 										</button>
 										<button className="EditTaskModalHomeOpenFileBtn"

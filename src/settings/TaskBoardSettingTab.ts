@@ -1158,7 +1158,7 @@ export class TaskBoardSettingTab extends PluginSettingTab {
 				items: [
 					{
 						type: "page",
-						name: t("map-view"),
+						name: t("dependency-map-view"),
 						desc: t("map-view-tab-info"),
 						items: [
 							{
@@ -2103,7 +2103,9 @@ export class TaskBoardSettingTab extends PluginSettingTab {
 													"<br/>" +
 													"<ul>" +
 													"<li>" +
-													t("map-view-feature") +
+													t(
+														"dependency-map-view-feature",
+													) +
 													"</li>" +
 													"<li>" +
 													t(

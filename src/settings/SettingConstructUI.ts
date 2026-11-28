@@ -70,7 +70,7 @@ export type SettingsTabPagesKey =
 	| "all-ui"
 	| "inline-tasks"
 	| "task-notes"
-	| "map-view"
+	| "dependency-map-view"
 	| "automation"
 	| "formats";
 
@@ -188,7 +188,7 @@ export class SettingsManager {
 				handler: () => this.renderTBNoteSettingsTab(tabContent),
 			},
 			{
-				key: t("map-view"),
+				key: t("dependency-map-view"),
 				handler: () => this.renderMapViewSettingsTab(tabContent),
 			},
 			{
@@ -275,7 +275,7 @@ export class SettingsManager {
 			case "task-notes":
 				this.renderTBNoteSettingsTab(contentEl);
 				break;
-			case "map-view":
+			case "dependency-map-view":
 				this.renderMapViewSettingsTab(contentEl);
 				break;
 			case "automation":
