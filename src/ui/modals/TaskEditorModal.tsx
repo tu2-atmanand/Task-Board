@@ -73,6 +73,10 @@ export class TaskEditorModal extends Modal {
 		// If adding a new task, populate the initial values configured by user.
 		if (!this.taskExists) {
 			this.task = populateInitialValues(this.plugin, this.task, this.filePath);
+
+			if (!this.isTaskNote) {
+				this.task[DEFAULT_TASK_CACHE_KEYS.Title] = getSanitizedTaskContent(this.plugin.settings.data, this.task).split("\n")[0];
+			}
 		}
 
 		// Some processing, if this is a Task-Note
@@ -97,8 +101,6 @@ export class TaskEditorModal extends Modal {
 				this.filePath = normalizePath(`${defaultLocation}/${sanitizedName}.md`);
 			}
 		} else {
-			this.task[DEFAULT_TASK_CACHE_KEYS.Title] = getSanitizedTaskContent(this.plugin.settings.data, this.task).split("\n")[0];
-
 			if (!this.task[DEFAULT_TASK_CACHE_KEYS.Title])
 				this.task[DEFAULT_TASK_CACHE_KEYS.Title] = "- [ ] ";
 		}

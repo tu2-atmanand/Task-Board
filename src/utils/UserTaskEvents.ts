@@ -517,7 +517,7 @@ export const updateTaskItemDate = (
 		// }
 
 		if (dateType) {
-			newTask[dateType] = sanitizeTaskProperty(
+			newTask[DEFAULT_TASK_CACHE_KEYS.Title] = sanitizeTaskProperty(
 				plugin.settings.data,
 				newTask[DEFAULT_TASK_CACHE_KEYS.Title],
 				dateType,
