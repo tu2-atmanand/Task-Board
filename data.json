@@ -380,12 +380,12 @@
         "hidePropertyInNotesForInlineTasks": false,
         "defaultValue": "",
         "rank": 11,
-        "color": "rgb(220, 38, 38)"
+        "color": "rgb(141, 24, 24)"
       },
       {
         "default": true,
-        "key": "completionDate",
-        "id": "completionDate",
+        "key": "completedDate",
+        "id": "completedDate",
         "name": "Completed date",
         "desc": "A date-time value when the task will be marked as finished/completed.",
         "type": "date-time",
@@ -408,7 +408,7 @@
         "hidePropertyInNotesForInlineTasks": false,
         "defaultValue": "",
         "rank": 13,
-        "color": "rgb(121, 14, 43)"
+        "color": "rgb(87, 86, 83)"
       },
       {
         "default": true,
