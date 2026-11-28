@@ -1886,7 +1886,7 @@ class DragDropTasksManager {
 
 		this.startAutoScroll();
 
-		e.dataTransfer.effectAllowed = "move";
+		e.dataTransfer.effectAllowed = "none";
 
 		// Set improved drag image (full card clone instead of browser default thumbnail)
 		this.setElementDragImage(e, draggedTaskItem, "taskboard-drag-image");

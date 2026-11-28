@@ -2047,7 +2047,7 @@ export class SettingsManager {
 
 		const {
 			// autoAddUniversalDate,
-			autoAddCreatedDate,
+			// autoAddCreatedDate,
 			compatiblePlugins,
 			dailyNotesPluginComp,
 			quickAddPluginDefaultChoice,
@@ -2082,15 +2082,15 @@ export class SettingsManager {
 		// 	);
 
 		// Setting for Auto Adding Created Date while creating new Tasks through AddTaskModal
-		new Setting(contentEl)
-			.setName(t("auto-add-created-date"))
-			.setDesc(t("auto-add-created-date-desc"))
-			.addToggle((toggle) =>
-				toggle.setValue(autoAddCreatedDate).onChange((value) => {
-					this.globalSettings.autoAddCreatedDate = value;
-					void this.saveSettings();
-				}),
-			);
+		// new Setting(contentEl)
+		// 	.setName(t("auto-add-created-date"))
+		// 	.setDesc(t("auto-add-created-date-desc"))
+		// 	.addToggle((toggle) =>
+		// 		toggle.setValue(autoAddCreatedDate).onChange((value) => {
+		// 			this.globalSettings.autoAddCreatedDate = value;
+		// 			void this.saveSettings();
+		// 		}),
+		// 	);
 
 		// Setting for Auto Adding Created Date while creating new Tasks through AddTaskModal
 		new Setting(contentEl)

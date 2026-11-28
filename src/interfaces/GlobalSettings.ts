@@ -179,7 +179,8 @@ export interface globalSettingsData {
 	boundTaskCompletionToChildTasks: boolean;
 	/** @deprecated - 2.0.0 - Users can now directly set the initial values inside {@link taskProperties} */
 	autoAddUniversalDate?: boolean;
-	autoAddCreatedDate: boolean;
+	/** @deprecated - 2.0.0 - Users can now directly set the initial values inside {@link taskProperties} */
+	autoAddCreatedDate?: boolean;
 	autoAddCompletedDate: boolean;
 	autoAddCancelledDate: boolean;
 	// Plugins Compatibility
@@ -767,7 +768,6 @@ export const DEFAULT_SETTINGS: PluginDataJson = {
 		defaultStartTime: "",
 		taskcompletedInLocalTime: true,
 		taskcompletedShowUtcOffset: false,
-		autoAddCreatedDate: false,
 		autoAddCompletedDate: false,
 		autoAddCancelledDate: false,
 		showModifiedFilesNotice: false,
