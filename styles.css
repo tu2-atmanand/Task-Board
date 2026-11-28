@@ -8627,15 +8627,15 @@ Date picker modal styles
 
 }
 
-/* Hide task completion date property */
-.task-board-view-container.hide-task-completion .task-completion {
+/* Hide task completed date property */
+.task-board-view-container.hide-task-completed .task-completed {
 	opacity: 0;
 	transform: scaleX(0);
 	/* Smooth transition for both properties */
 	transition: opacity 0.2s ease-in, transform 0.2s ease-in;
 }
 
-.task-board-view-container.hide-task-completion span:hover .task-completion {
+.task-board-view-container.hide-task-completed span:hover .task-completed {
 	opacity: 1;
 	transform: scaleX(1);
 	/* Wait 0.5s before starting the fade/scale in */

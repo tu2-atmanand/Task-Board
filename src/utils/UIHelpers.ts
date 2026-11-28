@@ -118,8 +118,8 @@ export function getHideClassForProperty(
 			return "hide-task-scheduled";
 		case DEFAULT_TASK_CACHE_KEYS.DueDate:
 			return "hide-task-due";
-		case DEFAULT_TASK_CACHE_KEYS.CompletionDate:
-			return "hide-task-completion";
+		case DEFAULT_TASK_CACHE_KEYS.CompletedDate:
+			return "hide-task-completed";
 		case DEFAULT_TASK_CACHE_KEYS.CancelledDate:
 			return "hide-task-cancelled";
 		case DEFAULT_TASK_CACHE_KEYS.Priority:

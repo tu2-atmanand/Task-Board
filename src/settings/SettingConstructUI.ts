@@ -28,6 +28,7 @@ import {
 	EditButtonMode,
 	NotificationService,
 	RibbonIconActions,
+	DEFAULT_TASK_CACHE_KEYS,
 } from "../interfaces/Enums.js";
 import {
 	globalSettingsData,
@@ -1617,16 +1618,16 @@ export class SettingsManager {
 		};
 		const updatePreview = () => {
 			const dummyTask: taskItem = {
-				id: "221",
-				legacyId: "221",
-				title: t("dummy-task-title"),
-				status: ">",
-				priority: 3,
-				time: "10:00 - 11:00",
-				tags: ["task", "important"],
-				filePath: "",
-				completionDate: 1726901433000,
-				taskLocation: {
+				[DEFAULT_TASK_CACHE_KEYS.ID]: "221",
+				[DEFAULT_TASK_CACHE_KEYS.LegacyID]: "221",
+				[DEFAULT_TASK_CACHE_KEYS.Title]: t("dummy-task-title"),
+				[DEFAULT_TASK_CACHE_KEYS.Status]: ">",
+				[DEFAULT_TASK_CACHE_KEYS.Priority]: 3,
+				[DEFAULT_TASK_CACHE_KEYS.Time]: "10:00 - 11:00",
+				[DEFAULT_TASK_CACHE_KEYS.Tags]: ["task", "important"],
+				[DEFAULT_TASK_CACHE_KEYS.FilePath]: "",
+				[DEFAULT_TASK_CACHE_KEYS.CompletedDate]: 1726901433000,
+				[DEFAULT_TASK_CACHE_KEYS.TaskLocation]: {
 					startLine: 1,
 					startCharIndex: 1,
 					endLine: 1,
@@ -1646,7 +1647,7 @@ export class SettingsManager {
 			previewData.setText(preview);
 		};
 
-		// Setting for Due and Completion Date-Time pattern format
+		// Setting for Due and completed Date-Time pattern format
 		new Setting(contentEl)
 			.setName(t("supported-plugin-formats"))
 			.setDesc(t("supported-plugin-formats-info"))
@@ -2250,8 +2251,8 @@ export class SettingsManager {
 			dateTimeFormat,
 			defaultStartTime,
 			firstDayOfWeek,
-			taskCompletionInLocalTime,
-			taskCompletionShowUtcOffset,
+			taskcompletedInLocalTime,
+			taskcompletedShowUtcOffset,
 		} = this.globalSettings;
 
 		new Setting(contentEl)
@@ -2479,15 +2480,15 @@ export class SettingsManager {
 					.setPlaceholder("Eg.: 00:00 or 23:59"),
 			);
 
-		// Text input for the taskCompletionDateTimePattern
+		// Text input for the taskcompletedDateTimePattern
 		// new Setting(contentEl)
-		// 	.setName(t("task-completion-date-time-pattern"))
-		// 	.setDesc(t("task-completion-date-time-pattern-info"))
+		// 	.setName(t("task-completed-date-time-pattern"))
+		// 	.setDesc(t("task-completed-date-time-pattern-info"))
 		// 	.addText((text) =>
 		// 		text
-		// 			.setValue(taskCompletionDateTimePattern)
+		// 			.setValue(taskcompletedDateTimePattern)
 		// 			.onChange((value) => {
-		// 				this.globalSettings!.taskCompletionDateTimePattern =
+		// 				this.globalSettings!.taskcompletedDateTimePattern =
 		// 					value;
 		// 				void this.saveSettings();
 		// 				updatePreview();
@@ -2521,28 +2522,28 @@ export class SettingsManager {
 				});
 			});
 
-		// // Setting for taskCompletionInLocalTime
+		// // Setting for taskcompletedInLocalTime
 		// new Setting(contentEl)
-		// 	.setName(t("task-completion-in-local-time"))
-		// 	.setDesc(t("task-completion-in-local-time-info"))
+		// 	.setName(t("task-completed-in-local-time"))
+		// 	.setDesc(t("task-completed-in-local-time-info"))
 		// 	.addToggle((toggle) =>
 		// 		toggle
-		// 			.setValue(taskCompletionInLocalTime)
+		// 			.setValue(taskcompletedInLocalTime)
 		// 			.onChange((value) => {
-		// 				this.globalSettings!.taskCompletionInLocalTime = value;
+		// 				this.globalSettings!.taskcompletedInLocalTime = value;
 		// 				void this.saveSettings();
 		// 			}),
 		// 	);
 
-		// // Setting for taskCompletionShowUtcOffset
+		// // Setting for taskcompletedShowUtcOffset
 		// new Setting(contentEl)
-		// 	.setName(t("show-utc-offset-for-task-completion"))
-		// 	.setDesc(t("show-utc-offset-for-task-completion-info"))
+		// 	.setName(t("show-utc-offset-for-task-completed"))
+		// 	.setDesc(t("show-utc-offset-for-task-completed-info"))
 		// 	.addToggle((toggle) =>
 		// 		toggle
-		// 			.setValue(taskCompletionShowUtcOffset)
+		// 			.setValue(taskcompletedShowUtcOffset)
 		// 			.onChange((value) => {
-		// 				this.globalSettings!.taskCompletionShowUtcOffset =
+		// 				this.globalSettings!.taskcompletedShowUtcOffset =
 		// 					value;
 		// 				void this.saveSettings();
 		// 			}),

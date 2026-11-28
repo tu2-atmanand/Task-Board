@@ -1053,7 +1053,7 @@ export default class TaskBoard extends Plugin {
 				}
 			}
 
-			// Hide progress notice after completion
+			// Hide progress notice after completed
 			this.currentProgressNotice?.hide();
 			this.currentProgressNotice = null;
 
@@ -1159,7 +1159,7 @@ export default class TaskBoard extends Plugin {
 						);
 					}
 				}
-				// Hide progress notice after completion
+				// Hide progress notice after completed
 				this.currentProgressNotice?.hide();
 				this.currentProgressNotice = null;
 
@@ -1265,7 +1265,7 @@ export default class TaskBoard extends Plugin {
 				}
 			}
 
-			// Hide progress notice after completion
+			// Hide progress notice after completed
 			this.currentProgressNotice?.hide();
 			this.currentProgressNotice = null;
 			if (processed > 20) {
@@ -1433,7 +1433,7 @@ export default class TaskBoard extends Plugin {
 												}
 											}
 
-											// Hide progress notice after completion
+											// Hide progress notice after completed
 											this.currentProgressNotice?.hide();
 											this.currentProgressNotice = null;
 											new Notice(

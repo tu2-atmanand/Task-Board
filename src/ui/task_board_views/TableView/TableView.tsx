@@ -50,7 +50,7 @@ const columnVisibilityProperty: Partial<Record<TableColumnKey, DEFAULT_TASK_CACH
 	scheduledDate: [DEFAULT_TASK_CACHE_KEYS.ScheduledDate],
 	dueDate: [DEFAULT_TASK_CACHE_KEYS.DueDate],
 	dependsOn: [DEFAULT_TASK_CACHE_KEYS.Dependencies],
-	completionDate: [DEFAULT_TASK_CACHE_KEYS.CompletionDate],
+	completedDate: [DEFAULT_TASK_CACHE_KEYS.CompletedDate],
 	cancelledDate: [DEFAULT_TASK_CACHE_KEYS.CancelledDate],
 	filePath: [DEFAULT_TASK_CACHE_KEYS.FilePath],
 };
@@ -68,7 +68,7 @@ const editableColumns = new Set<TableColumnKey>([
 	DEFAULT_TASK_CACHE_KEYS.ScheduledDate,
 	DEFAULT_TASK_CACHE_KEYS.DueDate,
 	DEFAULT_TASK_CACHE_KEYS.Dependencies,
-	DEFAULT_TASK_CACHE_KEYS.CompletionDate,
+	DEFAULT_TASK_CACHE_KEYS.CompletedDate,
 	DEFAULT_TASK_CACHE_KEYS.CancelledDate,
 ]);
 
@@ -385,8 +385,8 @@ const TableView: React.FC<TableViewProps> = ({
 				case "dependsOn":
 					updatedTask[DEFAULT_TASK_CACHE_KEYS.Dependencies] = value.split(",").map((id) => id.trim()).filter(Boolean);
 					break;
-				case "completionDate":
-					updatedTask[DEFAULT_TASK_CACHE_KEYS.CompletionDate] = coerceDateValue(DEFAULT_TASK_CACHE_KEYS.CompletionDate);
+				case "completedDate":
+					updatedTask[DEFAULT_TASK_CACHE_KEYS.CompletedDate] = coerceDateValue(DEFAULT_TASK_CACHE_KEYS.CompletedDate);
 					break;
 				case "cancelledDate":
 					updatedTask[DEFAULT_TASK_CACHE_KEYS.CancelledDate] = coerceDateValue(DEFAULT_TASK_CACHE_KEYS.CancelledDate);
@@ -419,7 +419,7 @@ const TableView: React.FC<TableViewProps> = ({
 					updatedTask[DEFAULT_TASK_CACHE_KEYS.Title] = sanitizeDueDate(plugin.settings.data, task[DEFAULT_TASK_CACHE_KEYS.Title], value);
 				} else if (column === "reminder") {
 					updatedTask[DEFAULT_TASK_CACHE_KEYS.Title] = sanitizeReminder(plugin.settings.data, task[DEFAULT_TASK_CACHE_KEYS.Title], value);
-				} else if (column === "completionDate") {
+				} else if (column === "completedDate") {
 					updatedTask[DEFAULT_TASK_CACHE_KEYS.Title] = sanitizeCompletionDate(plugin.settings.data, task[DEFAULT_TASK_CACHE_KEYS.Title], value);
 				} else if (column === "cancelledDate") {
 					updatedTask[DEFAULT_TASK_CACHE_KEYS.Title] = sanitizeCancelledDate(plugin.settings.data, task[DEFAULT_TASK_CACHE_KEYS.Title], value);

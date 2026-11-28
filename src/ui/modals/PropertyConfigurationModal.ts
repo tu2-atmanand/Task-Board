@@ -152,7 +152,7 @@ export class PropertyConfigurationModal extends Modal {
 		// Select value data-type for the property
 		const valueTypeConfigurableForDefaultProperties = [
 			String(DEFAULT_TASK_CACHE_KEYS.CancelledDate),
-			DEFAULT_TASK_CACHE_KEYS.CompletionDate,
+			DEFAULT_TASK_CACHE_KEYS.CompletedDate,
 			DEFAULT_TASK_CACHE_KEYS.CreatedDate,
 			DEFAULT_TASK_CACHE_KEYS.DueDate,
 			DEFAULT_TASK_CACHE_KEYS.ScheduledDate,

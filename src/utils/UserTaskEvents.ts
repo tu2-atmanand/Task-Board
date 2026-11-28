@@ -766,11 +766,11 @@ export const updateTaskItemProperty = async (
 				newValue,
 			);
 			break;
-		case "completion":
-			updatedTask[DEFAULT_TASK_CACHE_KEYS.CompletionDate] =
+		case "completed":
+			updatedTask[DEFAULT_TASK_CACHE_KEYS.CompletedDate] =
 				coerceTaskDateValue(
 					globalSettings,
-					DEFAULT_TASK_CACHE_KEYS.CompletionDate,
+					DEFAULT_TASK_CACHE_KEYS.CompletedDate,
 					newValue,
 				);
 			break;

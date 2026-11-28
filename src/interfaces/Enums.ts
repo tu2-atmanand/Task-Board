@@ -50,7 +50,7 @@ export enum DEFAULT_TASK_CACHE_KEYS {
 	StartDate = "startDate",
 	ScheduledDate = "scheduledDate",
 	DueDate = "dueDate",
-	CompletionDate = "completionDate",
+	CompletedDate = "completedDate",
 	CancelledDate = "cancelledDate",
 	Dependencies = "dependsOn", // TODO : rename this to "childTasks"
 	Reminder = "reminder",
@@ -104,7 +104,7 @@ export enum DEFAULT_TASK_NOTE_FRONTMATTER_KEYS {
 	due = "due-date",
 	dependsOn = "depends-on",
 	cancelledDate = "cancelled-date",
-	completionDate = "completed-date",
+	completedDate = "completed-date",
 	dateModified = "last-modified",
 	filePath = "source-file",
 	taskLocation = "task-location",

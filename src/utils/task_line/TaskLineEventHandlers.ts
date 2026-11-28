@@ -82,7 +82,7 @@ export const handleCheckboxChange = (plugin: TaskBoard, task: taskItem) => {
 		// 	const taskWithUpdatedStatus = {
 		// 		...task,
 		// 		title: newTitle,
-		// 		completion: "",
+		// 		completed: "",
 		// 		status: newStatus.newSymbol,
 		// 	};
 

@@ -874,9 +874,9 @@ class DragDropTasksManager {
 	): taskItem => {
 		let newTask: taskItem = {
 			...task,
-			status: " ",
-			completionDate: undefined,
-			cancelledDate: undefined,
+			[DEFAULT_TASK_CACHE_KEYS.Status]: " ",
+			[DEFAULT_TASK_CACHE_KEYS.CompletedDate]: undefined,
+			[DEFAULT_TASK_CACHE_KEYS.CancelledDate]: undefined,
 		};
 		if (
 			!isTaskNotePresentInTags(

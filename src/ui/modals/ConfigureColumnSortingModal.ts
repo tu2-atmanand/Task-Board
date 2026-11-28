@@ -168,7 +168,7 @@ export class ConfigureColumnSortingModal extends Modal {
 								.addOption(DEFAULT_TASK_CACHE_KEYS.StartDate, t("start-date"))
 								.addOption(DEFAULT_TASK_CACHE_KEYS.ScheduledDate, t("scheduled-date"))
 								.addOption(DEFAULT_TASK_CACHE_KEYS.DueDate, t("due-date"))
-								.addOption(DEFAULT_TASK_CACHE_KEYS.CompletionDate, t("completed-date"))
+								.addOption(DEFAULT_TASK_CACHE_KEYS.CompletedDate, t("completed-date"))
 								.addOption(DEFAULT_TASK_CACHE_KEYS.CancelledDate, t("cancelled-date"))
 								.addOption(DEFAULT_TASK_CACHE_KEYS.FilePath, t("file-path"));
 								this.plugin.settings.data.taskProperties.filter((property) => !property.default).forEach((property) => {

@@ -300,7 +300,7 @@ export default class VaultScanner {
 						},
 					};
 
-					// Add to appropriate cache based on completion status
+					// Add to appropriate cache based on completed status
 					const isTaskNoteCompleted = isTaskCompleted(
 						taskNoteProperties[DEFAULT_TASK_CACHE_KEYS.Status] ||
 							" ",
@@ -554,7 +554,7 @@ export default class VaultScanner {
 					}
 
 					// Moving the completed file cache to the top.
-					// TODO : For now will keep this disabled, since in the Completed column the sorting should be based on the completion date-time value.
+					// TODO : For now will keep this disabled, since in the Completed column the sorting should be based on the completed date-time value.
 					// const completed = this.tasksCache.Completed;
 					// if (completed && completed[fileNameWithPath]) {
 					// 	// Remove and re-insert at the top

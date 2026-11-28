@@ -166,12 +166,12 @@ export const cleanTaskTitleSelectively = (
 				}
 				break;
 
-			case DEFAULT_TASK_CACHE_KEYS.CompletionDate:
-				// Remove completion date in various formats
-				if (task[DEFAULT_TASK_CACHE_KEYS.CompletionDate]) {
-					const completionRegex =
-						/\s*(✅\s*.*?(?=\s|$)|\[completion::.*?\]|@completion\(.*?\))/g;
-					cleanedTitle = cleanedTitle.replace(completionRegex, "");
+			case DEFAULT_TASK_CACHE_KEYS.CompletedDate:
+				// Remove completed date in various formats
+				if (task[DEFAULT_TASK_CACHE_KEYS.CompletedDate]) {
+					const completedRegex =
+						/\s*(✅\s*.*?(?=\s|$)|\[completed::.*?\]|@completed\(.*?\))/g;
+					cleanedTitle = cleanedTitle.replace(completedRegex, "");
 				}
 				break;
 
@@ -625,7 +625,7 @@ export const getSanitizedTaskContent = (
  *
  * @param {string} oldTitle - The old task title.
  * @param {string} newStatusSymbol - The new status value to replace with.
- * @param {string} newStatusType - Based on this type, will decide whether to add a completion and cancelled date or remove it from the title.
+ * @param {string} newStatusType - Based on this type, will decide whether to add a completed and cancelled date or remove it from the title.
  * @returns {string} The sanitized task title with the new status value.
  */
 export const sanitizeStatus = (
@@ -1392,21 +1392,21 @@ export const sanitizeDueDate = (
  * @deprecated Use {@link sanitizeTaskProperty} with the CompletionDate property key.
  * @param globalSettings - The global settings data.
  * @param title - The title of the task.
- * @param completionDate - The completion date of the task. Only one format supported right now. (yyyy-mm-dd)
- * @param cursorLocation - (Optional) The cursor location to insert the completion date at a specific position.
- * @returns The sanitized completion date string to be used in the task title.
+ * @param completedDate - The completed date of the task. Only one format supported right now. (yyyy-mm-dd)
+ * @param cursorLocation - (Optional) The cursor location to insert the completed date at a specific position.
+ * @returns The sanitized completed date string to be used in the task title.
  */
 export const sanitizeCompletionDate = (
 	globalSettings: globalSettingsData,
 	title: string,
-	completionDate: string | number,
+	completedDate: string | number,
 	cursorLocation?: cursorLocationInterface,
 ): string => {
 	return sanitizeTaskProperty(
 		globalSettings,
 		title,
-		DEFAULT_TASK_CACHE_KEYS.CompletionDate,
-		completionDate,
+		DEFAULT_TASK_CACHE_KEYS.CompletedDate,
+		completedDate,
 		cursorLocation,
 	);
 };

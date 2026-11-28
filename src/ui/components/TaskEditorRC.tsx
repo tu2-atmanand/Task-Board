@@ -335,8 +335,8 @@ export const TaskEditorRC: React.FC<{
 		// setNewFilePath(normalizePath(value.trim() === "" ? filePath : value.endsWith(".md") ? value : `${value}.md`));
 	}
 
-	// // Function to toggle subtask completion
-	// const toggleSubTaskCompletion = (index: number) => {
+	// // Function to toggle subtask completed
+	// const toggleSubTaskcompleted = (index: number) => {
 	// 	const updatedBodyContent = bodyContent.split('\n');
 	// 	updatedBodyContent[index] = updatedBodyContent[index].startsWith('- [x]')
 	// 		? updatedBodyContent[index].replace('- [x]', '- [ ]')
@@ -369,7 +369,7 @@ export const TaskEditorRC: React.FC<{
 		// 	const currentDateValue = moment().format(
 		// 		globalSettings?.dateTimeFormat
 		// 	);
-		// 	const newTitle = sanitizeCompletionDate(
+		// 	const newTitle = sanitizecompletedDate(
 		// 		globalSettings,
 		// 		task.title,
 		// 		currentDateValue
@@ -391,7 +391,7 @@ export const TaskEditorRC: React.FC<{
 		// 	let newTitle = task.title;
 		// 	const globalSettings = plugin.settings.data.globalSettings;
 		// 	newTitle = sanitizeCancelledDate(globalSettings, newTitle, "");
-		// 	newTitle = sanitizeCompletionDate(globalSettings, newTitle, "");
+		// 	newTitle = sanitizecompletedDate(globalSettings, newTitle, "");
 		// 	setTitle(newTitle);
 		// }
 
@@ -460,8 +460,8 @@ export const TaskEditorRC: React.FC<{
 		// setIsEditorContentChanged(true);
 	}
 
-	// // Function to toggle subtask completion
-	// const toggleSubTaskCompletion = (index: number) => {
+	// // Function to toggle subtask completed
+	// const toggleSubTaskcompleted = (index: number) => {
 	// 	const updatedBodyContent = bodyContent.split('\n');
 
 	// 	// Check if the line is a task and toggle its state

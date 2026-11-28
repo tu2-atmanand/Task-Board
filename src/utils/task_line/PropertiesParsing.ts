@@ -281,7 +281,7 @@ export function buildTaskFromRawContent(
 		settings?.customPriorities,
 	);
 	const tags = extractTags(firstLine);
-	const completionDate = extractCompletionDate(firstLine, taskProperties);
+	const completedDate = extractCompletionDate(firstLine, taskProperties);
 	const cancelledDate = extractCancelledDate(firstLine, taskProperties);
 	const body = extractBody(lines, 1, indentationString);
 
@@ -332,9 +332,9 @@ export function buildTaskFromRawContent(
 		dueDate: parseDateProperty(due?.[1], DEFAULT_TASK_CACHE_KEYS.DueDate),
 		tags: tags,
 		priority: priority.value,
-		completionDate: parseDateProperty(
-			completionDate?.[1],
-			DEFAULT_TASK_CACHE_KEYS.CompletionDate,
+		completedDate: parseDateProperty(
+			completedDate?.[1],
+			DEFAULT_TASK_CACHE_KEYS.CompletedDate,
 		),
 		cancelledDate: parseDateProperty(
 			cancelledDate?.[1],
@@ -791,7 +791,7 @@ export function extractDependsOn(
 	);
 }
 
-// Extract completion date-time value
+// Extract completed date-time value
 export function extractCompletionDate(
 	text: string,
 	taskProperties?: SupportedPropertiesConfig[],
@@ -799,7 +799,7 @@ export function extractCompletionDate(
 ): RegExpMatchArray | null {
 	const property = getTaskProperty(
 		taskProperties,
-		DEFAULT_TASK_CACHE_KEYS.CompletionDate,
+		DEFAULT_TASK_CACHE_KEYS.CompletedDate,
 	);
 	if (property) return matchTaskProperty(text, property, format);
 	return (
@@ -810,7 +810,7 @@ export function extractCompletionDate(
 		text.match(
 			DATAVIEW_PLUGIN_DEFAULT_SYMBOLS.TaskFormatRegularExpr.doneDateRegex,
 		) ??
-		text.match(/@completion\(\s*([^ ]+)\)/)
+		text.match(/@completed\(\s*([^ ]+)\)/)
 	);
 }
 

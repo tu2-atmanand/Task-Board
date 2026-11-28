@@ -105,7 +105,7 @@ export function getTaskPropertyRegexPatterns(
 				return TASKS_PLUGIN_DEFAULT_SYMBOLS
 					.TaskFormatRegularExpWithGlobal.dueDateRegex;
 
-			case DEFAULT_TASK_CACHE_KEYS.CompletionDate:
+			case DEFAULT_TASK_CACHE_KEYS.CompletedDate:
 				return TASKS_PLUGIN_DEFAULT_SYMBOLS
 					.TaskFormatRegularExpWithGlobal.doneDateRegex;
 
@@ -164,7 +164,7 @@ export function getTaskPropertyRegexPatterns(
 				return DATAVIEW_PLUGIN_DEFAULT_SYMBOLS
 					.TaskFormatRegularExprGlobal.dueDateRegex;
 
-			case DEFAULT_TASK_CACHE_KEYS.CompletionDate:
+			case DEFAULT_TASK_CACHE_KEYS.CompletedDate:
 				return DATAVIEW_PLUGIN_DEFAULT_SYMBOLS
 					.TaskFormatRegularExprGlobal.doneDateRegex;
 
@@ -225,7 +225,7 @@ export function getTaskPropertyRegexPatterns(
 				return DATAVIEW_PLUGIN_DEFAULT_SYMBOLS
 					.TaskFormatRegularExprGlobal.dueDateRegex;
 
-			case DEFAULT_TASK_CACHE_KEYS.CompletionDate:
+			case DEFAULT_TASK_CACHE_KEYS.CompletedDate:
 				return DATAVIEW_PLUGIN_DEFAULT_SYMBOLS
 					.TaskFormatRegularExprGlobal.doneDateRegex;
 

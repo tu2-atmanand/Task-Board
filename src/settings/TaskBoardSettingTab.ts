@@ -4493,16 +4493,16 @@ export class TaskBoardSettingTab extends PluginSettingTab {
 		};
 		const updatePreview = () => {
 			const dummyTask: taskItem = {
-				id: "221",
-				legacyId: "221",
-				title: t("dummy-task-title"),
-				status: ">",
-				priority: 3,
-				time: "10:00 - 11:00",
-				tags: ["task", "important"],
-				filePath: "",
-				completionDate: 1726901433000,
-				taskLocation: {
+				[DEFAULT_TASK_CACHE_KEYS.ID]: "221",
+				[DEFAULT_TASK_CACHE_KEYS.LegacyID]: "221",
+				[DEFAULT_TASK_CACHE_KEYS.Title]: t("dummy-task-title"),
+				[DEFAULT_TASK_CACHE_KEYS.Status]: ">",
+				[DEFAULT_TASK_CACHE_KEYS.Priority]: 3,
+				[DEFAULT_TASK_CACHE_KEYS.Time]: "10:00 - 11:00",
+				[DEFAULT_TASK_CACHE_KEYS.Tags]: ["task", "important"],
+				[DEFAULT_TASK_CACHE_KEYS.FilePath]: "",
+				[DEFAULT_TASK_CACHE_KEYS.CompletedDate]: 1726901433000,
+				[DEFAULT_TASK_CACHE_KEYS.TaskLocation]: {
 					startLine: 1,
 					startCharIndex: 1,
 					endLine: 1,

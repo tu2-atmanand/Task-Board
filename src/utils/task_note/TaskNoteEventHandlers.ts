@@ -40,7 +40,7 @@ export const handleTaskNoteStatusChange = async (
 			globalSettings.autoAddCompletedDate &&
 			newStatus.newSymbolType === statusTypeNames.DONE
 		) {
-			updatedTask[DEFAULT_TASK_CACHE_KEYS.CompletionDate] =
+			updatedTask[DEFAULT_TASK_CACHE_KEYS.CompletedDate] =
 				currentDateValue;
 			updatedTask[DEFAULT_TASK_CACHE_KEYS.CancelledDate] = undefined;
 		} else if (
@@ -49,9 +49,9 @@ export const handleTaskNoteStatusChange = async (
 		) {
 			updatedTask[DEFAULT_TASK_CACHE_KEYS.CancelledDate] =
 				currentDateValue;
-			updatedTask[DEFAULT_TASK_CACHE_KEYS.CompletionDate] = undefined;
+			updatedTask[DEFAULT_TASK_CACHE_KEYS.CompletedDate] = undefined;
 		} else {
-			updatedTask[DEFAULT_TASK_CACHE_KEYS.CompletionDate] = undefined;
+			updatedTask[DEFAULT_TASK_CACHE_KEYS.CompletedDate] = undefined;
 			updatedTask[DEFAULT_TASK_CACHE_KEYS.CancelledDate] = undefined;
 		}
 		const newStatusName = getStatusNameFromStatusSymbol(

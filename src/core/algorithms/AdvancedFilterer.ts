@@ -465,10 +465,10 @@ export class AdvancedFilterer {
 // 		case "scheduledDate":
 // 		case "scheduled":
 // 			return task[DEFAULT_TASK_CACHE_KEYS.ScheduledDate] || "";
-// 		case "completion":
+// 		case "completed":
 // 		case "completedDate":
 // 		case "done":
-// 			return task?.[DEFAULT_TASK_CACHE_KEYS.CompletionDate] || "";
+// 			return task?.[DEFAULT_TASK_CACHE_KEYS.CompletedDate] || "";
 // 		case "cancelled":
 // 		case "cancelledDate":
 // 			return task?.[DEFAULT_TASK_CACHE_KEYS.CancelledDate] || "";

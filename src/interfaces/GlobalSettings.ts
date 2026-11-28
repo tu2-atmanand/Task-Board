@@ -177,7 +177,8 @@ export interface globalSettingsData {
 
 	// Automations
 	boundTaskCompletionToChildTasks: boolean;
-	autoAddUniversalDate: boolean;
+	/** @deprecated - 2.0.0 - Users can now directly set the initial values inside {@link taskProperties} */
+	autoAddUniversalDate?: boolean;
 	autoAddCreatedDate: boolean;
 	autoAddCompletedDate: boolean;
 	autoAddCancelledDate: boolean;
@@ -200,8 +201,8 @@ export interface globalSettingsData {
 	firstDayOfWeek?: string;
 	// TODO : Below 3 settings not implemented yet
 	ignoreFileNameDates: boolean;
-	taskCompletionInLocalTime: boolean;
-	taskCompletionShowUtcOffset: boolean;
+	taskcompletedInLocalTime: boolean;
+	taskcompletedShowUtcOffset: boolean;
 
 	// Experimental Tab
 	experimentalFeatures: boolean;
@@ -400,14 +401,14 @@ const DEFAULT_TASK_PROPERTIES_PRESENTATION: SupportedPropertiesConfig[] = [
 	},
 	{
 		default: true,
-		key: DEFAULT_TASK_CACHE_KEYS.CompletionDate,
-		id: DEFAULT_TASK_CACHE_KEYS.CompletionDate,
-		name: taskItemKeyToNameMapping[DEFAULT_TASK_CACHE_KEYS.CompletionDate],
+		key: DEFAULT_TASK_CACHE_KEYS.CompletedDate,
+		id: DEFAULT_TASK_CACHE_KEYS.CompletedDate,
+		name: taskItemKeyToNameMapping[DEFAULT_TASK_CACHE_KEYS.CompletedDate],
 		desc: "A date-time value when the task will be marked as finished/completed.",
 		type: PropertyTypeConfig.dateTime,
 		emoji: TASKS_PLUGIN_DEFAULT_SYMBOLS.doneDateSymbol,
 		icon: TASK_PROPERTIES_TO_ICON_MAPPING[
-			DEFAULT_TASK_CACHE_KEYS.CompletionDate
+			DEFAULT_TASK_CACHE_KEYS.CompletedDate
 		],
 		hidePropertyInNotesForInlineTasks: false,
 		defaultValue: "",
@@ -764,9 +765,8 @@ export const DEFAULT_SETTINGS: PluginDataJson = {
 		dateFormat: DEFAULT_DATE_FORMAT,
 		dateTimeFormat: DEFAULT_DATE_TIME_FORMAT,
 		defaultStartTime: "",
-		taskCompletionInLocalTime: true,
-		taskCompletionShowUtcOffset: false,
-		autoAddUniversalDate: true,
+		taskcompletedInLocalTime: true,
+		taskcompletedShowUtcOffset: false,
 		autoAddCreatedDate: false,
 		autoAddCompletedDate: false,
 		autoAddCancelledDate: false,
@@ -948,9 +948,9 @@ const DEFAULT_FRONTMATTER_FORMATTING: FrontmatterFormattingInterface[] = [
 	},
 	{
 		index: 13,
-		property: taskItemKeyToNameMapping.completionDate,
-		key: DEFAULT_TASK_NOTE_FRONTMATTER_KEYS.completionDate,
-		taskItemKey: "completionDate",
+		property: taskItemKeyToNameMapping.completedDate,
+		key: DEFAULT_TASK_NOTE_FRONTMATTER_KEYS.completedDate,
+		taskItemKey: "completedDate",
 	},
 ];
 

@@ -137,7 +137,7 @@ export interface oldTaskItem {
 	[DEFAULT_TASK_CACHE_KEYS.StartDate]?: number;
 	[DEFAULT_TASK_CACHE_KEYS.ScheduledDate]?: number;
 	[DEFAULT_TASK_CACHE_KEYS.DueDate]?: number;
-	[DEFAULT_TASK_CACHE_KEYS.CompletionDate]?: number;
+	[DEFAULT_TASK_CACHE_KEYS.CompletedDate]?: number;
 	[DEFAULT_TASK_CACHE_KEYS.CancelledDate]?: number;
 	[DEFAULT_TASK_CACHE_KEYS.Reminder]?: number; // Epoch milliseconds.
 	[DEFAULT_TASK_CACHE_KEYS.Dependencies]?: string[]; // Array of task IDs that this task depends on
@@ -170,7 +170,7 @@ export interface customFrontmatterCache extends FrontMatterCache {
 	"schedule-date"?: string | number | Date;
 	"due-date"?: string | number | Date;
 	"cancelled-date"?: string | number | Date;
-	"completion-date"?: string | number | Date;
+	"completed-date"?: string | number | Date;
 	reminder?: string | number | Date;
 }
 

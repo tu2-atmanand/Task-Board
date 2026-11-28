@@ -84,8 +84,8 @@ export function normalizeTaskItem(
 			EMPTY_TASK_STRING_ARRAY,
 		[DEFAULT_TASK_CACHE_KEYS.Reminder]:
 			task[DEFAULT_TASK_CACHE_KEYS.Reminder],
-		[DEFAULT_TASK_CACHE_KEYS.CompletionDate]:
-			task[DEFAULT_TASK_CACHE_KEYS.CompletionDate],
+		[DEFAULT_TASK_CACHE_KEYS.CompletedDate]:
+			task[DEFAULT_TASK_CACHE_KEYS.CompletedDate],
 		[DEFAULT_TASK_CACHE_KEYS.CancelledDate]:
 			task[DEFAULT_TASK_CACHE_KEYS.CancelledDate],
 	} as Required<taskItemWithCustomProperties>;

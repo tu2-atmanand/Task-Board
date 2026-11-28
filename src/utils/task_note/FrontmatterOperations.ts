@@ -365,7 +365,7 @@ export function updateFrontmatterProperties(
 		DEFAULT_TASK_CACHE_KEYS.Tags,
 		DEFAULT_TASK_CACHE_KEYS.Priority,
 		DEFAULT_TASK_CACHE_KEYS.CancelledDate,
-		DEFAULT_TASK_CACHE_KEYS.CompletionDate,
+		DEFAULT_TASK_CACHE_KEYS.CompletedDate,
 	]);
 
 	for (const property of taskProperties) {
@@ -515,24 +515,24 @@ export function updateFrontmatterProperties(
 		}
 	}
 
-	const completionDateProperty = taskProperties.find(
+	const completedDateProperty = taskProperties.find(
 		(property) =>
 			String(property.key) ===
-			String(DEFAULT_TASK_CACHE_KEYS.CompletionDate),
+			String(DEFAULT_TASK_CACHE_KEYS.CompletedDate),
 	);
-	if (completionDateProperty?.id) {
+	if (completedDateProperty?.id) {
 		if (statusType === statusTypeNames.DONE) {
-			tempUpdates[completionDateProperty.id] =
+			tempUpdates[completedDateProperty.id] =
 				getTaskPropertyMarkdownValue(
 					plugin,
-					completionDateProperty,
-					task[DEFAULT_TASK_CACHE_KEYS.CompletionDate] ??
+					completedDateProperty,
+					task[DEFAULT_TASK_CACHE_KEYS.CompletedDate] ??
 						formatToday(plugin.settings.data.dateFormat),
 				);
 		} else {
-			delete tempUpdates[completionDateProperty.id];
+			delete tempUpdates[completedDateProperty.id];
 			if (existingFrontmatter)
-				delete existingFrontmatter[completionDateProperty.id];
+				delete existingFrontmatter[completedDateProperty.id];
 		}
 	}
 

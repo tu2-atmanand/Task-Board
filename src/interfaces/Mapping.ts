@@ -133,7 +133,7 @@ export const taskItemKeyToNameMapping: { [key: string]: string } = {
 	[DEFAULT_TASK_CACHE_KEYS.StartDate]: "Start date",
 	[DEFAULT_TASK_CACHE_KEYS.ScheduledDate]: "Scheduled date",
 	[DEFAULT_TASK_CACHE_KEYS.DueDate]: "Due date",
-	[DEFAULT_TASK_CACHE_KEYS.CompletionDate]: "Completed date",
+	[DEFAULT_TASK_CACHE_KEYS.CompletedDate]: "Completed date",
 	[DEFAULT_TASK_CACHE_KEYS.CancelledDate]: "Cancelled date",
 	[DEFAULT_TASK_CACHE_KEYS.Dependencies]: "Depends on",
 	[DEFAULT_TASK_CACHE_KEYS.FilePath]: "Source file",
