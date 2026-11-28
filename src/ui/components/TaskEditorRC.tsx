@@ -647,6 +647,12 @@ export const TaskEditorRC: React.FC<{
 		return result;
 	};
 
+	/**
+	 * @deprecated - 2.0.0 - User can now set whether they want an initial value to be 
+	 * assigned to their various properties or not inside the {@link taskProperties} 
+	 * settings.
+	 * @returns - All dates to be added.
+	 */
 	const getAutoAddedDate = (universalDateKey: string): string => {
 		if (!plugin.settings.data.autoAddUniversalDate || taskExists) return "";
 		if (getGenericPropertyString(universalDateKey)) return "";
@@ -657,6 +663,12 @@ export const TaskEditorRC: React.FC<{
 		return "";
 	};
 
+	/**
+	 * @deprecated - 2.0.0 - User can now set whether they want an initial value to be 
+	 * assigned to their various properties or not inside the {@link taskProperties} 
+	 * settings.
+	 * @returns - All dates to be added.
+	 */
 	const getAutoAddedDateValues = (): Record<string, unknown> => {
 		const values: Record<string, unknown> = {};
 		const keys = [
@@ -681,35 +693,35 @@ export const TaskEditorRC: React.FC<{
 	const handleSaveAsTaskLine = async () => {
 		let newTitle = title;
 
-		const autoDueDate = getAutoAddedDate(String(DEFAULT_TASK_CACHE_KEYS.DueDate));
-		const autoStartDate = getAutoAddedDate(String(DEFAULT_TASK_CACHE_KEYS.StartDate));
-		const autoScheduledDate = getAutoAddedDate(String(DEFAULT_TASK_CACHE_KEYS.ScheduledDate));
-		if (autoDueDate) newTitle = sanitizeDueDate(globalSettings, newTitle, autoDueDate);
-		if (autoStartDate) newTitle = sanitizeStartDate(globalSettings, newTitle, autoStartDate);
-		if (autoScheduledDate) newTitle = sanitizeScheduledDate(globalSettings, newTitle, autoScheduledDate);
+		// const autoDueDate = getAutoAddedDate(String(DEFAULT_TASK_CACHE_KEYS.DueDate));
+		// const autoStartDate = getAutoAddedDate(String(DEFAULT_TASK_CACHE_KEYS.StartDate));
+		// const autoScheduledDate = getAutoAddedDate(String(DEFAULT_TASK_CACHE_KEYS.ScheduledDate));
+		// if (autoDueDate) newTitle = sanitizeDueDate(globalSettings, newTitle, autoDueDate);
+		// if (autoStartDate) newTitle = sanitizeStartDate(globalSettings, newTitle, autoStartDate);
+		// if (autoScheduledDate) newTitle = sanitizeScheduledDate(globalSettings, newTitle, autoScheduledDate);
 
-		if (globalSettings.autoAddCreatedDate && !taskExists) {
-			const autoCreatedDate = getCurrentLocalDateString(globalSettings.dateFormat);
-			newTitle = sanitizeCreatedDate(globalSettings, newTitle, autoCreatedDate);
-		}
+		// if (globalSettings.autoAddCreatedDate && !taskExists) {
+		// 	const autoCreatedDate = getCurrentLocalDateString(globalSettings.dateFormat);
+		// 	newTitle = sanitizeCreatedDate(globalSettings, newTitle, autoCreatedDate);
+		// }
 
 		let editedFilePath = allowedFileExtensionsRegEx.test(newFilePath) ? newFilePath : `${newFilePath}.md`;
 		editedFilePath = normalizePath(editedFilePath);
 
 		const updatedTask = {
 			...task,
-			title: withCustomInlineProperties(newTitle),
-			body: [
+			[DEFAULT_TASK_CACHE_KEYS.Title]: withCustomInlineProperties(newTitle),
+			[DEFAULT_TASK_CACHE_KEYS.Body]: [
 				...bodyContent.split('\n'),
 			],
-			tags,
-			time: newTime,
-			priority,
-			filePath: editedFilePath,
-			taskLocation: task[DEFAULT_TASK_CACHE_KEYS.TaskLocation],
-			status,
+			[DEFAULT_TASK_CACHE_KEYS.Tags]: tags,
+			[DEFAULT_TASK_CACHE_KEYS.Time]: newTime,
+			[DEFAULT_TASK_CACHE_KEYS.Priority]: priority,
+			[DEFAULT_TASK_CACHE_KEYS.FilePath]: editedFilePath,
+			[DEFAULT_TASK_CACHE_KEYS.TaskLocation]: task[DEFAULT_TASK_CACHE_KEYS.TaskLocation],
+			[DEFAULT_TASK_CACHE_KEYS.Status]: status,
 			...getGenericPropertyValuesByKey(),
-			...getAutoAddedDateValues(),
+			// ...getAutoAddedDateValues(),
 		};
 
 		await onSave(updatedTask, quickAddPluginChoice);
@@ -725,16 +737,16 @@ export const TaskEditorRC: React.FC<{
 
 		const taskNoteItem: taskItem = {
 			...modifiedTask,
-			...getAutoAddedDateValues(),
-			title: title === "" ? taskNoteFilePath.split('/').pop() ?? "No title" : title,
-			body: formattedTaskContent ? formattedTaskContent.split('\n').filter(line => isTaskLine(line)) : [],
-			tags: [...tags, '#taskNote'], // Add taskNote tag
-			time: newTime,
-			priority: modifiedTask[DEFAULT_TASK_CACHE_KEYS.Priority],
-			filePath: taskNoteFilePath,
-			taskLocation: modifiedTask[DEFAULT_TASK_CACHE_KEYS.TaskLocation],
-			status: modifiedTask[DEFAULT_TASK_CACHE_KEYS.Status],
-			dependsOn: dependsOn,
+			// ...getAutoAddedDateValues(),
+			[DEFAULT_TASK_CACHE_KEYS.Title]: title === "" ? taskNoteFilePath.split('/').pop() ?? "No title" : title,
+			[DEFAULT_TASK_CACHE_KEYS.Body]: formattedTaskContent ? formattedTaskContent.split('\n').filter(line => isTaskLine(line)) : [],
+			[DEFAULT_TASK_CACHE_KEYS.Tags]: [...tags, '#taskNote'], // Add taskNote tag
+			[DEFAULT_TASK_CACHE_KEYS.Time]: newTime,
+			[DEFAULT_TASK_CACHE_KEYS.Priority]: modifiedTask[DEFAULT_TASK_CACHE_KEYS.Priority],
+			[DEFAULT_TASK_CACHE_KEYS.FilePath]: taskNoteFilePath,
+			[DEFAULT_TASK_CACHE_KEYS.TaskLocation]: modifiedTask[DEFAULT_TASK_CACHE_KEYS.TaskLocation],
+			[DEFAULT_TASK_CACHE_KEYS.Status]: modifiedTask[DEFAULT_TASK_CACHE_KEYS.Status],
+			[DEFAULT_TASK_CACHE_KEYS.Dependencies]: dependsOn,
 		};
 
 		const newFormattedNoteContent = formatTaskNoteContent(plugin, taskNoteItem, formattedTaskContent);
@@ -746,20 +758,20 @@ export const TaskEditorRC: React.FC<{
 
 	let modifiedTask: taskItem = {
 		...task,
-		title: title,
-		body: [
+		[DEFAULT_TASK_CACHE_KEYS.Title]: title,
+		[DEFAULT_TASK_CACHE_KEYS.Body]: [
 			...bodyContent.split('\n'),
 		],
-		tags: tags,
-		time: newTime,
-		priority: priority,
-		filePath: newFilePath,
-		status: status,
-		taskLocation: task?.[DEFAULT_TASK_CACHE_KEYS.TaskLocation] || EMPTY_TASK_ITEM[DEFAULT_TASK_CACHE_KEYS.TaskLocation],
-		dependsOn: dependsOn,
+		[DEFAULT_TASK_CACHE_KEYS.Tags]: tags,
+		[DEFAULT_TASK_CACHE_KEYS.Time]: newTime,
+		[DEFAULT_TASK_CACHE_KEYS.Priority]: priority,
+		[DEFAULT_TASK_CACHE_KEYS.FilePath]: newFilePath,
+		[DEFAULT_TASK_CACHE_KEYS.Status]: status,
+		[DEFAULT_TASK_CACHE_KEYS.TaskLocation]: task?.[DEFAULT_TASK_CACHE_KEYS.TaskLocation] || EMPTY_TASK_ITEM[DEFAULT_TASK_CACHE_KEYS.TaskLocation],
+		[DEFAULT_TASK_CACHE_KEYS.Dependencies]: dependsOn,
 		...getGenericPropertyValuesByKey(),
-		completionDate: task[DEFAULT_TASK_CACHE_KEYS.CompletionDate],
-		cancelledDate: task[DEFAULT_TASK_CACHE_KEYS.CancelledDate],
+		[DEFAULT_TASK_CACHE_KEYS.CompletedDate]: task[DEFAULT_TASK_CACHE_KEYS.CompletedDate],
+		[DEFAULT_TASK_CACHE_KEYS.CancelledDate]: task[DEFAULT_TASK_CACHE_KEYS.CancelledDate],
 	};
 
 

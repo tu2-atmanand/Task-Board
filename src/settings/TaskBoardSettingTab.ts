@@ -2168,37 +2168,6 @@ export class TaskBoardSettingTab extends PluginSettingTab {
 								},
 							},
 							{
-								name: t("auto-add-universal-date-to-tasks"),
-								desc: t(
-									"auto-add-universal-date-to-tasks-info",
-								),
-								render: (setting) => {
-									setting
-										.setName(
-											t(
-												"auto-add-universal-date-to-tasks",
-											),
-										)
-										.setDesc(
-											t(
-												"auto-add-universal-date-to-tasks-info",
-											),
-										)
-										.addToggle((toggle) =>
-											toggle
-												.setValue(
-													this.globalSettings
-														.autoAddUniversalDate,
-												)
-												.onChange((value) => {
-													this.globalSettings.autoAddUniversalDate =
-														value;
-													void this.saveSettings();
-												}),
-										);
-								},
-							},
-							{
 								name: t("auto-add-created-date"),
 								desc: t("auto-add-created-date-desc"),
 								render: (setting) => {

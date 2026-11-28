@@ -2045,7 +2045,7 @@ export class SettingsManager {
 		// });
 
 		const {
-			autoAddUniversalDate,
+			// autoAddUniversalDate,
 			autoAddCreatedDate,
 			compatiblePlugins,
 			dailyNotesPluginComp,
@@ -2070,15 +2070,15 @@ export class SettingsManager {
 			);
 
 		// Setting for Auto Adding Due Date while creating new Tasks through AddTaskModal
-		new Setting(contentEl)
-			.setName(t("auto-add-universal-date-to-tasks"))
-			.setDesc(t("auto-add-universal-date-to-tasks-info"))
-			.addToggle((toggle) =>
-				toggle.setValue(autoAddUniversalDate).onChange((value) => {
-					this.globalSettings.autoAddUniversalDate = value;
-					void this.saveSettings();
-				}),
-			);
+		// new Setting(contentEl)
+		// 	.setName(t("auto-add-universal-date-to-tasks"))
+		// 	.setDesc(t("auto-add-universal-date-to-tasks-info"))
+		// 	.addToggle((toggle) =>
+		// 		toggle.setValue(autoAddUniversalDate).onChange((value) => {
+		// 			this.globalSettings.autoAddUniversalDate = value;
+		// 			void this.saveSettings();
+		// 		}),
+		// 	);
 
 		// Setting for Auto Adding Created Date while creating new Tasks through AddTaskModal
 		new Setting(contentEl)
