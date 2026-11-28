@@ -2352,6 +2352,125 @@ body.taskboard-touch-dragging {
 	color: var(--background-modifier-error) !important;
 }
 
+/* Parent / child task relation panels in the task editor */
+.EditTaskModalDependencySections {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 1rem;
+	width: 100%;
+	margin-block-end: 1.5rem;
+}
+
+.EditTaskModalDependencyPanel {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+}
+
+.EditTaskModalDependencyHeader {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.5rem;
+	padding-block-end: 0.35rem;
+	border-block-end: 1px solid var(--background-modifier-border);
+}
+
+.EditTaskModalDependencyAddBtn {
+	display: inline-flex;
+	flex-direction: row;
+	align-items: center;
+	gap: 0.25rem;
+	font-size: 0.8em;
+	color: var(--text-muted);
+	padding-inline: 6px;
+	padding-block: 4px;
+	border-radius: 4px;
+	border: 1px solid var(--background-modifier-border-focus);
+	background: none;
+	cursor: pointer;
+}
+
+.EditTaskModalDependencyAddBtn:hover {
+	color: var(--text-normal);
+	background: var(--background-modifier-hover);
+}
+
+.EditTaskModalDependencyCards {
+	display: flex;
+	flex-direction: column;
+	gap: 0.5rem;
+	overflow-y: auto;
+	margin-block-start: 0.5rem;
+	padding-inline-end: 4px;
+}
+
+.EditTaskModalDependencyCard {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+}
+
+.EditTaskModalDependencyCardActions {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	justify-content: flex-end;
+	gap: 0.35rem;
+	min-height: 1.25rem;
+	color: var(--text-muted);
+}
+
+.EditTaskModalDependencyCardActions .boardConfigModalColumnRowDragButton {
+	cursor: grab;
+}
+
+.EditTaskModalDependencyRemoveBtn {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	background: none;
+	border: none;
+	color: var(--text-danger);
+	cursor: pointer;
+	padding: 2px;
+}
+
+.EditTaskModalDependencyLoading {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	gap: 0.5rem;
+	min-height: 2.5rem;
+	color: var(--text-muted);
+	font-size: 0.85em;
+}
+
+.EditTaskModalDependencyLoadingSpinner {
+	width: 14px;
+	height: 14px;
+	flex: 0 0 auto;
+	border: 2px solid var(--background-modifier-border-focus);
+	border-top-color: var(--interactive-accent);
+	border-radius: 50%;
+	animation: spin 0.8s linear infinite;
+}
+
+.EditTaskModalDependencyEmpty {
+	min-height: 2.5rem;
+	display: flex;
+	align-items: center;
+	color: var(--text-muted);
+	font-size: 0.85em;
+}
+
+@media (max-width: 900px) {
+	.EditTaskModalDependencySections {
+		grid-template-columns: 1fr;
+	}
+}
+
 .EditTaskModalActivityContainer {
 	opacity: 0.4;
 }
@@ -4204,6 +4323,22 @@ li:hover .taskboard-hidden-property {
 	background-color: var(--background-secondary);
 	max-height: calc(var(--dialog-max-height) - 10vh);
 	overflow: auto;
+}
+
+.taskboard-diff-content-compare-modal-line-red {
+	background-color: #ff585825;
+}
+
+.taskboard-diff-content-compare-modal-line-green {
+	background-color: #36ff3625;
+}
+
+.taskboard-diff-content-compare-modal-char-red {
+	background-color: #ff5858c0;
+}
+
+.taskboard-diff-content-compare-modal-char-green {
+	background-color: #26bb26c9;
 }
 
 .taskboard-diff-content-compare-modal-old-content-button {

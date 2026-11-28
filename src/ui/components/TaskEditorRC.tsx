@@ -5,7 +5,7 @@ import { Component, Keymap, Notice, Platform, TFile, UserEvent, debounce, normal
 import { FaTimes, FaTrash } from 'react-icons/fa';
 import React, { useEffect, useRef, useState } from "react";
 import Sortable from "sortablejs";
-import { ChevronDown, ChevronRight, DeleteIcon, EditIcon, FileInput, Network, PanelRightOpenIcon, Plus } from "lucide-react";
+import { ChevronDown, ChevronRight, FileInput, Network, PanelRightOpenIcon, Plus } from "lucide-react";
 import { ViewUpdate } from "@codemirror/view";
 import { RxDragHandleHorizontal } from "react-icons/rx";
 import TaskBoard from "../../../main.js";
@@ -36,7 +36,7 @@ import {
 	getCurrentLocalDateString,
 	robustDateParser,
 } from "../../utils/DateTimeCalculations.js";
-import { formatTaskNoteContent, isTaskNotePresentInTags } from "../../utils/task_note/TaskNoteUtils.js";
+import { formatTaskNoteContent, isTaskNotePresentInTags, updateFrontmatterInMarkdownFile } from "../../utils/task_note/TaskNoteUtils.js";
 import { updateRGBAOpacity } from "../../utils/UIHelpers.js";
 import { handleEditTask } from "../../utils/UserTaskEvents.js";
 import { t } from "../../utils/lang/helper.js";
@@ -44,7 +44,9 @@ import { openTaskSelector } from "../modals/TaskSelectorWithCreateModal.js";
 import { DatePickerModal } from "../modals/date_picker/DatePickerModal.js";
 import { DateTimePickerModal } from "../modals/date_time_picker/DateTimePickerModal.js";
 import { TimePickerModal, formatTimeForDisplay, is12HourTimeFormat } from "../modals/time_picker/index.js";
-import { DEFAULT_TASK_CACHE_KEYS } from "../../interfaces/Enums.js";
+import { DEFAULT_TASK_CACHE_KEYS, getAllUIVisibleTaskProperties, viewTypeNames } from "../../interfaces/Enums.js";
+import { updateTaskInFile } from "../../utils/task_line/TaskLineUtils.js";
+import TaskCardParent from "./task_card/TaskCardParent.js";
 import { SupportedPropertiesConfig } from "../../interfaces/GlobalSettings.js";
 import { buildTaskFromRawContent } from "../../utils/task_line/PropertiesParsing.js";
 
@@ -276,6 +278,9 @@ export const TaskEditorRC: React.FC<{
 	};
 
 	const [childTasks, setChildTasks] = useState<taskItem[]>([]);
+	const [parentTasks, setParentTasks] = useState<taskItem[]>([]);
+	const [childTasksLoading, setChildTasksLoading] = useState(true);
+	const [parentTasksLoading, setParentTasksLoading] = useState(true);
 	const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
 
 	const setIsEdited = (value: boolean) => {
@@ -1184,63 +1189,234 @@ export const TaskEditorRC: React.FC<{
 	}, [markdownEditor]);
 
 
-	// ------------------ Child Tasks Management -----------------
+	// ------------------ Parent / Child Tasks Management -----------------
 
 	const childTasksListRef = useRef<HTMLDivElement>(null);
+	const [dependencyCardsParentComponent] = useState(() => new Component());
 
-	const handleOpenChildTaskSelector = async (): Promise<void> => {
+	/** All cached tasks, both pending and completed. */
+	const getCachedTasks = (): taskItem[] => {
+		const cache = plugin.vaultScanner.tasksCache;
+		return [
+			...Object.values(cache?.Pending ?? {}),
+			...Object.values(cache?.Completed ?? {}),
+		].flat();
+	};
+
+	/** Prefer the Tasks plugin legacy ID so dependency links stay stable. */
+	const getTaskIdentifier = (candidate: taskItem): string => {
+		const legacyId = candidate[DEFAULT_TASK_CACHE_KEYS.LegacyID];
+		if (legacyId !== undefined && String(legacyId).trim() !== "") {
+			return String(legacyId);
+		}
+		return String(candidate[DEFAULT_TASK_CACHE_KEYS.ID] ?? "");
+	};
+
+	/** IDs under which the currently opened task can be referenced by others. The LegacyID should be present. */
+	const getCurrentTaskIdentifiers = (): string[] =>
+		Array.from(new Set(
+			// [task[DEFAULT_TASK_CACHE_KEYS.LegacyID], task[DEFAULT_TASK_CACHE_KEYS.ID]] // "ID" is a random generated number used only in cache and for rendering, it should not be used as unique task identifier.
+			[task[DEFAULT_TASK_CACHE_KEYS.LegacyID]]
+				.filter((id) => id !== undefined && String(id).trim() !== "")
+				.map(String),
+		));
+
+	/**
+	 * Persist a dependency change on a task other than the one open in this editor.
+	 * Used by the parent section because parents store the current task in their
+	 * own `dependsOn` list.
+	 */
+	const persistTaskDependencies = async (
+		targetTask: taskItem,
+		updatedDependencies: string[],
+	): Promise<taskItem> => {
+		const updatedTask: taskItem = {
+			...targetTask,
+			[DEFAULT_TASK_CACHE_KEYS.Dependencies]: updatedDependencies,
+		};
+
+		eventEmitter.emit("UPDATE_TASK", {
+			taskID: updatedTask[DEFAULT_TASK_CACHE_KEYS.ID],
+			state: true,
+		});
+
+		if (!isTaskNotePresentInTags(globalSettings.taskNoteIdentifierTag, updatedTask[DEFAULT_TASK_CACHE_KEYS.Tags] ?? [])) {
+			updatedTask[DEFAULT_TASK_CACHE_KEYS.Title] = sanitizeTaskProperty(plugin.settings.data, updatedTask[DEFAULT_TASK_CACHE_KEYS.Title], DEFAULT_TASK_CACHE_KEYS.ID, updatedTask[DEFAULT_TASK_CACHE_KEYS.ID]);
+			updatedTask[DEFAULT_TASK_CACHE_KEYS.Title] = sanitizeDependsOn(
+				globalSettings,
+				updatedTask[DEFAULT_TASK_CACHE_KEYS.Title],
+				updatedDependencies,
+			);
+			const newId = await updateTaskInFile(plugin, updatedTask, targetTask);
+			if (newId) {
+				updatedTask[DEFAULT_TASK_CACHE_KEYS.ID] = newId;
+			}
+			await plugin.realTimeScanner.processAllUpdatedFiles(
+				updatedTask[DEFAULT_TASK_CACHE_KEYS.FilePath],
+				newId ?? updatedTask[DEFAULT_TASK_CACHE_KEYS.ID],
+			);
+		} else {
+			await updateFrontmatterInMarkdownFile(plugin, updatedTask);
+			window.setTimeout(() => {
+				void plugin.realTimeScanner.processAllUpdatedFiles(
+					updatedTask[DEFAULT_TASK_CACHE_KEYS.FilePath],
+					updatedTask[DEFAULT_TASK_CACHE_KEYS.ID],
+				).catch((error) => {
+					bugReporterManagerInsatance.addToLogs(
+						217,
+						String(error),
+						"TaskEditorRC.tsx/persistTaskDependencies",
+					);
+				});
+			}, 500);
+		}
+
+		return updatedTask;
+	};
+
+	const handleOpenParentTaskSelector = async (): Promise<void> => {
 		try {
+			debugger;
+
+			let currentIds = getCurrentTaskIdentifiers();
+			if (currentIds.length === 0) {
+				// new Notice(t("save-task-before-adding-parent"));
+				const appliedId = await plugin.vaultScanner.applyIdToTaskItem(task);
+				if (appliedId) {
+					task[DEFAULT_TASK_CACHE_KEYS.ID] = appliedId;
+					task[DEFAULT_TASK_CACHE_KEYS.LegacyID] = appliedId;
+					// const updatedTitle = sanitizeTaskProperty(plugin.settings.data, title, DEFAULT_TASK_CACHE_KEYS.ID, appliedId);
+					// setTitle(updatedTitle);
+					currentIds = [appliedId];
+				} else {
+					new Notice("There was an issue while applying a unique ID to the current task. Please check the logs.");
+					return;
+				}
+			}
+
+			const existingParentIds = new Set(parentTasks.map(getTaskIdentifier));
+			const selectableTasks = getCachedTasks().filter((candidate) => {
+				const id = getTaskIdentifier(candidate);
+				return Boolean(id) && !currentIds.includes(id) && !existingParentIds.has(id);
+			});
 
 			const handleOnChooseTask = async (selected: taskItem | null) => {
 				if (!selected) return;
 
-				const newId = await plugin.vaultScanner.applyIdToTaskItem(selected);
+				debugger;
 
-				if (newId) {
-					await plugin.realTimeScanner.processAllUpdatedFiles(selected[DEFAULT_TASK_CACHE_KEYS.FilePath], selected[DEFAULT_TASK_CACHE_KEYS.ID]);
-
-					const getUpdatedDependsOnIds = (prev: string[]) => {
-						if (!prev.includes(task[DEFAULT_TASK_CACHE_KEYS.LegacyID] ? task[DEFAULT_TASK_CACHE_KEYS.LegacyID] : task[DEFAULT_TASK_CACHE_KEYS.ID])) {
-							if (newId === undefined && !selected?.[DEFAULT_TASK_CACHE_KEYS.LegacyID]) {
-								bugReporterManagerInsatance.showNotice(24, "Both newId and legacyId are undefined", `Both newId and legacyId are undefined for the selected task titled ${selected[DEFAULT_TASK_CACHE_KEYS.Title]}.`, "AddOrEditTaskModal.tsx/handleOpenChildTaskSelector/getUpdatedDependsOnIds");
-								return [...prev, String(globalSettings.uniqueIdCounter)];
-							} else if (newId === undefined) {
-								return [...prev, selected[DEFAULT_TASK_CACHE_KEYS.LegacyID]];
-							} else if (newId) {
-								return [...prev, newId];
-							}
-						}
-						return prev;
-					};
-
-					setDependsOn(prev => {
-						const updated = getUpdatedDependsOnIds(prev);
-						if (!isTaskNote) {
-							const newTitle = sanitizeDependsOn(plugin.settings.data, title, updated, cursorLocationRef.current ?? undefined);
-							setTitle(newTitle);
-						}
-
-						selected[DEFAULT_TASK_CACHE_KEYS.LegacyID] = selected[DEFAULT_TASK_CACHE_KEYS.LegacyID] ? selected[DEFAULT_TASK_CACHE_KEYS.LegacyID] : (newId ? String(newId) : String(globalSettings.uniqueIdCounter));
-						setChildTasks(prevChildTasks => {
-							if (!prevChildTasks.find(t => t[DEFAULT_TASK_CACHE_KEYS.ID] === selected[DEFAULT_TASK_CACHE_KEYS.ID])) {
-								return [...prevChildTasks, selected];
-							}
-							return prevChildTasks;
-						});
-
-						setIsEdited(true);
-						setIsEditorContentChanged(true);
-						return updated;
-					});
+				const selectedWithId: taskItem = { ...selected };
+				if (!selectedWithId[DEFAULT_TASK_CACHE_KEYS.LegacyID]) {
+					const appliedId = plugin.vaultScanner.generateTaskId();
+					selectedWithId[DEFAULT_TASK_CACHE_KEYS.LegacyID] = appliedId;
+					selectedWithId[DEFAULT_TASK_CACHE_KEYS.ID] = appliedId;
 				}
 
-				// .catch(err => {
-				// 	bugReporterManagerInsatance.showNotice(25, "Error updating task in file", `An error occurred while updating the task in file: ${err.message}`, "AddOrEditTaskModal.tsx/handleOpenChildTaskSelector");
-				// });
-			}
+				const dependencies = Array.isArray(selectedWithId[DEFAULT_TASK_CACHE_KEYS.Dependencies])
+					? [...(selectedWithId[DEFAULT_TASK_CACHE_KEYS.Dependencies] as string[])]
+					: [];
+				if (dependencies.some((id) => currentIds.includes(String(id)))) {
+					return;
+				}
 
-			let pendingTaskItems = getPendingTasksSuggestions(plugin).filter(t => t[DEFAULT_TASK_CACHE_KEYS.ID] !== task[DEFAULT_TASK_CACHE_KEYS.ID]);
-			pendingTaskItems = pendingTaskItems.filter((t) => !dependsOn.includes(t[DEFAULT_TASK_CACHE_KEYS.LegacyID]));
+				const updatedTask = await persistTaskDependencies(
+					selectedWithId,
+					[...dependencies, currentIds[0]],
+				);
+				setParentTasks((previous) => previous.some(
+					(candidate) => getTaskIdentifier(candidate) === getTaskIdentifier(updatedTask),
+				) ? previous : [...previous, updatedTask]);
+			};
+
+			openTaskSelector(plugin, selectableTasks, (selected) => {
+				void handleOnChooseTask(selected);
+			}, {
+				placeholder: t("search-parent-task"),
+				title: t("select-parent-task")
+			});
+		} catch (err) {
+			bugReporterManagerInsatance.addToLogs(
+				131,
+				String(err),
+				"TaskEditorRC.tsx/handleOpenParentTaskSelector",
+			);
+		}
+	};
+
+	const handleRemoveParentTask = async (parentId: string): Promise<void> => {
+		try {
+			const parentTask = parentTasks.find((candidate) =>
+				getTaskIdentifier(candidate) === parentId ||
+				String(candidate[DEFAULT_TASK_CACHE_KEYS.ID] ?? "") === parentId,
+			);
+			if (!parentTask) return;
+
+			const currentIds = new Set(getCurrentTaskIdentifiers());
+			const dependencies = Array.isArray(parentTask[DEFAULT_TASK_CACHE_KEYS.Dependencies])
+				? [...(parentTask[DEFAULT_TASK_CACHE_KEYS.Dependencies] as string[])]
+				: [];
+			await persistTaskDependencies(
+				parentTask,
+				dependencies.filter((id) => !currentIds.has(String(id))),
+			);
+			setParentTasks((previous) => previous.filter(
+				(candidate) => getTaskIdentifier(candidate) !== parentId &&
+					String(candidate[DEFAULT_TASK_CACHE_KEYS.ID] ?? "") !== parentId,
+			));
+		} catch (err) {
+			bugReporterManagerInsatance.addToLogs(
+				132,
+				String(err),
+				"TaskEditorRC.tsx/handleRemoveParentTask",
+			);
+		}
+	};
+
+	const handleOpenChildTaskSelector = async (): Promise<void> => {
+		try {
+			const currentTaskId = getCurrentTaskIdentifiers()[0] ?? String(globalSettings.uniqueIdCounter);
+
+			const handleOnChooseTask = async (selected: taskItem | null) => {
+				if (!selected) return;
+
+				const selectedWithId: taskItem = { ...selected };
+				const appliedId = await plugin.vaultScanner.applyIdToTaskItem(selectedWithId);
+				const childId = appliedId ?? String(selectedWithId[DEFAULT_TASK_CACHE_KEYS.ID] ?? "");
+				if (!childId) return;
+
+				await plugin.realTimeScanner.processAllUpdatedFiles(
+					selectedWithId[DEFAULT_TASK_CACHE_KEYS.FilePath],
+					childId,
+				);
+
+				if (!selectedWithId[DEFAULT_TASK_CACHE_KEYS.LegacyID]) {
+					selectedWithId[DEFAULT_TASK_CACHE_KEYS.LegacyID] = childId;
+				}
+				if (!selectedWithId[DEFAULT_TASK_CACHE_KEYS.ID]) {
+					selectedWithId[DEFAULT_TASK_CACHE_KEYS.ID] = childId;
+				}
+
+				setDependsOn((previous) => {
+					if (previous.includes(childId)) return previous;
+					const updated = [...previous, childId];
+					if (!isTaskNote) {
+						setTitle(sanitizeDependsOn(globalSettings, title, updated, cursorLocationRef.current ?? undefined));
+					}
+					return updated;
+				});
+				setChildTasks((previous) => previous.some(
+					(candidate) => getTaskIdentifier(candidate) === childId,
+				) ? previous : [...previous, selectedWithId]);
+				setIsEdited(true);
+				setIsEditorContentChanged(true);
+			};
+
+			let pendingTaskItems = getPendingTasksSuggestions(plugin).filter(
+				(candidate) => getTaskIdentifier(candidate) !== currentTaskId,
+			);
+			pendingTaskItems = pendingTaskItems.filter(
+				(candidate) => !dependsOn.some((id) => id === getTaskIdentifier(candidate) || id === String(candidate[DEFAULT_TASK_CACHE_KEYS.ID] ?? "")),
+			);
 			openTaskSelector(plugin, pendingTaskItems, (selected) => {
 				void handleOnChooseTask(selected);
 			}, {
@@ -1248,45 +1424,68 @@ export const TaskEditorRC: React.FC<{
 				title: t("select-child-task")
 			});
 		} catch (err) {
-			console.error(err);
+			bugReporterManagerInsatance.addToLogs(
+				133,
+				String(err),
+				"TaskEditorRC.tsx/handleOpenChildTaskSelector",
+			);
 		}
 	};
 
-	const childTaskTitleRefs = useRef<{ [key: string]: HTMLDivElement | null }>({});
-	// This should run only on the first render to fetch child tasks based on dependsOn IDs
+	// Both relation panels are loaded only after the task editor itself is ready.
+	// Child tasks can be resolved quickly from dependsOn; parent tasks require a
+	// full cache scan, so they are scheduled separately and may finish later.
 	useEffect(() => {
-		if (childTasks.length === 0 && dependsOn.length > 0) {
-			Promise.all(dependsOn.map(id => plugin.vaultScanner.getTaskFromID(id)))
-				.then(tasks => {
-					const validTasks = tasks.filter(Boolean) as taskItem[];
-					setChildTasks(validTasks);
-				})
-				.catch((err) => {
-					bugReporterManagerInsatance.addToLogs(
-						130,
-						String(err),
-						"TaskEditorRC.tsx/fetching child-tasks useEffect",
-					);
-				});
+		if (!markdownEditor) return;
+		let cancelled = false;
+		setChildTasksLoading(true);
+
+		if (dependsOn.length === 0) {
+			setChildTasks([]);
+			setChildTasksLoading(false);
+			return;
 		}
-	}, []);
 
-	// Render child task titles when childTasks changes
+		void Promise.all(dependsOn.map((id) => plugin.vaultScanner.getTaskFromID(id)))
+			.then((tasks) => {
+				if (!cancelled) setChildTasks(tasks.filter(Boolean) as taskItem[]);
+			})
+			.catch((err) => {
+				bugReporterManagerInsatance.addToLogs(
+					130,
+					String(err),
+					"TaskEditorRC.tsx/fetching child-tasks useEffect",
+				);
+			})
+			.finally(() => {
+				if (!cancelled) setChildTasksLoading(false);
+			});
+
+		return () => { cancelled = true; };
+	}, [markdownEditor]);
+
 	useEffect(() => {
-		childTasks.forEach((childTask, index) => {
-			const element = childTaskTitleRefs.current[childTask[DEFAULT_TASK_CACHE_KEYS.LegacyID] ? childTask[DEFAULT_TASK_CACHE_KEYS.LegacyID] : childTask[DEFAULT_TASK_CACHE_KEYS.ID]];
-			if (!element) return;
+		if (!markdownEditor) return;
+		let cancelled = false;
+		setParentTasksLoading(true);
 
-			const childTaskTitle = childTask[DEFAULT_TASK_CACHE_KEYS.Title];
-			void MarkdownUIRenderer.safeRender(
-				plugin.app,
-				childTaskTitle,
-				element,
-				task[DEFAULT_TASK_CACHE_KEYS.FilePath],
-				componentRef.current
-			);
-		});
-	}, [childTasks]);
+		const timer = window.setTimeout(() => {
+			const currentIds = new Set(getCurrentTaskIdentifiers());
+			const parents = currentIds.size === 0 ? [] : getCachedTasks().filter((candidate) => {
+				const dependencies = candidate[DEFAULT_TASK_CACHE_KEYS.Dependencies];
+				return Array.isArray(dependencies) && dependencies.some((id) => currentIds.has(String(id)));
+			});
+			if (!cancelled) {
+				setParentTasks(parents);
+				setParentTasksLoading(false);
+			}
+		}, 0);
+
+		return () => {
+			cancelled = true;
+			window.clearTimeout(timer);
+		};
+	}, [markdownEditor]);
 
 	const handleOpenChildTaskModal = async (event: React.MouseEvent, taskId: string) => {
 		event.stopPropagation();
@@ -1350,12 +1549,23 @@ export const TaskEditorRC: React.FC<{
 	};
 
 	const handleRemoveChildTask = (taskId: string) => {
-		const newDependsOn = dependsOn.filter(id => id !== taskId);
+		const childTask = childTasks.find((candidate) =>
+			getTaskIdentifier(candidate) === taskId ||
+			String(candidate[DEFAULT_TASK_CACHE_KEYS.ID] ?? "") === taskId,
+		);
+		const idsToRemove = new Set([taskId]);
+		if (childTask) {
+			idsToRemove.add(getTaskIdentifier(childTask));
+			idsToRemove.add(String(childTask[DEFAULT_TASK_CACHE_KEYS.ID] ?? ""));
+		}
+		idsToRemove.delete("");
+
+		const newDependsOn = dependsOn.filter(id => !idsToRemove.has(String(id)));
 		setDependsOn(newDependsOn);
-		setChildTasks(prevChildTasks => {
-			const newChildTasks = prevChildTasks.filter((t) => t[DEFAULT_TASK_CACHE_KEYS.ID] !== taskId)
-			return newChildTasks;
-		});
+		setChildTasks((previous) => previous.filter((candidate) =>
+			!idsToRemove.has(getTaskIdentifier(candidate)) &&
+			!idsToRemove.has(String(candidate[DEFAULT_TASK_CACHE_KEYS.ID] ?? "")),
+		));
 		if (!isTaskNote) {
 			const newTitle = sanitizeDependsOn(plugin.settings.data, title, newDependsOn, cursorLocationRef.current ?? undefined);
 			setTitle(newTitle);
@@ -1364,9 +1574,9 @@ export const TaskEditorRC: React.FC<{
 		setIsEditorContentChanged(true);
 	};
 
-	// Initialize Sortable for child tasks reordering
+	// Initialize Sortable for child task cards reordering
 	useEffect(() => {
-		if (!childTasksListRef.current || dependsOn.length === 0) return;
+		if (childTasksLoading || !childTasksListRef.current || childTasks.length === 0) return;
 
 		const sortable = Sortable.create(childTasksListRef.current, {
 			animation: 150,
@@ -1382,7 +1592,12 @@ export const TaskEditorRC: React.FC<{
 				try {
 					if (evt.oldIndex === undefined || evt.newIndex === undefined) return;
 
-					// Reorder the dependsOn array based on the drag and drop
+					// Reorder both the cards and the dependency IDs they represent.
+					const updatedChildTasks = [...childTasks];
+					const [movedTask] = updatedChildTasks.splice(evt.oldIndex, 1);
+					updatedChildTasks.splice(evt.newIndex, 0, movedTask);
+					setChildTasks(updatedChildTasks);
+
 					const updatedDependsOn = [...dependsOn];
 					const [movedItem] = updatedDependsOn.splice(evt.oldIndex, 1);
 					updatedDependsOn.splice(evt.newIndex, 0, movedItem);
@@ -1406,7 +1621,7 @@ export const TaskEditorRC: React.FC<{
 		return () => {
 			sortable.destroy();
 		};
-	}, [dependsOn, title, isTaskNote, plugin]);
+	}, [childTasks, childTasksLoading, dependsOn, title, isTaskNote, plugin]);
 
 	/**
 	 * Date/date-time properties are shown as a clickable value instead of an
@@ -1641,6 +1856,52 @@ export const TaskEditorRC: React.FC<{
 		return property ? renderGenericPropertyField(property) : null;
 	};
 
+	const dependencyCardProperties = getAllUIVisibleTaskProperties(globalSettings.taskProperties);
+
+	const renderDependencyCard = (
+		relationTask: taskItem,
+		section: "parent" | "child",
+		index: number,
+	): React.ReactNode => {
+		const relationTaskId = getTaskIdentifier(relationTask) || String(index);
+		return (
+			<div
+				className="EditTaskModalDependencyCard"
+				key={`${section}-${relationTaskId}`}
+			>
+				<div className="EditTaskModalDependencyCardActions">
+					{section === "child" && (
+						<RxDragHandleHorizontal
+							className="boardConfigModalColumnRowDragButton"
+							size={14}
+							enableBackground={0}
+						/>
+					)}
+					<button
+						type="button"
+						className="EditTaskModalDependencyRemoveBtn"
+						onClick={() => section === "parent"
+							? void handleRemoveParentTask(relationTaskId)
+							: handleRemoveChildTask(relationTaskId)}
+						aria-label={section === "parent" ? t("remove-parent-task") : t("remove-child-task")}
+					>
+						<FaTrash size={12} />
+					</button>
+				</div>
+				<TaskCardParent
+					dataAttributeIndex={index}
+					plugin={plugin}
+					parentComponent={dependencyCardsParentComponent}
+					task={relationTask}
+					activeBoardID=""
+					activeViewIndex={0}
+					activeViewType={viewTypeNames.list}
+					propertiesVisibleInUI={dependencyCardProperties}
+				/>
+			</div>
+		);
+	};
+
 	// ------------------ Rendering the component ------------------
 
 	return (
@@ -1759,39 +2020,61 @@ export const TaskEditorRC: React.FC<{
 								/>
 							</div>
 
-							{/* Child Tasks */}
-							<div className="EditTaskModalChildTaskHeader">
-								<label className="EditTaskModalHomeFieldTitle">{t("child-tasks")}</label>
-								<div
-									className="EditTaskModalChildTaskAddBtn"
-									onClick={() => { void handleOpenChildTaskSelector(); }}
-									aria-label={t("child-tasks-section-description")}
-								>
-									{t("add-child-task")}
-								</div>
-							</div>
-							<div className="EditTaskModalChildTasksContainer">
-								{/* All child tasks in list view */}
-								<div className="EditTaskModalChildTasksList" ref={childTasksListRef}>
-									{dependsOn.map((taskId) => (
-										<div key={taskId} className="EditTaskModalChildTasksListItem">
-											<div className="EditTaskModalChildTasksListItemFooter">
-												<div className="EditTaskModalChildTasksListItemIdSec">
-													<RxDragHandleHorizontal className="boardConfigModalColumnRowDragButton" size={15} enableBackground={0} />
-													<div className="EditTaskModalChildTasksListItemIdLabel">Task Id : </div>
-													<span className="EditTaskModalChildTasksListItemIdValue">{taskId}</span>
-												</div>
-												<div className="EditTaskModalChildTasksListItemFooterBtns">
-													{!Platform.isMobileApp && (
-														<button className="EditTaskModalChildTasksListItemEditBtn" onClick={(e) => void handleOpenChildTaskModal(e, taskId)} aria-label="Edit Child Task"><EditIcon size={17} /></button>
-													)}
-													<button className="EditTaskModalChildTasksListItemDeleteBtn" onClick={() => handleRemoveChildTask(taskId)}><DeleteIcon size={20} /></button>
-												</div>
-											</div>
-											<div className="EditTaskModalChildTasksListItemTitle" ref={(el) => { childTaskTitleRefs.current[taskId] = el; }}></div>
+							{/* Parent and child task relations */}
+							<div className="EditTaskModalDependencySections">
+								<section className="EditTaskModalDependencyPanel">
+									<div className="EditTaskModalDependencyHeader">
+										<label className="EditTaskModalHomeFieldTitle">{t("parent-tasks")}</label>
+										<button
+											type="button"
+											className="EditTaskModalDependencyAddBtn"
+											onClick={() => { void handleOpenParentTaskSelector(); }}
+											aria-label={t("parent-tasks-section-description")}
+										>
+											<Plus size={12} />
+											<span>{t("add-parent-task")}</span>
+										</button>
+									</div>
+									{parentTasksLoading ? (
+										<div className="EditTaskModalDependencyLoading">
+											<span className="EditTaskModalDependencyLoadingSpinner" aria-hidden="true" />
+											<span>{t("loading-tasks")}</span>
 										</div>
-									))}
-								</div>
+									) : parentTasks.length === 0 ? (
+										<div className="EditTaskModalDependencyEmpty">{t("no-tasks-available")}</div>
+									) : (
+										<div className="EditTaskModalDependencyCards">
+											{parentTasks.map((parentTask, index) => renderDependencyCard(parentTask, "parent", index))}
+										</div>
+									)}
+								</section>
+
+								<section className="EditTaskModalDependencyPanel">
+									<div className="EditTaskModalDependencyHeader">
+										<label className="EditTaskModalHomeFieldTitle">{t("child-tasks")}</label>
+										<button
+											type="button"
+											className="EditTaskModalDependencyAddBtn"
+											onClick={() => { void handleOpenChildTaskSelector(); }}
+											aria-label={t("child-tasks-section-description")}
+										>
+											<Plus size={12} />
+											<span>{t("add-child-task")}</span>
+										</button>
+									</div>
+									{childTasksLoading ? (
+										<div className="EditTaskModalDependencyLoading">
+											<span className="EditTaskModalDependencyLoadingSpinner" aria-hidden="true" />
+											<span>{t("loading-tasks")}</span>
+										</div>
+									) : childTasks.length === 0 ? (
+										<div className="EditTaskModalDependencyEmpty">{t("no-tasks-available")}</div>
+									) : (
+										<div className="EditTaskModalDependencyCards" ref={childTasksListRef}>
+											{childTasks.map((childTask, index) => renderDependencyCard(childTask, "child", index))}
+										</div>
+									)}
+								</section>
 							</div>
 
 
