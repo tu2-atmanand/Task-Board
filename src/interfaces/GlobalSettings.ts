@@ -130,6 +130,7 @@ export interface globalSettingsData {
 	safeGuardFeature: boolean;
 
 	// All UI Tab
+	taskEditorVisibleProperties: string[];
 	taskCardStyle: taskCardStyleNames;
 	showTaskWithoutMetadata: boolean;
 	usePipeToSeparateProperties: boolean;
@@ -855,6 +856,16 @@ export const DEFAULT_SETTINGS: PluginDataJson = {
 		dateHumanReadable: false,
 		scanForAllFormat: false,
 		usePipeToSeparateProperties: false,
+		taskEditorVisibleProperties: [
+			DEFAULT_TASK_CACHE_KEYS.Status,
+			DEFAULT_TASK_CACHE_KEYS.Priority,
+			DEFAULT_TASK_CACHE_KEYS.Time,
+			DEFAULT_TASK_CACHE_KEYS.Reminder,
+			DEFAULT_TASK_CACHE_KEYS.StartDate,
+			DEFAULT_TASK_CACHE_KEYS.ScheduledDate,
+			DEFAULT_TASK_CACHE_KEYS.DueDate,
+			DEFAULT_TASK_CACHE_KEYS.Tags,
+		],
 	},
 };
 

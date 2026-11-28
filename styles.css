@@ -2561,6 +2561,32 @@ body.taskboard-touch-dragging {
 	margin-bottom: 15px;
 }
 
+.EditTaskModalHomeOtherProperties {
+	border-top: 1px solid var(--background-modifier-border);
+	padding-top: 0.5em;
+}
+
+.EditTaskModalHomeOtherPropertiesToggle {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	width: 100%;
+	padding: 4px 0;
+	border: none;
+	background: transparent;
+	cursor: pointer;
+	font-size: 0.8em;
+	color: var(--text-faint);
+}
+
+.EditTaskModalHomeOtherPropertiesToggle:hover {
+	color: var(--text-normal);
+}
+
+.EditTaskModalHomeOtherPropertiesContent {
+	padding-top: 0.75em;
+}
+
 .EditTaskModalHomeTimeInput,
 .EditTaskModalHomeDueInput {
 	padding: 4px;
@@ -2590,6 +2616,15 @@ body.taskboard-touch-dragging {
 .EditTaskModalHomeFieldAddIcon {
 	cursor: pointer;
 	color: var(--text-faint);
+}
+
+.TaskEditorModalHomeFieldLabelContainerTimeDeleteIcon {
+	cursor: pointer;
+	color: var(--text-faint);
+}
+
+.TaskEditorModalHomeFieldLabelContainerTimeDeleteIcon:hover {
+	color: var(--color-red);
 }
 
 .EditTaskModalHomeFieldAddIcon:hover {

@@ -790,6 +790,8 @@ export async function migrateVersion1_to_Version2(
 			data: {
 				...oldPluginSettings.data.globalSettings,
 				taskProperties: [],
+				taskEditorVisibleProperties:
+					DEFAULT_SETTINGS.data.taskEditorVisibleProperties,
 				customPriorities: [],
 				usePipeToSeparateProperties: false,
 			},

@@ -13,6 +13,7 @@ import {
 	SettingDefinition,
 	SettingDefinitionGroup,
 	SettingDefinitionItem,
+	SettingDefinitionPage,
 } from "obsidian";
 import TaskBoard from "../../main.js";
 import { PropertyConfigurationModal } from "../ui/modals/PropertyConfigurationModal.js";
@@ -81,6 +82,20 @@ import { isValid, parse, format, differenceInHours } from "date-fns";
 import { showColorPicker } from "../ui/modals/color_picker/ColorPickerModal.js";
 import { taskItem } from "../interfaces/TaskItem.js";
 import { getSanitizedTaskContent } from "../utils/task_line/TaskContentFormatter.js";
+
+export function openAndHighlightSpecificSetting(
+	plugin: TaskBoard,
+	settingName: string,
+): void {
+	plugin.app.setting.open();
+	const settingTab = plugin.app.setting.openTabById(plugin.manifest.id);
+	settingTab.update();
+	const name = settingName ?? "";
+	const navigation = plugin.app.setting as unknown as {
+		navigateToPage?: (target: typeof settingTab, path: string[]) => void;
+	};
+	navigation.navigateToPage?.(settingTab, [name]);
+}
 
 /**
  * Filters tab — list of user-defined filter sets.
@@ -209,6 +224,7 @@ export class TaskBoardSettingTab extends PluginSettingTab {
 	constructor(app: App, plugin: TaskBoard) {
 		super(app, plugin);
 		this.plugin = plugin;
+		this.icon = TaskBoardIcon;
 		this.globalSettings = this.plugin.settings.data;
 		this.settingsManager = new SettingsManager(plugin);
 	}
@@ -256,6 +272,117 @@ export class TaskBoardSettingTab extends PluginSettingTab {
 
 	private updateNativeSettingsDefinitions(): void {
 		this.update();
+	}
+
+	private renderTaskEditorPopertiesConfiguration(): SettingDefinitionPage {
+		const notAllowedPropertiesInSidebar: string[] = [
+			DEFAULT_TASK_CACHE_KEYS.Title,
+			DEFAULT_TASK_CACHE_KEYS.Dependencies,
+			DEFAULT_TASK_CACHE_KEYS.FilePath,
+			DEFAULT_TASK_CACHE_KEYS.ID,
+		];
+		const allConfigurablePropertiesInTaskEditorSidebar =
+			this.globalSettings.taskProperties.filter(
+				(property) =>
+					!notAllowedPropertiesInSidebar.includes(property.key),
+			);
+
+		const propertyByKey = new Map(
+			allConfigurablePropertiesInTaskEditorSidebar.map((property) => [
+				property.key,
+				property,
+			]),
+		);
+
+		/** Only enabled properties that can still be configured are persisted. */
+		const getVisiblePropertyKeys = (): string[] =>
+			[
+				...new Set(
+					this.globalSettings.taskEditorVisibleProperties ?? [],
+				),
+			].filter((key) => propertyByKey.has(key));
+
+		// Show the enabled properties first, in their saved order, followed by the
+		// remaining configurable properties in their configured property order.
+		const displayedProperties = [
+			...getVisiblePropertyKeys().map((key) => propertyByKey.get(key)!),
+			...allConfigurablePropertiesInTaskEditorSidebar.filter(
+				(property) => !getVisiblePropertyKeys().includes(property.key),
+			),
+		];
+		const displayedKeys = displayedProperties.map(
+			(property) => property.key,
+		);
+
+		const reorder = (
+			items: readonly string[],
+			from: number,
+			to: number,
+		): string[] => {
+			const result = [...items];
+			if (
+				from < 0 ||
+				to < 0 ||
+				from >= result.length ||
+				to >= result.length
+			)
+				return result;
+			result.splice(to, 0, result.splice(from, 1)[0]);
+			return result;
+		};
+
+		const saveVisiblePropertyKeys = (keys: string[]) => {
+			this.globalSettings.taskEditorVisibleProperties = keys;
+			void this.saveSettings();
+		};
+
+		return {
+			type: "page",
+			name: t("task-editor-visible-properties"),
+			desc: t("task-editor-visible-properties-info"),
+			// displayValue: () =>
+			// 	getVisiblePropertyKeys()
+			// 		.map((key) => propertyByKey.get(key)?.name ?? key)
+			// 		.join(", "),
+			items: [
+				{
+					type: "list",
+					onReorder: (from, to) => {
+						const visibleKeys = new Set(getVisiblePropertyKeys());
+						saveVisiblePropertyKeys(
+							reorder(displayedKeys, from, to).filter((key) =>
+								visibleKeys.has(key),
+							),
+						);
+						this.updateNativeSettingsDefinitions();
+					},
+					items: displayedProperties.map((property) => ({
+						name: property.name,
+						render: (setting) => {
+							setting.setName(property.name).addToggle((toggle) =>
+								toggle
+									.setValue(
+										getVisiblePropertyKeys().includes(
+											property.key,
+										),
+									)
+									.onChange((enabled) => {
+										const visibleKeys =
+											getVisiblePropertyKeys();
+										saveVisiblePropertyKeys(
+											displayedKeys.filter((key) =>
+												key === property.key
+													? enabled
+													: visibleKeys.includes(key),
+											),
+										);
+									}),
+							);
+						},
+					})),
+				},
+			],
+		};
 	}
 
 	getSettingDefinitions(): SettingDefinitionItem[] {
@@ -800,6 +927,11 @@ export class TaskBoardSettingTab extends PluginSettingTab {
 				type: "page",
 				name: t("all-ui"),
 				items: [
+					{
+						type: "group",
+						heading: t("components"),
+						items: [this.renderTaskEditorPopertiesConfiguration()],
+					},
 					{
 						type: "group",
 						heading: t("appearance"),

@@ -5,7 +5,7 @@ import { Component, Keymap, Notice, Platform, TFile, UserEvent, debounce, normal
 import { FaTimes, FaTrash } from 'react-icons/fa';
 import React, { useEffect, useRef, useState } from "react";
 import Sortable from "sortablejs";
-import { DeleteIcon, EditIcon, FileInput, Network, PanelRightOpenIcon, Plus } from "lucide-react";
+import { ChevronDown, ChevronRight, DeleteIcon, EditIcon, FileInput, Network, PanelRightOpenIcon, Plus } from "lucide-react";
 import { ViewUpdate } from "@codemirror/view";
 import { RxDragHandleHorizontal } from "react-icons/rx";
 import TaskBoard from "../../../main.js";
@@ -57,11 +57,7 @@ const SPECIAL_DEFAULT_TASK_PROPERTIES = new Set([
 	String(DEFAULT_TASK_CACHE_KEYS.LegacyID),
 	String(DEFAULT_TASK_CACHE_KEYS.Title),
 	String(DEFAULT_TASK_CACHE_KEYS.Body),
-	String(DEFAULT_TASK_CACHE_KEYS.Status),
-	String(DEFAULT_TASK_CACHE_KEYS.Priority),
-	String(DEFAULT_TASK_CACHE_KEYS.Tags),
 	String(DEFAULT_TASK_CACHE_KEYS.FrontMatterTags),
-	String(DEFAULT_TASK_CACHE_KEYS.Time),
 	String(DEFAULT_TASK_CACHE_KEYS.Dependencies),
 	String(DEFAULT_TASK_CACHE_KEYS.FilePath),
 	String(DEFAULT_TASK_CACHE_KEYS.TaskLocation)
@@ -74,6 +70,20 @@ const SPECIAL_DEFAULT_TASK_PROPERTIES = new Set([
 const isGenericTaskProperty = (property: SupportedPropertiesConfig): boolean =>
 	Boolean(property.key) &&
 	!SPECIAL_DEFAULT_TASK_PROPERTIES.has(property.key);
+
+/**
+ * These generic properties have purpose-built inputs in the task editor
+ * sidebar (status/priority dropdowns, time pickers and the tags field).
+ */
+const DEDICATED_TASK_PROPERTY_KEYS = new Set<string>([
+	String(DEFAULT_TASK_CACHE_KEYS.Status),
+	String(DEFAULT_TASK_CACHE_KEYS.Priority),
+	String(DEFAULT_TASK_CACHE_KEYS.Time),
+	String(DEFAULT_TASK_CACHE_KEYS.Tags),
+]);
+
+const isDedicatedTaskPropertyKey = (key: string): boolean =>
+	DEDICATED_TASK_PROPERTY_KEYS.has(key);
 
 export interface filterOptions {
 	value: string;
@@ -98,6 +108,27 @@ export const TaskEditorRC: React.FC<{
 	const globalSettings = plugin.settings.data;
 	const taskWithCustomProperties =
 		task as taskItemWithCustomProperties;
+
+	/** All properties that can appear in the task editor sidebar. */
+	const genericTaskProperties =
+		globalSettings.taskProperties.filter(isGenericTaskProperty);
+	/** Generic properties whose values are written directly through dedicated handlers. */
+	const inlineGenericTaskProperties = genericTaskProperties.filter(
+		(property) => !isDedicatedTaskPropertyKey(property.key),
+	);
+	/** Property keys the user chose to keep visible, in the configured order. */
+	const visiblePropertyKeys = [
+		...new Set(globalSettings.taskEditorVisibleProperties ?? []),
+	].filter(
+		(key) =>
+			isDedicatedTaskPropertyKey(key) ||
+			genericTaskProperties.some((property) => property.key === key),
+	);
+	/** Everything else lives in the collapsed section at the bottom. */
+	const hiddenGenericTaskProperties = genericTaskProperties.filter(
+		(property) => !visiblePropertyKeys.includes(property.key),
+	);
+
 	// ------------ Date / date-time picker helpers ------------
 	/** Returns the calendar part of a value, regardless of the separator used. */
 	const getPickerDatePart = (value: string): string => {
@@ -191,7 +222,7 @@ export const TaskEditorRC: React.FC<{
 
 	const [tags, setTags] = useState<string[]>(task[DEFAULT_TASK_CACHE_KEYS.Tags] || []);
 	const [customPropertyValues, setCustomPropertyValues] = useState<Record<string, unknown>>(() =>
-		Object.fromEntries(globalSettings.taskProperties.filter(isGenericTaskProperty).map((property) => [
+		Object.fromEntries(inlineGenericTaskProperties.map((property) => [
 			property.id,
 			taskWithCustomProperties[property.key] !== undefined
 				? taskWithCustomProperties[property.key]
@@ -206,12 +237,10 @@ export const TaskEditorRC: React.FC<{
 		])));
 	const getGenericPropertyValuesByKey = () =>
 		Object.fromEntries(
-			globalSettings.taskProperties
-				.filter(isGenericTaskProperty)
-				.map((property) => [
-					property.key,
-					customPropertyValues[property.id],
-				]),
+			inlineGenericTaskProperties.map((property) => [
+				property.key,
+				customPropertyValues[property.id],
+			]),
 		);
 
 	const getGenericProperty = (key: string) =>
@@ -219,7 +248,9 @@ export const TaskEditorRC: React.FC<{
 
 	/** String representation of a generic property, used by auto-add checks. */
 	const getGenericPropertyString = (key: string): string => {
-		const property = getGenericProperty(key);
+		const property = inlineGenericTaskProperties.find(
+			(candidate) => candidate.key === key,
+		);
 		if (!property) return "";
 		const value = customPropertyValues[property.id];
 		if (value === undefined || value === null || value === "") return "";
@@ -266,6 +297,14 @@ export const TaskEditorRC: React.FC<{
 	const [isRightSecVisible, setIsRightSecVisible] = useState(false);
 	const rightSecRef = useRef<HTMLDivElement>(null);
 	const toggleRightSec = () => setIsRightSecVisible(!isRightSecVisible);
+
+	const [areHiddenPropertiesExpanded, setAreHiddenPropertiesExpanded] = useState(false);
+	const tagsFieldIsRendered =
+		visiblePropertyKeys.includes(String(DEFAULT_TASK_CACHE_KEYS.Tags)) ||
+		(areHiddenPropertiesExpanded &&
+			hiddenGenericTaskProperties.some(
+				(property) => property.key === String(DEFAULT_TASK_CACHE_KEYS.Tags),
+			));
 
 	const handleClickOutside = (event: MouseEvent) => {
 		if (rightSecRef.current && !rightSecRef.current.contains(event.target as Node)) {
@@ -563,7 +602,7 @@ export const TaskEditorRC: React.FC<{
 			}, 0);
 		};
 		new MultiSuggest(tagsInputFieldRef.current, new Set(suggestionContent), onSelectCallback, plugin.app);
-	}, [plugin.app]);
+	}, [plugin.app, tagsFieldIsRendered]);
 	// Function to remove a tag
 	const removeTag = (tagToRemove: string) => {
 		const newTags = tags.filter(tag => tag !== tagToRemove);
@@ -635,7 +674,7 @@ export const TaskEditorRC: React.FC<{
 
 	const withCustomInlineProperties = (rawTitle: string): string => {
 		let result = rawTitle;
-		for (const property of globalSettings.taskProperties.filter(isGenericTaskProperty)) {
+		for (const property of inlineGenericTaskProperties) {
 			if (!property.key) continue;
 			result = sanitizeTaskProperty(
 				globalSettings,
@@ -920,7 +959,7 @@ export const TaskEditorRC: React.FC<{
 		setNewTime(updatedTask[DEFAULT_TASK_CACHE_KEYS.Time] ? updatedTask[DEFAULT_TASK_CACHE_KEYS.Time] : "");
 		setPriority(updatedTask[DEFAULT_TASK_CACHE_KEYS.Priority] || 0);
 		setStatus(updatedTask[DEFAULT_TASK_CACHE_KEYS.Status] || ' ');
-		setCustomPropertyValues(Object.fromEntries(globalSettings.taskProperties.filter(isGenericTaskProperty).map((property) => [property.id, updatedTask[property.key]])));
+		setCustomPropertyValues(Object.fromEntries(inlineGenericTaskProperties.map((property) => [property.id, updatedTask[property.key]])));
 	}, 50);
 
 	// // This useEffect is used to get the formatted content of the updated task, which will be rendered in the editor(s).
@@ -1402,6 +1441,7 @@ export const TaskEditorRC: React.FC<{
 				)}
 				{displayValue && onClear && (
 					<FaTrash
+						className="TaskEditorModalHomeFieldLabelContainerTimeDeleteIcon"
 						size={12}
 						role="button"
 						tabIndex={0}
@@ -1435,6 +1475,171 @@ export const TaskEditorRC: React.FC<{
 			)}
 		</div>
 	);
+
+	/** Input for a regular/custom property, driven by customPropertyValues. */
+	const renderGenericPropertyField = (property: SupportedPropertiesConfig) => {
+		const value = customPropertyValues[property.id];
+		const isDateProperty = property.type === PropertyTypeConfig.date;
+		const isDateTimeProperty = property.type === PropertyTypeConfig.dateTime;
+		const displayValue = Array.isArray(value)
+			? value.join(", ")
+			: value === undefined || value === null
+				? ""
+				: typeof value === "number" && isDateProperty
+					? formatDateStringAsPerSettings(value, "yyyy-MM-dd")
+					: typeof value === "number" && isDateTimeProperty
+						? formatDateTimeAsPerSettings(value, "yyyy-MM-dd'T'HH:mm")
+						: typeof value === "object"
+							? JSON.stringify(value)
+							: String(value);
+
+		if (isDateProperty || isDateTimeProperty) {
+			const onSelect = (next: string) =>
+				handleCustomPropertyChange(property.id, next, property.type);
+			const getPickerInitialValue = (): string => {
+				if (displayValue) return displayValue;
+				if (property.key === String(DEFAULT_TASK_CACHE_KEYS.Reminder)) {
+					const dateToUse =
+						getGenericPropertyString(String(DEFAULT_TASK_CACHE_KEYS.StartDate)) ||
+						getGenericPropertyString(String(DEFAULT_TASK_CACHE_KEYS.ScheduledDate)) ||
+						getGenericPropertyString(String(DEFAULT_TASK_CACHE_KEYS.DueDate));
+					const timeToUse = startTime || "09:00";
+					return dateToUse ? `${dateToUse}T${timeToUse}` : "";
+				}
+				return "";
+			};
+			return renderPickerField(
+				property.id,
+				property.name,
+				displayValue,
+				() => isDateProperty
+					? openDatePicker(property.name, getPickerInitialValue(), onSelect)
+					: openDateTimePicker(property.name, getPickerInitialValue(), onSelect),
+			);
+		}
+
+		return (<div className="EditTaskModalHomeField" key={property.id}>
+			<label className="EditTaskModalHomeFieldTitle">{property.name}</label>
+			{property.type === PropertyTypeConfig.boolean ? (
+				<select className="EditTaskModalHome-taskStatusValue" value={typeof value === "boolean" ? String(value) : ""} onChange={(event) => handleCustomPropertyChange(property.id, event.target.value === "" ? "" : event.target.value === "true", property.type)}>
+					<option value="">—</option><option value="true">True</option><option value="false">False</option>
+				</select>
+			) : <input className="EditTaskModalHomeDueInput" type={property.type === PropertyTypeConfig.numeric ? "number" : property.type === PropertyTypeConfig.time ? "time" : "text"} value={displayValue} onChange={(event) => {
+				const next = property.type === PropertyTypeConfig.list ? event.target.value.split(",").map(item => item.trim()).filter(Boolean) : event.target.value;
+				handleCustomPropertyChange(property.id, next, property.type);
+			}} />}
+		</div>);
+	};
+
+	/** Dedicated inputs are reused wherever their property key is rendered. */
+	const renderDedicatedPropertyField = (key: string): React.ReactNode => {
+		if (key === String(DEFAULT_TASK_CACHE_KEYS.Status)) {
+			return (
+				<div className="EditTaskModalHomeField" key={key}>
+					<label className="EditTaskModalHomeFieldTitle">{t("task-status")}</label>
+					<select className="EditTaskModalHome-taskStatusValue" value={status} onChange={(e) => void handleStatusChange(e.target.value)}>
+						{filteredStatusesDropdown.map((option) => (
+							<option key={option.value} value={option.value}>{option.text}</option>
+						))}
+					</select>
+				</div>
+			);
+		}
+
+		if (key === String(DEFAULT_TASK_CACHE_KEYS.Priority)) {
+			return (
+				<div className="EditTaskModalHomeField" key={key}>
+					<label className="EditTaskModalHomeFieldTitle">{t("priority")}</label>
+					<select className="EditTaskModalHome-priorityValue" value={priority} onChange={(e) => handlePriorityChange(parseInt(e.target.value))}>
+						{getPriorityOptionsForDropdown(globalSettings.customPriorities).map((option) => (
+							<option key={option.value} value={option.value}>{option.text}</option>
+						))}
+					</select>
+				</div>
+			);
+		}
+
+		if (key === String(DEFAULT_TASK_CACHE_KEYS.Time)) {
+			return (
+				<React.Fragment key={key}>
+					{renderPickerField(
+						"start-time",
+						t("start-time"),
+						formatTimeValue(startTime),
+						() => openTimePicker(
+							t("start-time"),
+							startTime,
+							handleStartTimeChange,
+						),
+						() => handleCompleteTimeChange("", ""),
+					)}
+					{renderPickerField(
+						"end-time",
+						t("end-time"),
+						formatTimeValue(endTime),
+						() => openTimePicker(
+							t("end-time"),
+							endTime,
+							handleEndTimeChange,
+						),
+					)}
+				</React.Fragment>
+			);
+		}
+
+		if (key === String(DEFAULT_TASK_CACHE_KEYS.Tags)) {
+			return (
+				<div className="EditTaskModalHomeField" key={key}>
+					<label className="EditTaskModalHomeFieldTitle">{t("tag")}</label>
+					<input
+						ref={tagsInputFieldRef}
+						className="EditTaskModalHome-tagValue"
+						type="text"
+						placeholder={t("hit-enter-after-typing-tag")}
+						onKeyDown={(e) => handleTagInput(e)}
+					/>
+					<div className="EditTaskModalHome-taskItemTags">
+						{tags.map((tag: string, index: number) => {
+							const customTagData = globalSettings.tagColors.find(t => compareTwoTags(t.name, tag));
+							const tagColor = customTagData?.color;
+							const backgroundColor = tagColor ? updateRGBAOpacity(tagColor, 0.1) : `var(--tag-background)`;
+							const borderColor = tagColor ? updateRGBAOpacity(tagColor, 0.5) : `var(--tag-color-hover)`;
+							return (
+								<div
+									key={`${tag}_${index}`}
+									className="EditTaskModalHome-taskItemTagsPreview"
+									style={{
+										color: tagColor,
+										border: `1px solid ${borderColor}`,
+										backgroundColor: backgroundColor,
+									}}
+								>
+									{tag}
+									<FaTimes
+										style={{ marginLeft: '8px', cursor: 'pointer', verticalAlign: 'text-bottom' }}
+										onClick={() => removeTag(tag)}
+									/>
+								</div>
+							);
+						})}
+					</div>
+				</div>
+			);
+		}
+
+		return null;
+	};
+
+	/** Resolve a configured property key to its dedicated or generic input. */
+	const renderPropertyFieldByKey = (key: string): React.ReactNode => {
+		if (isDedicatedTaskPropertyKey(key)) {
+			return renderDedicatedPropertyField(key);
+		}
+		const property = inlineGenericTaskProperties.find(
+			(candidate) => candidate.key === key,
+		);
+		return property ? renderGenericPropertyField(property) : null;
+	};
 
 	// ------------------ Rendering the component ------------------
 
@@ -1612,139 +1817,29 @@ export const TaskEditorRC: React.FC<{
 						ref={rightSecRef}
 						className={`EditTaskModalHomeRightSec ${isRightSecVisible ? "visible" : ""}`}
 					>
-						{/* Task Status */}
-						<div className="EditTaskModalHomeField">
-							<label className="EditTaskModalHomeFieldTitle">{t("task-status")}</label>
-							<select className="EditTaskModalHome-taskStatusValue" value={status} onChange={(e) => void handleStatusChange(e.target.value)}>
-								{filteredStatusesDropdown.map((option) => (
-									<option key={`${option.value}-${Math.floor(1000 + Math.random() * 9000)}`} value={option.value}>{option.text}</option>
-								))}
-							</select>
-						</div>
+						{/* Properties selected by the user, in the configured order */}
+						{visiblePropertyKeys.map((key) => renderPropertyFieldByKey(key))}
 
-						{/* Task Priority */}
-						<div className="EditTaskModalHomeField">
-							<label className="EditTaskModalHomeFieldTitle">{t("priority")}</label>
-							<select className="EditTaskModalHome-priorityValue" value={priority} onChange={(e) => handlePriorityChange(parseInt(e.target.value))}>
-								{getPriorityOptionsForDropdown(globalSettings.customPriorities).map((option) => (
-									<option key={option.value} value={option.value}>{option.text}</option>
-								))}
-							</select>
-						</div>
-
-						{/* Task Time Input */}
-						{renderPickerField(
-							"start-time",
-							t("start-time"),
-							formatTimeValue(startTime),
-							() => openTimePicker(
-								t("start-time"),
-								startTime,
-								handleStartTimeChange,
-							),
-							() => handleCompleteTimeChange("", ""),
-						)}
-						{renderPickerField(
-							"end-time",
-							t("end-time"),
-							formatTimeValue(endTime),
-							() => openTimePicker(
-								t("end-time"),
-								endTime,
-								handleEndTimeChange,
-							),
-						)}
-
-						{/* Remaining default properties and custom properties */}
-						{globalSettings.taskProperties.filter(isGenericTaskProperty).map((property) => {
-							const value = customPropertyValues[property.id];
-							const isDateProperty = property.type === PropertyTypeConfig.date;
-							const isDateTimeProperty = property.type === PropertyTypeConfig.dateTime;
-							const displayValue = Array.isArray(value)
-								? value.join(", ")
-								: value === undefined || value === null
-									? ""
-									: typeof value === "number" && isDateProperty
-										? formatDateStringAsPerSettings(value, "yyyy-MM-dd")
-										: typeof value === "number" && isDateTimeProperty
-											? formatDateTimeAsPerSettings(value, "yyyy-MM-dd'T'HH:mm")
-											: String(value);
-
-							if (isDateProperty || isDateTimeProperty) {
-								const onSelect = (next: string) =>
-									handleCustomPropertyChange(property.id, next, property.type);
-								const getPickerInitialValue = (): string => {
-									if (displayValue) return displayValue;
-									if (property.key === String(DEFAULT_TASK_CACHE_KEYS.Reminder)) {
-										const dateToUse =
-											getGenericPropertyString(String(DEFAULT_TASK_CACHE_KEYS.StartDate)) ||
-											getGenericPropertyString(String(DEFAULT_TASK_CACHE_KEYS.ScheduledDate)) ||
-											getGenericPropertyString(String(DEFAULT_TASK_CACHE_KEYS.DueDate));
-										const timeToUse = startTime || "09:00";
-										return dateToUse ? `${dateToUse}T${timeToUse}` : "";
-									}
-									return "";
-								};
-								return renderPickerField(
-									property.id,
-									property.name,
-									displayValue,
-									() => isDateProperty
-										? openDatePicker(property.name, getPickerInitialValue(), onSelect)
-										: openDateTimePicker(property.name, getPickerInitialValue(), onSelect),
-								);
-							}
-
-							return (<div className="EditTaskModalHomeField" key={property.id}>
-								<label className="EditTaskModalHomeFieldTitle">{property.name}</label>
-								{property.type === PropertyTypeConfig.boolean ? (
-									<select className="EditTaskModalHome-taskStatusValue" value={value === undefined ? "" : String(value)} onChange={(event) => handleCustomPropertyChange(property.id, event.target.value === "" ? "" : event.target.value === "true", property.type)}>
-										<option value="">—</option><option value="true">True</option><option value="false">False</option>
-									</select>
-								) : <input className="EditTaskModalHomeDueInput" type={property.type === PropertyTypeConfig.numeric ? "number" : property.type === PropertyTypeConfig.time ? "time" : "text"} value={displayValue} onChange={(event) => {
-									const next = property.type === PropertyTypeConfig.list ? event.target.value.split(",").map(item => item.trim()).filter(Boolean) : event.target.value;
-									handleCustomPropertyChange(property.id, next, property.type);
-								}} />}
-							</div>);
-						})}
-
-						{/* Tags input field */}
-						<div className="EditTaskModalHomeField">
-							<label className="EditTaskModalHomeFieldTitle">{t("tag")}</label>
-							<input
-								ref={tagsInputFieldRef}
-								className="EditTaskModalHome-tagValue"
-								type="text"
-								placeholder={t("hit-enter-after-typing-tag")}
-								onKeyDown={(e) => handleTagInput(e)}  // Call handleTagInput on change
-							/>
-							{/* Render tags with cross icon */}
-							<div className="EditTaskModalHome-taskItemTags">
-								{tags.map((tag: string, index: number) => {
-									const customTagData = globalSettings.tagColors.find(t => compareTwoTags(t.name, tag));
-									const tagColor = customTagData?.color;
-									const backgroundColor = tagColor ? updateRGBAOpacity(tagColor, 0.1) : `var(--tag-background)`;
-									const borderColor = tagColor ? updateRGBAOpacity(tagColor, 0.5) : `var(--tag-color-hover)`;
-									return (
-										<div
-											key={`${tag}_${index}`}
-											className="EditTaskModalHome-taskItemTagsPreview"
-											style={{
-												color: tagColor,
-												border: `1px solid ${borderColor}`,
-												backgroundColor: backgroundColor,
-											}}
-										>
-											{tag}
-											<FaTimes
-												style={{ marginLeft: '8px', cursor: 'pointer', verticalAlign: 'text-bottom' }}
-												onClick={() => removeTag(tag)}
-											/>
-										</div>
-									);
-								})}
+						{/* Properties hidden by the user, available on demand */}
+						{hiddenGenericTaskProperties.length > 0 && (
+							<div className="EditTaskModalHomeOtherProperties">
+								<span
+									className="EditTaskModalHomeOtherPropertiesToggle"
+									aria-expanded={areHiddenPropertiesExpanded}
+									onClick={() => setAreHiddenPropertiesExpanded((expanded) => !expanded)}
+								>
+									{areHiddenPropertiesExpanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+									<span>{t("task-editor-more-properties")} ({hiddenGenericTaskProperties.length})</span>
+								</span>
+								{areHiddenPropertiesExpanded && (
+									<div className="EditTaskModalHomeOtherPropertiesContent">
+										{hiddenGenericTaskProperties.map((property) =>
+											renderPropertyFieldByKey(property.key),
+										)}
+									</div>
+								)}
 							</div>
-						</div>
+						)}
 					</div>
 				</div>
 			</div >
