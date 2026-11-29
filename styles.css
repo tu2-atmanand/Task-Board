@@ -12109,3 +12109,39 @@ body .task-board-color-picker-panel button.task-board-color-picker-copy:disabled
 .task-board-mobile-picker-surface.task-board-color-picker-panel .task-board-color-picker-actions .task-board-floating-btn {
 	flex: 1 1 0;
 }
+
+.task-board-reminder-toasts {
+	position: fixed;
+	z-index: var(--layer-notice, 1000);
+	inset-inline-end: 16px;
+	bottom: 40px;
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	width: min(360px, calc(100vw - 32px));
+	max-height: 70vh;
+	overflow-y: auto;
+}
+
+.task-board-reminder-toast {
+	flex: 0 0 auto;
+	padding: 14px;
+	border: 1px solid var(--background-modifier-border);
+	border-radius: var(--radius-m);
+	background: var(--background-primary);
+	color: var(--text-normal);
+	overflow-wrap: anywhere;
+}
+
+.task-board-reminder-toast-path {
+	margin-top: 4px;
+	color: var(--text-muted);
+	font-size: var(--font-ui-small);
+}
+
+.task-board-reminder-toast-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	margin-top: 12px;
+}

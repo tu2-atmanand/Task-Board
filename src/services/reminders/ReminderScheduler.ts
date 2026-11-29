@@ -16,7 +16,7 @@ interface SchedulerDependencies {
 
 // Cache IDs without a legacy ID are generated on every scan. Use the file and
 // line for those tasks so a normal rescan does not repeat a notification.
-function reminderKey(task: taskItem, timestamp: number): string {
+export function reminderKey(task: taskItem, timestamp: number | undefined): string {
 	return JSON.stringify([
 		task[Key.FilePath],
 		task[Key.LegacyID] ? `id:${task[Key.LegacyID]}` : `line:${task[Key.TaskLocation]?.startLine}`,
