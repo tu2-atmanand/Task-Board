@@ -215,6 +215,7 @@ export interface globalSettingsData {
 	dragAutoScrollEdgePercent: number;
 	notificationService: NotificationService;
 	reminderDelivery: ReminderDelivery;
+	keepSystemNotificationOnScreen: boolean;
 	actions: TaskBoardAction[];
 	searchQuery?: string;
 	lastViewHistory: {
@@ -824,6 +825,7 @@ export const DEFAULT_SETTINGS: PluginDataJson = {
 		tasksCacheFilePath: "",
 		notificationService: NotificationService.None,
 		reminderDelivery: "off",
+		keepSystemNotificationOnScreen: false,
 		actions: [
 			{
 				enabled: true,

@@ -2533,6 +2533,21 @@ export class TaskBoardSettingTab extends PluginSettingTab {
 								},
 							},
 							{
+								name: t("keep-system-notification-on-screen"),
+								desc: t("keep-system-notification-on-screen-description"),
+								render: (setting) => {
+									setting
+										.setName(t("keep-system-notification-on-screen"))
+										.setDesc(t("keep-system-notification-on-screen-description"))
+										.addToggle((toggle) => toggle
+											.setValue(this.globalSettings.keepSystemNotificationOnScreen)
+											.onChange((value) => {
+												this.globalSettings.keepSystemNotificationOnScreen = value;
+												void this.saveSettings();
+											}));
+								},
+							},
+							{
 								name: t("phone-notification-service"),
 								desc: t(
 									"phone-notification-service-description",
