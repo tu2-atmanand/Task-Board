@@ -12,37 +12,65 @@ const RIBBON_STORAGE_KEY = "task-board-ribbon-reminders";
 interface NativeNotification {
 	show(): void;
 	close?(): void;
-	on?(event: "close", listener: (details?: { reason?: string }) => void): void;
+	on?(
+		event: "close",
+		listener: (details?: { reason?: string }) => void,
+	): void;
 }
 
 type ElectronNotification = {
-	remote?: { Notification?: new (options: { title: string; body: string; timeoutType: "default" | "never" }) => NativeNotification };
+	remote?: {
+		Notification?: new (options: {
+			title: string;
+			body: string;
+			timeoutType: "default" | "never";
+		}) => NativeNotification;
+	};
 };
 
-function showSystemReminder(body: string, keepOnScreen: boolean): NativeNotification | undefined {
+function showSystemReminder(
+	body: string,
+	keepOnScreen: boolean,
+): NativeNotification | undefined {
 	if (Platform.isDesktop && window.require) {
 		try {
 			const electron = window.require("electron") as ElectronNotification;
 			if (electron.remote?.Notification) {
-				const notification = new electron.remote.Notification({ title: "Task Board", body, timeoutType: keepOnScreen ? "never" : "default" });
+				const notification = new electron.remote.Notification({
+					title: "Task Board",
+					body,
+					timeoutType: keepOnScreen ? "never" : "default",
+				});
 				notification.show();
 				return notification;
 			}
 		} catch (error) {
-			console.error("Task Board: could not show system notification", error);
+			console.error(
+				"Task Board: could not show system notification",
+				error,
+			);
 		}
 	}
 	return undefined;
 }
 
-export function startReminderNotifications(plugin: TaskBoard, reminders = new SessionReminders(plugin)): () => void {
-	const getPendingTasks = () => Object.values(plugin.vaultScanner.tasksCache.Pending ?? {}).flat();
+export function startReminderNotifications(
+	plugin: TaskBoard,
+	reminders = new SessionReminders(plugin),
+): () => void {
+	const getPendingTasks = () =>
+		Object.values(plugin.vaultScanner.tasksCache.Pending ?? {}).flat();
 	const activity = new RibbonActivity({
 		getPendingTasks,
-		getDateType: (key) => plugin.settings.data.taskProperties?.find((property) => property.key === String(key))?.type,
+		getDateType: (key) =>
+			plugin.settings.data.taskProperties?.find(
+				(property) => property.key === String(key),
+			)?.type,
 		loadShown: () => plugin.app.loadLocalStorage(RIBBON_STORAGE_KEY),
-		saveShown: (shown) => plugin.app.saveLocalStorage(RIBBON_STORAGE_KEY, shown),
-		render: (count, highlighted) => plugin.setRibbonActivity(count, highlighted),
+		saveShown: (shown) =>
+			plugin.app.saveLocalStorage(RIBBON_STORAGE_KEY, shown),
+		render: (count, highlighted) =>
+			plugin.setRibbonActivity(count, highlighted),
 		now: () => Date.now(),
 		setTimer: (callback, delay) => window.setTimeout(callback, delay),
 		clearTimer: (id) => window.clearTimeout(id),
@@ -53,8 +81,11 @@ export function startReminderNotifications(plugin: TaskBoard, reminders = new Se
 		deliver: (task, delivery) => {
 			const body = `${task[Key.Title]}\n${task[Key.FilePath]}`;
 			const key = reminderKey(task, task[Key.Reminder]);
-			const notification = delivery === "system"
-				? showSystemReminder(body, plugin.settings.data.keepSystemNotificationOnScreen)
+			const notification = plugin.settings.data.showSystemNotification
+				? showSystemReminder(
+						body,
+						plugin.settings.data.keepSystemNotificationOnScreen,
+					)
 				: undefined;
 			reminders.show(task, key, !notification);
 			if (notification) {
@@ -62,8 +93,11 @@ export function startReminderNotifications(plugin: TaskBoard, reminders = new Se
 				reminders.trackNotification(key, () => notification.close?.());
 				notification.on?.("close", (details) => {
 					// Windows also reports expiry and programmatic closure.
-					if ((details?.reason === undefined || details.reason === "userCanceled") &&
-						reminders.pending.get(key) === entry) {
+					if (
+						(details?.reason === undefined ||
+							details.reason === "userCanceled") &&
+						reminders.pending.get(key) === entry
+					) {
 						reminders.trackNotification(key, undefined);
 						reminders.remove(key);
 					}

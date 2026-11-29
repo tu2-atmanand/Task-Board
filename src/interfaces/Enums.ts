@@ -27,7 +27,7 @@ export enum TagColorType {
 
 export enum NotificationService {
 	None = "none",
-	ReminderPlugin = "reminderPlugin",
+	// ReminderPlugin = "reminderPlugin", // Notifications are supported in-built, no need of reminder plugin compatibility now. Even if required, this can be supported easily by user itself by entering the property with the emoji they like.
 	NotifianApp = "notifianApp",
 	ObsidApp = "obsiApp",
 }

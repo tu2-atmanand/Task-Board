@@ -1,12 +1,10 @@
 import { DEFAULT_TASK_CACHE_KEYS as Key } from "../../interfaces/Enums.js";
 import type { taskItem } from "../../interfaces/TaskItem.js";
 
-export type ReminderDelivery = "off" | "notice" | "system";
-
 interface SchedulerDependencies {
 	getPendingTasks(): taskItem[];
-	getDelivery(): ReminderDelivery;
-	deliver(task: taskItem, delivery: Exclude<ReminderDelivery, "off">): void;
+	getDelivery(): boolean;
+	deliver(task: taskItem, delivery: boolean): void;
 	loadDelivered(): unknown;
 	saveDelivered(keys: string[]): void;
 	now(): number;
@@ -61,7 +59,7 @@ export class ReminderScheduler {
 			if (typeof timestamp !== "number" || !Number.isFinite(timestamp)) continue;
 			const key = reminderKey(task, timestamp);
 			active.add(key);
-			if (this.delivered.has(key) || delivery === "off") continue;
+			if (this.delivered.has(key) || delivery) continue;
 			if (timestamp <= now) {
 				this.deps.deliver(task, delivery);
 				this.delivered.add(key);
