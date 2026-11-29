@@ -40,6 +40,29 @@ import {
 	isBooleanFilterProperty,
 } from "./Helpers.js";
 
+/**
+ * Shared context for the advanced-filter UI helpers.
+ *
+ * The host (the advanced-filter component or the filters warehouse modal)
+ * provides its own plugin/app instances, DOM-event registration and hooks.
+ * This keeps the filter-control rendering logic in one place while letting
+ * each host react to edits in its own way (e.g. the warehouse calls
+ * `markAsEdited()`).
+ */
+export interface FilterUiContext {
+	plugin: TaskBoard;
+	app: App;
+	registerDomEvent: <K extends keyof HTMLElementEventMap>(
+		el: HTMLElement,
+		type: K,
+		listener: (this: HTMLElement, ev: HTMLElementEventMap[K]) => any,
+		options?: boolean | AddEventListenerOptions,
+	) => void;
+	multiSuggestInstances: WeakMap<HTMLInputElement, MultiSuggest>;
+	onFilterEdit?: () => void;
+	onValueInputClick?: () => void;
+}
+
 export class AdvancedFilterComponent extends Component {
 	private hostEl: HTMLElement;
 	private advancedFilter!: AdvancedFilter;
@@ -87,6 +110,19 @@ export class AdvancedFilterComponent extends Component {
 		this.entity = entity;
 		this.parentFiltersAreActive = parentFiltersAreActive;
 		this.initialFilterState = initialFilterState;
+	}
+
+	private get filterUiContext(): FilterUiContext {
+		return {
+			plugin: this.plugin,
+			app: this.app,
+			registerDomEvent: (el, type, listener, options) =>
+				this.registerDomEvent(el, type, listener, options),
+			multiSuggestInstances: this.multiSuggestInstances,
+			onValueInputClick: () => {
+				this.somethingElseIsOpened = true;
+			},
+		};
 	}
 
 	onload() {
@@ -1121,178 +1157,18 @@ export class AdvancedFilterComponent extends Component {
 		filterData: FilterCriterion,
 		groupData: FilterCriterionGroup,
 	): HTMLElement {
-		const newFilterEl = createEl("div", {
-			attr: { id: filterData.id },
-			cls: ["filter-item"],
-		});
-
-		if (groupData.groupCondition === "any") {
-			newFilterEl.createEl("span", {
-				cls: ["filter-conjunction"],
-				text: t("or"),
-			});
-		} else if (groupData.groupCondition === "none") {
-			newFilterEl.createEl("span", {
-				cls: ["filter-conjunction"],
-				text: t("nor"),
-			});
-		} else {
-			newFilterEl.createEl("span", {
-				cls: ["filter-conjunction"],
-				text: t("and"),
-			});
-		}
-
-		const propertySelect = new DropdownComponent(newFilterEl);
-		propertySelect.selectEl.addClasses([
-			"filter-property-select",
-			"compact-select",
-		]);
-
-		const conditionSelect = new DropdownComponent(newFilterEl);
-		conditionSelect.selectEl.addClasses([
-			"filter-condition-select",
-			"compact-select",
-		]);
-
-		const valueInput = newFilterEl.createEl("input", {
-			cls: ["filter-value-input", "compact-input"],
-		});
-		valueInput.hide();
-		this.registerDomEvent(valueInput, "click", () => {
-			this.somethingElseIsOpened = true;
-		});
-		const dropdownInputContainer = newFilterEl.createEl("div", {
-			cls: ["filter-value-input-container"],
-		});
-		const valueSelect = new DropdownComponent(dropdownInputContainer);
-		valueSelect.selectEl.addClasses([
-			"filter-value-select",
-			"compact-select",
-		]);
-
-		propertySelect.onChange((value) => {
-			filterData.property = value;
-			this.updateFilterPropertyOptions(
-				newFilterEl,
-				filterData,
-				propertySelect,
-				conditionSelect,
-				valueInput,
-				valueSelect,
-				dropdownInputContainer,
-			);
-		});
-
-		const toggleValueInputVisibility = (
-			currentCond: string,
-			propertyType: string,
-		) => {
-			let valueActuallyNeeded = conditionRequiresValue(currentCond);
-
-			if (
-				propertyType === "completed" &&
-				(currentCond === "isTrue" || currentCond === "isFalse")
-			) {
-				valueActuallyNeeded = false;
-			}
-			if (currentCond === "isEmpty" || currentCond === "isNotEmpty") {
-				valueActuallyNeeded = false;
-			}
-
-			const propertyValue = propertySelect.getValue();
-			if (
-				isBooleanFilterProperty(
-					propertyValue,
-					this.plugin.settings.data.taskProperties,
-				)
-			) {
-				valueInput.hide();
-
-				if (valueActuallyNeeded) dropdownInputContainer.show();
-				else dropdownInputContainer.hide();
-			} else {
-				dropdownInputContainer.hide();
-
-				if (valueActuallyNeeded) valueInput.show();
-				else valueInput.hide();
-			}
-
-			if (!valueActuallyNeeded && filterData.value !== undefined) {
-				filterData.value = undefined;
-				valueInput.value = "";
-			}
-		};
-
-		conditionSelect.onChange((newCondition) => {
-			filterData.condition = newCondition;
-			toggleValueInputVisibility(newCondition, filterData.property);
-			if (
-				valueInput.style.display === "none" &&
-				valueInput.value !== ""
-			) {
-				// Input hidden, value handled by toggleValueInputVisibility
-			}
-		});
-
-		valueInput.value = filterData.value || "";
-
-		this.registerDomEvent(valueInput, "input", (event) => {
-			filterData.value = (event.target as HTMLInputElement).value;
-		});
-
-		const removeFilterBtn = new ExtraButtonComponent(newFilterEl)
-			.setIcon("trash-2")
-			.setTooltip(t("remove-filter"))
-			.onClick(() => {
-				groupData.filters = groupData.filters.filter(
-					(f) => f.id !== filterData.id,
-				);
-
-				newFilterEl.remove();
-				this.updateFilterConjunctions(
-					newFilterEl.parentElement,
-					groupData.groupCondition,
-				);
-			});
-		removeFilterBtn.extraSettingsEl.addClasses([
-			"remove-filter-btn",
-			"clickable-icon",
-		]);
-
-		this.updateFilterPropertyOptions(
-			newFilterEl,
+		return createFilterItemElement(
+			this.filterUiContext,
 			filterData,
-			propertySelect,
-			conditionSelect,
-			valueInput,
-			valueSelect,
-			dropdownInputContainer,
+			groupData,
 		);
-
-		return newFilterEl;
 	}
 
 	private addFilterToGroup(
 		groupData: FilterCriterionGroup,
 		filtersListEl: HTMLElement,
 	): void {
-		const newFilterId = generateIdForFilters();
-		const newFilterData: FilterCriterion = {
-			id: newFilterId,
-			property: "content",
-			condition: "contains",
-			value: "",
-		};
-		groupData.filters.push(newFilterData);
-
-		const newFilterElement = this.createFilterItemElement(
-			newFilterData,
-			groupData,
-		);
-		filtersListEl.appendChild(newFilterElement);
-
-		this.updateFilterConjunctions(filtersListEl, groupData.groupCondition);
+		addFilterToGroup(this.filterUiContext, groupData, filtersListEl);
 	}
 
 	private updateFilterPropertyOptions(
@@ -1304,212 +1180,16 @@ export class AdvancedFilterComponent extends Component {
 		valueSelect: DropdownComponent,
 		dropdownInputContainer: HTMLElement,
 	): void {
-		const property = filterData.property;
-
-		if (propertySelect.selectEl.options.length === 0) {
-			for (const configuredProperty of this.plugin.settings.data.taskProperties.filter(
-				(property) => property?.id && property.id !== "",
-			)) {
-				propertySelect.addOption(
-					configuredProperty.id,
-					configuredProperty.name,
-				);
-			}
-
-			// Few additional properties
-			propertySelect.addOptions({
-				content: t("content"),
-				startTime: t("start-time"),
-			});
-		}
-		propertySelect.setValue(property);
-		valueSelect.selectEl.empty();
-
-		let conditionOptions: { value: string; text: string }[] = [];
-		const configuredProperty =
-			this.plugin.settings.data.taskProperties.find(
-				(item) =>
-					item.id === property &&
-					!["status", "priority"].includes(item.id),
-			);
-
-		if (configuredProperty) {
-			// Add drop-down options for configured task properties based on their data type.
-			// filterData.propertyType = configuredProperty.type;
-			const propertyFilterConfig = getPropertyTypeFilterConfig(
-				configuredProperty.type,
-			);
-			valueInput.type = propertyFilterConfig.inputType;
-			conditionOptions = propertyFilterConfig.conditionOptions;
-			if (configuredProperty.type === PropertyTypeConfig.boolean) {
-				valueInput.hide();
-				valueSelect.addOptions({ true: t("true"), false: t("false") });
-				valueSelect.setValue(filterData.value ?? "true");
-				valueSelect.onChange((newValue) => {
-					filterData.value = newValue;
-				});
-			}
-		} else {
-			// Drop-down options for few custom options in Advanced Filter.
-			// delete filterData.propertyType;
-			switch (property) {
-				case "content":
-					valueInput.type = "text";
-					conditionOptions = getPropertyTypeFilterConfig(
-						PropertyTypeConfig.text,
-					).conditionOptions;
-					break;
-				case "startTime":
-					valueInput.type = "time";
-					conditionOptions = getPropertyTypeFilterConfig(
-						PropertyTypeConfig.time,
-					).conditionOptions;
-					break;
-				case "status":
-					valueInput.type = "dropdown";
-					{
-						const statusOptions = getCustomStatusOptionsForDropdown(
-							this.plugin.settings.data.customStatuses,
-							{ mode: "grouped" },
-						);
-						const optionsRecord: Record<string, string> = {};
-						if (statusOptions.type === "grouped") {
-							statusOptions.groups.forEach((group) => {
-								optionsRecord[`__group_${group.type}__`] =
-									`── ${group.label} ──`;
-								group.options.forEach((opt) => {
-									optionsRecord[opt.value] = opt.label;
-								});
-							});
-						} else {
-							statusOptions.options.forEach((opt) => {
-								optionsRecord[opt.value] = opt.label;
-							});
-						}
-						valueSelect.addOptions(optionsRecord);
-						window.setTimeout(() => {
-							Array.from(valueSelect.selectEl.options).forEach(
-								(option) => {
-									if (option.value.startsWith("__group_")) {
-										option.disabled = true;
-										option.addClass(
-											"taskboard_customstatus_dropdown_option",
-										);
-									}
-								},
-							);
-						}, 0);
-
-						valueSelect.setValue(
-							filterData.value || optionsRecord[0].toString(),
-						);
-						valueSelect.onChange((newValue) => {
-							filterData.value = newValue;
-						});
-					}
-					conditionOptions =
-						getPropertyTypeFilterConfig("status").conditionOptions;
-					break;
-				case "priority":
-					valueInput.hide();
-					{
-						valueSelect.addOptions(
-							getPriorityOptionsForDropdown(
-								this.plugin.settings.data.customPriorities,
-							).reduce(
-								(
-									acc: Record<number | string, string>,
-									opt: { value: number; text: string },
-								) => {
-									acc[opt.value] = opt.text;
-									return acc;
-								},
-								{},
-							),
-						);
-						valueSelect.setValue(
-							filterData.value ||
-								getPriorityOptionsForDropdown(
-									this.plugin.settings.data.customPriorities,
-								)[0].value.toString(),
-						);
-						valueSelect.onChange((newValue) => {
-							filterData.value = newValue;
-						});
-					}
-					conditionOptions = getPropertyTypeFilterConfig(
-						PropertyTypeConfig.numeric,
-					).conditionOptions;
-					break;
-				default:
-					valueInput.type = "text";
-					conditionOptions = getPropertyTypeFilterConfig(
-						PropertyTypeConfig.text,
-					).conditionOptions;
-			}
-		}
-		conditionSelect.selectEl.empty();
-		conditionOptions.forEach(
-			(opt) => void conditionSelect.addOption(opt.value, opt.text),
+		updateFilterPropertyOptions(
+			this.filterUiContext,
+			filterItemEl,
+			filterData,
+			propertySelect,
+			conditionSelect,
+			valueInput,
+			valueSelect,
+			dropdownInputContainer,
 		);
-
-		const currentSelectedCondition = filterData.condition;
-		if (
-			conditionOptions.some(
-				(opt) => opt.value === currentSelectedCondition,
-			)
-		) {
-			conditionSelect.setValue(currentSelectedCondition);
-		} else if (conditionOptions.length > 0) {
-			conditionSelect.setValue(conditionOptions[0].value);
-			filterData.condition = conditionOptions[0].value;
-		}
-
-		const finalConditionVal = conditionSelect.getValue();
-		let valueActuallyNeeded = conditionRequiresValue(finalConditionVal);
-		if (
-			finalConditionVal === "isEmpty" ||
-			finalConditionVal === "isNotEmpty"
-		) {
-			valueActuallyNeeded = false;
-		}
-
-		const propertyValue = propertySelect.getValue();
-		if (
-			isBooleanFilterProperty(
-				propertyValue,
-				this.plugin.settings.data.taskProperties,
-			)
-		) {
-			valueInput.hide();
-
-			if (valueActuallyNeeded) dropdownInputContainer.show();
-			else dropdownInputContainer.hide();
-		} else {
-			dropdownInputContainer.hide();
-
-			if (valueActuallyNeeded) valueInput.show();
-			else valueInput.hide();
-		}
-
-		if (valueActuallyNeeded) {
-			if (filterData.value !== undefined) {
-				valueInput.value = filterData.value;
-			} else {
-				if (valueInput.value !== "") {
-					valueInput.value = "";
-				}
-			}
-		} else {
-			valueInput.value = "";
-			if (filterData.value !== undefined) {
-				filterData.value = undefined;
-			}
-		}
-
-		if (valueInput.instanceOf(HTMLInputElement)) {
-			this.setupMultiSuggest(property, valueInput, filterData);
-		}
 	}
 
 	private setupMultiSuggest(
@@ -1517,42 +1197,7 @@ export class AdvancedFilterComponent extends Component {
 		valueInput: HTMLInputElement,
 		filterData: FilterCriterion,
 	): void {
-		const propertiesWithSuggestions = ["tags", "filePath", "folderPath"];
-		if (!propertiesWithSuggestions.includes(property)) {
-			return;
-		}
-
-		const existingInstance = this.multiSuggestInstances.get(valueInput);
-		if (existingInstance) {
-			existingInstance.close();
-			this.multiSuggestInstances.delete(valueInput);
-		}
-
-		let suggestions: string[] = [];
-
-		switch (property) {
-			case "tags":
-				suggestions = getTagSuggestions(this.app);
-				break;
-			case "filePath":
-				suggestions = getFileSuggestions(this.app);
-				break;
-			case "folderPath":
-				suggestions = getFolderSuggestions(this.app);
-		}
-
-		const onSelectCallback = (value: string) => {
-			filterData.value = value.replace("#", "");
-		};
-
-		const multiSuggestInstance = new MultiSuggest(
-			valueInput,
-			new Set(suggestions),
-			onSelectCallback,
-			this.app,
-		);
-		multiSuggestInstance.setAutoDestroy(valueInput);
-		this.multiSuggestInstances.set(valueInput, multiSuggestInstance);
+		setupMultiSuggest(this.filterUiContext, property, valueInput, filterData);
 	}
 
 	// ===================== UI UPDATES =====================
@@ -1561,71 +1206,14 @@ export class AdvancedFilterComponent extends Component {
 		filtersListEl: HTMLElement | null,
 		groupCondition: "all" | "any" | "none" = "all",
 	): void {
-		if (!filtersListEl) return;
-		const filters = filtersListEl.querySelectorAll(".filter-item");
-		filters.forEach((filter, index) => {
-			const conjunctionElement = filter.querySelector(
-				".filter-conjunction",
-			) as HTMLElement;
-			if (conjunctionElement) {
-				if (index !== 0) {
-					conjunctionElement.show();
-					if (groupCondition === "any") {
-						conjunctionElement.textContent = t("or");
-					} else if (groupCondition === "none") {
-						conjunctionElement.textContent = t("nor");
-					} else {
-						conjunctionElement.textContent = t("and");
-					}
-				} else {
-					conjunctionElement.hide();
-					if (groupCondition === "any") {
-						conjunctionElement.textContent = t("or");
-					} else if (groupCondition === "none") {
-						conjunctionElement.textContent = t("not");
-					} else {
-						conjunctionElement.textContent = t("and");
-					}
-				}
-			}
-		});
+		updateFilterConjunctions(filtersListEl, groupCondition);
 	}
 
 	private updateGroupSeparatorsForFilter(
 		filter: Filter,
 		filterGroupsContainerEl: HTMLElement,
 	): void {
-		filterGroupsContainerEl
-			?.querySelectorAll(".criterion-group-separator-container")
-			.forEach((sep) => sep.remove());
-
-		const groups = Array.from(
-			filterGroupsContainerEl?.children || [],
-		).filter((child) => child.classList.contains("criterion-group"));
-
-		if (groups.length > 1) {
-			groups.forEach((group, index) => {
-				if (index < groups.length - 1) {
-					const separatorContainer = createEl("div", {
-						cls: "criterion-group-separator-container",
-					});
-					const separator = separatorContainer.createDiv({
-						cls: "criterion-group-separator",
-					});
-
-					const rootCond = filter.rootCondition;
-					let separatorText = t("or");
-					if (rootCond === "all") separatorText = t("and");
-					else if (rootCond === "none") separatorText = t("nor");
-
-					separator.textContent = separatorText.toUpperCase();
-					group.parentNode?.insertBefore(
-						separatorContainer,
-						group.nextSibling,
-					);
-				}
-			});
-		}
+		updateGroupSeparatorsForFilter(filter, filterGroupsContainerEl);
 	}
 
 	private makeFiltersSortable(containerEl: HTMLElement): void {
@@ -1743,6 +1331,536 @@ export class AdvancedFilterComponent extends Component {
 		});
 
 		warehouseModal.open();
+	}
+}
+
+// ===================== SHARED FILTER UI HELPERS =====================
+
+export function createFilterItemElement(
+	ctx: FilterUiContext,
+	filterData: FilterCriterion,
+	groupData: FilterCriterionGroup,
+): HTMLElement {
+	const newFilterEl = createEl("div", {
+		attr: { id: filterData.id },
+		cls: ["filter-item"],
+	});
+
+	if (groupData.groupCondition === "any") {
+		newFilterEl.createEl("span", {
+			cls: ["filter-conjunction"],
+			text: t("or"),
+		});
+	} else if (groupData.groupCondition === "none") {
+		newFilterEl.createEl("span", {
+			cls: ["filter-conjunction"],
+			text: t("nor"),
+		});
+	} else {
+		newFilterEl.createEl("span", {
+			cls: ["filter-conjunction"],
+			text: t("and"),
+		});
+	}
+
+	const propertySelect = new DropdownComponent(newFilterEl);
+	propertySelect.selectEl.addClasses([
+		"filter-property-select",
+		"compact-select",
+	]);
+
+	const conditionSelect = new DropdownComponent(newFilterEl);
+	conditionSelect.selectEl.addClasses([
+		"filter-condition-select",
+		"compact-select",
+	]);
+
+	const valueInput = newFilterEl.createEl("input", {
+		cls: ["filter-value-input", "compact-input"],
+	});
+	valueInput.hide();
+	ctx.registerDomEvent(valueInput, "click", () => {
+		ctx.onValueInputClick?.();
+	});
+	const dropdownInputContainer = newFilterEl.createEl("div", {
+		cls: ["filter-value-input-container"],
+	});
+	const valueSelect = new DropdownComponent(dropdownInputContainer);
+	valueSelect.selectEl.addClasses([
+		"filter-value-select",
+		"compact-select",
+	]);
+
+	propertySelect.onChange((value) => {
+		filterData.property = value;
+		updateFilterPropertyOptions(
+			ctx,
+			newFilterEl,
+			filterData,
+			propertySelect,
+			conditionSelect,
+			valueInput,
+			valueSelect,
+			dropdownInputContainer,
+		);
+		ctx.onFilterEdit?.();
+	});
+
+	const toggleValueInputVisibility = (
+		currentCond: string,
+		propertyType: string,
+	) => {
+		let valueActuallyNeeded = conditionRequiresValue(currentCond);
+
+		if (
+			propertyType === "completed" &&
+			(currentCond === "isTrue" || currentCond === "isFalse")
+		) {
+			valueActuallyNeeded = false;
+		}
+		if (currentCond === "isEmpty" || currentCond === "isNotEmpty") {
+			valueActuallyNeeded = false;
+		}
+
+		const propertyValue = propertySelect.getValue();
+		if (
+			isBooleanFilterProperty(
+				propertyValue,
+				ctx.plugin.settings.data.taskProperties,
+			)
+		) {
+			valueInput.hide();
+
+			if (valueActuallyNeeded) dropdownInputContainer.show();
+			else dropdownInputContainer.hide();
+		} else {
+			dropdownInputContainer.hide();
+
+			if (valueActuallyNeeded) valueInput.show();
+			else valueInput.hide();
+		}
+
+		if (!valueActuallyNeeded && filterData.value !== undefined) {
+			filterData.value = undefined;
+			valueInput.value = "";
+		}
+	};
+
+	conditionSelect.onChange((newCondition) => {
+		filterData.condition = newCondition;
+		toggleValueInputVisibility(newCondition, filterData.property);
+		ctx.onFilterEdit?.();
+		if (
+			valueInput.style.display === "none" &&
+			valueInput.value !== ""
+		) {
+			// Input hidden, value handled by toggleValueInputVisibility
+		}
+	});
+
+	valueInput.value = filterData.value || "";
+
+	ctx.registerDomEvent(valueInput, "input", (event) => {
+		filterData.value = (event.target as HTMLInputElement).value;
+		ctx.onFilterEdit?.();
+	});
+
+	const removeFilterBtn = new ExtraButtonComponent(newFilterEl)
+		.setIcon("trash-2")
+		.setTooltip(t("remove-filter"))
+		.onClick(() => {
+			groupData.filters = groupData.filters.filter(
+				(f) => f.id !== filterData.id,
+			);
+
+			newFilterEl.remove();
+			updateFilterConjunctions(
+				newFilterEl.parentElement,
+				groupData.groupCondition,
+			);
+			ctx.onFilterEdit?.();
+		});
+	removeFilterBtn.extraSettingsEl.addClasses([
+		"remove-filter-btn",
+		"clickable-icon",
+	]);
+
+	updateFilterPropertyOptions(
+		ctx,
+		newFilterEl,
+		filterData,
+		propertySelect,
+		conditionSelect,
+		valueInput,
+		valueSelect,
+		dropdownInputContainer,
+	);
+
+	return newFilterEl;
+}
+
+export function addFilterToGroup(
+	ctx: FilterUiContext,
+	groupData: FilterCriterionGroup,
+	filtersListEl: HTMLElement,
+): void {
+	const newFilterId = generateIdForFilters();
+	const newFilterData: FilterCriterion = {
+		id: newFilterId,
+		property: "content",
+		condition: "contains",
+		value: "",
+	};
+	groupData.filters.push(newFilterData);
+
+	const newFilterElement = createFilterItemElement(
+		ctx,
+		newFilterData,
+		groupData,
+	);
+	filtersListEl.appendChild(newFilterElement);
+
+	updateFilterConjunctions(filtersListEl, groupData.groupCondition);
+	ctx.onFilterEdit?.();
+}
+
+export function updateFilterPropertyOptions(
+	ctx: FilterUiContext,
+	filterItemEl: HTMLElement,
+	filterData: FilterCriterion,
+	propertySelect: DropdownComponent,
+	conditionSelect: DropdownComponent,
+	valueInput: HTMLInputElement,
+	valueSelect: DropdownComponent,
+	dropdownInputContainer: HTMLElement,
+): void {
+	const property = filterData.property;
+
+	if (propertySelect.selectEl.options.length === 0) {
+		for (const configuredProperty of ctx.plugin.settings.data.taskProperties.filter(
+			(property) => property?.id && property.id !== "",
+		)) {
+			propertySelect.addOption(
+				configuredProperty.id,
+				configuredProperty.name,
+			);
+		}
+
+		// Few additional properties
+		propertySelect.addOptions({
+			content: t("content"),
+			startTime: t("start-time"),
+		});
+	}
+	propertySelect.setValue(property);
+	valueSelect.selectEl.empty();
+
+	let conditionOptions: { value: string; text: string }[] = [];
+	const configuredProperty =
+		ctx.plugin.settings.data.taskProperties.find(
+			(item) =>
+				item.id === property &&
+				!["status", "priority"].includes(item.id),
+		);
+
+	if (configuredProperty) {
+		// Add drop-down options for configured task properties based on their data type.
+		// filterData.propertyType = configuredProperty.type;
+		const propertyFilterConfig = getPropertyTypeFilterConfig(
+			configuredProperty.type,
+		);
+		valueInput.type = propertyFilterConfig.inputType;
+		conditionOptions = propertyFilterConfig.conditionOptions;
+		if (configuredProperty.type === PropertyTypeConfig.boolean) {
+			valueInput.hide();
+			valueSelect.addOptions({ true: t("true"), false: t("false") });
+			valueSelect.setValue(filterData.value ?? "true");
+			valueSelect.onChange((newValue) => {
+				filterData.value = newValue;
+				ctx.onFilterEdit?.();
+			});
+		}
+	} else {
+		// Drop-down options for few custom options in Advanced Filter.
+		// delete filterData.propertyType;
+		switch (property) {
+			case "content":
+				valueInput.type = "text";
+				conditionOptions = getPropertyTypeFilterConfig(
+					PropertyTypeConfig.text,
+				).conditionOptions;
+				break;
+			case "startTime":
+				valueInput.type = "time";
+				conditionOptions = getPropertyTypeFilterConfig(
+					PropertyTypeConfig.time,
+				).conditionOptions;
+				break;
+			case "status":
+				valueInput.type = "dropdown";
+				{
+					const statusOptions = getCustomStatusOptionsForDropdown(
+						ctx.plugin.settings.data.customStatuses,
+						{ mode: "grouped" },
+					);
+					const optionsRecord: Record<string, string> = {};
+					if (statusOptions.type === "grouped") {
+						statusOptions.groups.forEach((group) => {
+							optionsRecord[`__group_${group.type}__`] =
+								`── ${group.label} ──`;
+							group.options.forEach((opt) => {
+								optionsRecord[opt.value] = opt.label;
+							});
+						});
+					} else {
+						statusOptions.options.forEach((opt) => {
+							optionsRecord[opt.value] = opt.label;
+						});
+					}
+					valueSelect.addOptions(optionsRecord);
+					window.setTimeout(() => {
+						Array.from(valueSelect.selectEl.options).forEach(
+							(option) => {
+								if (option.value.startsWith("__group_")) {
+									option.disabled = true;
+									option.addClass(
+										"taskboard_customstatus_dropdown_option",
+									);
+								}
+							},
+						);
+					}, 0);
+
+					const firstStatusValue = Object.keys(optionsRecord).find(
+						(key) => !key.startsWith("__group_"),
+					);
+					valueSelect.setValue(
+						filterData.value || firstStatusValue || "",
+					);
+					valueSelect.onChange((newValue) => {
+						filterData.value = newValue;
+						ctx.onFilterEdit?.();
+					});
+				}
+				conditionOptions =
+					getPropertyTypeFilterConfig("status").conditionOptions;
+				break;
+			case "priority":
+				valueInput.hide();
+				{
+					valueSelect.addOptions(
+						getPriorityOptionsForDropdown(
+							ctx.plugin.settings.data.customPriorities,
+						).reduce(
+							(
+								acc: Record<number | string, string>,
+								opt: { value: number; text: string },
+							) => {
+								acc[opt.value] = opt.text;
+								return acc;
+							},
+							{},
+						),
+					);
+					valueSelect.setValue(
+						filterData.value ||
+							getPriorityOptionsForDropdown(
+								ctx.plugin.settings.data.customPriorities,
+							)[0].value.toString(),
+					);
+					valueSelect.onChange((newValue) => {
+						filterData.value = newValue;
+						ctx.onFilterEdit?.();
+					});
+				}
+				conditionOptions = getPropertyTypeFilterConfig(
+					PropertyTypeConfig.numeric,
+				).conditionOptions;
+				break;
+			default:
+				valueInput.type = "text";
+				conditionOptions = getPropertyTypeFilterConfig(
+					PropertyTypeConfig.text,
+				).conditionOptions;
+		}
+	}
+	conditionSelect.selectEl.empty();
+	conditionOptions.forEach(
+		(opt) => void conditionSelect.addOption(opt.value, opt.text),
+	);
+
+	const currentSelectedCondition = filterData.condition;
+	if (
+		conditionOptions.some(
+			(opt) => opt.value === currentSelectedCondition,
+		)
+	) {
+		conditionSelect.setValue(currentSelectedCondition);
+	} else if (conditionOptions.length > 0) {
+		conditionSelect.setValue(conditionOptions[0].value);
+		filterData.condition = conditionOptions[0].value;
+	}
+
+	const finalConditionVal = conditionSelect.getValue();
+	let valueActuallyNeeded = conditionRequiresValue(finalConditionVal);
+	if (
+		finalConditionVal === "isEmpty" ||
+		finalConditionVal === "isNotEmpty"
+	) {
+		valueActuallyNeeded = false;
+	}
+
+	const propertyValue = propertySelect.getValue();
+	if (
+		isBooleanFilterProperty(
+			propertyValue,
+			ctx.plugin.settings.data.taskProperties,
+		)
+	) {
+		valueInput.hide();
+
+		if (valueActuallyNeeded) dropdownInputContainer.show();
+		else dropdownInputContainer.hide();
+	} else {
+		dropdownInputContainer.hide();
+
+		if (valueActuallyNeeded) valueInput.show();
+		else valueInput.hide();
+	}
+
+	if (valueActuallyNeeded) {
+		if (filterData.value !== undefined) {
+			valueInput.value = filterData.value;
+		} else {
+			if (valueInput.value !== "") {
+				valueInput.value = "";
+			}
+		}
+	} else {
+		valueInput.value = "";
+		if (filterData.value !== undefined) {
+			filterData.value = undefined;
+		}
+	}
+
+	if (valueInput.instanceOf(HTMLInputElement)) {
+		setupMultiSuggest(ctx, property, valueInput, filterData);
+	}
+}
+
+export function setupMultiSuggest(
+	ctx: FilterUiContext,
+	property: string,
+	valueInput: HTMLInputElement,
+	filterData: FilterCriterion,
+): void {
+	const propertiesWithSuggestions = ["tags", "filePath", "folderPath"];
+	if (!propertiesWithSuggestions.includes(property)) {
+		return;
+	}
+
+	const existingInstance = ctx.multiSuggestInstances.get(valueInput);
+	if (existingInstance) {
+		existingInstance.close();
+		ctx.multiSuggestInstances.delete(valueInput);
+	}
+
+	let suggestions: string[] = [];
+
+	switch (property) {
+		case "tags":
+			suggestions = getTagSuggestions(ctx.app);
+			break;
+		case "filePath":
+			suggestions = getFileSuggestions(ctx.app);
+			break;
+		case "folderPath":
+			suggestions = getFolderSuggestions(ctx.app);
+	}
+
+	const onSelectCallback = (value: string) => {
+		filterData.value = value.replace("#", "");
+		ctx.onFilterEdit?.();
+	};
+
+	const multiSuggestInstance = new MultiSuggest(
+		valueInput,
+		new Set(suggestions),
+		onSelectCallback,
+		ctx.app,
+	);
+	multiSuggestInstance.setAutoDestroy(valueInput);
+	ctx.multiSuggestInstances.set(valueInput, multiSuggestInstance);
+}
+
+export function updateFilterConjunctions(
+	filtersListEl: HTMLElement | null,
+	groupCondition: "all" | "any" | "none" = "all",
+): void {
+	if (!filtersListEl) return;
+	const filters = filtersListEl.querySelectorAll(".filter-item");
+	filters.forEach((filter, index) => {
+		const conjunctionElement = filter.querySelector(
+			".filter-conjunction",
+		) as HTMLElement;
+		if (conjunctionElement) {
+			if (index !== 0) {
+				conjunctionElement.show();
+				if (groupCondition === "any") {
+					conjunctionElement.textContent = t("or");
+				} else if (groupCondition === "none") {
+					conjunctionElement.textContent = t("nor");
+				} else {
+					conjunctionElement.textContent = t("and");
+				}
+			} else {
+				conjunctionElement.hide();
+				if (groupCondition === "any") {
+					conjunctionElement.textContent = t("or");
+				} else if (groupCondition === "none") {
+					conjunctionElement.textContent = t("not");
+				} else {
+					conjunctionElement.textContent = t("and");
+				}
+			}
+		}
+	});
+}
+
+export function updateGroupSeparatorsForFilter(
+	filter: Filter,
+	filterGroupsContainerEl: HTMLElement,
+): void {
+	filterGroupsContainerEl
+		?.querySelectorAll(".criterion-group-separator-container")
+		.forEach((sep) => sep.remove());
+
+	const groups = Array.from(
+		filterGroupsContainerEl?.children || [],
+	).filter((child) => child.classList.contains("criterion-group"));
+
+	if (groups.length > 1) {
+		groups.forEach((group, index) => {
+			if (index < groups.length - 1) {
+				const separatorContainer = createEl("div", {
+					cls: "criterion-group-separator-container",
+				});
+				const separator = separatorContainer.createDiv({
+					cls: "criterion-group-separator",
+				});
+
+				const rootCond = filter.rootCondition;
+				let separatorText = t("or");
+				if (rootCond === "all") separatorText = t("and");
+				else if (rootCond === "none") separatorText = t("nor");
+
+				separator.textContent = separatorText.toUpperCase();
+				group.parentNode?.insertBefore(
+					separatorContainer,
+					group.nextSibling,
+				);
+			}
+		});
 	}
 }
 
