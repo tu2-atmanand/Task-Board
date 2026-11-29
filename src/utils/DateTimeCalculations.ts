@@ -2,11 +2,11 @@ import {
 	addDays,
 	format,
 	parse,
-	parseISO,
 	isValid,
 	eachDayOfInterval,
 	startOfToday,
 	compareAsc,
+	parseISO,
 } from "date-fns";
 import { moment as _moment } from "obsidian";
 import { bugReporterManagerInsatance } from "../core/managers/BugReporter.js";
@@ -223,7 +223,6 @@ export function parseDateTimeValue(
 	value: string,
 	dateTimeFormat: string = DEFAULT_DATE_TIME_FORMAT,
 	dateFormat: string = DEFAULT_DATE_FORMAT,
-	preserveMidnight = false,
 ): Date | null {
 	if (!value || typeof value !== "string") return null;
 
@@ -247,7 +246,7 @@ export function parseDateTimeValue(
 	try {
 		const parsed = parse(trimmed, dateTimeFormat, new Date());
 		if (isValid(parsed)) {
-			return preserveMidnight ? parsed : normalizeDateTimeValue(parsed);
+			return normalizeDateTimeValue(parsed);
 		}
 	} catch (error) {
 		bugReporterManagerInsatance.addToLogs(
@@ -259,7 +258,7 @@ export function parseDateTimeValue(
 
 	try {
 		const nativeDate = new Date(trimmed);
-		return isValid(nativeDate) ? (preserveMidnight ? nativeDate : normalizeDateTimeValue(nativeDate)) : null;
+		return isValid(nativeDate) ? normalizeDateTimeValue(nativeDate) : null;
 	} catch {
 		return null;
 	}
@@ -443,7 +442,6 @@ export const formatDateStringAsPerSettings = (
 export const formatDateTimeAsPerSettings = (
 	dateTimeString: string | number | Date,
 	dateTimeFormat: string = DEFAULT_DATE_TIME_FORMAT,
-	preserveInstant = false,
 ): string => {
 	if (dateTimeString === "") {
 		return String(dateTimeString);
@@ -451,7 +449,6 @@ export const formatDateTimeAsPerSettings = (
 
 	try {
 		if (
-			!preserveInstant &&
 			typeof dateTimeString === "number" &&
 			isDateOnlyEpoch(dateTimeString)
 		) {
@@ -462,7 +459,6 @@ export const formatDateTimeAsPerSettings = (
 		}
 
 		if (
-			!preserveInstant &&
 			dateTimeString instanceof Date &&
 			isDateOnlyEpoch(dateTimeString.getTime())
 		) {
@@ -481,7 +477,7 @@ export const formatDateTimeAsPerSettings = (
 
 		// If we have a valid date, format it
 		if (parsedDate && isValid(parsedDate)) {
-			return !preserveInstant && isDateOnlyEpoch(parsedDate.getTime())
+			return isDateOnlyEpoch(parsedDate.getTime())
 				? formatDateOnlyEpochAsMidnight(
 						parsedDate.getTime(),
 						dateTimeFormat,
@@ -730,6 +726,6 @@ export function getReminderEpoch(value: unknown, dateTimeFormat = DEFAULT_DATE_T
 	if (!hasTimeComponent(text) || TIME_ONLY_REGEX.test(text)) return undefined;
 	const date = /^\d{4}-\d{2}-\d{2}T/.test(text)
 		? parseISO(text)
-		: parseDateTimeValue(text, dateTimeFormat, DEFAULT_DATE_FORMAT, true);
+		: parseDateTimeValue(text, dateTimeFormat, DEFAULT_DATE_FORMAT);
 	return date && isValid(date) ? date.getTime() : undefined;
 }

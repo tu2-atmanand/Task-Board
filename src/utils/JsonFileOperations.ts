@@ -1,6 +1,5 @@
 // /src/utils/JsonFileOperations.ts
 
-import { getReminderEpoch } from "./DateTimeCalculations.js";
 import { App } from "obsidian";
 import TaskBoard from "../../main.js";
 import {
@@ -149,16 +148,14 @@ export const loadJsonCacheDataFromDisk = async (
 								continue;
 							}
 							const convertedValue =
-								property.key === String(DEFAULT_TASK_CACHE_KEYS.Reminder)
-								? getReminderEpoch(task[property.key], plugin.settings.data.dateTimeFormat)
-								: coerceCustomTaskPropertyValue(
-										task[property.key],
-										property.type,
-										property.type === PropertyTypeConfig.date
-											? plugin.settings.data.dateFormat
-											: plugin.settings.data.dateTimeFormat,
-										plugin.settings.data.dateFormat,
-									);
+								coerceCustomTaskPropertyValue(
+									task[property.key],
+									property.type,
+									property.type === PropertyTypeConfig.date
+										? plugin.settings.data.dateFormat
+										: plugin.settings.data.dateTimeFormat,
+									plugin.settings.data.dateFormat,
+								);
 							if (typeof convertedValue === "number") {
 								task[property.key] = convertedValue;
 							} else {
@@ -296,8 +293,7 @@ export const writeJsonCacheDataToDisk = async (
 					value === undefined ||
 					value === null ||
 					(typeof value === "string" && value.trim() === "") ||
-					(key === DEFAULT_TASK_CACHE_KEYS.Priority &&
-						value === 0) ||
+					(key === DEFAULT_TASK_CACHE_KEYS.Priority && value === 0) ||
 					(Array.isArray(value) && value.length === 0);
 				if (optionalTaskKeys.has(key) && isEmpty) {
 					delete compactTask[key];
@@ -314,12 +310,10 @@ export const writeJsonCacheDataToDisk = async (
 				]),
 			),
 			Completed: Object.fromEntries(
-				Object.entries(tasksData.Completed).map(
-					([filePath, tasks]) => [
-						filePath,
-						tasks.map(stripEmptyProperties),
-					],
-				),
+				Object.entries(tasksData.Completed).map(([filePath, tasks]) => [
+					filePath,
+					tasks.map(stripEmptyProperties),
+				]),
 			),
 		};
 

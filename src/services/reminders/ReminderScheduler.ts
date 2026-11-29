@@ -14,10 +14,15 @@ interface SchedulerDependencies {
 
 // Cache IDs without a legacy ID are generated on every scan. Use the file and
 // line for those tasks so a normal rescan does not repeat a notification.
-export function reminderKey(task: taskItem, timestamp: number | undefined): string {
+export function reminderKey(
+	task: taskItem,
+	timestamp: number | undefined,
+): string {
 	return JSON.stringify([
 		task[Key.FilePath],
-		task[Key.LegacyID] ? `id:${task[Key.LegacyID]}` : `line:${task[Key.TaskLocation]?.startLine}`,
+		task[Key.LegacyID]
+			? `id:${task[Key.LegacyID]}`
+			: `line:${task[Key.TaskLocation]?.startLine}`,
 		timestamp,
 	]);
 }
@@ -31,7 +36,11 @@ export class ReminderScheduler {
 
 	constructor(private readonly deps: SchedulerDependencies) {
 		const stored = deps.loadDelivered();
-		this.delivered = new Set(Array.isArray(stored) ? stored.filter((key): key is string => typeof key === "string") : []);
+		this.delivered = new Set(
+			Array.isArray(stored)
+				? stored.filter((key): key is string => typeof key === "string")
+				: [],
+		);
 	}
 
 	start(): void {
@@ -58,14 +67,18 @@ export class ReminderScheduler {
 		let changed = false;
 		for (const task of this.deps.getPendingTasks()) {
 			const timestamp = task[Key.Reminder];
-			if (typeof timestamp !== "number" || !Number.isFinite(timestamp)) continue;
+			if (typeof timestamp !== "number" || !Number.isFinite(timestamp))
+				continue;
 			const key = reminderKey(task, timestamp);
 			active.add(key);
 			if (this.delivered.has(key)) continue;
 			if (timestamp > now) {
 				this.scheduled.add(key);
 				if (enabled) nextDelay = Math.min(nextDelay, timestamp - now);
-			} else if (enabled && (timestamp === now || this.scheduled.has(key))) {
+			} else if (
+				enabled &&
+				(timestamp === now || this.scheduled.has(key))
+			) {
 				this.scheduled.delete(key);
 				this.deps.deliver(task);
 				this.delivered.add(key);

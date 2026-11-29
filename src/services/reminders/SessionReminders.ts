@@ -10,7 +10,9 @@ import type { taskItem } from "../../interfaces/TaskItem.js";
 import { DateTimePickerModal } from "../../ui/modals/date_time_picker/DateTimePickerModal.js";
 import {
 	formatDateTimeAsPerSettings,
+	getDateTimeEpochFromDateValue,
 	getReminderEpoch,
+	parseDateTimeValue,
 } from "../../utils/DateTimeCalculations.js";
 import {
 	openFileAndHighlightTask,
@@ -262,8 +264,14 @@ export class SessionReminders {
 		const formatted = formatDateTimeAsPerSettings(
 			date,
 			data.dateTimeFormat,
-			true,
 		);
+		// if (
+		// 	parseDateTimeValue(
+		// 		formatted,
+		// 		data.dateTimeFormat,
+		// 		data.dateFormat,
+		// 	)?.getTime() !== date.getTime()
+		// ){}
 		if (
 			getReminderEpoch(formatted, data.dateTimeFormat) !== date.getTime()
 		) {
@@ -284,6 +292,18 @@ export class SessionReminders {
 				file,
 				(frontmatter: Record<string, unknown>) => {
 					const old = frontmatter[field];
+					// const previous =
+					// 	typeof old === "number"
+					// 		? old
+					// 		: old instanceof Date
+					// 			? getDateTimeEpochFromDateValue(old)
+					// 			: typeof old === "string"
+					// 				? parseDateTimeValue(
+					// 						old,
+					// 						data.dateTimeFormat,
+					// 						data.dateFormat,
+					// 					)?.getTime()
+					// 				: undefined;
 					const previous = getReminderEpoch(old, data.dateTimeFormat);
 					if (previous !== task[Key.Reminder])
 						throw new Error("Reminder changed");

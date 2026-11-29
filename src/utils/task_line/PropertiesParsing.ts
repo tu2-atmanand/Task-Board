@@ -1,4 +1,3 @@
-import { getReminderEpoch } from "../DateTimeCalculations.js";
 import { bugReporterManagerInsatance } from "../../core/managers/BugReporter.js";
 import {
 	DEFAULT_TASK_CACHE_KEYS,
@@ -162,16 +161,14 @@ function extractConfiguredTaskProperties(
 					.replace(/\\'/g, "'")
 					.replace(/\\\\/g, "\\");
 			}
-			const value = property.key === String(DEFAULT_TASK_CACHE_KEYS.Reminder)
-				? getReminderEpoch(raw, settings.dateTimeFormat)
-				: coerceCustomTaskPropertyValue(
-					raw,
-					property.type,
-					property.type === PropertyTypeConfig.date
-						? settings.dateFormat
-						: settings.dateTimeFormat,
-					settings.dateFormat,
-				);
+			const value = coerceCustomTaskPropertyValue(
+				raw,
+				property.type,
+				property.type === PropertyTypeConfig.date
+					? settings.dateFormat
+					: settings.dateTimeFormat,
+				settings.dateFormat,
+			);
 			if (value !== undefined) result[property.key] = value;
 		} catch (error) {
 			// If there is any issue extracting a single propert, continue with the rest of the properties.

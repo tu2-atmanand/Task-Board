@@ -1,6 +1,5 @@
 // /src/utils/TaskNoteUtils.ts
 
-import { getReminderEpoch } from "../DateTimeCalculations.js";
 import { Notice, normalizePath } from "obsidian";
 import TaskBoard from "../../../main.js";
 import {
@@ -149,16 +148,14 @@ export function extractTaskNoteProperties(
 						: undefined);
 				break;
 			default: {
-				const value = property.key === String(DEFAULT_TASK_CACHE_KEYS.Reminder)
-					? getReminderEpoch(rawValue, settings.data.dateTimeFormat)
-					: coerceCustomTaskPropertyValue(
-						rawValue,
-						property.type,
-						property.type === PropertyTypeConfig.date
-							? settings.data.dateFormat
-							: settings.data.dateTimeFormat,
-						settings.data.dateFormat,
-					);
+				const value = coerceCustomTaskPropertyValue(
+					rawValue,
+					property.type,
+					property.type === PropertyTypeConfig.date
+						? settings.data.dateFormat
+						: settings.data.dateTimeFormat,
+					settings.data.dateFormat,
+				);
 				if (value !== undefined)
 					taskPropertiesByKey[property.key] = value;
 			}
