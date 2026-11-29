@@ -789,6 +789,7 @@ export async function migrateVersion1_to_Version2(
 			version: oldPluginSettings.version,
 			data: {
 				...oldPluginSettings.data.globalSettings,
+				reminderDelivery: DEFAULT_SETTINGS.data.reminderDelivery,
 				taskProperties: [],
 				taskEditorVisibleProperties:
 					DEFAULT_SETTINGS.data.taskEditorVisibleProperties,

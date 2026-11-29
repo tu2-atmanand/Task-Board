@@ -1,3 +1,4 @@
+import type { ReminderDelivery } from "../services/reminders/ReminderScheduler.js";
 import { TASKS_PLUGIN_DEFAULT_SYMBOLS } from "../utils/regular_expressions/TasksPluginRegularExpr.js";
 import { Filter } from "./BoardConfigs.js";
 import {
@@ -213,6 +214,7 @@ export interface globalSettingsData {
 	uniqueIdCounter: number; // Counter to generate unique IDs for tasks. This will keep track of the last used ID.
 	dragAutoScrollEdgePercent: number;
 	notificationService: NotificationService;
+	reminderDelivery: ReminderDelivery;
 	actions: TaskBoardAction[];
 	searchQuery?: string;
 	lastViewHistory: {
@@ -821,6 +823,7 @@ export const DEFAULT_SETTINGS: PluginDataJson = {
 		showFrontmatterTagsOnCards: false,
 		tasksCacheFilePath: "",
 		notificationService: NotificationService.None,
+		reminderDelivery: "off",
 		actions: [
 			{
 				enabled: true,

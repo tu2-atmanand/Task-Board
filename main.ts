@@ -54,6 +54,7 @@ import {
 	DEFAULT_TASK_CACHE_KEYS,
 	scanModeOptions,
 	RibbonIconActions,
+	normalizePhoneNotificationService,
 } from "./src/interfaces/Enums.js";
 import {
 	type PluginDataJson,
@@ -80,6 +81,7 @@ import {
 	revealFileFolderInExplorer,
 } from "./src/services/CommunityPlugins.js";
 import { eventEmitter } from "./src/services/EventEmitter.js";
+import { startReminderNotifications } from "./src/services/reminders/ReminderNotifications.js";
 import { TasksPluginApi } from "./src/services/tasks_plugin/api.js";
 import { isTasksPluginEnabled } from "./src/services/tasks_plugin/helpers.js";
 import {
@@ -210,6 +212,8 @@ export default class TaskBoard extends Plugin {
 
 			//Creates a Icon on Ribbon Bar (after i18n is initialized)
 			void this.getRibbonIcon();
+
+			this.register(startReminderNotifications(this));
 
 			// Creating Few Events
 			this.registerEvents();
@@ -445,6 +449,9 @@ export default class TaskBoard extends Plugin {
 				...storedSettings?.data,
 			},
 		};
+		this.settings.data.notificationService = normalizePhoneNotificationService(
+			this.settings.data.notificationService,
+		);
 		migrateLegacyPropertySettings(this.settings.data, storedSettings?.data);
 		// this.migrateSettings(DEFAULT_SETTINGS, this.settings);
 		void this.saveSettings();

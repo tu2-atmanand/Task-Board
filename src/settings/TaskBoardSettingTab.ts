@@ -1,3 +1,4 @@
+import { eventEmitter } from "../services/EventEmitter.js";
 // src/views/TaskBoardSettingTab.ts
 
 import { t } from "i18next";
@@ -2513,20 +2514,39 @@ export class TaskBoardSettingTab extends PluginSettingTab {
 								},
 							},
 							{
-								name: t("push-notification-compatibility"),
+								name: t("reminder-delivery"),
+								desc: t("reminder-delivery-description"),
+								render: (setting) => {
+									setting.setName(t("reminder-delivery"))
+										.setDesc(t("reminder-delivery-description"))
+										.addDropdown((dropdown) => {
+											dropdown.addOption("off", t("none"));
+											dropdown.addOption("notice", t("reminder-delivery-notice"));
+											dropdown.addOption("system", t("reminder-delivery-system"));
+											dropdown.setValue(this.globalSettings.reminderDelivery);
+											dropdown.onChange((value) => {
+												this.globalSettings.reminderDelivery = value as "off" | "notice" | "system";
+												void this.saveSettings();
+												eventEmitter.emit("REMINDER_DELIVERY_CHANGED");
+											});
+										});
+								},
+							},
+							{
+								name: t("phone-notification-service"),
 								desc: t(
-									"push-notification-compatibility-description",
+									"phone-notification-service-description",
 								),
 								render: (setting) => {
 									setting
 										.setName(
 											t(
-												"push-notification-compatibility",
+												"phone-notification-service",
 											),
 										)
 										.setDesc(
 											t(
-												"push-notification-compatibility-description",
+												"phone-notification-service-description",
 											),
 										)
 										.addDropdown((dropdown) => {
@@ -2535,16 +2555,8 @@ export class TaskBoardSettingTab extends PluginSettingTab {
 												t("none"),
 											);
 											dropdown.addOption(
-												NotificationService.ReminderPlugin,
-												"Reminder " + t("plugin"),
-											);
-											// dropdown.addOption(
-											// 	NotificationService.NotifianApp,
-											// 	"Notifian " + t("app")
-											// );
-											dropdown.addOption(
 												NotificationService.ObsidApp,
-												"Obsi " + t("app"),
+												"Obsi App",
 											);
 
 											dropdown.setValue(

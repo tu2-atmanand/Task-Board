@@ -32,6 +32,13 @@ export enum NotificationService {
 	ObsidApp = "obsiApp",
 }
 
+/** Map discontinued phone notification services to the supported default. */
+export function normalizePhoneNotificationService(value: unknown): NotificationService {
+	return value === NotificationService.ObsidApp
+		? NotificationService.ObsidApp
+		: NotificationService.None;
+}
+
 /**
  * These are the main properties stored inside the cache with the exact key name.
  */

@@ -1,3 +1,4 @@
+import { normalizePhoneNotificationService } from "../interfaces/Enums.js";
 import { t } from "i18next";
 import { Notice } from "obsidian";
 import TaskBoard from "../../main.js";
@@ -82,6 +83,8 @@ export function migrateSettings(
 		}
 
 		if ("data" in settings && s["data"]) {
+			const data = s["data"] as globalSettingsData;
+			data.notificationService = normalizePhoneNotificationService(data.notificationService);
 			migrateLegacyPropertySettings(
 				s["data"] as globalSettingsData,
 				previousPropertySettings,
