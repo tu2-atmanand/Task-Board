@@ -60,6 +60,9 @@ export function startReminderNotifications(
 ): () => void {
 	const getPendingTasks = () =>
 		Object.values(plugin.vaultScanner.tasksCache.Pending ?? {}).flat();
+	let highlighted = false;
+	const renderRibbon = () => plugin.setRibbonActivity(reminders.pending.size, highlighted);
+	const unsubscribe = reminders.subscribe(renderRibbon);
 	const activity = new RibbonActivity({
 		getPendingTasks,
 		getDateType: (key) =>
@@ -69,25 +72,28 @@ export function startReminderNotifications(
 		loadShown: () => plugin.app.loadLocalStorage(RIBBON_STORAGE_KEY),
 		saveShown: (shown) =>
 			plugin.app.saveLocalStorage(RIBBON_STORAGE_KEY, shown),
-		render: (count, highlighted) =>
-			plugin.setRibbonActivity(count, highlighted),
+		render: (_, active) => {
+			highlighted = active;
+			renderRibbon();
+		},
 		now: () => Date.now(),
 		setTimer: (callback, delay) => window.setTimeout(callback, delay),
 		clearTimer: (id) => window.clearTimeout(id),
 	});
 	const scheduler = new ReminderScheduler({
 		getPendingTasks,
-		getDelivery: () => plugin.settings.data.reminderDelivery,
-		deliver: (task, delivery) => {
+		isEnabled: () => plugin.settings.data.reminderDelivery,
+		deliver: (task) => {
+			const { showSystemNotification, keepSystemNotificationOnScreen } = plugin.settings.data;
 			const body = `${task[Key.Title]}\n${task[Key.FilePath]}`;
 			const key = reminderKey(task, task[Key.Reminder]);
-			const notification = plugin.settings.data.showSystemNotification
+			const notification = showSystemNotification
 				? showSystemReminder(
 						body,
-						plugin.settings.data.keepSystemNotificationOnScreen,
+						keepSystemNotificationOnScreen,
 					)
 				: undefined;
-			reminders.show(task, key, !notification);
+			reminders.show(task, key, !notification || !keepSystemNotificationOnScreen);
 			if (notification) {
 				const entry = reminders.pending.get(key);
 				reminders.trackNotification(key, () => notification.close?.());
@@ -125,6 +131,7 @@ export function startReminderNotifications(
 		scheduler.stop();
 		activity.stop();
 		reminders.destroy();
+		unsubscribe();
 		eventEmitter.off("TASKS_CACHE_UPDATED", refresh);
 		eventEmitter.off("REMINDER_DELIVERY_CHANGED", refresh);
 		window.removeEventListener("focus", refresh);

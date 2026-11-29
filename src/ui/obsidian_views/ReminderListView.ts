@@ -34,6 +34,8 @@ export class ReminderListView extends ItemView {
 
 	private render(): void {
 		this.contentEl.empty();
+		this.contentEl.createEl("h2", { text: t("reminder-list-heading") });
+		this.contentEl.createEl("p", { text: t("reminder-list-description") });
 		if (!this.reminders.pending.size) {
 			this.contentEl.createEl("p", { text: t("reminder-list-empty") });
 			return;

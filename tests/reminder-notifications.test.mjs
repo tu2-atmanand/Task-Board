@@ -46,12 +46,12 @@ const task = (line) => ({ id: "random", legacyId: "", title: `Task ${line}`, fil
 
 test("connects settings and cache updates to system delivery, mobile fallback and cleanup", () => {
   const stored = new Map(), rendered = [];
-  const plugin = { settings: { data: { reminderDelivery: "off" } }, vaultScanner: { tasksCache: { Pending: { "note.md": [task(1)] } } }, app: { loadLocalStorage: (key) => stored.get(key), saveLocalStorage: (key, value) => { stored.set(key, value); } }, setRibbonActivity: (count, highlighted) => rendered.push([count, highlighted]) };
+  const plugin = { settings: { data: { reminderDelivery: false, showSystemNotification: true } }, vaultScanner: { tasksCache: { Pending: { "note.md": [task(1)] } } }, app: { loadLocalStorage: (key) => stored.get(key), saveLocalStorage: (key, value) => { stored.set(key, value); } }, setRibbonActivity: (count, highlighted) => rendered.push([count, highlighted]) };
   const reminders = new SessionReminders(plugin);
   const stop = startReminderNotifications(plugin, reminders);
   assert.equal(system.length, 0);
   assert.equal(reminders.pending.size, 0);
-  plugin.settings.data.reminderDelivery = "system";
+  plugin.settings.data.reminderDelivery = true;
   eventEmitter.emit("REMINDER_DELIVERY_CHANGED");
   assert.deepEqual(system, [{ title: "Task Board", body: "Task 1\nnote.md", timeoutType: "default" }]);
   assert.deepEqual(rendered.at(-1), [1, true]);
@@ -59,6 +59,16 @@ test("connects settings and cache updates to system delivery, mobile fallback an
   plugin.vaultScanner.tasksCache.Pending["note.md"].push(task(4));
   eventEmitter.emit("TASKS_CACHE_UPDATED");
   assert.equal(system.at(-1).timeoutType, "never");
+  assert.equal(document.body.children[0].children.length, 1); // only the nonpersistent notification has a toast
+  const realNow = Date.now;
+  try {
+    const later = realNow() + 6 * 60_000;
+    Date.now = () => later;
+    eventEmitter.emit("TASKS_CACHE_UPDATED");
+    assert.deepEqual(rendered.at(-1), [2, false]); // highlight expires; badge does not
+  } finally {
+    Date.now = realNow;
+  }
   native[0].onClose({ reason: "timedOut" });
   assert.equal(reminders.pending.size, 2);
   native[1].onClose({ reason: "userCanceled" });
@@ -66,13 +76,14 @@ test("connects settings and cache updates to system delivery, mobile fallback an
   globalThis.testPlatform.isDesktop = false;
   plugin.vaultScanner.tasksCache.Pending["note.md"].push(task(2));
   eventEmitter.emit("TASKS_CACHE_UPDATED");
-  assert.equal(document.body.children[0].children[0].children[0].text, "Task 2");
-  assert.deepEqual(rendered.at(-1), [3, true]);
+  assert.equal(document.body.children[0].children[1].children[0].text, "Task 2");
+  assert.deepEqual(rendered.at(-1), [2, true]);
   assert.equal(reminders.pending.size, 2);
   const sidebar = element();
   reminders.appendActions(sidebar, reminders.pending.keys().next().value);
   sidebar.children[0].children[2].events.click();
   assert.equal(native[0].closed, true);
+  assert.equal(rendered.at(-1)[0], 1);
   assert.equal(reminders.pending.size, 1);
   stop();
   plugin.vaultScanner.tasksCache.Pending["note.md"].push(task(3));
@@ -89,17 +100,18 @@ test("connects settings and cache updates to system delivery, mobile fallback an
 
 test("toast actions dismiss, snooze through the picker, and complete via the status handler", async () => {
   const pending = [task(1), task(2), task(3)];
+  const rendered = [];
   const file = { path: "note.md" };
   let contents = "Task 1\nTask 2\nTask 3";
   const plugin = {
-    settings: { data: { reminderDelivery: "notice", customStatuses: [{type: "DONE", symbol: "x"}] } },
+    settings: { data: { reminderDelivery: true, showSystemNotification: false, customStatuses: [{type: "DONE", symbol: "x"}] } },
     vaultScanner: { tasksCache: { Pending: { "note.md": pending } } },
     app: { loadLocalStorage: () => null, saveLocalStorage() {}, vault: {
       getFileByPath: () => file,
       process: async (_, edit) => { contents = edit(contents); },
     } },
     realTimeScanner: { async processAllUpdatedFiles() {} },
-    setRibbonActivity() {},
+    setRibbonActivity: (count, highlighted) => rendered.push([count, highlighted]),
   };
   globalThis.completeTask = async (_, current, updated, status) => {
     assert.equal(current.title, "Task 3");
@@ -130,6 +142,7 @@ test("toast actions dismiss, snooze through the picker, and complete via the sta
     await new Promise(resolve => setImmediate(resolve));
     assert.equal(document.body.children.length, 0);
     assert.deepEqual(globalThis.testNotices, []);
+    assert.equal(rendered.at(-1)[0], 0);
     assert.equal(reminders.pending.size, 0);
   } finally {
     stop();

@@ -1,3 +1,4 @@
+import { migrateReminderSettings } from "./ReminderSettings.js";
 import { normalizePhoneNotificationService } from "../interfaces/Enums.js";
 import { t } from "i18next";
 import { Notice } from "obsidian";
@@ -29,6 +30,7 @@ export function migrateSettings(
 		const previousData = settings.data as
 			| (Partial<globalSettingsData> & LegacyTaskPropertySettings)
 			| undefined;
+		if (previousData) Object.assign(previousData, migrateReminderSettings(previousData));
 		const previousPropertySettings = previousData
 			? {
 					taskProperties: previousData.taskProperties?.map(

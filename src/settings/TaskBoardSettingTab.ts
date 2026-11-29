@@ -1804,6 +1804,7 @@ export class TaskBoardSettingTab extends PluginSettingTab {
 																		this.globalSettings.reminderDelivery =
 																			value;
 																		void this.saveSettings();
+																		eventEmitter.emit("REMINDER_DELIVERY_CHANGED");
 																		this.updateNativeSettingsDefinitions();
 																	},
 																),
@@ -1844,6 +1845,7 @@ export class TaskBoardSettingTab extends PluginSettingTab {
 																		this.globalSettings.showSystemNotification =
 																			value;
 																		void this.saveSettings();
+																		eventEmitter.emit("REMINDER_DELIVERY_CHANGED");
 																		this.updateNativeSettingsDefinitions();
 																	},
 																),

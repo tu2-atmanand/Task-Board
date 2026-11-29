@@ -1453,8 +1453,6 @@ export const sanitizeReminder = (
 		const date = new Date(reminder);
 		if (
 			globalSettings.notificationService ===
-				NotificationService.ReminderPlugin ||
-			globalSettings.notificationService ===
 				NotificationService.NotifianApp
 		) {
 			return `(@${date.getFullYear().toString().padStart(4, "0")}-${(

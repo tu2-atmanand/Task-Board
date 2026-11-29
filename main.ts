@@ -91,6 +91,7 @@ import {
 	checkAndNotifyV2MigrationsRequired,
 	openMigrationModal,
 } from "./src/settings/2_x_x_Migrations/MigrationUtils.js";
+import { migrateReminderSettings } from "./src/settings/ReminderSettings.js";
 import { migrateSettings } from "./src/settings/SettingSynchronizer.js";
 import { TaskBoardSettingTab } from "./src/settings/TaskBoardSettingTab.js";
 import { TaskBoardApi } from "./src/core/taskboardAPIs.js";
@@ -429,7 +430,7 @@ export default class TaskBoard extends Plugin {
 			this.ribbonIconEl,
 			count,
 			highlighted,
-			count > 0 ? t("ribbon-active-tasks", { count }) : t("open-task-board"),
+			count > 0 ? t("ribbon-unhandled-reminders", { count }) : t("open-task-board"),
 		);
 	}
 
@@ -442,6 +443,7 @@ export default class TaskBoard extends Plugin {
 			data: {
 				...DEFAULT_SETTINGS.data,
 				...storedSettings?.data,
+				...migrateReminderSettings(storedSettings?.data),
 			},
 		};
 		this.settings.data.notificationService = normalizePhoneNotificationService(

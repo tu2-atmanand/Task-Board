@@ -3,8 +3,8 @@ import type { taskItem } from "../../interfaces/TaskItem.js";
 
 interface SchedulerDependencies {
 	getPendingTasks(): taskItem[];
-	getDelivery(): boolean;
-	deliver(task: taskItem, delivery: boolean): void;
+	isEnabled(): boolean;
+	deliver(task: taskItem): void;
 	loadDelivered(): unknown;
 	saveDelivered(keys: string[]): void;
 	now(): number;
@@ -50,7 +50,7 @@ export class ReminderScheduler {
 		if (this.timer !== undefined) this.deps.clearTimer(this.timer);
 		this.timer = undefined;
 		const now = this.deps.now();
-		const delivery = this.deps.getDelivery();
+		const enabled = this.deps.isEnabled();
 		const active = new Set<string>();
 		let nextDelay = 60_000;
 		let changed = false;
@@ -59,9 +59,9 @@ export class ReminderScheduler {
 			if (typeof timestamp !== "number" || !Number.isFinite(timestamp)) continue;
 			const key = reminderKey(task, timestamp);
 			active.add(key);
-			if (this.delivered.has(key) || delivery) continue;
+			if (this.delivered.has(key) || !enabled) continue;
 			if (timestamp <= now) {
-				this.deps.deliver(task, delivery);
+				this.deps.deliver(task);
 				this.delivered.add(key);
 				changed = true;
 			} else {
