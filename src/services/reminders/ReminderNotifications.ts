@@ -5,6 +5,7 @@ import { eventEmitter } from "../EventEmitter.js";
 import { ReminderScheduler, reminderKey } from "./ReminderScheduler.js";
 import { SessionReminders } from "./SessionReminders.js";
 import { RibbonActivity } from "./RibbonActivity.js";
+import { cleanTaskTitleLegacy } from "../../utils/task_line/TaskContentFormatter.js";
 
 const STORAGE_KEY = "task-board-delivered-reminders";
 const RIBBON_STORAGE_KEY = "task-board-ribbon-reminders";
@@ -29,6 +30,7 @@ type ElectronNotification = {
 };
 
 function showSystemReminder(
+	taskTitle: string,
 	body: string,
 	keepOnScreen: boolean,
 ): NativeNotification | undefined {
@@ -37,8 +39,8 @@ function showSystemReminder(
 			const electron = window.require("electron") as ElectronNotification;
 			if (electron.remote?.Notification) {
 				const notification = new electron.remote.Notification({
-					title: "Task Board",
-					body,
+					title: taskTitle,
+					body: body,
 					timeoutType: keepOnScreen ? "never" : "default",
 				});
 				notification.show();
@@ -61,7 +63,8 @@ export function startReminderNotifications(
 	const getPendingTasks = () =>
 		Object.values(plugin.vaultScanner.tasksCache.Pending ?? {}).flat();
 	let highlighted = false;
-	const renderRibbon = () => plugin.setRibbonActivity(reminders.pending.size, highlighted);
+	const renderRibbon = () =>
+		plugin.setRibbonActivity(reminders.pending.size, highlighted);
 	const unsubscribe = reminders.subscribe(renderRibbon);
 	const activity = new RibbonActivity({
 		getPendingTasks,
@@ -84,16 +87,26 @@ export function startReminderNotifications(
 		getPendingTasks,
 		isEnabled: () => plugin.settings.data.reminderDelivery,
 		deliver: (task) => {
-			const { showSystemNotification, keepSystemNotificationOnScreen } = plugin.settings.data;
-			const body = `${task[Key.Title]}\n${task[Key.FilePath]}`;
+			const { showSystemNotification, keepSystemNotificationOnScreen } =
+				plugin.settings.data;
+			const taskTitle = cleanTaskTitleLegacy(
+				task,
+				true,
+				plugin.settings.data,
+			);
 			const key = reminderKey(task, task[Key.Reminder]);
 			const notification = showSystemNotification
 				? showSystemReminder(
-						body,
+						taskTitle,
+						task[Key.FilePath],
 						keepSystemNotificationOnScreen,
 					)
 				: undefined;
-			reminders.show(task, key, !notification || !keepSystemNotificationOnScreen);
+			reminders.show(
+				task,
+				key,
+				!notification || !keepSystemNotificationOnScreen,
+			);
 			if (notification) {
 				const entry = reminders.pending.get(key);
 				reminders.trackNotification(key, () => notification.close?.());

@@ -1,13 +1,26 @@
 import { t } from "i18next";
 import { Notice } from "obsidian";
 import type TaskBoard from "../../../main.js";
-import { DEFAULT_TASK_CACHE_KEYS as Key, statusTypeNames } from "../../interfaces/Enums.js";
+import {
+	DEFAULT_TASK_CACHE_KEYS as Key,
+	statusTypeNames,
+} from "../../interfaces/Enums.js";
 import type { taskItem } from "../../interfaces/TaskItem.js";
 import { DateTimePickerModal } from "../../ui/modals/date_time_picker/DateTimePickerModal.js";
-import { formatDateTimeAsPerSettings, getDateTimeEpochFromDateValue, parseDateTimeValue } from "../../utils/DateTimeCalculations.js";
+import {
+	formatDateTimeAsPerSettings,
+	getDateTimeEpochFromDateValue,
+	parseDateTimeValue,
+} from "../../utils/DateTimeCalculations.js";
 import { updateTaskItemStatus } from "../../utils/UserTaskEvents.js";
-import { sanitizeTaskProperty } from "../../utils/task_line/TaskContentFormatter.js";
-import { getCustomFrontmatterKey, isTaskNotePresentInTags } from "../../utils/task_note/TaskNoteUtils.js";
+import {
+	cleanTaskTitleLegacy,
+	sanitizeTaskProperty,
+} from "../../utils/task_line/TaskContentFormatter.js";
+import {
+	getCustomFrontmatterKey,
+	isTaskNotePresentInTags,
+} from "../../utils/task_note/TaskNoteUtils.js";
 import { reminderKey } from "./ReminderScheduler.js";
 
 interface ReminderEntry {
@@ -32,7 +45,9 @@ export class SessionReminders {
 
 	subscribe(listener: () => void): () => void {
 		this.listeners.add(listener);
-		return () => { this.listeners.delete(listener); };
+		return () => {
+			this.listeners.delete(listener);
+		};
 	}
 
 	show(task: taskItem, key: string, showToast = true): void {
@@ -51,12 +66,20 @@ export class SessionReminders {
 	private showToast(task: taskItem, key: string, entry: ReminderEntry): void {
 		this.container ??= document.body.createDiv({
 			cls: "task-board-reminder-toasts",
-			attr: { "aria-live": "polite", "aria-label": t("reminder-delivery") },
+			attr: {
+				"aria-live": "polite",
+				"aria-label": t("reminder-delivery"),
+			},
 		});
 		const el = this.container.createDiv("task-board-reminder-toast");
 		entry.toast = el;
-		el.createEl("strong", { text: task[Key.Title].replace(/^\s*[-*+]\s+\[[^\]]\]\s*/, "") });
-		el.createDiv({ cls: "task-board-reminder-toast-path", text: task[Key.FilePath] });
+		el.createEl("strong", {
+			text: cleanTaskTitleLegacy(task, true, this.plugin.settings.data),
+		});
+		el.createDiv({
+			cls: "task-board-reminder-toast-path",
+			text: task[Key.FilePath],
+		});
 		this.appendActions(el, key);
 	}
 
@@ -64,9 +87,16 @@ export class SessionReminders {
 		const entry = this.entries.get(key);
 		if (!entry) return;
 		const actions = el.createDiv("task-board-reminder-toast-actions");
-		const done = actions.createEl("button", { text: t("reminder-toast-done"), cls: "mod-cta" });
-		const snooze = actions.createEl("button", { text: t("reminder-toast-snooze") });
-		const dismiss = actions.createEl("button", { text: t("reminder-toast-dismiss") });
+		const done = actions.createEl("button", {
+			text: t("reminder-toast-done"),
+			cls: "mod-cta",
+		});
+		const snooze = actions.createEl("button", {
+			text: t("reminder-toast-snooze"),
+		});
+		const dismiss = actions.createEl("button", {
+			text: t("reminder-toast-dismiss"),
+		});
 		const run = async (action: () => Promise<void>) => {
 			if (entry.busy || this.entries.get(key) !== entry) return;
 			entry.busy = true;
@@ -83,27 +113,50 @@ export class SessionReminders {
 			}
 		};
 
-		done.addEventListener("click", () => void run(async () => {
-			const current = await this.getCurrent(entry, key);
-			const status = this.plugin.settings.data.customStatuses.find((item) => item.type === statusTypeNames.DONE);
-			if (!status) throw new Error("No completion status configured");
-			await updateTaskItemStatus(this.plugin, current, current, status.symbol);
-			// The cache update removes the card once completion actually succeeds.
-		}));
+		done.addEventListener(
+			"click",
+			() =>
+				void run(async () => {
+					const current = await this.getCurrent(entry, key);
+					const status =
+						this.plugin.settings.data.customStatuses.find(
+							(item) => item.type === statusTypeNames.DONE,
+						);
+					if (!status)
+						throw new Error("No completion status configured");
+					await updateTaskItemStatus(
+						this.plugin,
+						current,
+						current,
+						status.symbol,
+					);
+					// The cache update removes the card once completion actually succeeds.
+				}),
+		);
 		snooze.addEventListener("click", () => {
-			if (entry.picker || entry.busy || this.entries.get(key) !== entry) return;
+			if (entry.picker || entry.busy || this.entries.get(key) !== entry)
+				return;
 			const picker = new DateTimePickerModal(this.plugin, t("reminder"));
 			entry.picker = picker;
-			picker.onClosed = () => { entry.picker = undefined; };
-			picker.onDateTimeSelected = (value) => void run(async () => {
-				const date = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value) ? new Date(value) : null;
-				if (!date || !Number.isFinite(date.getTime()) || date.getTime() <= Date.now()) {
-					new Notice(t("reminder-toast-future-required"));
-					return;
-				}
-				const current = await this.getCurrent(entry, key);
-				if (await this.snooze(current, date)) this.remove(key);
-			});
+			picker.onClosed = () => {
+				entry.picker = undefined;
+			};
+			picker.onDateTimeSelected = (value) =>
+				void run(async () => {
+					const date = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value)
+						? new Date(value)
+						: null;
+					if (
+						!date ||
+						!Number.isFinite(date.getTime()) ||
+						date.getTime() <= Date.now()
+					) {
+						new Notice(t("reminder-toast-future-required"));
+						return;
+					}
+					const current = await this.getCurrent(entry, key);
+					if (await this.snooze(current, date)) this.remove(key);
+				});
 			picker.open();
 		});
 		dismiss.addEventListener("click", () => this.remove(key));
@@ -111,11 +164,17 @@ export class SessionReminders {
 
 	sync(tasks: taskItem[]): void {
 		if (!this.entries.size) return;
-		const pending = new Map(tasks.map((task) => [reminderKey(task, task[Key.Reminder]), task]));
+		const pending = new Map(
+			tasks.map((task) => [reminderKey(task, task[Key.Reminder]), task]),
+		);
 		let changed = false;
 		for (const [key, entry] of this.entries) {
 			const current = pending.get(key);
-			if (!current || (!entry.task[Key.LegacyID] && current[Key.Title] !== entry.task[Key.Title])) {
+			if (
+				!current ||
+				(!entry.task[Key.LegacyID] &&
+					current[Key.Title] !== entry.task[Key.Title])
+			) {
 				this.remove(key, false);
 				changed = true;
 			} else if (current !== entry.task) {
@@ -150,49 +209,94 @@ export class SessionReminders {
 		for (const listener of this.listeners) listener();
 	}
 
-	private async getCurrent(entry: ReminderEntry, key: string): Promise<taskItem> {
+	private async getCurrent(
+		entry: ReminderEntry,
+		key: string,
+	): Promise<taskItem> {
 		const { task } = entry;
 		const path = task[Key.FilePath];
 		await this.plugin.realTimeScanner.processAllUpdatedFiles(path);
-		const current = this.plugin.vaultScanner.tasksCache.Pending[path]?.find((candidate) =>
-			reminderKey(candidate, candidate[Key.Reminder]) === key &&
-			(task[Key.LegacyID] || candidate[Key.Title] === task[Key.Title]),
+		const current = this.plugin.vaultScanner.tasksCache.Pending[path]?.find(
+			(candidate) =>
+				reminderKey(candidate, candidate[Key.Reminder]) === key &&
+				(task[Key.LegacyID] ||
+					candidate[Key.Title] === task[Key.Title]),
 		);
-		if (!current || this.entries.get(key) !== entry) throw new Error("Reminder changed");
+		if (!current || this.entries.get(key) !== entry)
+			throw new Error("Reminder changed");
 		return current;
 	}
 
 	private async snooze(task: taskItem, date: Date): Promise<boolean> {
-		const { app, settings: { data } } = this.plugin;
+		const {
+			app,
+			settings: { data },
+		} = this.plugin;
 		const file = app.vault.getFileByPath(task[Key.FilePath]);
 		if (!file) throw new Error("Reminder file is missing");
 		// Respect the vault's date format without silently scheduling a different time
 		// (for example, when its format drops the time component).
-		const formatted = formatDateTimeAsPerSettings(date, data.dateTimeFormat);
-		if (parseDateTimeValue(formatted, data.dateTimeFormat, data.dateFormat)?.getTime() !== date.getTime()) {
+		const formatted = formatDateTimeAsPerSettings(
+			date,
+			data.dateTimeFormat,
+		);
+		if (
+			parseDateTimeValue(
+				formatted,
+				data.dateTimeFormat,
+				data.dateFormat,
+			)?.getTime() !== date.getTime()
+		) {
 			new Notice(t("reminder-toast-format-required"));
 			return false;
 		}
-		if (isTaskNotePresentInTags(data.taskNoteIdentifierTag, task[Key.Tags] ?? [])) {
-			const field = getCustomFrontmatterKey(Key.Reminder, data.taskProperties);
-			await app.fileManager.processFrontMatter(file, (frontmatter: Record<string, unknown>) => {
-				const old = frontmatter[field];
-				const previous = typeof old === "number" ? old
-					: old instanceof Date ? getDateTimeEpochFromDateValue(old)
-					: typeof old === "string" ? parseDateTimeValue(old, data.dateTimeFormat, data.dateFormat)?.getTime()
-					: undefined;
-				if (previous !== task[Key.Reminder]) throw new Error("Reminder changed");
-				frontmatter[field] = formatted;
-			});
+		if (
+			isTaskNotePresentInTags(
+				data.taskNoteIdentifierTag,
+				task[Key.Tags] ?? [],
+			)
+		) {
+			const field = getCustomFrontmatterKey(
+				Key.Reminder,
+				data.taskProperties,
+			);
+			await app.fileManager.processFrontMatter(
+				file,
+				(frontmatter: Record<string, unknown>) => {
+					const old = frontmatter[field];
+					const previous =
+						typeof old === "number"
+							? old
+							: old instanceof Date
+								? getDateTimeEpochFromDateValue(old)
+								: typeof old === "string"
+									? parseDateTimeValue(
+											old,
+											data.dateTimeFormat,
+											data.dateFormat,
+										)?.getTime()
+									: undefined;
+					if (previous !== task[Key.Reminder])
+						throw new Error("Reminder changed");
+					frontmatter[field] = formatted;
+				},
+			);
 		} else {
 			const oldTitle = task[Key.Title];
-			const title = sanitizeTaskProperty(data, oldTitle, Key.Reminder, date);
-			if (title === oldTitle) throw new Error("Reminder format could not be updated");
+			const title = sanitizeTaskProperty(
+				data,
+				oldTitle,
+				Key.Reminder,
+				date,
+			);
+			if (title === oldTitle)
+				throw new Error("Reminder format could not be updated");
 			await app.vault.process(file, (content) => {
 				const lines = content.split("\n");
 				const index = task[Key.TaskLocation].startLine - 1;
 				const line = lines[index];
-				if (line?.trimEnd() !== oldTitle) throw new Error("Task changed");
+				if (line?.trimEnd() !== oldTitle)
+					throw new Error("Task changed");
 				lines[index] = title + line.slice(oldTitle.length);
 				return lines.join("\n");
 			});
