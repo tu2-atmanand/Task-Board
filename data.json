@@ -21,7 +21,7 @@
         "values": []
       }
     },
-    "firstDayOfWeek": "Mon",
+    "firstDayOfWeek": "1",
     "showTaskWithoutMetadata": true,
     "ignoreFileNameDates": false,
     "taskPropertyFormat": "2",
@@ -29,10 +29,8 @@
     "dateFormat": "yyyy-MM-dd",
     "dateTimeFormat": "yyyy-MM-dd'T'HH:mm",
     "defaultStartTime": "",
-    "taskCompletionInLocalTime": true,
-    "taskCompletionShowUtcOffset": false,
-    "autoAddUniversalDate": true,
-    "autoAddCreatedDate": false,
+    "taskcompletedInLocalTime": true,
+    "taskcompletedShowUtcOffset": false,
     "autoAddCompletedDate": false,
     "autoAddCancelledDate": false,
     "showModifiedFilesNotice": true,
@@ -74,7 +72,9 @@
         "nextStatusSymbol": "x",
         "availableAsCommand": false,
         "type": "TODO",
-        "lucideIcon": ""
+        "lucideIcon": "square",
+        "color": "rgb(160, 75, 237)",
+        "desc": ""
       },
       {
         "symbol": "<",
@@ -192,7 +192,7 @@
       }
     ],
     "autoAddUniqueID": false,
-    "uniqueIdCounter": 2314,
+    "uniqueIdCounter": 2324,
     "experimentalFeatures": false,
     "safeGuardFeature": true,
     "lastViewHistory": {
@@ -205,23 +205,23 @@
       "background": "none",
       "mapOrientation": "hor",
       "arrowDirection": "c2p",
-      "animatedEdges": true,
+      "animatedEdges": false,
       "scrollAction": "zoom",
-      "showMinimap": true,
+      "showMinimap": false,
       "renderVisibleNodes": false,
       "edgeType": "default"
     },
     "taskBoardFilesRegistry": {
       "3103563481": {
         "boardId": "3103563481",
-        "filePath": "Meta/Task_Board/Boards/My Project Board.taskboard",
-        "boardName": "My Project",
+        "filePath": "Meta/Task_Board/Boards/Testing Project.taskboard",
+        "boardName": "Testing Project Board",
         "boardDescription": "This is my personal project. This is a default board created by Task Board for you to kick start your journey with Task Board. Feel free to edit or create new boards."
       },
       "board_241148547": {
         "boardId": "board_241148547",
-        "filePath": "Meta/Task_Board/Boards/My Project Board.taskboard",
-        "boardName": "My Project",
+        "filePath": "Meta/Task_Board/Boards/Testing Project.taskboard",
+        "boardName": "Testing Project Board",
         "boardDescription": "This is my personal project. This is a default board created by Task Board for you to kick start your journey with Task Board. Feel free to edit or create new boards."
       },
       "board_329394": {
@@ -232,7 +232,34 @@
       }
     },
     "enableDragnDropTouch": false,
-    "filtersWarehouse": [],
+    "filtersWarehouse": [
+      {
+        "id": "filter_1795675292902_3499587176",
+        "status": false,
+        "name": "Task Notes",
+        "rootCondition": "all",
+        "filterGroups": [
+          {
+            "id": "filter_1795848527417_4044613243",
+            "groupCondition": "all",
+            "filters": [
+              {
+                "id": "filter_1795848527423_3796045431",
+                "property": "status",
+                "condition": "is",
+                "value": "/"
+              },
+              {
+                "id": "filter_1795947733531_1909185998",
+                "property": "status",
+                "condition": "is",
+                "value": "<"
+              }
+            ]
+          }
+        ]
+      }
+    ],
     "ribbonIconAction": "menu",
     "taskProperties": [
       {
@@ -453,7 +480,22 @@
     ],
     "dateHumanReadable": false,
     "scanForAllFormat": true,
-    "usePipeToSeparateProperties": false,
+    "usePipeToSeparateProperties": true,
+    "taskEditorVisibleProperties": [
+      "status",
+      "assignee",
+      "priority",
+      "time",
+      "reminder",
+      "startDate",
+      "scheduledDate",
+      "dueDate",
+      "tags"
+    ],
+    "autoAddCreatedDate": false,
+    "taskCompletionInLocalTime": true,
+    "taskCompletionShowUtcOffset": false,
+    "autoAddUniversalDate": true,
     "searchQuery": ""
   }
 }

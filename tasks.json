@@ -1,57 +1,283 @@
 {
     "VaultName": "TemplateToDevelopPlugin",
-    "Modified_at": "2026-11-28T11:08",
+    "Modified_at": "2026-11-29T12:48",
     "Pending": {
-        "Tasks Plugin - Review and check your Statuses 2025-09-22 23-11-57.md": [
+        "A new file added-renamed.md": [
             {
-                "id": "621",
-                "legacyId": "621",
+                "priority": 3,
+                "id": "615",
+                "scheduledDate": 1772107200000,
+                "dueDate": 1793448000000,
+                "assignee": "Jerry",
+                "legacyId": "615",
                 "status": " ",
-                "title": "- [ ] Sample task 1: status symbol=`space` status name='Todo' 🆔 621",
-                "filePath": "Tasks Plugin - Review and check your Statuses 2025-09-22 23-11-57.md",
+                "title": "- [ ] Watch the following Unix Sessions, lets edit this and see how it works. 🔼 #OfflineVideo [scheduled:: 2026-02-26] [id:: 615] 📅 2026-10-31 🧑 Jerry",
+                "body": [
+                    "\t- [x] I think I havent done this yet. Update this. NOT that.",
+                    "\tThis is an indented line, hence this is a description, I can explain anything about this task. Still need to see, if this works or not.",
+                    "\tA new line inside the description.",
+                    "\tI can also embed images, update this, so updating this should not cause any harm correct. : ",
+                    "\t![[Pasted image 20260415234710.png]]"
+                ],
+                "tags": [
+                    "OfflineVideo"
+                ],
+                "filePath": "A new file added-renamed.md",
                 "taskLocation": {
-                    "startLine": 70,
+                    "startLine": 11,
                     "startCharIndex": 0,
-                    "endLine": 70,
-                    "endCharIndex": 69
+                    "endLine": 16,
+                    "endCharIndex": 37
                 }
             },
             {
-                "id": "624",
-                "legacyId": "624",
-                "status": "/",
-                "title": "- [/] Sample task 3: status symbol=`/` status name='In Progress' #project/Project-1 🆔 624",
-                "tags": [
-                    "project/Project-1"
-                ],
-                "filePath": "Tasks Plugin - Review and check your Statuses 2025-09-22 23-11-57.md",
+                "time": "12:19 - 13:19",
+                "id": "2282",
+                "startDate": 1793275200000,
+                "dueDate": 1795521600000,
+                "legacyId": "2282",
+                "status": "<",
+                "title": "> - [<] This is a task inside a blockquote. 📅 2026-11-24 🆔 2282 Lets update this. 🛫 2026-10-29 ⏰ 12:19 - 13:19",
+                "filePath": "A new file added-renamed.md",
                 "taskLocation": {
-                    "startLine": 72,
+                    "startLine": 47,
                     "startCharIndex": 0,
-                    "endLine": 72,
+                    "endLine": 47,
+                    "endCharIndex": 113
+                }
+            },
+            {
+                "id": "2322",
+                "dueDate": 1795953600000,
+                "dependsOn": [
+                    "2321"
+                ],
+                "legacyId": "2322",
+                "status": " ",
+                "title": "- [ ] This is a simple task for today. This will be the Grand Parent task. 📅 2026-11-29 🆔 2322 ⛔ 2321",
+                "filePath": "A new file added-renamed.md",
+                "taskLocation": {
+                    "startLine": 60,
+                    "startCharIndex": 0,
+                    "endLine": 60,
+                    "endCharIndex": 103
+                }
+            },
+            {
+                "id": "2323",
+                "dueDate": 1795953600000,
+                "dependsOn": [
+                    "2321"
+                ],
+                "legacyId": "2323",
+                "status": " ",
+                "title": "- [ ] This is also for today and the second Grand Parent task. 📅 2026-11-29 🆔 2323 ⛔ 2321",
+                "filePath": "A new file added-renamed.md",
+                "taskLocation": {
+                    "startLine": 61,
+                    "startCharIndex": 0,
+                    "endLine": 61,
                     "endCharIndex": 91
+                }
+            },
+            {
+                "id": "2321",
+                "dueDate": 1795953600000,
+                "dependsOn": [
+                    "2316",
+                    "2317"
+                ],
+                "legacyId": "2321",
+                "status": " ",
+                "title": "- [ ] This is the task for today and the parent task. 📅 2026-11-29 ⛔ 2316,2317 🆔 2321",
+                "filePath": "A new file added-renamed.md",
+                "taskLocation": {
+                    "startLine": 62,
+                    "startCharIndex": 0,
+                    "endLine": 62,
+                    "endCharIndex": 87
+                }
+            },
+            {
+                "id": "2316",
+                "dueDate": 1795953600000,
+                "legacyId": "2316",
+                "status": " ",
+                "title": "- [ ] This is for today and the first child. 📅 2026-11-29 🆔 2316",
+                "filePath": "A new file added-renamed.md",
+                "taskLocation": {
+                    "startLine": 63,
+                    "startCharIndex": 0,
+                    "endLine": 63,
+                    "endCharIndex": 67
+                }
+            },
+            {
+                "id": "2317",
+                "dueDate": 1795953600000,
+                "legacyId": "2317",
+                "status": " ",
+                "title": "- [ ] This is the second child task. Updating inside Task Editor. 📅 2026-11-29 🆔 2317",
+                "filePath": "A new file added-renamed.md",
+                "taskLocation": {
+                    "startLine": 64,
+                    "startCharIndex": 0,
+                    "endLine": 64,
+                    "endCharIndex": 87
                 }
             }
         ],
-        "Meta/Task_Board/Task_Notes/2026-11-27T12_51.md": [
+        "A new note.qmd": [
             {
-                "title": "A task which we all should ponder about ",
+                "id": "622",
+                "dueDate": 1794830400000,
+                "legacyId": "622",
                 "status": " ",
-                "priority": 3,
-                "tags": [
-                    "taskNote",
-                    "test"
-                ],
-                "time": "14:00 - 15:00",
-                "dueDate": 1795780800000,
-                "filePath": "Meta/Task_Board/Task_Notes/2026-11-27T12_51.md",
-                "id": "1688572582",
-                "legacyId": "",
+                "title": "- [ ] This is a new task in a QMD file, updated. 🆔 622 📅 2026-11-16",
+                "filePath": "A new note.qmd",
                 "taskLocation": {
-                    "startLine": 1,
+                    "startLine": 2,
+                    "startCharIndex": 0,
+                    "endLine": 2,
+                    "endCharIndex": 69
+                }
+            }
+        ],
+        "A renamed folder/FewFiles/katabolic potassium bromide.md": [
+            {
+                "id": "1169531977",
+                "legacyId": "",
+                "status": " ",
+                "title": "- [ ] A simple task.",
+                "filePath": "A renamed folder/FewFiles/katabolic potassium bromide.md",
+                "taskLocation": {
+                    "startLine": 86,
+                    "startCharIndex": 0,
+                    "endLine": 86,
+                    "endCharIndex": 20
+                }
+            }
+        ],
+        "A renamed folder/FewFiles/katabolic pouteria zapota.md": [
+            {
+                "id": "2296",
+                "legacyId": "2296",
+                "status": " ",
+                "title": "- [ ] Another simple task. 🆔 2296",
+                "filePath": "A renamed folder/FewFiles/katabolic pouteria zapota.md",
+                "taskLocation": {
+                    "startLine": 91,
+                    "startCharIndex": 0,
+                    "endLine": 91,
+                    "endCharIndex": 35
+                }
+            }
+        ],
+        "A renamed folder/m/doc1/A note in doc1.md": [
+            {
+                "id": "383",
+                "scheduledDate": 1767096000000,
+                "dueDate": 1793880000000,
+                "dependsOn": [
+                    "397"
+                ],
+                "legacyId": "383",
+                "status": " ",
+                "title": "- [ ] A simple task in `doc 1`. updated ⏳ 2025-12-30 [id:: 383] 📅 2026-11-05 ⛔ 397",
+                "body": [
+                    "\t- [ ] A new sub-task. Edited."
+                ],
+                "filePath": "A renamed folder/m/doc1/A note in doc1.md",
+                "taskLocation": {
+                    "startLine": 2,
+                    "startCharIndex": 0,
+                    "endLine": 3,
+                    "endCharIndex": 30
+                }
+            }
+        ],
+        "A renamed folder/m/doc2/Doc 2 note.md": [
+            {
+                "id": "2280",
+                "dependsOn": [
+                    "2279"
+                ],
+                "legacyId": "2280",
+                "status": "?",
+                "title": "- [?] Task inside the `doc 2` folder. Lets keep updating this and it will still going to work #review ⛔ 2279  🆔 2280",
+                "body": [
+                    "\t- [ ] First subtask. Even this sub-task.",
+                    "\t\t- [ ] first 2-level subtask.",
+                    "\t\t\t- [ ] first 3-level subtask.",
+                    "\t- [ ] Second subtask."
+                ],
+                "tags": [
+                    "review"
+                ],
+                "filePath": "A renamed folder/m/doc2/Doc 2 note.md",
+                "taskLocation": {
+                    "startLine": 9,
                     "startCharIndex": 0,
                     "endLine": 13,
-                    "endCharIndex": 0
+                    "endCharIndex": 22
+                }
+            }
+        ],
+        "A renamed folder/x/y/First note in Y.md": [
+            {
+                "scheduledDate": 1773144000000,
+                "id": "cc-doc1",
+                "legacyId": "cc-doc1",
+                "status": "?",
+                "title": "- [?] Task 1 in first note in **Y**. [id:: cc-doc1] ⏳ 2026-03-10 #important",
+                "tags": [
+                    "important"
+                ],
+                "filePath": "A renamed folder/x/y/First note in Y.md",
+                "taskLocation": {
+                    "startLine": 3,
+                    "startCharIndex": 0,
+                    "endLine": 3,
+                    "endCharIndex": 75
+                }
+            },
+            {
+                "id": "626",
+                "dueDate": 1794657600000,
+                "legacyId": "626",
+                "status": " ",
+                "title": "- [ ] Second task in first note in **Y**. 🆔 626 📅 2026-11-14 ⏰ 2026-11-14T23:43",
+                "filePath": "A renamed folder/x/y/First note in Y.md",
+                "taskLocation": {
+                    "startLine": 4,
+                    "startCharIndex": 0,
+                    "endLine": 4,
+                    "endCharIndex": 81
+                }
+            }
+        ],
+        "A renamed folder/x/y/Second Note in Y.md": [
+            {
+                "priority": 5,
+                "id": "387",
+                "scheduledDate": 1777118400000,
+                "dueDate": 1793880000000,
+                "legacyId": "387",
+                "status": "/",
+                "title": "- [/] This is a task with Obsidian's native properties. ⏳ 2026-04-25 📅 2026-11-05 [id:: 387] 🔁 every month ⏬ #not-important #pending",
+                "body": [
+                    "\t- [x] Lets say this has a sub-task."
+                ],
+                "tags": [
+                    "not-important",
+                    "pending"
+                ],
+                "filePath": "A renamed folder/x/y/Second Note in Y.md",
+                "taskLocation": {
+                    "startLine": 9,
+                    "startCharIndex": 0,
+                    "endLine": 10,
+                    "endCharIndex": 36
                 }
             }
         ],
@@ -133,152 +359,9 @@
                 }
             }
         ],
-        "A new file added-renamed.md": [
-            {
-                "priority": 3,
-                "id": "615",
-                "scheduledDate": 1772107200000,
-                "dueDate": 1793448000000,
-                "assignee": "Jerry",
-                "legacyId": "615",
-                "status": " ",
-                "title": "- [ ] Watch the following Unix Sessions, lets edit this and see how it works. 🔼 #OfflineVideo [scheduled:: 2026-02-26] [id:: 615] 📅 2026-10-31 🧑 Jerry",
-                "body": [
-                    "\t- [x] I think I havent done this yet. Update this. NOT that.",
-                    "\tThis is an indented line, hence this is a description, I can explain anything about this task. Still need to see, if this works or not.",
-                    "\tA new line inside the description.",
-                    "\tI can also embed images, update this, so updating this should not cause any harm correct. : ",
-                    "\t![[Pasted image 20260415234710.png]]"
-                ],
-                "tags": [
-                    "OfflineVideo"
-                ],
-                "filePath": "A new file added-renamed.md",
-                "taskLocation": {
-                    "startLine": 11,
-                    "startCharIndex": 0,
-                    "endLine": 16,
-                    "endCharIndex": 37
-                }
-            },
-            {
-                "time": "12:19 - 13:19",
-                "id": "2282",
-                "startDate": 1793275200000,
-                "dueDate": 1795521600000,
-                "legacyId": "2282",
-                "status": "<",
-                "title": "> - [<] This is a task inside a blockquote. 📅 2026-11-24 🆔 2282 Lets update this. 🛫 2026-10-29 ⏰ 12:19 - 13:19",
-                "filePath": "A new file added-renamed.md",
-                "taskLocation": {
-                    "startLine": 47,
-                    "startCharIndex": 0,
-                    "endLine": 47,
-                    "endCharIndex": 113
-                }
-            }
-        ],
-        "TaskBoard/Development/Time and Duration.md": [
-            {
-                "id": "327617482",
-                "legacyId": "",
-                "status": " ",
-                "title": "- [ ] Add a new cache field called `duration`.",
-                "body": [
-                    "\t- User can configure this in the Task Editor.",
-                    "\t- Options user can enter : #mins, #hrs, #days",
-                    "\t- Add a new setting, where user can select either of the below options on how the value should be stored inside the task : ",
-                    "\t\t- [Start date-time] and [Duration] - In this case, the \"Start time\" and \"End time\" fields will not be shown to the user in Task Editor and also will not be written in the task.",
-                    "\t\t- [Start Time] - [End Time] - In this case, the \"Duration\" field will not be shown in Task Editor and will not be written in the task."
-                ],
-                "filePath": "TaskBoard/Development/Time and Duration.md",
-                "taskLocation": {
-                    "startLine": 1,
-                    "startCharIndex": 0,
-                    "endLine": 6,
-                    "endCharIndex": 136
-                }
-            }
-        ],
-        "TaskBoard/Testing/Ticket-796.md": [
-            {
-                "dependsOn": [
-                    "19"
-                ],
-                "id": "2019800808",
-                "legacyId": "",
-                "status": " ",
-                "title": "- [ ] This should be the parent task. #Test ⛔ 19, 20",
-                "tags": [
-                    "Test"
-                ],
-                "filePath": "TaskBoard/Testing/Ticket-796.md",
-                "taskLocation": {
-                    "startLine": 3,
-                    "startCharIndex": 0,
-                    "endLine": 3,
-                    "endCharIndex": 53
-                }
-            },
-            {
-                "id": "19",
-                "legacyId": "19",
-                "status": " ",
-                "title": "- [ ] This should be the first child-task. 🆔 19",
-                "filePath": "TaskBoard/Testing/Ticket-796.md",
-                "taskLocation": {
-                    "startLine": 7,
-                    "startCharIndex": 0,
-                    "endLine": 7,
-                    "endCharIndex": 49
-                }
-            },
-            {
-                "id": "20",
-                "legacyId": "20",
-                "status": " ",
-                "title": "- [ ] This should be the second child-task. 🆔 20",
-                "filePath": "TaskBoard/Testing/Ticket-796.md",
-                "taskLocation": {
-                    "startLine": 8,
-                    "startCharIndex": 0,
-                    "endLine": 8,
-                    "endCharIndex": 50
-                }
-            },
-            {
-                "id": "2424036876",
-                "legacyId": "",
-                "status": " ",
-                "title": "- [ ] This should be the third child-task.",
-                "filePath": "TaskBoard/Testing/Ticket-796.md",
-                "taskLocation": {
-                    "startLine": 9,
-                    "startCharIndex": 0,
-                    "endLine": 9,
-                    "endCharIndex": 43
-                }
-            }
-        ],
-        "A new note.qmd": [
-            {
-                "id": "622",
-                "dueDate": 1794830400000,
-                "legacyId": "622",
-                "status": " ",
-                "title": "- [ ] This is a new task in a QMD file, updated. 🆔 622 📅 2026-11-16",
-                "filePath": "A new note.qmd",
-                "taskLocation": {
-                    "startLine": 2,
-                    "startCharIndex": 0,
-                    "endLine": 2,
-                    "endCharIndex": 69
-                }
-            }
-        ],
         "Alternate Checkboxes.md": [
             {
-                "id": "1592687063",
+                "id": "1061258673",
                 "legacyId": "",
                 "status": " ",
                 "title": "- [ ] to-do",
@@ -308,7 +391,7 @@
                 }
             },
             {
-                "id": "3571490410",
+                "id": "592119554",
                 "legacyId": "",
                 "status": "<",
                 "title": "- [<] scheduling",
@@ -321,7 +404,7 @@
                 }
             },
             {
-                "id": "2704327927",
+                "id": "1180402819",
                 "legacyId": "",
                 "status": "?",
                 "title": "- [?] question",
@@ -334,141 +417,22 @@
                 }
             }
         ],
-        "A renamed folder/m/doc1/A note in doc1.md": [
+        "Daily_Notes/2024-10-10.md": [
             {
-                "id": "383",
-                "scheduledDate": 1767096000000,
-                "dueDate": 1793880000000,
-                "dependsOn": [
-                    "397"
-                ],
-                "legacyId": "383",
+                "id": "382",
+                "scheduledDate": 1770724800000,
+                "legacyId": "382",
                 "status": " ",
-                "title": "- [ ] A simple task in `doc 1`. updated ⏳ 2025-12-30 [id:: 383] 📅 2026-11-05 ⛔ 397",
-                "body": [
-                    "\t- [ ] A new sub-task. Edited."
-                ],
-                "filePath": "A renamed folder/m/doc1/A note in doc1.md",
-                "taskLocation": {
-                    "startLine": 2,
-                    "startCharIndex": 0,
-                    "endLine": 3,
-                    "endCharIndex": 30
-                }
-            }
-        ],
-        "A renamed folder/m/doc2/Doc 2 note.md": [
-            {
-                "id": "2280",
-                "dependsOn": [
-                    "2279"
-                ],
-                "legacyId": "2280",
-                "status": "?",
-                "title": "- [?] Task inside the `doc 2` folder. Lets keep updating this and it will still going to work #review ⛔ 2279  🆔 2280",
-                "body": [
-                    "\t- [ ] First subtask. Even this sub-task.",
-                    "\t\t- [ ] first 2-level subtask.",
-                    "\t\t\t- [ ] first 3-level subtask.",
-                    "\t- [ ] Second subtask."
-                ],
+                "title": "- [ ] This is a task from past year.[scheduled:: 2026-02-10] #third [id:: 382]",
                 "tags": [
-                    "review"
+                    "third"
                 ],
-                "filePath": "A renamed folder/m/doc2/Doc 2 note.md",
-                "taskLocation": {
-                    "startLine": 9,
-                    "startCharIndex": 0,
-                    "endLine": 13,
-                    "endCharIndex": 22
-                }
-            }
-        ],
-        "A renamed folder/FewFiles/katabolic potassium bromide.md": [
-            {
-                "id": "3777397667",
-                "legacyId": "",
-                "status": " ",
-                "title": "- [ ] A simple task.",
-                "filePath": "A renamed folder/FewFiles/katabolic potassium bromide.md",
-                "taskLocation": {
-                    "startLine": 86,
-                    "startCharIndex": 0,
-                    "endLine": 86,
-                    "endCharIndex": 20
-                }
-            }
-        ],
-        "A renamed folder/FewFiles/katabolic pouteria zapota.md": [
-            {
-                "id": "2296",
-                "legacyId": "2296",
-                "status": " ",
-                "title": "- [ ] Another simple task. 🆔 2296",
-                "filePath": "A renamed folder/FewFiles/katabolic pouteria zapota.md",
-                "taskLocation": {
-                    "startLine": 91,
-                    "startCharIndex": 0,
-                    "endLine": 91,
-                    "endCharIndex": 35
-                }
-            }
-        ],
-        "A renamed folder/x/y/First note in Y.md": [
-            {
-                "scheduledDate": 1773144000000,
-                "id": "cc-doc1",
-                "legacyId": "cc-doc1",
-                "status": "?",
-                "title": "- [?] Task 1 in first note in **Y**. [id:: cc-doc1] ⏳ 2026-03-10 #important",
-                "tags": [
-                    "important"
-                ],
-                "filePath": "A renamed folder/x/y/First note in Y.md",
+                "filePath": "Daily_Notes/2024-10-10.md",
                 "taskLocation": {
                     "startLine": 3,
                     "startCharIndex": 0,
                     "endLine": 3,
-                    "endCharIndex": 75
-                }
-            },
-            {
-                "id": "626",
-                "dueDate": 1794657600000,
-                "legacyId": "626",
-                "status": " ",
-                "title": "- [ ] Second task in first note in **Y**. 🆔 626 📅 2026-11-14 ⏰ 2026-11-14T23:43",
-                "filePath": "A renamed folder/x/y/First note in Y.md",
-                "taskLocation": {
-                    "startLine": 4,
-                    "startCharIndex": 0,
-                    "endLine": 4,
-                    "endCharIndex": 81
-                }
-            }
-        ],
-        "A renamed folder/x/y/Second Note in Y.md": [
-            {
-                "priority": 5,
-                "id": "387",
-                "scheduledDate": 1777118400000,
-                "dueDate": 1793880000000,
-                "legacyId": "387",
-                "status": "/",
-                "title": "- [/] This is a task with Obsidian's native properties. ⏳ 2026-04-25 📅 2026-11-05 [id:: 387] 🔁 every month ⏬ #not-important #pending",
-                "body": [
-                    "\t- [x] Lets say this has a sub-task."
-                ],
-                "tags": [
-                    "not-important",
-                    "pending"
-                ],
-                "filePath": "A renamed folder/x/y/Second Note in Y.md",
-                "taskLocation": {
-                    "startLine": 9,
-                    "startCharIndex": 0,
-                    "endLine": 10,
-                    "endCharIndex": 36
+                    "endCharIndex": 78
                 }
             }
         ],
@@ -494,22 +458,39 @@
                 }
             }
         ],
-        "Daily_Notes/2024-10-10.md": [
+        "Daily_Notes/2025-10-11.md": [
             {
-                "id": "382",
+                "id": "330",
                 "scheduledDate": 1770724800000,
-                "legacyId": "382",
-                "status": " ",
-                "title": "- [ ] This is a task from past year.[scheduled:: 2026-02-10] #third [id:: 382]",
-                "tags": [
-                    "third"
+                "dependsOn": [
+                    "331"
                 ],
-                "filePath": "Daily_Notes/2024-10-10.md",
+                "legacyId": "330",
+                "status": " ",
+                "title": "- [ ] 14:00-14:30 Task 2, updated again and again. [scheduled:: 2026-02-10]  [id:: 330]  [dependsOn:: 331]",
+                "filePath": "Daily_Notes/2025-10-11.md",
                 "taskLocation": {
                     "startLine": 3,
                     "startCharIndex": 0,
                     "endLine": 3,
-                    "endCharIndex": 78
+                    "endCharIndex": 106
+                }
+            },
+            {
+                "id": "392",
+                "scheduledDate": 1766923200000,
+                "legacyId": "392",
+                "status": " ",
+                "title": "- [ ] 12:00-13:00 Task 3. ⏳ 2025-12-28 [id:: 392] #wip",
+                "tags": [
+                    "wip"
+                ],
+                "filePath": "Daily_Notes/2025-10-11.md",
+                "taskLocation": {
+                    "startLine": 4,
+                    "startCharIndex": 0,
+                    "endLine": 4,
+                    "endCharIndex": 54
                 }
             }
         ],
@@ -568,7 +549,7 @@
         "Daily_Notes/2026-03-15.md": [
             {
                 "priority": 2,
-                "id": "2890706386",
+                "id": "1349616389",
                 "legacyId": "",
                 "status": " ",
                 "title": "- [ ] This is a task for today. High priority. ⏫",
@@ -581,220 +562,21 @@
                 }
             }
         ],
-        "Daily_Notes/2025-10-11.md": [
+        "Meta/All Tasks.md": [
             {
-                "id": "330",
-                "scheduledDate": 1770724800000,
-                "dependsOn": [
-                    "331"
-                ],
-                "legacyId": "330",
+                "id": "616",
+                "legacyId": "616",
                 "status": " ",
-                "title": "- [ ] 14:00-14:30 Task 2, updated again and again. [scheduled:: 2026-02-10]  [id:: 330]  [dependsOn:: 331]",
-                "filePath": "Daily_Notes/2025-10-11.md",
+                "title": "- [ ] This new task should go directly into the new file. [id:: 616] ⏳ 2-27 #working",
+                "tags": [
+                    "working"
+                ],
+                "filePath": "Meta/All Tasks.md",
                 "taskLocation": {
                     "startLine": 3,
                     "startCharIndex": 0,
                     "endLine": 3,
-                    "endCharIndex": 106
-                }
-            },
-            {
-                "id": "392",
-                "scheduledDate": 1766923200000,
-                "legacyId": "392",
-                "status": " ",
-                "title": "- [ ] 12:00-13:00 Task 3. ⏳ 2025-12-28 [id:: 392] #wip",
-                "tags": [
-                    "wip"
-                ],
-                "filePath": "Daily_Notes/2025-10-11.md",
-                "taskLocation": {
-                    "startLine": 4,
-                    "startCharIndex": 0,
-                    "endLine": 4,
-                    "endCharIndex": 54
-                }
-            }
-        ],
-        "myvault/me/inbox/DailyNotes/2025/2025-10-12.md": [
-            {
-                "priority": 4,
-                "id": "335",
-                "startDate": 1800792000000,
-                "scheduledDate": 1771416000000,
-                "dueDate": 1777464000000,
-                "dependsOn": [
-                    "45",
-                    "268"
-                ],
-                "legacyId": "335",
-                "status": "?",
-                "title": "- [?] 22:06 - 23:06 This is a third task, edited. 🔽 [scheduled:: 2026-02-18] 🆔 335 [dependsOn:: 45, 268] [start:: 2027-01-24] #first #wip 🆔 7nxdna 📅 2026-04-29",
-                "tags": [
-                    "first",
-                    "wip"
-                ],
-                "filePath": "myvault/me/inbox/DailyNotes/2025/2025-10-12.md",
-                "taskLocation": {
-                    "startLine": 5,
-                    "startCharIndex": 0,
-                    "endLine": 5,
-                    "endCharIndex": 163
-                }
-            },
-            {
-                "priority": 1,
-                "id": "343",
-                "scheduledDate": 1771761600000,
-                "dependsOn": [
-                    "468"
-                ],
-                "legacyId": "343",
-                "status": "?",
-                "title": "- [?] 18:26 - 19:26 This task have time now and is scheduled for tomorrow. 🆔 343 🔺 [scheduled:: 2026-02-22]  ⛔ 468, 267",
-                "filePath": "myvault/me/inbox/DailyNotes/2025/2025-10-12.md",
-                "taskLocation": {
-                    "startLine": 6,
-                    "startCharIndex": 0,
-                    "endLine": 6,
-                    "endCharIndex": 121
-                }
-            }
-        ],
-        "myvault/me/inbox/DailyNotes/2025/2025-10-11.md": [
-            {
-                "priority": 1,
-                "id": "344",
-                "scheduledDate": 1766491200000,
-                "legacyId": "344",
-                "status": " ",
-                "title": "- [ ] 13:00-14:00 Task 1 [scheduled:: 2025-12-23] 🔺 🆔 344 #bug",
-                "tags": [
-                    "bug"
-                ],
-                "filePath": "myvault/me/inbox/DailyNotes/2025/2025-10-11.md",
-                "taskLocation": {
-                    "startLine": 3,
-                    "startCharIndex": 0,
-                    "endLine": 3,
-                    "endCharIndex": 64
-                }
-            },
-            {
-                "id": "585",
-                "scheduledDate": 1767009600000,
-                "legacyId": "585",
-                "status": " ",
-                "title": "- [ ]  14:00-14:30 Task 2, new... ⏳ 2025-12-29 [id:: 585]",
-                "filePath": "myvault/me/inbox/DailyNotes/2025/2025-10-11.md",
-                "taskLocation": {
-                    "startLine": 4,
-                    "startCharIndex": 0,
-                    "endLine": 4,
-                    "endCharIndex": 57
-                }
-            }
-        ],
-        "Meta/Task_Board/Task_Notes/2026-02-09T09_43_03.md": [
-            {
-                "id": 605,
-                "title": "A testing task-note.",
-                "status": " ",
-                "tags": [
-                    "taskNote",
-                    "task"
-                ],
-                "reminder": 1770610440000,
-                "scheduledDate": 1770638400000,
-                "filePath": "Meta/Task_Board/Task_Notes/2026-02-09T09_43_03.md",
-                "legacyId": 605,
-                "taskLocation": {
-                    "startLine": 1,
-                    "startCharIndex": 0,
-                    "endLine": 19,
-                    "endCharIndex": 17
-                }
-            }
-        ],
-        "Meta/Task_Board/Task_Notes/2026-02-22T11_46_02.md": [
-            {
-                "id": 627,
-                "title": "Lets test this.",
-                "status": " ",
-                "tags": [
-                    "taskNote",
-                    "task"
-                ],
-                "legacyId": 627,
-                "filePath": "Meta/Task_Board/Task_Notes/2026-02-22T11_46_02.md",
-                "taskLocation": {
-                    "startLine": 1,
-                    "startCharIndex": 0,
-                    "endLine": 10,
-                    "endCharIndex": 0
-                }
-            }
-        ],
-        "Meta/Task_Board/Task_Notes/2026-02-09T09_38_20.md": [
-            {
-                "id": 604,
-                "title": "This time we should get the two dates auto added to this note.",
-                "status": "/",
-                "tags": [
-                    "taskNote",
-                    "task"
-                ],
-                "filePath": "Meta/Task_Board/Task_Notes/2026-02-09T09_38_20.md",
-                "assignee": "Marry",
-                "legacyId": 604,
-                "taskLocation": {
-                    "startLine": 1,
-                    "startCharIndex": 0,
-                    "endLine": 14,
-                    "endCharIndex": 45
-                }
-            }
-        ],
-        "Meta/Task_Board/Task_Notes/2026-11-12T23_48_35.md": [
-            {
-                "id": 2306,
-                "title": "A nice title for an task-note created through Task Board.",
-                "status": " ",
-                "tags": [
-                    "taskNote"
-                ],
-                "legacyId": 2306,
-                "filePath": "Meta/Task_Board/Task_Notes/2026-11-12T23_48_35.md",
-                "taskLocation": {
-                    "startLine": 1,
-                    "startCharIndex": 0,
-                    "endLine": 10,
-                    "endCharIndex": 38
-                }
-            }
-        ],
-        "Meta/Task_Board/Task_Notes/2026-02-22T11_29_30.md": [
-            {
-                "id": 618,
-                "title": "This is a test",
-                "status": " ",
-                "priority": 3,
-                "tags": [
-                    "taskNote",
-                    "task"
-                ],
-                "legacyId": 618,
-                "body": [
-                    "- [x] First sub-task",
-                    "\t- [x] Second sub-task, one level indented."
-                ],
-                "filePath": "Meta/Task_Board/Task_Notes/2026-02-22T11_29_30.md",
-                "taskLocation": {
-                    "startLine": 1,
-                    "startCharIndex": 0,
-                    "endLine": 16,
-                    "endCharIndex": 49
+                    "endCharIndex": 84
                 }
             }
         ],
@@ -887,7 +669,7 @@
                 }
             },
             {
-                "id": "880170491",
+                "id": "749484924",
                 "legacyId": "",
                 "status": " ",
                 "title": "- [ ] Few places dont show custom properties as options.",
@@ -904,45 +686,212 @@
                 }
             }
         ],
-        "Meta/All Tasks.md": [
+        "Meta/Task_Board/Task_Notes/2026-02-09T09_38_20.md": [
             {
-                "id": "616",
-                "legacyId": "616",
-                "status": " ",
-                "title": "- [ ] This new task should go directly into the new file. [id:: 616] ⏳ 2-27 #working",
+                "id": 604,
+                "title": "This time we should get the two dates auto added to this note.",
+                "status": "/",
                 "tags": [
-                    "working"
+                    "taskNote",
+                    "task"
                 ],
-                "filePath": "Meta/All Tasks.md",
+                "filePath": "Meta/Task_Board/Task_Notes/2026-02-09T09_38_20.md",
+                "assignee": "Marry",
+                "legacyId": 604,
+                "taskLocation": {
+                    "startLine": 1,
+                    "startCharIndex": 0,
+                    "endLine": 14,
+                    "endCharIndex": 45
+                }
+            }
+        ],
+        "Meta/Task_Board/Task_Notes/2026-02-09T09_43_03.md": [
+            {
+                "id": 605,
+                "title": "A testing task-note.",
+                "status": " ",
+                "tags": [
+                    "taskNote",
+                    "task"
+                ],
+                "reminder": 1770610440000,
+                "scheduledDate": 1770638400000,
+                "filePath": "Meta/Task_Board/Task_Notes/2026-02-09T09_43_03.md",
+                "legacyId": 605,
+                "taskLocation": {
+                    "startLine": 1,
+                    "startCharIndex": 0,
+                    "endLine": 19,
+                    "endCharIndex": 17
+                }
+            }
+        ],
+        "Meta/Task_Board/Task_Notes/2026-02-22T11_29_30.md": [
+            {
+                "id": 618,
+                "title": "This is a test",
+                "status": " ",
+                "priority": 3,
+                "tags": [
+                    "taskNote",
+                    "task"
+                ],
+                "legacyId": 618,
+                "body": [
+                    "- [x] First sub-task",
+                    "\t- [x] Second sub-task, one level indented."
+                ],
+                "filePath": "Meta/Task_Board/Task_Notes/2026-02-22T11_29_30.md",
+                "taskLocation": {
+                    "startLine": 1,
+                    "startCharIndex": 0,
+                    "endLine": 16,
+                    "endCharIndex": 49
+                }
+            }
+        ],
+        "Meta/Task_Board/Task_Notes/2026-02-22T11_46_02.md": [
+            {
+                "id": 627,
+                "title": "Lets test this.",
+                "status": " ",
+                "tags": [
+                    "taskNote",
+                    "task"
+                ],
+                "legacyId": 627,
+                "filePath": "Meta/Task_Board/Task_Notes/2026-02-22T11_46_02.md",
+                "taskLocation": {
+                    "startLine": 1,
+                    "startCharIndex": 0,
+                    "endLine": 10,
+                    "endCharIndex": 0
+                }
+            }
+        ],
+        "Meta/Task_Board/Task_Notes/2026-11-12T23_48_35.md": [
+            {
+                "id": 2306,
+                "title": "A nice title for an task-note created through Task Board.",
+                "status": " ",
+                "tags": [
+                    "taskNote"
+                ],
+                "legacyId": 2306,
+                "filePath": "Meta/Task_Board/Task_Notes/2026-11-12T23_48_35.md",
+                "taskLocation": {
+                    "startLine": 1,
+                    "startCharIndex": 0,
+                    "endLine": 10,
+                    "endCharIndex": 38
+                }
+            }
+        ],
+        "Meta/Task_Board/Task_Notes/2026-11-27T12_51.md": [
+            {
+                "title": "A task which we all should ponder about ",
+                "status": " ",
+                "priority": 3,
+                "tags": [
+                    "taskNote",
+                    "test"
+                ],
+                "time": "14:00 - 15:00",
+                "dueDate": 1795780800000,
+                "filePath": "Meta/Task_Board/Task_Notes/2026-11-27T12_51.md",
+                "id": "934645637",
+                "legacyId": "",
+                "taskLocation": {
+                    "startLine": 1,
+                    "startCharIndex": 0,
+                    "endLine": 13,
+                    "endCharIndex": 0
+                }
+            }
+        ],
+        "myvault/me/inbox/DailyNotes/2025/2025-10-11.md": [
+            {
+                "priority": 1,
+                "id": "344",
+                "scheduledDate": 1766491200000,
+                "legacyId": "344",
+                "status": " ",
+                "title": "- [ ] 13:00-14:00 Task 1 [scheduled:: 2025-12-23] 🔺 🆔 344 #bug",
+                "tags": [
+                    "bug"
+                ],
+                "filePath": "myvault/me/inbox/DailyNotes/2025/2025-10-11.md",
                 "taskLocation": {
                     "startLine": 3,
                     "startCharIndex": 0,
                     "endLine": 3,
-                    "endCharIndex": 84
+                    "endCharIndex": 64
+                }
+            },
+            {
+                "id": "585",
+                "scheduledDate": 1767009600000,
+                "legacyId": "585",
+                "status": " ",
+                "title": "- [ ]  14:00-14:30 Task 2, new... ⏳ 2025-12-29 [id:: 585]",
+                "filePath": "myvault/me/inbox/DailyNotes/2025/2025-10-11.md",
+                "taskLocation": {
+                    "startLine": 4,
+                    "startCharIndex": 0,
+                    "endLine": 4,
+                    "endCharIndex": 57
                 }
             }
         ],
-        "Renamed.md": [
+        "myvault/me/inbox/DailyNotes/2025/2025-10-12.md": [
             {
-                "id": "400",
-                "legacyId": "400",
-                "status": " ",
-                "title": "- [ ] A new test task, so if I now update here will it update in the board. [id:: 400]",
-                "body": [
-                    "\t- [ ] This is manual mode, where your changes will reflect only after you manually refresh the board."
+                "priority": 4,
+                "id": "335",
+                "startDate": 1800792000000,
+                "scheduledDate": 1771416000000,
+                "dueDate": 1777464000000,
+                "dependsOn": [
+                    "45",
+                    "268"
                 ],
-                "filePath": "Renamed.md",
+                "legacyId": "335",
+                "status": "?",
+                "title": "- [?] 22:06 - 23:06 This is a third task, edited. 🔽 [scheduled:: 2026-02-18] 🆔 335 [dependsOn:: 45, 268] [start:: 2027-01-24] #first #wip 🆔 7nxdna 📅 2026-04-29",
+                "tags": [
+                    "first",
+                    "wip"
+                ],
+                "filePath": "myvault/me/inbox/DailyNotes/2025/2025-10-12.md",
                 "taskLocation": {
-                    "startLine": 3,
+                    "startLine": 5,
                     "startCharIndex": 0,
-                    "endLine": 4,
-                    "endCharIndex": 102
+                    "endLine": 5,
+                    "endCharIndex": 163
+                }
+            },
+            {
+                "priority": 1,
+                "id": "343",
+                "scheduledDate": 1771761600000,
+                "dependsOn": [
+                    "468"
+                ],
+                "legacyId": "343",
+                "status": "?",
+                "title": "- [?] 18:26 - 19:26 This task have time now and is scheduled for tomorrow. 🆔 343 🔺 [scheduled:: 2026-02-22]  ⛔ 468, 267",
+                "filePath": "myvault/me/inbox/DailyNotes/2025/2025-10-12.md",
+                "taskLocation": {
+                    "startLine": 6,
+                    "startCharIndex": 0,
+                    "endLine": 6,
+                    "endCharIndex": 121
                 }
             }
         ],
         "Operon/Demo Workspace/Operon Basics Project.md": [
             {
-                "id": "4271938517",
+                "id": "196827653",
                 "legacyId": "",
                 "status": " ",
                 "title": "- [ ] Start Here #operon-demo #operon-demo-section {{operonId:: j9svbz2}} {{status:: Project.Planned}} {{priority:: B}} {{parentTask:: l1dk70s}} {{progress:: 0}} {{directSubtaskCount:: 3}} {{directDoneSubtaskCount:: 0}} {{directOpenSubtaskCount:: 3}} {{treeDescendantCount:: 3}} {{treeDoneDescendantCount:: 0}} {{treeOpenDescendantCount:: 3}} {{taskIcon:: compass}} {{taskColor:: 2563EB}} {{note:: Gives you a low-risk place to open, edit, and complete real Operon tasks before using your own work.}} {{datetimeCreated:: 2026-11-01T18:41:13}} {{datetimeModified:: 2026-11-01T18:41:14}}",
@@ -959,7 +908,7 @@
                 }
             },
             {
-                "id": "3182864310",
+                "id": "1269288210",
                 "legacyId": "",
                 "status": " ",
                 "title": "  - [ ] Open this task in the Task Editor #operon-demo {{operonId:: wpc09ju}} {{status:: Project.Planned}} {{priority:: C}} {{taskIcon:: compass}} {{taskColor:: 2563EB}} {{note:: Shows where a task's full context lives when the inline line is too small for real planning.}} {{parentTask:: j9svbz2}} {{datetimeCreated:: 2026-11-01T18:41:13}} {{datetimeModified:: 2026-11-01T18:41:13}}",
@@ -975,7 +924,7 @@
                 }
             },
             {
-                "id": "3463826721",
+                "id": "1355584275",
                 "legacyId": "",
                 "status": " ",
                 "title": "  - [ ] Adjust this task priority #operon-demo {{operonId:: w55g8jk}} {{status:: Project.Planned}} {{priority:: C}} {{taskIcon:: compass}} {{taskColor:: 2563EB}} {{note:: Makes priority feel like a decision tool, not just a label sitting beside the task.}} {{parentTask:: j9svbz2}} {{datetimeCreated:: 2026-11-01T18:41:13}} {{datetimeModified:: 2026-11-01T18:41:13}}",
@@ -991,7 +940,7 @@
                 }
             },
             {
-                "id": "263750523",
+                "id": "375273277",
                 "legacyId": "",
                 "status": " ",
                 "title": "  - [ ] Complete this task from the inline controls #operon-demo {{operonId:: 9m01gqg}} {{status:: Project.Planned}} {{priority:: C}} {{taskIcon:: compass}} {{taskColor:: 2563EB}} {{note:: Shows the fastest path from action to done without opening a full editor.}} {{parentTask:: j9svbz2}} {{datetimeCreated:: 2026-11-01T18:41:13}} {{datetimeModified:: 2026-11-01T18:41:13}}",
@@ -1007,7 +956,7 @@
                 }
             },
             {
-                "id": "3609242472",
+                "id": "2798178785",
                 "legacyId": "",
                 "status": " ",
                 "title": "- [ ] This is a simple new inline-task.",
@@ -1020,7 +969,7 @@
                 }
             },
             {
-                "id": "340565497",
+                "id": "531544940",
                 "legacyId": "",
                 "status": " ",
                 "title": "- [ ] Capture And Edit Tasks #operon-demo #operon-demo-section {{operonId:: 48dankx}} {{status:: Project.Planned}} {{priority:: B}} {{parentTask:: l1dk70s}} {{progress:: 0}} {{directSubtaskCount:: 3}} {{directDoneSubtaskCount:: 0}} {{directOpenSubtaskCount:: 3}} {{treeDescendantCount:: 3}} {{treeDoneDescendantCount:: 0}} {{treeOpenDescendantCount:: 3}} {{taskIcon:: pen-line}} {{taskColor:: 7C3AED}} {{note:: Shows how quick thoughts become manageable tasks without leaving the note you are already using.}} {{datetimeCreated:: 2026-11-01T18:41:13}} {{datetimeModified:: 2026-11-01T18:41:14}}",
@@ -1037,7 +986,7 @@
                 }
             },
             {
-                "id": "42586872",
+                "id": "3978183978",
                 "legacyId": "",
                 "status": " ",
                 "title": "  - [ ] Create a new inline task below this section #operon-demo {{operonId:: 1s0c0kl}} {{status:: Project.Planned}} {{priority:: C}} {{taskIcon:: pen-line}} {{taskColor:: 7C3AED}} {{note:: Turns a small captured thought into a real task that can be filtered, planned, and completed later.}} {{parentTask:: 48dankx}} {{datetimeCreated:: 2026-11-01T18:41:13}} {{datetimeModified:: 2026-11-01T18:41:13}}",
@@ -1053,7 +1002,7 @@
                 }
             },
             {
-                "id": "2515439857",
+                "id": "2567795190",
                 "legacyId": "",
                 "status": " ",
                 "title": "  - [ ] Edit this task description in the Task Editor #operon-demo {{operonId:: 86kj7zc}} {{status:: Project.Planned}} {{priority:: C}} {{taskIcon:: pen-line}} {{taskColor:: 7C3AED}} {{note:: Keeps the task wording clear enough that the next action is still obvious later.}} {{parentTask:: 48dankx}} {{datetimeCreated:: 2026-11-01T18:41:13}} {{datetimeModified:: 2026-11-01T18:41:13}}",
@@ -1069,7 +1018,7 @@
                 }
             },
             {
-                "id": "2984610128",
+                "id": "3142329721",
                 "legacyId": "",
                 "status": " ",
                 "title": "  - [ ] Add a note to this task #operon-demo {{operonId:: 552w7i9}} {{status:: Project.Planned}} {{priority:: C}} {{taskIcon:: pen-line}} {{taskColor:: 7C3AED}} {{note:: Keeps the reason behind the task close to the task, so your future self does not have to rebuild the context.}} {{parentTask:: 48dankx}} {{datetimeCreated:: 2026-11-01T18:41:13}} {{datetimeModified:: 2026-11-01T18:41:13}}",
@@ -1085,7 +1034,7 @@
                 }
             },
             {
-                "id": "1914460135",
+                "id": "3152559428",
                 "legacyId": "",
                 "status": " ",
                 "title": "- [ ] Organize With Fields #operon-demo #operon-demo-section {{operonId:: su51jgp}} {{status:: Project.Brainstorming}} {{priority:: B}} {{totalEstimate:: 1800}} {{parentTask:: l1dk70s}} {{progress:: 0}} {{directSubtaskCount:: 3}} {{directDoneSubtaskCount:: 0}} {{directOpenSubtaskCount:: 3}} {{treeDescendantCount:: 3}} {{treeDoneDescendantCount:: 0}} {{treeOpenDescendantCount:: 3}} {{taskIcon:: sliders-horizontal}} {{taskColor:: 0F766E}} {{note:: Connects task metadata to decisions about urgency, size, and workflow state.}} {{datetimeCreated:: 2026-11-01T18:41:13}} {{datetimeModified:: 2026-11-01T21:35:59}}",
@@ -1102,7 +1051,7 @@
                 }
             },
             {
-                "id": "2649907606",
+                "id": "691188022",
                 "legacyId": "",
                 "status": " ",
                 "title": "  - [ ] Set a due date for this task #operon-demo {{operonId:: mrcqyel}} {{status:: Project.Planned}} {{priority:: B}} {{taskIcon:: sliders-horizontal}} {{taskColor:: 0F766E}} {{dateDue:: 2026-11-08}} {{note:: Turns a loose commitment into something Operon can surface before it becomes easy to miss.}} {{parentTask:: su51jgp}} {{datetimeCreated:: 2026-11-01T18:41:13}} {{datetimeModified:: 2026-11-01T18:41:13}}",
@@ -1118,7 +1067,7 @@
                 }
             },
             {
-                "id": "4205954078",
+                "id": "2094400897",
                 "legacyId": "",
                 "status": " ",
                 "title": "  - [ ] Add an estimate to this task #operon-demo {{operonId:: 3i150bn}} {{status:: Project.Planned}} {{priority:: B}} {{taskIcon:: sliders-horizontal}} {{taskColor:: 0F766E}} {{estimate:: 1800}} {{note:: Makes the size of the work visible before it quietly takes more room than expected.}} {{parentTask:: su51jgp}} {{datetimeCreated:: 2026-11-01T18:41:13}} {{datetimeModified:: 2026-11-01T18:41:13}}",
@@ -1134,7 +1083,7 @@
                 }
             },
             {
-                "id": "3314287516",
+                "id": "1362216858",
                 "legacyId": "",
                 "status": " ",
                 "title": "  - [ ] Change this task's workflow status #operon-demo {{operonId:: 4n62215}} {{status:: Project.Planned}} {{priority:: C}} {{parentTask:: su51jgp}} {{taskIcon:: sliders-horizontal}} {{taskColor:: 0F766E}} {{note:: Shows how status can describe the real stage of work instead of leaving every task in the same bucket.}} {{datetimeCreated:: 2026-11-01T18:41:13}} {{datetimeModified:: 2026-11-01T21:35:52}}",
@@ -1150,7 +1099,7 @@
                 }
             },
             {
-                "id": "2247364075",
+                "id": "2001422140",
                 "legacyId": "",
                 "status": " ",
                 "title": "- [ ] Plan On The Calendar #operon-demo #operon-demo-section {{operonId:: pnqei6v}} {{status:: Project.Planned}} {{priority:: B}} {{totalEstimate:: 3600}} {{parentTask:: l1dk70s}} {{progress:: 0}} {{directSubtaskCount:: 3}} {{directDoneSubtaskCount:: 0}} {{directOpenSubtaskCount:: 3}} {{treeDescendantCount:: 3}} {{treeDoneDescendantCount:: 0}} {{treeOpenDescendantCount:: 3}} {{taskIcon:: calendar-days}} {{taskColor:: EA580C}} {{note:: Turns task lists into time-aware planning without forcing every task onto the calendar.}} {{datetimeCreated:: 2026-11-01T18:41:13}} {{datetimeModified:: 2026-11-02T19:10:51}}",
@@ -1167,7 +1116,7 @@
                 }
             },
             {
-                "id": "1069542081",
+                "id": "1953513736",
                 "legacyId": "",
                 "status": " ",
                 "title": "  - [ ] Reschedule this task from the Calendar #operon-demo #calendar {{operonId:: 3nutws8}} {{status:: Project.Planned}} {{priority:: B}} {{taskIcon:: calendar-days}} {{taskColor:: EA580C}} {{dateScheduled:: 2026-11-02}} {{dateDue:: 2026-11-08}} {{note:: Shows how planned work can move when the day changes without losing the task itself.}} {{parentTask:: pnqei6v}} {{datetimeCreated:: 2026-11-01T18:41:13}} {{datetimeModified:: 2026-11-01T18:41:13}}",
@@ -1184,7 +1133,7 @@
                 }
             },
             {
-                "id": "2924187324",
+                "id": "3636219387",
                 "legacyId": "",
                 "status": " ",
                 "title": "  - [ ] Move this timed task to another time block #operon-demo #calendar {{operonId:: u2jsba0}} {{status:: Project.Planned}} {{priority:: A}} {{dateScheduled:: 2026-11-04}} {{datetimeStart:: 2026-11-04T09:30:00}} {{datetimeEnd:: 2026-11-04T10:30:00}} {{estimate:: 3600}} {{parentTask:: pnqei6v}} {{taskIcon:: calendar-days}} {{taskColor:: EA580C}} {{note:: Shows how scheduled work can move with the day instead of becoming stale the moment plans change.}} {{datetimeCreated:: 2026-11-01T18:41:13}} {{datetimeModified:: 2026-11-02T19:10:51}}",
@@ -1201,7 +1150,7 @@
                 }
             },
             {
-                "id": "3197190868",
+                "id": "3997622688",
                 "legacyId": "",
                 "status": " ",
                 "title": "  - [ ] Clear the scheduled date from this task #operon-demo #calendar {{operonId:: 40g6s5s}} {{status:: Project.Planned}} {{priority:: C}} {{taskIcon:: calendar-days}} {{taskColor:: EA580C}} {{dateScheduled:: 2026-11-05}} {{note:: Separates useful planning from forced scheduling when a task no longer needs a calendar slot.}} {{parentTask:: pnqei6v}} {{datetimeCreated:: 2026-11-01T18:41:13}} {{datetimeModified:: 2026-11-01T18:41:13}}",
@@ -1218,7 +1167,7 @@
                 }
             },
             {
-                "id": "1264146377",
+                "id": "1266344456",
                 "legacyId": "",
                 "status": " ",
                 "title": "- [ ] Move Work On Kanban #operon-demo #operon-demo-section {{operonId:: qaafddt}} {{status:: Project.Planned}} {{priority:: B}} {{parentTask:: l1dk70s}} {{progress:: 0}} {{directSubtaskCount:: 3}} {{directDoneSubtaskCount:: 0}} {{directOpenSubtaskCount:: 3}} {{treeDescendantCount:: 3}} {{treeDoneDescendantCount:: 0}} {{treeOpenDescendantCount:: 3}} {{taskIcon:: columns-3}} {{taskColor:: DB2777}} {{note:: Shows how task status becomes a visible board for project movement and bottlenecks.}} {{datetimeCreated:: 2026-11-01T18:41:13}} {{datetimeModified:: 2026-11-01T18:41:14}}",
@@ -1235,7 +1184,7 @@
                 }
             },
             {
-                "id": "2349861237",
+                "id": "1654813334",
                 "legacyId": "",
                 "status": " ",
                 "title": "  - [ ] Move this card from Planned to InProgress #operon-demo #kanban {{operonId:: 57xf8ic}} {{status:: Project.Planned}} {{priority:: B}} {{taskIcon:: columns-3}} {{taskColor:: DB2777}} {{note:: Connects task status to visible project movement, so the board reflects what is actually happening.}} {{parentTask:: qaafddt}} {{datetimeCreated:: 2026-11-01T18:41:13}} {{datetimeModified:: 2026-11-01T18:41:13}}",
@@ -1252,7 +1201,7 @@
                 }
             },
             {
-                "id": "1710738510",
+                "id": "579874362",
                 "legacyId": "",
                 "status": " ",
                 "title": "  - [ ] Move this active card to Finished #operon-demo #kanban {{operonId:: q56gr8c}} {{status:: Project.InProgress}} {{priority:: A}} {{taskIcon:: columns-3}} {{taskColor:: DB2777}} {{note:: Makes completion visible in the same workflow where active work is managed.}} {{parentTask:: qaafddt}} {{datetimeCreated:: 2026-11-01T18:41:13}} {{datetimeModified:: 2026-11-01T18:41:13}}",
@@ -1269,7 +1218,7 @@
                 }
             },
             {
-                "id": "3865581202",
+                "id": "1548043096",
                 "legacyId": "",
                 "status": " ",
                 "title": "  - [ ] Pause this task from the Kanban board #operon-demo #kanban {{operonId:: hzrwz86}} {{status:: Project.Paused}} {{priority:: C}} {{taskIcon:: columns-3}} {{taskColor:: DB2777}} {{note:: Keeps paused work honest instead of letting it pretend to be active.}} {{parentTask:: qaafddt}} {{datetimeCreated:: 2026-11-01T18:41:13}} {{datetimeModified:: 2026-11-01T18:41:13}}",
@@ -1286,7 +1235,7 @@
                 }
             },
             {
-                "id": "1494731567",
+                "id": "2192750204",
                 "legacyId": "",
                 "status": " ",
                 "title": "- [ ] Work With Subtasks #operon-demo #operon-demo-section {{operonId:: vqhq2hy}} {{status:: Project.Planned}} {{priority:: B}} {{parentTask:: l1dk70s}} {{progress:: 0}} {{directSubtaskCount:: 3}} {{directDoneSubtaskCount:: 0}} {{directOpenSubtaskCount:: 3}} {{treeDescendantCount:: 3}} {{treeDoneDescendantCount:: 0}} {{treeOpenDescendantCount:: 3}} {{taskIcon:: git-branch}} {{taskColor:: 16A34A}} {{note:: Makes larger work easier to understand by connecting child actions to their parent outcome.}} {{datetimeCreated:: 2026-11-01T18:41:13}} {{datetimeModified:: 2026-11-01T18:41:14}}",
@@ -1303,7 +1252,7 @@
                 }
             },
             {
-                "id": "2481780182",
+                "id": "2250981718",
                 "legacyId": "",
                 "status": " ",
                 "title": "  - [ ] Open the parent task and review its subtasks #operon-demo {{operonId:: 5dzjvve}} {{status:: Project.Planned}} {{priority:: C}} {{taskIcon:: git-branch}} {{taskColor:: 16A34A}} {{note:: Makes the project structure visible, so individual actions stay connected to the larger outcome.}} {{parentTask:: vqhq2hy}} {{datetimeCreated:: 2026-11-01T18:41:13}} {{datetimeModified:: 2026-11-01T18:41:13}}",
@@ -1319,7 +1268,7 @@
                 }
             },
             {
-                "id": "2701128335",
+                "id": "3209285067",
                 "legacyId": "",
                 "status": " ",
                 "title": "  - [ ] Add a new subtask under this project #operon-demo {{operonId:: y8nw5tu}} {{status:: Project.Planned}} {{priority:: C}} {{taskIcon:: git-branch}} {{taskColor:: 16A34A}} {{note:: Shows how new work can be captured under the right parent instead of becoming an orphan task.}} {{parentTask:: vqhq2hy}} {{datetimeCreated:: 2026-11-01T18:41:13}} {{datetimeModified:: 2026-11-01T18:41:13}}",
@@ -1335,7 +1284,7 @@
                 }
             },
             {
-                "id": "641180376",
+                "id": "511441381",
                 "legacyId": "",
                 "status": " ",
                 "title": "  - [ ] Review project progress after completing a child task #operon-demo {{operonId:: speq64q}} {{status:: Project.Planned}} {{priority:: B}} {{taskIcon:: git-branch}} {{taskColor:: 16A34A}} {{note:: Shows how small completed actions roll up into a clearer picture of project progress.}} {{parentTask:: vqhq2hy}} {{datetimeCreated:: 2026-11-01T18:41:13}} {{datetimeModified:: 2026-11-01T18:41:13}}",
@@ -1351,7 +1300,7 @@
                 }
             },
             {
-                "id": "686415704",
+                "id": "1487098171",
                 "legacyId": "",
                 "status": " ",
                 "title": "- [ ] Use Dependencies #operon-demo #operon-demo-section {{operonId:: 4u53i5n}} {{status:: Project.Planned}} {{priority:: B}} {{parentTask:: l1dk70s}} {{progress:: 0}} {{directSubtaskCount:: 3}} {{directDoneSubtaskCount:: 0}} {{directOpenSubtaskCount:: 3}} {{treeDescendantCount:: 3}} {{treeDoneDescendantCount:: 0}} {{treeOpenDescendantCount:: 3}} {{taskIcon:: workflow}} {{taskColor:: DC2626}} {{note:: Makes task order and handoffs explicit when one piece of work depends on another.}} {{datetimeCreated:: 2026-11-01T18:41:13}} {{datetimeModified:: 2026-11-01T18:41:14}}",
@@ -1368,7 +1317,7 @@
                 }
             },
             {
-                "id": "2315902240",
+                "id": "1844086586",
                 "legacyId": "",
                 "status": " ",
                 "title": "  - [ ] Complete the blocking setup task first #operon-demo #dependencies {{operonId:: 2ygfo2l}} {{status:: Project.Planned}} {{priority:: A}} {{taskIcon:: workflow}} {{taskColor:: DC2626}} {{blocking:: w9adqqw}} {{note:: Shows how one task can intentionally unlock the next piece of work.}} {{parentTask:: 4u53i5n}} {{datetimeCreated:: 2026-11-01T18:41:13}} {{datetimeModified:: 2026-11-01T18:41:13}}",
@@ -1385,7 +1334,7 @@
                 }
             },
             {
-                "id": "393962423",
+                "id": "2841828022",
                 "legacyId": "",
                 "status": " ",
                 "title": "  - [ ] Start this blocked task after setup is finished #operon-demo #dependencies {{operonId:: w9adqqw}} {{status:: Project.Planned}} {{priority:: B}} {{taskIcon:: workflow}} {{taskColor:: DC2626}} {{blockedBy:: 2ygfo2l}} {{blocking:: 9guoq4z}} {{note:: Makes waiting work visible without asking you to remember why it cannot move yet.}} {{parentTask:: 4u53i5n}} {{datetimeCreated:: 2026-11-01T18:41:13}} {{datetimeModified:: 2026-11-01T18:41:13}}",
@@ -1402,7 +1351,7 @@
                 }
             },
             {
-                "id": "1628334444",
+                "id": "1591061774",
                 "legacyId": "",
                 "status": " ",
                 "title": "  - [ ] Review the final handoff after dependencies clear #operon-demo #dependencies {{operonId:: 9guoq4z}} {{status:: Project.Planned}} {{priority:: C}} {{taskIcon:: workflow}} {{taskColor:: DC2626}} {{blockedBy:: w9adqqw}} {{note:: Shows how a chain of dependent tasks can end with a clean review point.}} {{parentTask:: 4u53i5n}} {{datetimeCreated:: 2026-11-01T18:41:13}} {{datetimeModified:: 2026-11-01T18:41:13}}",
@@ -1419,7 +1368,7 @@
                 }
             },
             {
-                "id": "2063328808",
+                "id": "669848104",
                 "legacyId": "",
                 "status": " ",
                 "title": "- [ ] Try Recurrence #operon-demo #operon-demo-section {{operonId:: ndus7fz}} {{status:: Project.Planned}} {{priority:: B}} {{parentTask:: l1dk70s}} {{progress:: 0}} {{directSubtaskCount:: 3}} {{directDoneSubtaskCount:: 0}} {{directOpenSubtaskCount:: 3}} {{treeDescendantCount:: 3}} {{treeDoneDescendantCount:: 0}} {{treeOpenDescendantCount:: 3}} {{taskIcon:: repeat-2}} {{taskColor:: 0891B2}} {{note:: Turns repeated work into a maintained rhythm instead of a task you recreate by hand.}} {{datetimeCreated:: 2026-11-01T18:41:13}} {{datetimeModified:: 2026-11-01T18:41:14}}",
@@ -1436,7 +1385,7 @@
                 }
             },
             {
-                "id": "1633794971",
+                "id": "726433487",
                 "legacyId": "",
                 "status": " ",
                 "title": "  - [ ] Complete this weekly review task #operon-demo #recurring {{operonId:: dj1nluj}} {{status:: Project.Planned}} {{priority:: C}} {{taskIcon:: repeat-2}} {{taskColor:: 0891B2}} {{dateScheduled:: 2026-11-08}} {{repeat:: mode=schedule|freq=week|interval=1}} {{note:: Shows how a repeated commitment can keep returning without being manually rebuilt.}} {{parentTask:: ndus7fz}} {{datetimeCreated:: 2026-11-01T18:41:13}} {{datetimeModified:: 2026-11-01T18:41:13}}",
@@ -1453,7 +1402,7 @@
                 }
             },
             {
-                "id": "3118802179",
+                "id": "3054046933",
                 "legacyId": "",
                 "status": " ",
                 "title": "  - [ ] Review the next generated occurrence #operon-demo #recurring {{operonId:: g74e80o}} {{status:: Project.Planned}} {{priority:: C}} {{taskIcon:: repeat-2}} {{taskColor:: 0891B2}} {{dateScheduled:: 2026-11-09}} {{note:: Builds trust that recurring work creates the next visible step instead of disappearing after completion.}} {{parentTask:: ndus7fz}} {{datetimeCreated:: 2026-11-01T18:41:13}} {{datetimeModified:: 2026-11-01T18:41:13}}",
@@ -1470,7 +1419,7 @@
                 }
             },
             {
-                "id": "120772679",
+                "id": "3896424596",
                 "legacyId": "",
                 "status": " ",
                 "title": "  - [ ] Change the recurrence rule on this task #operon-demo #recurring {{operonId:: lp4hnck}} {{status:: Project.Planned}} {{priority:: C}} {{taskIcon:: repeat-2}} {{taskColor:: 0891B2}} {{repeat:: mode=schedule|freq=day|interval=1}} {{note:: Shows how rhythm can be adjusted when a task needs a different cadence.}} {{parentTask:: ndus7fz}} {{datetimeCreated:: 2026-11-01T18:41:13}} {{datetimeModified:: 2026-11-01T18:41:13}}",
@@ -1487,7 +1436,7 @@
                 }
             },
             {
-                "id": "3641340588",
+                "id": "2195776724",
                 "legacyId": "",
                 "status": " ",
                 "title": "- [ ] Track Time #operon-demo #operon-demo-section {{operonId:: vbm1g5y}} {{status:: Project.Planned}} {{priority:: B}} {{totalEstimate:: 3300}} {{parentTask:: l1dk70s}} {{progress:: 0}} {{directSubtaskCount:: 3}} {{directDoneSubtaskCount:: 0}} {{directOpenSubtaskCount:: 3}} {{treeDescendantCount:: 3}} {{treeDoneDescendantCount:: 0}} {{treeOpenDescendantCount:: 3}} {{taskIcon:: timer}} {{taskColor:: CA8A04}} {{note:: Connects task planning with the real time spent doing the work.}} {{datetimeCreated:: 2026-11-01T18:41:13}} {{datetimeModified:: 2026-11-01T18:41:14}}",
@@ -1504,7 +1453,7 @@
                 }
             },
             {
-                "id": "624471046",
+                "id": "3662829988",
                 "legacyId": "",
                 "status": " ",
                 "title": "  - [ ] Start the timer on this task #operon-demo #time-tracking {{operonId:: 46atgsk}} {{status:: Project.Planned}} {{priority:: B}} {{taskIcon:: timer}} {{taskColor:: CA8A04}} {{estimate:: 900}} {{note:: Turns an estimate into an active work session you can compare against later.}} {{parentTask:: vbm1g5y}} {{datetimeCreated:: 2026-11-01T18:41:13}} {{datetimeModified:: 2026-11-01T18:41:13}}",
@@ -1521,7 +1470,7 @@
                 }
             },
             {
-                "id": "2404450832",
+                "id": "1489978148",
                 "legacyId": "",
                 "status": " ",
                 "title": "  - [ ] Stop the timer and review the tracked session #operon-demo #time-tracking {{operonId:: mms7r60}} {{status:: Project.Planned}} {{priority:: B}} {{taskIcon:: timer}} {{taskColor:: CA8A04}} {{estimate:: 900}} {{note:: Shows how tracked time becomes useful feedback instead of just another clock running.}} {{parentTask:: vbm1g5y}} {{datetimeCreated:: 2026-11-01T18:41:13}} {{datetimeModified:: 2026-11-01T18:41:13}}",
@@ -1538,7 +1487,7 @@
                 }
             },
             {
-                "id": "4033377023",
+                "id": "1950460926",
                 "legacyId": "",
                 "status": " ",
                 "title": "  - [ ] Try this task in FlowTime mode #operon-demo #time-tracking {{operonId:: 6boruje}} {{status:: Project.Planned}} {{priority:: C}} {{taskIcon:: timer}} {{taskColor:: CA8A04}} {{estimate:: 1500}} {{note:: Gives focused work a lightweight timer flow without turning the task into a separate system.}} {{parentTask:: vbm1g5y}} {{datetimeCreated:: 2026-11-01T18:41:13}} {{datetimeModified:: 2026-11-01T18:41:13}}",
@@ -1555,7 +1504,7 @@
                 }
             },
             {
-                "id": "1347150636",
+                "id": "2720209761",
                 "legacyId": "",
                 "status": " ",
                 "title": "- [ ] Find And Filter Tasks #operon-demo #operon-demo-section {{operonId:: knvcrmd}} {{status:: Project.Planned}} {{priority:: B}} {{parentTask:: l1dk70s}} {{progress:: 33}} {{directSubtaskCount:: 3}} {{directDoneSubtaskCount:: 1}} {{directOpenSubtaskCount:: 2}} {{treeDescendantCount:: 3}} {{treeDoneDescendantCount:: 1}} {{treeOpenDescendantCount:: 2}} {{taskIcon:: search}} {{taskColor:: 4F46E5}} {{note:: Shows how tasks remain findable after they spread across notes, filters, and project files.}} {{datetimeCreated:: 2026-11-01T18:41:13}} {{datetimeModified:: 2026-11-01T18:41:14}}",
@@ -1572,7 +1521,7 @@
                 }
             },
             {
-                "id": "754537044",
+                "id": "2310674837",
                 "legacyId": "",
                 "status": " ",
                 "title": "  - [ ] Search for demo tasks in Task Finder #operon-demo {{operonId:: au1u1fb}} {{status:: Project.Planned}} {{priority:: C}} {{taskIcon:: search}} {{taskColor:: 4F46E5}} {{note:: Builds confidence that tasks can be found from one place, even after they spread across different notes.}} {{parentTask:: knvcrmd}} {{datetimeCreated:: 2026-11-01T18:41:13}} {{datetimeModified:: 2026-11-01T18:41:13}}",
@@ -1588,7 +1537,7 @@
                 }
             },
             {
-                "id": "1257968261",
+                "id": "473547252",
                 "legacyId": "",
                 "status": " ",
                 "title": "  - [ ] Open the Operon Basics Project filter #operon-demo {{operonId:: rxso54t}} {{status:: Project.Planned}} {{priority:: C}} {{taskIcon:: search}} {{taskColor:: 4F46E5}} {{note:: Shows how a saved filter can turn one project tree into a reusable working view.}} {{parentTask:: knvcrmd}} {{datetimeCreated:: 2026-11-01T18:41:13}} {{datetimeModified:: 2026-11-01T18:41:13}}",
@@ -1604,7 +1553,7 @@
                 }
             },
             {
-                "id": "2845355495",
+                "id": "2995369814",
                 "legacyId": "",
                 "status": " ",
                 "title": "- [ ] Finish The Demo #operon-demo #operon-demo-section {{operonId:: eqt8ryo}} {{status:: Project.Planned}} {{priority:: B}} {{parentTask:: l1dk70s}} {{progress:: 0}} {{directSubtaskCount:: 3}} {{directDoneSubtaskCount:: 0}} {{directOpenSubtaskCount:: 3}} {{treeDescendantCount:: 3}} {{treeDoneDescendantCount:: 0}} {{treeOpenDescendantCount:: 3}} {{taskIcon:: badge-check}} {{taskColor:: 64748B}} {{note:: Closes the basics loop by checking the main views after using real task interactions.}} {{datetimeCreated:: 2026-11-01T18:41:13}} {{datetimeModified:: 2026-11-01T18:41:14}}",
@@ -1621,7 +1570,7 @@
                 }
             },
             {
-                "id": "980593991",
+                "id": "939605653",
                 "legacyId": "",
                 "status": " ",
                 "title": "  - [ ] Complete three demo tasks #operon-demo {{operonId:: 90yeobz}} {{status:: Project.Planned}} {{priority:: B}} {{taskIcon:: badge-check}} {{taskColor:: 64748B}} {{note:: Turns the demo from reading into muscle memory by making a few real state changes.}} {{parentTask:: eqt8ryo}} {{datetimeCreated:: 2026-11-01T18:41:13}} {{datetimeModified:: 2026-11-01T18:41:13}}",
@@ -1637,7 +1586,7 @@
                 }
             },
             {
-                "id": "1231333658",
+                "id": "649471900",
                 "legacyId": "",
                 "status": " ",
                 "title": "  - [ ] Open demo tasks on the Kanban board #operon-demo {{operonId:: gzb4dsu}} {{status:: Project.Planned}} {{priority:: C}} {{taskIcon:: badge-check}} {{taskColor:: 64748B}} {{note:: Connects the same tasks to a board view so status changes become easier to scan.}} {{parentTask:: eqt8ryo}} {{datetimeCreated:: 2026-11-01T18:41:13}} {{datetimeModified:: 2026-11-01T18:41:13}}",
@@ -1653,7 +1602,7 @@
                 }
             },
             {
-                "id": "2972523291",
+                "id": "2981153663",
                 "legacyId": "",
                 "status": " ",
                 "title": "  - [ ] Open scheduled demo tasks on the Calendar #operon-demo {{operonId:: q2zbadp}} {{status:: Project.Planned}} {{priority:: C}} {{taskIcon:: badge-check}} {{taskColor:: 64748B}} {{note:: Connects scheduled tasks to time planning so dates and timed blocks feel practical, not decorative.}} {{parentTask:: eqt8ryo}} {{datetimeCreated:: 2026-11-01T18:41:13}} {{datetimeModified:: 2026-11-01T18:41:13}}",
@@ -1671,7 +1620,7 @@
         ],
         "Operon/Demo Workspace/Set Up Your Obsidian Vault with Operon.md": [
             {
-                "id": "1376326231",
+                "id": "3740896499",
                 "legacyId": "",
                 "status": " ",
                 "title": "- [ ] Day 1 - Configure Operon Foundations #operon-demo #vault-setup {{operonId:: qg2t2tx}} {{status:: Project.Planned}} {{priority:: A}} {{dateScheduled:: 2026-11-02}} {{totalEstimate:: 10200}} {{totalDuration:: 5}} {{parentTask:: bui5bdb}} {{progress:: 0}} {{directSubtaskCount:: 6}} {{directDoneSubtaskCount:: 0}} {{directOpenSubtaskCount:: 6}} {{treeDescendantCount:: 6}} {{treeDoneDescendantCount:: 0}} {{treeOpenDescendantCount:: 6}} {{taskIcon:: settings-2}} {{taskColor:: 2563eb}} {{note:: Builds a clean foundation so every task created later uses the right language, location, and workflow.}} {{datetimeCreated:: 2026-11-01T18:41:13}} {{datetimeModified:: 2026-11-02T19:04:59}}",
@@ -1688,7 +1637,7 @@
                 }
             },
             {
-                "id": "2689853124",
+                "id": "2871077621",
                 "legacyId": "",
                 "status": " ",
                 "title": "- [ ] Review your Operon key mappings #operon-demo #settings {{operonId:: 6iadtu8}} {{status:: Project.Planned}} {{priority:: A}} {{taskIcon:: settings-2}} {{taskColor:: 2563eb}} {{dateScheduled:: 2026-11-02}} {{estimate:: 1800}} {{note:: Aligns Operon fields with the property names you want to see before tasks begin spreading across notes.}} {{parentTask:: qg2t2tx}} {{datetimeCreated:: 2026-11-01T18:41:13}} {{datetimeModified:: 2026-11-01T18:41:13}}",
@@ -1705,7 +1654,7 @@
                 }
             },
             {
-                "id": "1120916848",
+                "id": "1470452759",
                 "legacyId": "",
                 "status": " ",
                 "title": "- [ ] Choose the priority levels you will actually use #operon-demo #settings {{operonId:: j0wllky}} {{status:: Project.Planned}} {{priority:: A}} {{dateScheduled:: 2026-11-02}} {{estimate:: 1800}} {{parentTask:: qg2t2tx}} {{note:: Keeps priority meaningful so important work does not become hidden inside another crowded list.}} {{datetimeCreated:: 2026-11-01T18:41:13}} {{datetimeModified:: 2026-11-02T19:04:59}}",
@@ -1722,7 +1671,7 @@
                 }
             },
             {
-                "id": "589645202",
+                "id": "494912971",
                 "legacyId": "",
                 "status": " ",
                 "title": "- [ ] Review your project workflow pipeline #operon-demo #settings {{operonId:: zn8m4ng}} {{status:: Project.InProgress}} {{priority:: A}} {{dateScheduled:: 2026-11-01}} {{datetimeStart:: 2026-11-01T22:00:00}} {{datetimeEnd:: 2026-11-01T22:40:00}} {{estimate:: 2400}} {{duration:: 5}} {{parentTask:: qg2t2tx}} {{trackers:: 2026-11-01T22:08:53/2026-11-01T22:08:56; 2026-11-01T22:09:11/2026-11-01T22:09:13}} {{taskIcon:: settings-2}} {{taskColor:: 2563eb}} {{note:: Makes statuses match the way you think about work from planning through active work and completion.}} {{datetimeCreated:: 2026-11-01T18:41:13}} {{datetimeModified:: 2026-11-01T22:09:13}}",
@@ -1739,7 +1688,7 @@
                 }
             },
             {
-                "id": "2492004058",
+                "id": "90987992",
                 "legacyId": "",
                 "status": " ",
                 "title": "- [ ] Set where new inline tasks should be created #operon-demo #settings {{operonId:: ta21a77}} {{status:: Project.Planned}} {{priority:: B}} {{dateScheduled:: 2026-11-02}} {{datetimeStart:: 2026-11-02T00:30:00}} {{datetimeEnd:: 2026-11-02T00:50:00}} {{estimate:: 1200}} {{parentTask:: qg2t2tx}} {{taskIcon:: settings-2}} {{taskColor:: 2563eb}} {{note:: Gives quick tasks a predictable home so small commitments do not scatter across random notes.}} {{datetimeCreated:: 2026-11-01T18:41:13}} {{datetimeModified:: 2026-11-01T22:06:53}}",
@@ -1756,7 +1705,7 @@
                 }
             },
             {
-                "id": "3544589803",
+                "id": "2057929304",
                 "legacyId": "",
                 "status": " ",
                 "title": "- [ ] Set where new file tasks should be created #operon-demo #settings {{operonId:: gc9gfty}} {{status:: Project.Planned}} {{priority:: B}} {{taskIcon:: settings-2}} {{taskColor:: 2563eb}} {{dateScheduled:: 2026-11-02}} {{estimate:: 1200}} {{note:: Gives larger outcomes a stable folder before they become full working notes with context and subtasks.}} {{parentTask:: qg2t2tx}} {{datetimeCreated:: 2026-11-01T18:41:13}} {{datetimeModified:: 2026-11-01T18:41:13}}",
@@ -1773,7 +1722,7 @@
                 }
             },
             {
-                "id": "1676880765",
+                "id": "1616435328",
                 "legacyId": "",
                 "status": " ",
                 "title": "- [ ] Decide which task fields should stay visible #operon-demo #settings {{operonId:: em0p2lt}} {{status:: Project.Planned}} {{priority:: B}} {{taskIcon:: settings-2}} {{taskColor:: 2563eb}} {{dateScheduled:: 2026-11-02}} {{estimate:: 1800}} {{note:: Keeps task surfaces readable while preserving the metadata that actually helps you decide what to do.}} {{parentTask:: qg2t2tx}} {{datetimeCreated:: 2026-11-01T18:41:13}} {{datetimeModified:: 2026-11-01T18:41:13}}",
@@ -1790,7 +1739,7 @@
                 }
             },
             {
-                "id": "3443243012",
+                "id": "3731707239",
                 "legacyId": "",
                 "status": " ",
                 "title": "- [ ] Day 2 - Build Core Filters #operon-demo #vault-setup {{operonId:: dt0s583}} {{status:: Project.Brainstorming}} {{priority:: A}} {{dateScheduled:: 2026-11-03}} {{totalEstimate:: 12900}} {{parentTask:: bui5bdb}} {{progress:: 0}} {{directSubtaskCount:: 6}} {{directDoneSubtaskCount:: 0}} {{directOpenSubtaskCount:: 6}} {{treeDescendantCount:: 6}} {{treeDoneDescendantCount:: 0}} {{treeOpenDescendantCount:: 6}} {{taskIcon:: funnel}} {{taskColor:: 7c3aed}} {{note:: Creates reusable views before Calendar and Kanban work so the user knows which tasks matter first.}} {{datetimeCreated:: 2026-11-01T18:41:13}} {{datetimeModified:: 2026-11-01T18:52:30}}",
@@ -1807,7 +1756,7 @@
                 }
             },
             {
-                "id": "1738216645",
+                "id": "688374360",
                 "legacyId": "",
                 "status": " ",
                 "title": "- [ ] Create a daily focus filter #operon-demo #filters {{operonId:: 3ffnwip}} {{status:: Project.Planned}} {{priority:: A}} {{taskIcon:: funnel}} {{taskColor:: 7c3aed}} {{dateScheduled:: 2026-11-03}} {{estimate:: 2400}} {{note:: Shows only the work that matters today and reduces dashboard noise before the day begins.}} {{parentTask:: dt0s583}} {{datetimeCreated:: 2026-11-01T18:41:13}} {{datetimeModified:: 2026-11-01T18:41:13}}",
@@ -1824,7 +1773,7 @@
                 }
             },
             {
-                "id": "1648794132",
+                "id": "539019287",
                 "legacyId": "",
                 "status": " ",
                 "title": "- [ ] Create a weekly planning filter #operon-demo #filters {{operonId:: idzw9r2}} {{status:: Project.Planned}} {{priority:: A}} {{taskIcon:: funnel}} {{taskColor:: 7c3aed}} {{dateScheduled:: 2026-11-03}} {{estimate:: 2400}} {{note:: Gives a practical view for deciding what can realistically fit inside the current week.}} {{parentTask:: dt0s583}} {{datetimeCreated:: 2026-11-01T18:41:13}} {{datetimeModified:: 2026-11-01T18:41:13}}",
@@ -1841,7 +1790,7 @@
                 }
             },
             {
-                "id": "1962311527",
+                "id": "1045241296",
                 "legacyId": "",
                 "status": " ",
                 "title": "- [ ] Create an overdue review filter for the last 3 or 7 days #operon-demo #filters {{operonId:: jicdgin}} {{status:: Project.Planned}} {{priority:: A}} {{taskIcon:: funnel}} {{taskColor:: 7c3aed}} {{dateScheduled:: 2026-11-03}} {{estimate:: 1800}} {{note:: Catches slipped commitments before they disappear into old notes or become silent backlog.}} {{parentTask:: dt0s583}} {{datetimeCreated:: 2026-11-01T18:41:13}} {{datetimeModified:: 2026-11-01T18:41:13}}",
@@ -1858,7 +1807,7 @@
                 }
             },
             {
-                "id": "594567068",
+                "id": "1667764155",
                 "legacyId": "",
                 "status": " ",
                 "title": "- [ ] Create an active projects filter #operon-demo #filters {{operonId:: m2gi815}} {{status:: Project.Planned}} {{priority:: B}} {{taskIcon:: funnel}} {{taskColor:: 7c3aed}} {{dateScheduled:: 2026-11-03}} {{estimate:: 1800}} {{note:: Makes ongoing project work visible without manually browsing folders or remembering every note path.}} {{parentTask:: dt0s583}} {{datetimeCreated:: 2026-11-01T18:41:13}} {{datetimeModified:: 2026-11-01T18:41:13}}",
@@ -1875,7 +1824,7 @@
                 }
             },
             {
-                "id": "3429959546",
+                "id": "76509468",
                 "legacyId": "",
                 "status": " ",
                 "title": "- [ ] Create a high-priority open tasks filter #operon-demo #filters {{operonId:: d5qyfon}} {{status:: Project.Planned}} {{priority:: B}} {{taskIcon:: funnel}} {{taskColor:: 7c3aed}} {{dateScheduled:: 2026-11-03}} {{estimate:: 1800}} {{note:: Helps important unfinished work surface before it becomes buried under easier tasks.}} {{parentTask:: dt0s583}} {{datetimeCreated:: 2026-11-01T18:41:13}} {{datetimeModified:: 2026-11-01T18:41:13}}",
@@ -1892,7 +1841,7 @@
                 }
             },
             {
-                "id": "2684003263",
+                "id": "4213810175",
                 "legacyId": "",
                 "status": " ",
                 "title": "- [ ] Advanced - create an Eisenhower matrix filter with contexts or tags #operon-demo #filters #advanced {{operonId:: nqmmi1b}} {{status:: Project.Planned}} {{priority:: C}} {{taskIcon:: funnel}} {{taskColor:: 7c3aed}} {{dateScheduled:: 2026-11-03}} {{estimate:: 2700}} {{note:: Separates urgent, important, delegated, and low-value work so attention follows decision quality instead of list order.}} {{parentTask:: dt0s583}} {{datetimeCreated:: 2026-11-01T18:41:13}} {{datetimeModified:: 2026-11-01T18:41:13}}",
@@ -1910,7 +1859,7 @@
                 }
             },
             {
-                "id": "3944604699",
+                "id": "2992663112",
                 "legacyId": "",
                 "status": " ",
                 "title": "- [ ] Day 3 - Connect Projects To Work #operon-demo #vault-setup {{operonId:: bco2vgu}} {{status:: Project.InProgress}} {{priority:: B}} {{dateScheduled:: 2026-11-04}} {{totalEstimate:: 11700}} {{parentTask:: bui5bdb}} {{progress:: 0}} {{directSubtaskCount:: 6}} {{directDoneSubtaskCount:: 0}} {{directOpenSubtaskCount:: 6}} {{treeDescendantCount:: 6}} {{treeDoneDescendantCount:: 0}} {{treeOpenDescendantCount:: 6}} {{taskIcon:: folder-tree}} {{taskColor:: 0f766e}} {{note:: Turns loose actions into project-aware work that can be found, filtered, and reviewed in context.}} {{datetimeCreated:: 2026-11-01T18:41:13}} {{datetimeModified:: 2026-11-01T19:05:51}}",
@@ -1927,7 +1876,7 @@
                 }
             },
             {
-                "id": "1010685370",
+                "id": "3808891885",
                 "legacyId": "",
                 "status": " ",
                 "title": "- [ ] Identify one active outcome that deserves a project file task #operon-demo #projects {{operonId:: sxawf2x}} {{status:: Project.Planned}} {{priority:: A}} {{taskIcon:: folder-tree}} {{taskColor:: 0f766e}} {{dateScheduled:: 2026-11-04}} {{estimate:: 1800}} {{note:: Helps distinguish a real project from a small action so larger work gets enough context.}} {{parentTask:: bco2vgu}} {{datetimeCreated:: 2026-11-01T18:41:13}} {{datetimeModified:: 2026-11-01T18:41:13}}",
@@ -1944,7 +1893,7 @@
                 }
             },
             {
-                "id": "623688377",
+                "id": "2405060985",
                 "legacyId": "",
                 "status": " ",
                 "title": "- [ ] Create a project file task for that outcome #operon-demo #projects {{operonId:: saeaded}} {{status:: Project.Planned}} {{priority:: A}} {{taskIcon:: folder-tree}} {{taskColor:: 0f766e}} {{dateScheduled:: 2026-11-04}} {{estimate:: 2400}} {{note:: Gives the outcome a dedicated note where decisions, context, and child tasks can live together.}} {{parentTask:: bco2vgu}} {{datetimeCreated:: 2026-11-01T18:41:13}} {{datetimeModified:: 2026-11-01T18:41:13}}",
@@ -1961,7 +1910,7 @@
                 }
             },
             {
-                "id": "2989487479",
+                "id": "1625945450",
                 "legacyId": "",
                 "status": " ",
                 "title": "- [ ] Add project-specific tasks under that project #operon-demo #projects {{operonId:: bdezwyz}} {{status:: Project.Planned}} {{priority:: B}} {{taskIcon:: folder-tree}} {{taskColor:: 0f766e}} {{dateScheduled:: 2026-11-04}} {{estimate:: 2700}} {{note:: Keeps related actions connected to the outcome they support instead of scattering them through the vault.}} {{parentTask:: bco2vgu}} {{datetimeCreated:: 2026-11-01T18:41:13}} {{datetimeModified:: 2026-11-01T18:41:13}}",
@@ -1978,7 +1927,7 @@
                 }
             },
             {
-                "id": "1698860926",
+                "id": "1975476968",
                 "legacyId": "",
                 "status": " ",
                 "title": "- [ ] Practice finding existing work with Task Finder #operon-demo #task-finder {{operonId:: 2y0zajg}} {{status:: Project.Planned}} {{priority:: B}} {{taskIcon:: folder-tree}} {{taskColor:: 0f766e}} {{dateScheduled:: 2026-11-04}} {{estimate:: 1800}} {{note:: Builds confidence that any task can be found quickly without remembering where it was written.}} {{parentTask:: bco2vgu}} {{datetimeCreated:: 2026-11-01T18:41:13}} {{datetimeModified:: 2026-11-01T18:41:13}}",
@@ -1995,7 +1944,7 @@
                 }
             },
             {
-                "id": "467452104",
+                "id": "834598341",
                 "legacyId": "",
                 "status": " ",
                 "title": "- [ ] Create a project filter for the active outcome #operon-demo #filters {{operonId:: g80q0jb}} {{status:: Project.Planned}} {{priority:: B}} {{taskIcon:: folder-tree}} {{taskColor:: 0f766e}} {{dateScheduled:: 2026-11-04}} {{estimate:: 1800}} {{note:: Gives the project its own reusable command center instead of relying on one global task list.}} {{parentTask:: bco2vgu}} {{datetimeCreated:: 2026-11-01T18:41:13}} {{datetimeModified:: 2026-11-01T18:41:13}}",
@@ -2012,7 +1961,7 @@
                 }
             },
             {
-                "id": "1219754477",
+                "id": "4125265091",
                 "legacyId": "",
                 "status": " ",
                 "title": "- [ ] Embed the project filter inside the project note #operon-demo #filters {{operonId:: e8n9syy}} {{status:: Project.Planned}} {{priority:: C}} {{taskIcon:: folder-tree}} {{taskColor:: 0f766e}} {{dateScheduled:: 2026-11-04}} {{estimate:: 1200}} {{note:: Lets a project note become both the source of context and a live view of the work it owns.}} {{parentTask:: bco2vgu}} {{datetimeCreated:: 2026-11-01T18:41:13}} {{datetimeModified:: 2026-11-01T18:41:13}}",
@@ -2029,7 +1978,7 @@
                 }
             },
             {
-                "id": "4165777903",
+                "id": "2351766453",
                 "legacyId": "",
                 "status": " ",
                 "title": "- [ ] Day 4 - Plan Work Across Time #operon-demo #vault-setup {{operonId:: fzqn0nb}} {{status:: Project.Brainstorming}} {{priority:: A}} {{dateScheduled:: 2026-11-05}} {{totalEstimate:: 11700}} {{parentTask:: bui5bdb}} {{progress:: 0}} {{directSubtaskCount:: 5}} {{directDoneSubtaskCount:: 0}} {{directOpenSubtaskCount:: 5}} {{treeDescendantCount:: 5}} {{treeDoneDescendantCount:: 0}} {{treeOpenDescendantCount:: 5}} {{taskIcon:: calendar-days}} {{taskColor:: ea580c}} {{note:: Turns filtered work into a realistic weekly plan without filling the Calendar with vague intentions.}} {{datetimeCreated:: 2026-11-01T18:41:13}} {{datetimeModified:: 2026-11-01T18:52:38}}",
@@ -2046,7 +1995,7 @@
                 }
             },
             {
-                "id": "2891036141",
+                "id": "2951057170",
                 "legacyId": "",
                 "status": " ",
                 "title": "- [ ] Have you checked your pinned focus tasks today #operon-demo #pinned {{operonId:: p2aiva9}} {{status:: Project.Planned}} {{priority:: A}} {{taskIcon:: calendar-days}} {{taskColor:: ea580c}} {{dateScheduled:: 2026-11-05}} {{estimate:: 900}} {{note:: Keeps the few tasks that deserve attention visible while you move through notes, filters, and planning views.}} {{parentTask:: fzqn0nb}} {{datetimeCreated:: 2026-11-01T18:41:13}} {{datetimeModified:: 2026-11-01T18:41:13}}",
@@ -2063,7 +2012,7 @@
                 }
             },
             {
-                "id": "1384651492",
+                "id": "1853785825",
                 "legacyId": "",
                 "status": " ",
                 "title": "- [ ] Choose which tasks deserve calendar time this week #operon-demo #calendar {{operonId:: sxt6flq}} {{status:: Project.Planned}} {{priority:: A}} {{taskIcon:: calendar-days}} {{taskColor:: ea580c}} {{dateScheduled:: 2026-11-05}} {{estimate:: 1800}} {{note:: Protects the Calendar from clutter by scheduling only the work that benefits from time commitment.}} {{parentTask:: fzqn0nb}} {{datetimeCreated:: 2026-11-01T18:41:13}} {{datetimeModified:: 2026-11-01T18:41:13}}",
@@ -2080,7 +2029,7 @@
                 }
             },
             {
-                "id": "4139874551",
+                "id": "1413164004",
                 "legacyId": "",
                 "status": " ",
                 "title": "- [ ] Reserve focus blocks for the highest-value tasks #operon-demo #calendar {{operonId:: 4eyp4he}} {{status:: Project.Planned}} {{priority:: A}} {{taskIcon:: calendar-days}} {{taskColor:: ea580c}} {{dateScheduled:: 2026-11-05}} {{datetimeStart:: 2026-11-05T09:00:00}} {{datetimeEnd:: 2026-11-05T10:30:00}} {{estimate:: 5400}} {{note:: Turns important work into protected time instead of letting it compete with a loose list.}} {{parentTask:: fzqn0nb}} {{datetimeCreated:: 2026-11-01T18:41:13}} {{datetimeModified:: 2026-11-01T18:41:13}}",
@@ -2097,7 +2046,7 @@
                 }
             },
             {
-                "id": "4228554699",
+                "id": "2491512246",
                 "legacyId": "",
                 "status": " ",
                 "title": "- [ ] Review unscheduled work after planning the week #operon-demo #calendar {{operonId:: upbc24k}} {{status:: Project.Planned}} {{priority:: B}} {{taskIcon:: calendar-days}} {{taskColor:: ea580c}} {{dateScheduled:: 2026-11-05}} {{estimate:: 1800}} {{note:: Keeps lower-priority work visible without forcing every task onto the Calendar.}} {{parentTask:: fzqn0nb}} {{datetimeCreated:: 2026-11-01T18:41:13}} {{datetimeModified:: 2026-11-01T18:41:13}}",
@@ -2114,7 +2063,7 @@
                 }
             },
             {
-                "id": "4162972113",
+                "id": "2078276494",
                 "legacyId": "",
                 "status": " ",
                 "title": "- [ ] Adjust the weekly plan after seeing available capacity #operon-demo #calendar {{operonId:: s23wbms}} {{status:: Project.Planned}} {{priority:: B}} {{taskIcon:: calendar-days}} {{taskColor:: ea580c}} {{dateScheduled:: 2026-11-05}} {{estimate:: 1800}} {{note:: Helps you plan realistically instead of overcommitting and carrying silent failure into the next day.}} {{parentTask:: fzqn0nb}} {{datetimeCreated:: 2026-11-01T18:41:13}} {{datetimeModified:: 2026-11-01T18:41:13}}",
@@ -2131,7 +2080,7 @@
                 }
             },
             {
-                "id": "461832883",
+                "id": "92841408",
                 "legacyId": "",
                 "status": " ",
                 "title": "- [ ] Day 5 - Operate From Kanban #operon-demo #vault-setup {{operonId:: 2vgf4ge}} {{status:: Project.Planned}} {{priority:: B}} {{dateScheduled:: 2026-11-06}} {{totalEstimate:: 7800}} {{parentTask:: bui5bdb}} {{progress:: 0}} {{directSubtaskCount:: 4}} {{directDoneSubtaskCount:: 0}} {{directOpenSubtaskCount:: 4}} {{treeDescendantCount:: 4}} {{treeDoneDescendantCount:: 0}} {{treeOpenDescendantCount:: 4}} {{taskIcon:: columns-3}} {{taskColor:: db2777}} {{note:: Turns project work into a board that shows movement, friction, and decisions across the week.}} {{datetimeCreated:: 2026-11-01T18:41:13}} {{datetimeModified:: 2026-11-01T18:41:14}}",
@@ -2148,7 +2097,7 @@
                 }
             },
             {
-                "id": "4079346386",
+                "id": "1183028217",
                 "legacyId": "",
                 "status": " ",
                 "title": "- [ ] Create a Kanban view for active project work #operon-demo #kanban {{operonId:: crrlnxx}} {{status:: Project.Planned}} {{priority:: B}} {{taskIcon:: columns-3}} {{taskColor:: db2777}} {{dateScheduled:: 2026-11-06}} {{estimate:: 2400}} {{note:: Shows how work moves through statuses across the vault without requiring a separate board system.}} {{parentTask:: 2vgf4ge}} {{datetimeCreated:: 2026-11-01T18:41:13}} {{datetimeModified:: 2026-11-01T18:41:13}}",
@@ -2165,7 +2114,7 @@
                 }
             },
             {
-                "id": "2664194848",
+                "id": "2706473200",
                 "legacyId": "",
                 "status": " ",
                 "title": "- [ ] Review active paused and blocked work separately #operon-demo #kanban {{operonId:: odzx6bd}} {{status:: Project.Planned}} {{priority:: A}} {{taskIcon:: columns-3}} {{taskColor:: db2777}} {{dateScheduled:: 2026-11-06}} {{estimate:: 1800}} {{note:: Makes stalled work easier to notice before it quietly becomes forgotten work.}} {{parentTask:: 2vgf4ge}} {{datetimeCreated:: 2026-11-01T18:41:13}} {{datetimeModified:: 2026-11-01T18:41:13}}",
@@ -2182,7 +2131,7 @@
                 }
             },
             {
-                "id": "3438099173",
+                "id": "3118647936",
                 "legacyId": "",
                 "status": " ",
                 "title": "- [ ] Use statuses to keep project state honest #operon-demo #kanban {{operonId:: vk5l5zm}} {{status:: Project.Planned}} {{priority:: B}} {{taskIcon:: columns-3}} {{taskColor:: db2777}} {{dateScheduled:: 2026-11-06}} {{estimate:: 1800}} {{note:: Keeps filters, Kanban, Calendar, and project progress aligned around the same source of truth.}} {{parentTask:: 2vgf4ge}} {{datetimeCreated:: 2026-11-01T18:41:13}} {{datetimeModified:: 2026-11-01T18:41:13}}",
@@ -2199,7 +2148,7 @@
                 }
             },
             {
-                "id": "3683323420",
+                "id": "2887672818",
                 "legacyId": "",
                 "status": " ",
                 "title": "- [ ] Decide what should move forward before the week ends #operon-demo #kanban {{operonId:: e7rr9vp}} {{status:: Project.Planned}} {{priority:: B}} {{taskIcon:: columns-3}} {{taskColor:: db2777}} {{dateScheduled:: 2026-11-06}} {{estimate:: 1800}} {{note:: Turns the board into a planning surface where the next useful action becomes clear.}} {{parentTask:: 2vgf4ge}} {{datetimeCreated:: 2026-11-01T18:41:13}} {{datetimeModified:: 2026-11-01T18:41:13}}",
@@ -2216,7 +2165,7 @@
                 }
             },
             {
-                "id": "3148784363",
+                "id": "3484667107",
                 "legacyId": "",
                 "status": " ",
                 "title": "- [ ] Day 6 - Add Rhythm #operon-demo #vault-setup {{operonId:: v0a5bww}} {{status:: Project.Planned}} {{priority:: B}} {{dateScheduled:: 2026-11-07}} {{totalEstimate:: 6600}} {{parentTask:: bui5bdb}} {{progress:: 0}} {{directSubtaskCount:: 4}} {{directDoneSubtaskCount:: 0}} {{directOpenSubtaskCount:: 4}} {{treeDescendantCount:: 4}} {{treeDoneDescendantCount:: 0}} {{treeOpenDescendantCount:: 4}} {{taskIcon:: repeat-2}} {{taskColor:: 0891b2}} {{note:: Converts one-time setup work into repeatable maintenance habits that keep the system useful.}} {{datetimeCreated:: 2026-11-01T18:41:13}} {{datetimeModified:: 2026-11-01T18:41:14}}",
@@ -2233,7 +2182,7 @@
                 }
             },
             {
-                "id": "2060249767",
+                "id": "1112160532",
                 "legacyId": "",
                 "status": " ",
                 "title": "- [ ] Create a recurring weekly review task #operon-demo #recurring {{operonId:: 7gcfkdi}} {{status:: Project.Planned}} {{priority:: A}} {{taskIcon:: repeat-2}} {{taskColor:: 0891b2}} {{dateScheduled:: 2026-11-07}} {{estimate:: 1800}} {{repeat:: mode=schedule|freq=week|interval=1}} {{note:: Makes system maintenance repeatable so the vault does not depend on memory or motivation.}} {{parentTask:: v0a5bww}} {{datetimeCreated:: 2026-11-01T18:41:13}} {{datetimeModified:: 2026-11-01T18:41:13}}",
@@ -2250,7 +2199,7 @@
                 }
             },
             {
-                "id": "3448747153",
+                "id": "2128688259",
                 "legacyId": "",
                 "status": " ",
                 "title": "- [ ] Create a recurring inbox cleanup task #operon-demo #recurring {{operonId:: uzjjm1e}} {{status:: Project.Planned}} {{priority:: B}} {{taskIcon:: repeat-2}} {{taskColor:: 0891b2}} {{dateScheduled:: 2026-11-07}} {{estimate:: 1200}} {{repeat:: mode=schedule|freq=week|interval=1}} {{note:: Keeps capture surfaces from becoming a second forgotten backlog.}} {{parentTask:: v0a5bww}} {{datetimeCreated:: 2026-11-01T18:41:13}} {{datetimeModified:: 2026-11-01T18:41:13}}",
@@ -2267,7 +2216,7 @@
                 }
             },
             {
-                "id": "104104303",
+                "id": "3108378986",
                 "legacyId": "",
                 "status": " ",
                 "title": "- [ ] Review tasks missing priority, date, or parent #operon-demo #review {{operonId:: ljoz60i}} {{status:: Project.Planned}} {{priority:: B}} {{taskIcon:: repeat-2}} {{taskColor:: 0891b2}} {{dateScheduled:: 2026-11-07}} {{estimate:: 1800}} {{note:: Improves task quality so filters, Calendar, and project views stay useful over time.}} {{parentTask:: v0a5bww}} {{datetimeCreated:: 2026-11-01T18:41:13}} {{datetimeModified:: 2026-11-01T18:41:13}}",
@@ -2284,7 +2233,7 @@
                 }
             },
             {
-                "id": "1355133556",
+                "id": "294943883",
                 "legacyId": "",
                 "status": " ",
                 "title": "- [ ] Capture follow-up work from this setup project #operon-demo #review {{operonId:: ltqfqus}} {{status:: Project.Planned}} {{priority:: B}} {{taskIcon:: repeat-2}} {{taskColor:: 0891b2}} {{dateScheduled:: 2026-11-07}} {{estimate:: 1800}} {{note:: Prevents setup insights from disappearing after the first pass and turns them into next actions.}} {{parentTask:: v0a5bww}} {{datetimeCreated:: 2026-11-01T18:41:13}} {{datetimeModified:: 2026-11-01T18:41:13}}",
@@ -2301,7 +2250,7 @@
                 }
             },
             {
-                "id": "472004398",
+                "id": "4053229928",
                 "legacyId": "",
                 "status": " ",
                 "title": "- [ ] Day 7 - Review The System #operon-demo #vault-setup {{operonId:: vi8fh1k}} {{status:: Project.Planned}} {{priority:: B}} {{dateScheduled:: 2026-11-08}} {{totalEstimate:: 6600}} {{parentTask:: bui5bdb}} {{progress:: 0}} {{directSubtaskCount:: 5}} {{directDoneSubtaskCount:: 0}} {{directOpenSubtaskCount:: 5}} {{treeDescendantCount:: 5}} {{treeDoneDescendantCount:: 0}} {{treeOpenDescendantCount:: 5}} {{taskIcon:: badge-check}} {{taskColor:: 64748b}} {{note:: Closes the adaptation week by turning what worked into a simple operating rhythm for the next week.}} {{datetimeCreated:: 2026-11-01T18:41:13}} {{datetimeModified:: 2026-11-01T18:41:14}}",
@@ -2318,7 +2267,7 @@
                 }
             },
             {
-                "id": "4185143504",
+                "id": "3295782625",
                 "legacyId": "",
                 "status": " ",
                 "title": "- [ ] Review what changed in the vault this week #operon-demo #review {{operonId:: hoxds0s}} {{status:: Project.Planned}} {{priority:: A}} {{taskIcon:: badge-check}} {{taskColor:: 64748b}} {{dateScheduled:: 2026-11-08}} {{estimate:: 1800}} {{note:: Makes the value of the Operon setup visible as a concrete before and after instead of an abstract system tweak.}} {{parentTask:: vi8fh1k}} {{datetimeCreated:: 2026-11-01T18:41:13}} {{datetimeModified:: 2026-11-01T18:41:13}}",
@@ -2335,7 +2284,7 @@
                 }
             },
             {
-                "id": "3774328775",
+                "id": "2491115117",
                 "legacyId": "",
                 "status": " ",
                 "title": "- [ ] Move unfinished setup work into next week #operon-demo #review {{operonId:: 8ivau6r}} {{status:: Project.Planned}} {{priority:: B}} {{taskIcon:: badge-check}} {{taskColor:: 64748b}} {{dateScheduled:: 2026-11-08}} {{estimate:: 1200}} {{note:: Keeps momentum without pretending every part of the system must be finished immediately.}} {{parentTask:: vi8fh1k}} {{datetimeCreated:: 2026-11-01T18:41:13}} {{datetimeModified:: 2026-11-01T18:41:13}}",
@@ -2352,7 +2301,7 @@
                 }
             },
             {
-                "id": "2920633049",
+                "id": "326468658",
                 "legacyId": "",
                 "status": " ",
                 "title": "- [ ] Cancel or archive setup tasks that no longer matter #operon-demo #review {{operonId:: pefj40h}} {{status:: Project.Planned}} {{priority:: C}} {{taskIcon:: badge-check}} {{taskColor:: 64748b}} {{dateScheduled:: 2026-11-08}} {{estimate:: 1200}} {{note:: Protects the system from stale commitments before the demo project becomes clutter.}} {{parentTask:: vi8fh1k}} {{datetimeCreated:: 2026-11-01T18:41:13}} {{datetimeModified:: 2026-11-01T18:41:13}}",
@@ -2369,7 +2318,7 @@
                 }
             },
             {
-                "id": "262687301",
+                "id": "4181037477",
                 "legacyId": "",
                 "status": " ",
                 "title": "- [ ] Write a short weekly operating rhythm #operon-demo #review {{operonId:: ntn044n}} {{status:: Project.Planned}} {{priority:: B}} {{taskIcon:: badge-check}} {{taskColor:: 64748b}} {{dateScheduled:: 2026-11-08}} {{estimate:: 1800}} {{note:: Turns the first-week setup into a repeatable personal workflow that can survive normal busy weeks.}} {{parentTask:: vi8fh1k}} {{datetimeCreated:: 2026-11-01T18:41:13}} {{datetimeModified:: 2026-11-01T18:41:13}}",
@@ -2386,7 +2335,7 @@
                 }
             },
             {
-                "id": "1383205416",
+                "id": "2140208294",
                 "legacyId": "",
                 "status": " ",
                 "title": "- [ ] Celebrate your first Operon-powered week #operon-demo #review {{operonId:: vr079k6}} {{status:: Project.Planned}} {{priority:: C}} {{taskIcon:: badge-check}} {{taskColor:: 64748b}} {{dateScheduled:: 2026-11-08}} {{estimate:: 600}} {{note:: You gave your existing workflow a new layer of structure and visibility. That deserves coffee, cake, a tiny dance, or at least a very smug checkbox.}} {{parentTask:: vi8fh1k}} {{datetimeCreated:: 2026-11-01T18:41:13}} {{datetimeModified:: 2026-11-01T18:41:13}}",
@@ -2405,7 +2354,7 @@
         ],
         "Operon/Docs/DOCS-009 Create your first task.md": [
             {
-                "id": "3615018574",
+                "id": "743843460",
                 "legacyId": "",
                 "status": " ",
                 "title": "- [ ] Review launch checklist {{operonId:: ...}}",
@@ -2418,9 +2367,24 @@
                 }
             }
         ],
+        "Operon/Docs/DOCS-011 Inline tasks.md": [
+            {
+                "id": "3852357386",
+                "legacyId": "",
+                "status": " ",
+                "title": "- [ ] Draft release notes {{operonId:: {{operonId}}}} {{status:: Project.InProgress}} {{priority:: A}} {{dateScheduled:: 2026-05-20}}",
+                "filePath": "Operon/Docs/DOCS-011 Inline tasks.md",
+                "taskLocation": {
+                    "startLine": 19,
+                    "startCharIndex": 0,
+                    "endLine": 19,
+                    "endCharIndex": 133
+                }
+            }
+        ],
         "Operon/Docs/DOCS-012 Inline task syntax.md": [
             {
-                "id": "1913979215",
+                "id": "1602003933",
                 "legacyId": "",
                 "status": " ",
                 "title": "- [ ] Draft release notes {{operonId:: {{operonId}}}} {{status:: Project.InProgress}} {{priority:: A}} {{dateScheduled:: 2026-05-20}} {{dateDue:: 2026-05-31}}",
@@ -2433,7 +2397,7 @@
                 }
             },
             {
-                "id": "3133415554",
+                "id": "3188486692",
                 "legacyId": "",
                 "status": " ",
                 "title": "- [ ] Buy milk {{operonId:: {{operonId}}}}",
@@ -2446,7 +2410,7 @@
                 }
             },
             {
-                "id": "1596021595",
+                "id": "2080561800",
                 "legacyId": "",
                 "status": " ",
                 "title": "- [ ] Review purchase {{operonId:: {{operonId}}}} {{Reviewed:: false}} {{Budget:: 0}} {{References:: Alpha; Alpha; \"001\"; 1; \"\"}}",
@@ -2459,7 +2423,7 @@
                 }
             },
             {
-                "id": "4187313037",
+                "id": "2205119746",
                 "legacyId": "",
                 "status": " ",
                 "title": "- [ ] Review the proposal {{operonId:: {{operonId}}}} {{note:: Check the budget\\nAsk for the revised timeline\\n\\nShare the decision with the team}}",
@@ -2472,7 +2436,7 @@
                 }
             },
             {
-                "id": "1508381973",
+                "id": "720089514",
                 "legacyId": "",
                 "status": " ",
                 "title": "- [ ] Buy milk {{operonId:: {{operonId}}}}",
@@ -2485,7 +2449,7 @@
                 }
             },
             {
-                "id": "653186855",
+                "id": "754579841",
                 "legacyId": "",
                 "status": " ",
                 "title": "- [ ] Review launch checklist {{operonId:: {{operonId}}}} {{status:: Project.InProgress}} {{priority:: A}} {{dateDue:: 2026-05-31}}",
@@ -2498,7 +2462,7 @@
                 }
             },
             {
-                "id": "1724877666",
+                "id": "1801913129",
                 "legacyId": "",
                 "status": " ",
                 "title": "- [ ] Follow up with reviewer {{operonId:: {{operonId}}}} {{status:: {{status}}}} {{priority:: {{priority}}}} {{dateScheduled:: {{date}}}} {{datetimeCreated:: {{datetime}}}} {{datetimeModified:: {{datetime}}}}",
@@ -2511,7 +2475,7 @@
                 }
             },
             {
-                "id": "702456851",
+                "id": "3312051225",
                 "legacyId": "",
                 "status": " ",
                 "title": "- [ ] Follow up with reviewer {{operonId:: a1b2c3d}} {{status:: Project.Brainstorming}} {{priority:: High}} {{dateScheduled:: 2026-06-27}} {{datetimeCreated:: 2026-06-27T13:46:10}} {{datetimeModified:: 2026-06-27T13:46:10}}",
@@ -2524,7 +2488,7 @@
                 }
             },
             {
-                "id": "1479445267",
+                "id": "3981596240",
                 "legacyId": "",
                 "status": " ",
                 "title": "- [ ] Email the supplier #work #procurement {{operonId:: {{operonId}}}} {{contexts:: [[Office]]}} {{dateScheduled:: 2026-05-20}}",
@@ -2541,7 +2505,7 @@
                 }
             },
             {
-                "id": "206204623",
+                "id": "765491423",
                 "legacyId": "",
                 "status": " ",
                 "title": "- [ ] Run the planning workshop {{operonId:: {{operonId}}}} {{assignees:: [[Me]]; [[Sam]]}} {{contexts:: [[Office]]; [[Errands]]}} {{dateDue:: 2026-05-31}}",
@@ -2554,7 +2518,7 @@
                 }
             },
             {
-                "id": "947897921",
+                "id": "1226396197",
                 "legacyId": "",
                 "status": " ",
                 "title": "- [ ] Plan the launch {{operonId:: {{operonId1}}}} {{status:: Project.InProgress}} {{priority:: B}}",
@@ -2567,7 +2531,7 @@
                 }
             },
             {
-                "id": "3482788044",
+                "id": "791399908",
                 "legacyId": "",
                 "status": " ",
                 "title": "    - [ ] Draft the announcement {{operonId:: {{operonId}}}} {{parentTask:: {{operonId1}}}} {{dateDue:: 2026-05-28}}",
@@ -2580,7 +2544,7 @@
                 }
             },
             {
-                "id": "1197483590",
+                "id": "764545393",
                 "legacyId": "",
                 "status": " ",
                 "title": "    - [ ] Schedule the email {{operonId:: {{operonId}}}} {{parentTask:: {{operonId1}}}} {{dateScheduled:: 2026-05-29}}",
@@ -2593,7 +2557,7 @@
                 }
             },
             {
-                "id": "1619696993",
+                "id": "610251461",
                 "legacyId": "",
                 "status": " ",
                 "title": "- [ ] Weekly review {{operonId:: {{operonId}}}} {{status:: Project.Planned}} {{repeat:: mode=schedule|freq=week|interval=1}}",
@@ -2608,7 +2572,7 @@
         ],
         "Operon/Docs/DOCS-013 File tasks.md": [
             {
-                "id": "616941883",
+                "id": "3864198122",
                 "legacyId": "",
                 "status": " ",
                 "title": "- [ ] Outline the sections",
@@ -2621,7 +2585,7 @@
                 }
             },
             {
-                "id": "3732498506",
+                "id": "2730952035",
                 "legacyId": "",
                 "status": " ",
                 "title": "- [ ] Draft",
@@ -2634,7 +2598,7 @@
                 }
             },
             {
-                "id": "2601624488",
+                "id": "324152391",
                 "legacyId": "",
                 "status": " ",
                 "title": "- [ ] Review",
@@ -2647,7 +2611,7 @@
                 }
             },
             {
-                "id": "141436792",
+                "id": "3181684185",
                 "legacyId": "",
                 "status": " ",
                 "title": "- [ ] Draft the announcement {{operonId:: {{operonId}}}} {{parentTask:: {{operonId1}}}}",
@@ -2660,7 +2624,7 @@
                 }
             },
             {
-                "id": "4175120773",
+                "id": "3012178363",
                 "legacyId": "",
                 "status": " ",
                 "title": "- [ ] Schedule the email {{operonId:: {{operonId}}}} {{parentTask:: {{operonId1}}}}",
@@ -2673,7 +2637,7 @@
                 }
             },
             {
-                "id": "307473958",
+                "id": "4120047901",
                 "legacyId": "",
                 "status": " ",
                 "title": "- [ ] Confirm the date",
@@ -2686,7 +2650,7 @@
                 }
             },
             {
-                "id": "490537747",
+                "id": "3087294501",
                 "legacyId": "",
                 "status": " ",
                 "title": "- [ ] Get sign-off",
@@ -2699,9 +2663,24 @@
                 }
             }
         ],
+        "Operon/Docs/DOCS-014 Inline vs file tasks.md": [
+            {
+                "id": "1825989409",
+                "legacyId": "",
+                "status": " ",
+                "title": "- [ ] Write the quarterly report {{operonId:: {{operonId}}}} {{status:: Project.InProgress}} {{priority:: A}} {{dateDue:: 2026-06-30}}",
+                "filePath": "Operon/Docs/DOCS-014 Inline vs file tasks.md",
+                "taskLocation": {
+                    "startLine": 38,
+                    "startCharIndex": 0,
+                    "endLine": 38,
+                    "endCharIndex": 134
+                }
+            }
+        ],
         "Operon/Docs/DOCS-015 Task identity and operonId.md": [
             {
-                "id": "1501678782",
+                "id": "1193991932",
                 "legacyId": "",
                 "status": " ",
                 "title": "- [ ] Draft release notes {{operonId:: abc1234}}",
@@ -2716,7 +2695,7 @@
         ],
         "Operon/Docs/DOCS-016 Parent and sub-tasks.md": [
             {
-                "id": "3169507226",
+                "id": "3856621166",
                 "legacyId": "",
                 "status": " ",
                 "title": "- [ ] Write the report {{operonId:: {{operonId1}}}}",
@@ -2729,7 +2708,7 @@
                 }
             },
             {
-                "id": "1484591497",
+                "id": "2677311791",
                 "legacyId": "",
                 "status": " ",
                 "title": "- [ ] Write the introduction {{operonId:: {{operonId}}}} {{parentTask:: {{operonId1}}}}",
@@ -2742,7 +2721,7 @@
                 }
             },
             {
-                "id": "4132051908",
+                "id": "3190157066",
                 "legacyId": "",
                 "status": " ",
                 "title": "- [ ] Launch the newsletter {{operonId:: {{operonId1}}}} {{status:: Project.InProgress}} {{priority:: A}}",
@@ -2755,7 +2734,7 @@
                 }
             },
             {
-                "id": "542300954",
+                "id": "298876731",
                 "legacyId": "",
                 "status": " ",
                 "title": "    - [ ] Pick the topics {{operonId:: {{operonId}}}} {{parentTask:: {{operonId1}}}} {{dateDue:: 2026-06-10}}",
@@ -2768,7 +2747,7 @@
                 }
             },
             {
-                "id": "2009049459",
+                "id": "991535120",
                 "legacyId": "",
                 "status": " ",
                 "title": "    - [ ] Draft the issue {{operonId:: {{operonId}}}} {{parentTask:: {{operonId1}}}} {{dateDue:: 2026-06-14}}",
@@ -2781,7 +2760,7 @@
                 }
             },
             {
-                "id": "1768041823",
+                "id": "4159178971",
                 "legacyId": "",
                 "status": " ",
                 "title": "    - [ ] Send and review {{operonId:: {{operonId}}}} {{parentTask:: {{operonId1}}}} {{dateScheduled:: 2026-06-15}}",
@@ -2794,7 +2773,7 @@
                 }
             },
             {
-                "id": "3345256119",
+                "id": "3121650202",
                 "legacyId": "",
                 "status": " ",
                 "title": "- [ ] Ship version 2 {{operonId:: {{operonId1}}}} {{status:: Project.Planned}}",
@@ -2807,7 +2786,7 @@
                 }
             },
             {
-                "id": "3193369652",
+                "id": "1864073965",
                 "legacyId": "",
                 "status": " ",
                 "title": "    - [ ] Build the importer {{operonId:: {{operonId2}}}} {{parentTask:: {{operonId1}}}}",
@@ -2820,7 +2799,7 @@
                 }
             },
             {
-                "id": "967517998",
+                "id": "2234264466",
                 "legacyId": "",
                 "status": " ",
                 "title": "        - [ ] Write the parser {{operonId:: {{operonId}}}} {{parentTask:: {{operonId2}}}}",
@@ -2833,39 +2812,9 @@
                 }
             }
         ],
-        "Operon/Docs/DOCS-011 Inline tasks.md": [
-            {
-                "id": "2232037957",
-                "legacyId": "",
-                "status": " ",
-                "title": "- [ ] Draft release notes {{operonId:: {{operonId}}}} {{status:: Project.InProgress}} {{priority:: A}} {{dateScheduled:: 2026-05-20}}",
-                "filePath": "Operon/Docs/DOCS-011 Inline tasks.md",
-                "taskLocation": {
-                    "startLine": 19,
-                    "startCharIndex": 0,
-                    "endLine": 19,
-                    "endCharIndex": 133
-                }
-            }
-        ],
-        "Operon/Docs/DOCS-014 Inline vs file tasks.md": [
-            {
-                "id": "2352732492",
-                "legacyId": "",
-                "status": " ",
-                "title": "- [ ] Write the quarterly report {{operonId:: {{operonId}}}} {{status:: Project.InProgress}} {{priority:: A}} {{dateDue:: 2026-06-30}}",
-                "filePath": "Operon/Docs/DOCS-014 Inline vs file tasks.md",
-                "taskLocation": {
-                    "startLine": 38,
-                    "startCharIndex": 0,
-                    "endLine": 38,
-                    "endCharIndex": 134
-                }
-            }
-        ],
         "Operon/Docs/DOCS-018 Task properties.md": [
             {
-                "id": "3291176158",
+                "id": "1021138987",
                 "legacyId": "",
                 "status": " ",
                 "title": "- [ ] Prepare the board meeting {{operonId:: {{operonId}}}} {{status:: Project.Planned}} {{priority:: A}} {{dateDue:: 2026-07-01}} {{contexts:: [[Office]]}}",
@@ -2880,7 +2829,7 @@
         ],
         "Operon/Docs/DOCS-023 Create tasks from selected text.md": [
             {
-                "id": "2133528271",
+                "id": "3998076149",
                 "legacyId": "",
                 "status": " ",
                 "title": "- [ ] Collect documents",
@@ -2893,7 +2842,7 @@
                 }
             },
             {
-                "id": "2160398662",
+                "id": "2183625127",
                 "legacyId": "",
                 "status": " ",
                 "title": "- [ ] Check documents",
@@ -2906,7 +2855,7 @@
                 }
             },
             {
-                "id": "371709961",
+                "id": "2150159808",
                 "legacyId": "",
                 "status": " ",
                 "title": "    - [ ] Complete missing details",
@@ -2919,9 +2868,76 @@
                 }
             }
         ],
+        "Operon/Docs/DOCS-033 Recurring tasks.md": [
+            {
+                "id": "559640255",
+                "legacyId": "",
+                "status": " ",
+                "title": "- [ ] Weekly release review {{operonId:: {{operonId}}}} {{status:: Project.Planned}} {{dateScheduled:: 2026-06-12}} {{repeat:: mode=schedule|freq=week|interval=1}}",
+                "filePath": "Operon/Docs/DOCS-033 Recurring tasks.md",
+                "taskLocation": {
+                    "startLine": 21,
+                    "startCharIndex": 0,
+                    "endLine": 21,
+                    "endCharIndex": 163
+                }
+            },
+            {
+                "id": "1537579429",
+                "legacyId": "",
+                "status": " ",
+                "title": "- [ ] Stand-up notes {{operonId:: {{operonId}}}} {{dateScheduled:: 2026-06-15}} {{repeat:: mode=schedule|freq=week|interval=1|days=mo,we,fr}}",
+                "filePath": "Operon/Docs/DOCS-033 Recurring tasks.md",
+                "taskLocation": {
+                    "startLine": 29,
+                    "startCharIndex": 0,
+                    "endLine": 29,
+                    "endCharIndex": 141
+                }
+            },
+            {
+                "id": "1451212679",
+                "legacyId": "",
+                "status": " ",
+                "title": "- [ ] Pay the rent {{operonId:: {{operonId}}}} {{dateScheduled:: 2026-07-01}} {{repeat:: mode=schedule|freq=month|interval=1|monthdays=1}}",
+                "filePath": "Operon/Docs/DOCS-033 Recurring tasks.md",
+                "taskLocation": {
+                    "startLine": 30,
+                    "startCharIndex": 0,
+                    "endLine": 30,
+                    "endCharIndex": 138
+                }
+            },
+            {
+                "id": "3797762551",
+                "legacyId": "",
+                "status": " ",
+                "title": "- [ ] Water the plants {{operonId:: {{operonId}}}} {{repeat:: mode=done|freq=day|interval=5}}",
+                "filePath": "Operon/Docs/DOCS-033 Recurring tasks.md",
+                "taskLocation": {
+                    "startLine": 31,
+                    "startCharIndex": 0,
+                    "endLine": 31,
+                    "endCharIndex": 93
+                }
+            },
+            {
+                "id": "948580387",
+                "legacyId": "",
+                "status": " ",
+                "title": "- [ ] Six-week course check-in {{operonId:: {{operonId}}}} {{repeat:: mode=count|freq=week|interval=1|count=6}}",
+                "filePath": "Operon/Docs/DOCS-033 Recurring tasks.md",
+                "taskLocation": {
+                    "startLine": 32,
+                    "startCharIndex": 0,
+                    "endLine": 32,
+                    "endCharIndex": 111
+                }
+            }
+        ],
         "Operon/Docs/DOCS-034 Time tracking.md": [
             {
-                "id": "4227789298",
+                "id": "2832799221",
                 "legacyId": "",
                 "status": " ",
                 "title": "- [ ] Edit the chapter {{operonId:: {{operonId}}}} {{status:: Project.InProgress}} {{estimate:: 3600}}",
@@ -2934,7 +2950,7 @@
                 }
             },
             {
-                "id": "291967240",
+                "id": "4053739313",
                 "legacyId": "",
                 "status": " ",
                 "title": "- [ ] Edit the chapter {{operonId:: {{operonId}}}} {{status:: Project.InProgress}} {{estimate:: 3600}} {{duration:: 5400}}",
@@ -2947,9 +2963,24 @@
                 }
             }
         ],
+        "Operon/Docs/DOCS-037 Pipelines and statuses.md": [
+            {
+                "id": "234191617",
+                "legacyId": "",
+                "status": " ",
+                "title": "- [ ] Draft release notes {{operonId:: {{operonId}}}} {{status:: Project.InProgress}} {{datetimeCreated:: {{datetime}}}} {{datetimeModified:: {{datetime}}}}",
+                "filePath": "Operon/Docs/DOCS-037 Pipelines and statuses.md",
+                "taskLocation": {
+                    "startLine": 21,
+                    "startCharIndex": 0,
+                    "endLine": 21,
+                    "endCharIndex": 156
+                }
+            }
+        ],
         "Operon/Docs/DOCS-038 Task priorities.md": [
             {
-                "id": "1186830781",
+                "id": "2640104512",
                 "legacyId": "",
                 "status": " ",
                 "title": "- [ ] Draft release notes {{operonId:: {{operonId}}}} {{priority:: A}} {{datetimeCreated:: {{datetime}}}} {{datetimeModified:: {{datetime}}}}",
@@ -2962,24 +2993,9 @@
                 }
             }
         ],
-        "Operon/Docs/DOCS-040 Custom keys.md": [
-            {
-                "id": "578667944",
-                "legacyId": "",
-                "status": " ",
-                "title": "- [ ] Send the proposal {{operonId:: {{operonId}}}} {{status:: Project.InProgress}} {{client:: Acme}} {{effort:: 3}}",
-                "filePath": "Operon/Docs/DOCS-040 Custom keys.md",
-                "taskLocation": {
-                    "startLine": 32,
-                    "startCharIndex": 0,
-                    "endLine": 32,
-                    "endCharIndex": 116
-                }
-            }
-        ],
         "Operon/Docs/DOCS-039 Key mappings.md": [
             {
-                "id": "2991620341",
+                "id": "1505380139",
                 "legacyId": "",
                 "status": " ",
                 "title": "- [ ] Draft notes {{operonId:: {{operonId}}}} {{priority:: A}} {{datetimeCreated:: {{datetime}}}} {{datetimeModified:: {{datetime}}}}",
@@ -2989,6 +3005,21 @@
                     "startCharIndex": 0,
                     "endLine": 30,
                     "endCharIndex": 133
+                }
+            }
+        ],
+        "Operon/Docs/DOCS-040 Custom keys.md": [
+            {
+                "id": "3447876733",
+                "legacyId": "",
+                "status": " ",
+                "title": "- [ ] Send the proposal {{operonId:: {{operonId}}}} {{status:: Project.InProgress}} {{client:: Acme}} {{effort:: 3}}",
+                "filePath": "Operon/Docs/DOCS-040 Custom keys.md",
+                "taskLocation": {
+                    "startLine": 32,
+                    "startCharIndex": 0,
+                    "endLine": 32,
+                    "endCharIndex": 116
                 }
             }
         ],
@@ -3009,7 +3040,7 @@
                 }
             },
             {
-                "id": "3561220525",
+                "id": "3237163948",
                 "legacyId": "",
                 "status": " ",
                 "title": "- [ ] Draft release notes {{operonId:: {{operonId}}}} {{dateScheduled:: 2026-05-20}} {{dateDue:: 2026-05-31}}",
@@ -3022,91 +3053,9 @@
                 }
             }
         ],
-        "Operon/Docs/DOCS-037 Pipelines and statuses.md": [
-            {
-                "id": "3630033298",
-                "legacyId": "",
-                "status": " ",
-                "title": "- [ ] Draft release notes {{operonId:: {{operonId}}}} {{status:: Project.InProgress}} {{datetimeCreated:: {{datetime}}}} {{datetimeModified:: {{datetime}}}}",
-                "filePath": "Operon/Docs/DOCS-037 Pipelines and statuses.md",
-                "taskLocation": {
-                    "startLine": 21,
-                    "startCharIndex": 0,
-                    "endLine": 21,
-                    "endCharIndex": 156
-                }
-            }
-        ],
-        "Operon/Docs/DOCS-033 Recurring tasks.md": [
-            {
-                "id": "3509735252",
-                "legacyId": "",
-                "status": " ",
-                "title": "- [ ] Weekly release review {{operonId:: {{operonId}}}} {{status:: Project.Planned}} {{dateScheduled:: 2026-06-12}} {{repeat:: mode=schedule|freq=week|interval=1}}",
-                "filePath": "Operon/Docs/DOCS-033 Recurring tasks.md",
-                "taskLocation": {
-                    "startLine": 21,
-                    "startCharIndex": 0,
-                    "endLine": 21,
-                    "endCharIndex": 163
-                }
-            },
-            {
-                "id": "3819870291",
-                "legacyId": "",
-                "status": " ",
-                "title": "- [ ] Stand-up notes {{operonId:: {{operonId}}}} {{dateScheduled:: 2026-06-15}} {{repeat:: mode=schedule|freq=week|interval=1|days=mo,we,fr}}",
-                "filePath": "Operon/Docs/DOCS-033 Recurring tasks.md",
-                "taskLocation": {
-                    "startLine": 29,
-                    "startCharIndex": 0,
-                    "endLine": 29,
-                    "endCharIndex": 141
-                }
-            },
-            {
-                "id": "2096401292",
-                "legacyId": "",
-                "status": " ",
-                "title": "- [ ] Pay the rent {{operonId:: {{operonId}}}} {{dateScheduled:: 2026-07-01}} {{repeat:: mode=schedule|freq=month|interval=1|monthdays=1}}",
-                "filePath": "Operon/Docs/DOCS-033 Recurring tasks.md",
-                "taskLocation": {
-                    "startLine": 30,
-                    "startCharIndex": 0,
-                    "endLine": 30,
-                    "endCharIndex": 138
-                }
-            },
-            {
-                "id": "697282357",
-                "legacyId": "",
-                "status": " ",
-                "title": "- [ ] Water the plants {{operonId:: {{operonId}}}} {{repeat:: mode=done|freq=day|interval=5}}",
-                "filePath": "Operon/Docs/DOCS-033 Recurring tasks.md",
-                "taskLocation": {
-                    "startLine": 31,
-                    "startCharIndex": 0,
-                    "endLine": 31,
-                    "endCharIndex": 93
-                }
-            },
-            {
-                "id": "4011384079",
-                "legacyId": "",
-                "status": " ",
-                "title": "- [ ] Six-week course check-in {{operonId:: {{operonId}}}} {{repeat:: mode=count|freq=week|interval=1|count=6}}",
-                "filePath": "Operon/Docs/DOCS-033 Recurring tasks.md",
-                "taskLocation": {
-                    "startLine": 32,
-                    "startCharIndex": 0,
-                    "endLine": 32,
-                    "endCharIndex": 111
-                }
-            }
-        ],
         "Operon/Docs/DOCS-061 operonId template variables.md": [
             {
-                "id": "3898797948",
+                "id": "4020376305",
                 "legacyId": "",
                 "status": " ",
                 "title": "- [ ] Follow up with reviewer {{operonId:: {{operonId}}}} {{status:: {{status}}}} {{priority:: {{priority}}}} {{dateScheduled:: {{date}}}} {{note:: Captured at {{time}}}} {{datetimeCreated:: {{datetime}}}} {{datetimeModified:: {{datetime}}}}",
@@ -3119,7 +3068,7 @@
                 }
             },
             {
-                "id": "3867162445",
+                "id": "3910600224",
                 "legacyId": "",
                 "status": " ",
                 "title": "- [ ] Follow up with reviewer {{operonId:: a1b2c3d}} {{status:: Project.Brainstorming}} {{priority:: High}} {{dateScheduled:: 2026-06-27}} {{note:: Captured at 13:46}} {{datetimeCreated:: 2026-06-27T13:46:10}} {{datetimeModified:: 2026-06-27T13:46:10}}",
@@ -3132,7 +3081,7 @@
                 }
             },
             {
-                "id": "4123138654",
+                "id": "2054674397",
                 "legacyId": "",
                 "status": " ",
                 "title": "- [ ] First subtask {{operonId:: {{operonId}}}} {{parentTask:: {{operonId1}}}}",
@@ -3145,7 +3094,7 @@
                 }
             },
             {
-                "id": "3640510949",
+                "id": "3994258235",
                 "legacyId": "",
                 "status": " ",
                 "title": "- [ ] Second subtask {{operonId:: {{operonId}}}} {{parentTask:: {{operonId1}}}}",
@@ -3162,7 +3111,7 @@
             {
                 "scheduledDate": 1779278400000,
                 "dueDate": 1780228800000,
-                "id": "1822677504",
+                "id": "2045944865",
                 "legacyId": "",
                 "status": " ",
                 "title": "- [ ] Draft release notes ⏳ 2026-05-20 📅 2026-05-31",
@@ -3175,7 +3124,7 @@
                 }
             },
             {
-                "id": "1426949710",
+                "id": "4237768733",
                 "legacyId": "",
                 "status": " ",
                 "title": "- [ ] Draft release notes {{operonId:: {{operonId}}}} {{dateScheduled:: 2026-05-20}} {{dateDue:: 2026-05-31}}",
@@ -3190,7 +3139,7 @@
         ],
         "Operon/Docs/DOCS-117 Reminder rules.md": [
             {
-                "id": "2072681009",
+                "id": "1691598397",
                 "legacyId": "",
                 "status": " ",
                 "title": "- [ ] Lead the quarterly planning workshop #work {{operonId:: {{operonId}}}} {{status:: Project.Planned}} {{priority:: A}} {{dateScheduled:: 2026-07-23}} {{datetimeStart:: 2026-07-23T09:30:00}} {{datetimeEnd:: 2026-07-23T11:30:00}} {{reminderDatetimes:: 2026-07-22T18:00:00}} {{reminderRules:: datetimeStart.30m; datetimeEnd.10m}} {{contexts:: [[Office]]}}",
@@ -3206,7 +3155,7 @@
                 }
             },
             {
-                "id": "529301515",
+                "id": "4080729610",
                 "legacyId": "",
                 "status": " ",
                 "title": "- [ ] Submit the monthly VAT return #finance {{operonId:: {{operonId}}}} {{status:: Project.InProgress}} {{priority:: A}} {{dateStarted:: 2026-07-20}} {{dateDue:: 2026-07-31}} {{reminderDatetimes:: 2026-07-24T10:00:00; 2026-07-29T09:00:00}} {{reminderRules:: dateDue.1w; dateDue.1d}} {{contexts:: [[Finance]]}}",
@@ -3224,7 +3173,7 @@
         ],
         "Operon/Docs/DOCS-138 Task images and galleries.md": [
             {
-                "id": "651899099",
+                "id": "1951748482",
                 "legacyId": "",
                 "status": " ",
                 "title": "- [ ] Prepare launch card {{operonId:: {{operonId}}}} {{taskImage:: Assets/launch-cover.png}} {{taskGallery:: Assets/front.png; Assets/back.png}}",
@@ -3239,7 +3188,7 @@
         ],
         "Operon/Docs/DOCS-143 How to show assignee images.md": [
             {
-                "id": "3935514330",
+                "id": "2897105811",
                 "legacyId": "",
                 "status": " ",
                 "title": "- [ ] Review the launch checklist {{operonId:: {{operonId}}}} {{assignees:: [[Bobby]]}}",
@@ -3249,6 +3198,24 @@
                     "startCharIndex": 0,
                     "endLine": 53,
                     "endCharIndex": 87
+                }
+            }
+        ],
+        "Renamed.md": [
+            {
+                "id": "400",
+                "legacyId": "400",
+                "status": " ",
+                "title": "- [ ] A new test task, so if I now update here will it update in the board. [id:: 400]",
+                "body": [
+                    "\t- [ ] This is manual mode, where your changes will reflect only after you manually refresh the board."
+                ],
+                "filePath": "Renamed.md",
+                "taskLocation": {
+                    "startLine": 3,
+                    "startCharIndex": 0,
+                    "endLine": 4,
+                    "endCharIndex": 102
                 }
             }
         ],
@@ -3353,25 +3320,6 @@
                 }
             }
         ],
-        "Task/Testing Indentation.md": [
-            {
-                "id": "2774954190",
-                "legacyId": "",
-                "status": " ",
-                "title": "- [ ] This is a Main Task",
-                "body": [
-                    "\t- [ ] This is a Sub-Task",
-                    "\t\t- [ ] This is one Level below the Subtask"
-                ],
-                "filePath": "Task/Testing Indentation.md",
-                "taskLocation": {
-                    "startLine": 12,
-                    "startCharIndex": 0,
-                    "endLine": 14,
-                    "endCharIndex": 43
-                }
-            }
-        ],
         "Task/QuickCapture.md": [
             {
                 "priority": 2,
@@ -3395,6 +3343,47 @@
                     "startCharIndex": 0,
                     "endLine": 2,
                     "endCharIndex": 187
+                }
+            }
+        ],
+        "Task/Testing Indentation.md": [
+            {
+                "id": "3396252867",
+                "legacyId": "",
+                "status": " ",
+                "title": "- [ ] This is a Main Task",
+                "body": [
+                    "\t- [ ] This is a Sub-Task",
+                    "\t\t- [ ] This is one Level below the Subtask"
+                ],
+                "filePath": "Task/Testing Indentation.md",
+                "taskLocation": {
+                    "startLine": 12,
+                    "startCharIndex": 0,
+                    "endLine": 14,
+                    "endCharIndex": 43
+                }
+            }
+        ],
+        "TaskBoard/Development/Time and Duration.md": [
+            {
+                "id": "2117280551",
+                "legacyId": "",
+                "status": " ",
+                "title": "- [ ] Add a new cache field called `duration`.",
+                "body": [
+                    "\t- User can configure this in the Task Editor.",
+                    "\t- Options user can enter : #mins, #hrs, #days",
+                    "\t- Add a new setting, where user can select either of the below options on how the value should be stored inside the task : ",
+                    "\t\t- [Start date-time] and [Duration] - In this case, the \"Start time\" and \"End time\" fields will not be shown to the user in Task Editor and also will not be written in the task.",
+                    "\t\t- [Start Time] - [End Time] - In this case, the \"Duration\" field will not be shown in Task Editor and will not be written in the task."
+                ],
+                "filePath": "TaskBoard/Development/Time and Duration.md",
+                "taskLocation": {
+                    "startLine": 1,
+                    "startCharIndex": 0,
+                    "endLine": 6,
+                    "endCharIndex": 136
                 }
             }
         ],
@@ -3436,7 +3425,7 @@
         ],
         "TaskBoard/Testing/Testing Tags Cases.md": [
             {
-                "id": "4217865050",
+                "id": "3770756802",
                 "legacyId": "",
                 "status": "?",
                 "title": "- [?] A task with upper-case tags. #First #important",
@@ -3457,7 +3446,7 @@
                 }
             },
             {
-                "id": "3975619639",
+                "id": "3254796026",
                 "legacyId": "",
                 "status": " ",
                 "title": "- [ ] A task with lower-case tags. #first #important",
@@ -3475,7 +3464,7 @@
             },
             {
                 "dueDate": 1779883200000,
-                "id": "1850875007",
+                "id": "1826567824",
                 "legacyId": "",
                 "status": " ",
                 "title": "- [ ] Get inspired by the Holo plugin and add better UI to your Swimlanes. 📅 2026-05-27",
@@ -3494,7 +3483,7 @@
         ],
         "TaskBoard/Testing/Ticket-779.md": [
             {
-                "id": "657487942",
+                "id": "2491017357",
                 "legacyId": "",
                 "status": " ",
                 "title": "- [ ] #tag1 task1",
@@ -3510,7 +3499,7 @@
                 }
             },
             {
-                "id": "550110142",
+                "id": "907183679",
                 "legacyId": "",
                 "status": " ",
                 "title": "- [ ] task2",
@@ -3520,6 +3509,66 @@
                     "startCharIndex": 0,
                     "endLine": 3,
                     "endCharIndex": 11
+                }
+            }
+        ],
+        "TaskBoard/Testing/Ticket-796.md": [
+            {
+                "dependsOn": [
+                    "19"
+                ],
+                "id": "3808963206",
+                "legacyId": "",
+                "status": " ",
+                "title": "- [ ] This should be the parent task. #Test ⛔ 19, 20",
+                "tags": [
+                    "Test"
+                ],
+                "filePath": "TaskBoard/Testing/Ticket-796.md",
+                "taskLocation": {
+                    "startLine": 3,
+                    "startCharIndex": 0,
+                    "endLine": 3,
+                    "endCharIndex": 53
+                }
+            },
+            {
+                "id": "19",
+                "legacyId": "19",
+                "status": " ",
+                "title": "- [ ] This should be the first child-task. 🆔 19",
+                "filePath": "TaskBoard/Testing/Ticket-796.md",
+                "taskLocation": {
+                    "startLine": 7,
+                    "startCharIndex": 0,
+                    "endLine": 7,
+                    "endCharIndex": 49
+                }
+            },
+            {
+                "id": "20",
+                "legacyId": "20",
+                "status": " ",
+                "title": "- [ ] This should be the second child-task. 🆔 20",
+                "filePath": "TaskBoard/Testing/Ticket-796.md",
+                "taskLocation": {
+                    "startLine": 8,
+                    "startCharIndex": 0,
+                    "endLine": 8,
+                    "endCharIndex": 50
+                }
+            },
+            {
+                "id": "3877878906",
+                "legacyId": "",
+                "status": " ",
+                "title": "- [ ] This should be the third child-task.",
+                "filePath": "TaskBoard/Testing/Ticket-796.md",
+                "taskLocation": {
+                    "startLine": 9,
+                    "startCharIndex": 0,
+                    "endLine": 9,
+                    "endCharIndex": 43
                 }
             }
         ],
@@ -3544,40 +3593,6 @@
                     "startCharIndex": 0,
                     "endLine": 27,
                     "endCharIndex": 7
-                }
-            }
-        ],
-        "TaskNotes/Tasks/This is a new TaskNote with only due date.md": [
-            {
-                "id": "669",
-                "legacyId": "669",
-                "status": " ",
-                "title": "- [ ] This should be the sub-task. #important 🆔 669 ⏳[8f06b199|countdown|stopped|141|1794239476|141]",
-                "tags": [
-                    "important"
-                ],
-                "filePath": "TaskNotes/Tasks/This is a new TaskNote with only due date.md",
-                "taskLocation": {
-                    "startLine": 33,
-                    "startCharIndex": 0,
-                    "endLine": 33,
-                    "endCharIndex": 101
-                }
-            },
-            {
-                "id": "3419035032",
-                "legacyId": "",
-                "status": " ",
-                "title": "- [ ] Another sub-task. #important  ⏳[8f06b199|countdown|stopped|120|1794239702|120]",
-                "tags": [
-                    "important"
-                ],
-                "filePath": "TaskNotes/Tasks/This is a new TaskNote with only due date.md",
-                "taskLocation": {
-                    "startLine": 34,
-                    "startCharIndex": 0,
-                    "endLine": 34,
-                    "endCharIndex": 84
                 }
             }
         ],
@@ -3651,6 +3666,71 @@
                     "startCharIndex": 0,
                     "endLine": 18,
                     "endCharIndex": 41
+                }
+            }
+        ],
+        "TaskNotes/Tasks/This is a new TaskNote with only due date.md": [
+            {
+                "id": "669",
+                "legacyId": "669",
+                "status": " ",
+                "title": "- [ ] This should be the sub-task. #important 🆔 669 ⏳[8f06b199|countdown|stopped|141|1794239476|141]",
+                "tags": [
+                    "important"
+                ],
+                "filePath": "TaskNotes/Tasks/This is a new TaskNote with only due date.md",
+                "taskLocation": {
+                    "startLine": 33,
+                    "startCharIndex": 0,
+                    "endLine": 33,
+                    "endCharIndex": 101
+                }
+            },
+            {
+                "id": "2318629423",
+                "legacyId": "",
+                "status": " ",
+                "title": "- [ ] Another sub-task. #important  ⏳[8f06b199|countdown|stopped|120|1794239702|120]",
+                "tags": [
+                    "important"
+                ],
+                "filePath": "TaskNotes/Tasks/This is a new TaskNote with only due date.md",
+                "taskLocation": {
+                    "startLine": 34,
+                    "startCharIndex": 0,
+                    "endLine": 34,
+                    "endCharIndex": 84
+                }
+            }
+        ],
+        "Tasks Plugin - Review and check your Statuses 2025-09-22 23-11-57.md": [
+            {
+                "id": "621",
+                "legacyId": "621",
+                "status": " ",
+                "title": "- [ ] Sample task 1: status symbol=`space` status name='Todo' 🆔 621",
+                "filePath": "Tasks Plugin - Review and check your Statuses 2025-09-22 23-11-57.md",
+                "taskLocation": {
+                    "startLine": 70,
+                    "startCharIndex": 0,
+                    "endLine": 70,
+                    "endCharIndex": 69
+                }
+            },
+            {
+                "id": "624",
+                "legacyId": "624",
+                "status": "/",
+                "title": "- [/] Sample task 3: status symbol=`/` status name='In Progress' #project/Project-1 🆔 624",
+                "tags": [
+                    "project/Project-1"
+                ],
+                "filePath": "Tasks Plugin - Review and check your Statuses 2025-09-22 23-11-57.md",
+                "taskLocation": {
+                    "startLine": 72,
+                    "startCharIndex": 0,
+                    "endLine": 72,
+                    "endCharIndex": 91
                 }
             }
         ],
@@ -3797,7 +3877,7 @@
                 }
             },
             {
-                "id": "1834594697",
+                "id": "2262987244",
                 "legacyId": "",
                 "status": " ",
                 "title": ">    - [ ] Even though this task is right after the main task and also since its been indented, still its not possible to detect this is as a sub-task of the main task. Hence this will be considered as a separate task.",
@@ -3811,7 +3891,7 @@
             },
             {
                 "completedDate": 1755864000000,
-                "id": "4049577165",
+                "id": "2176071519",
                 "legacyId": "",
                 "status": " ",
                 "title": "    - [ ] This is a first indented task, just by itself, no content before this taskLine, no content after this taskLine. ✅ 2025-08-22",
@@ -3832,7 +3912,7 @@
                 }
             },
             {
-                "id": "2068062874",
+                "id": "628642558",
                 "legacyId": "",
                 "status": " ",
                 "title": "    - [ ] This is a first indented task right after a normal line. (old one)",
@@ -3845,7 +3925,7 @@
                 }
             },
             {
-                "id": "984714950",
+                "id": "4030160358",
                 "legacyId": "",
                 "status": " ",
                 "title": "    + [ ] This is second indented task which starts with `+ [ ]`",
@@ -3888,7 +3968,7 @@
                 }
             },
             {
-                "id": "485051994",
+                "id": "1348244042",
                 "legacyId": "",
                 "status": " ",
                 "title": "2. [ ] Second numbered task.",
@@ -3902,7 +3982,7 @@
             },
             {
                 "priority": 1,
-                "id": "742483991",
+                "id": "3394678321",
                 "legacyId": "",
                 "status": " ",
                 "title": "- [ ] All the below numbered tasks should be completed. 🔺",
@@ -3919,7 +3999,7 @@
                 }
             },
             {
-                "id": "1518219263",
+                "id": "3244925193",
                 "legacyId": "",
                 "status": " ",
                 "title": "1) [ ] Another numbered task which starts with pattern `1) [ ]`.",
@@ -4021,7 +4101,7 @@
                 }
             },
             {
-                "id": "2420416047",
+                "id": "2266461666",
                 "legacyId": "",
                 "status": " ",
                 "title": "    - [ ] First indented task.",
@@ -4034,7 +4114,7 @@
                 }
             },
             {
-                "id": "4058405251",
+                "id": "3901617736",
                 "legacyId": "",
                 "status": " ",
                 "title": "    - [ ] Second indented task.",
@@ -4065,110 +4145,109 @@
         "Untitled 2.md": [],
         "TaskNotes/Views/2026-11-01-221555.md": [],
         "TaskNotes/Tasks/Task Note - 2.md": [],
-        "TaskNotes/2025-10-21T19_40.md": [],
         "TaskNotes/TaskNotes.md": [],
         "TaskNotes/2025-12-16T11_13.md": [],
+        "TaskNotes/2025-10-21T19_40.md": [],
+        "TaskBoard/Tickets/696.md": [],
+        "TaskBoard/Testing/Ticket-734.md": [],
+        "TaskBoard/Testing/Drag and Drop.md": [],
         "TaskBoard/Prompts/Store Datetime as milliseconds.md": [],
         "TaskBoard/Prompts/Sanitization.md": [],
         "TaskBoard/Prompts/Date-time fields are now custom fields.md": [],
-        "TaskBoard/Testing/Ticket-734.md": [],
-        "TaskBoard/Testing/Drag and Drop.md": [],
-        "TaskBoard/Tickets/696.md": [],
+        "TaskBoard/Pending.md": [],
         "TaskBoard/Issues Found.md": [],
         "TaskBoard/Development Todo.md": [],
-        "Styles for modal.md": [],
+        "TaskBoard/Development/Retendering Task Editor.md": [],
         "Task source 2.md": [],
         "Task/Sometask-renamed.md": [],
+        "Styles for modal.md": [],
         "Properties in Task BOard.md": [],
         "Operon/Docs/DOCS-153 Kanban presets.md": [],
-        "Operon/Docs/DOCS-151 Lightbox.md": [],
-        "Operon/Docs/DOCS-140 Upcoming Tasks.md": [],
-        "Operon/Docs/DOCS-135 Convert task to plain.md": [],
         "Operon/Docs/DOCS-152 Status Dock.md": [],
-        "Operon/Docs/DOCS-149 Tasks bulk conversion.md": [],
+        "Operon/Docs/DOCS-151 Lightbox.md": [],
         "Operon/Docs/DOCS-150 Using inline task templates.md": [],
+        "Operon/Docs/DOCS-149 Tasks bulk conversion.md": [],
         "Operon/Docs/DOCS-148 Canvas and Excalidraw Task Pool.md": [],
-        "Operon/Docs/DOCS-136 Task Router.md": [],
         "Operon/Docs/DOCS-147 Excalidraw Task Cards.md": [],
         "Operon/Docs/DOCS-146 Operon Groups in Canvas.md": [],
         "Operon/Docs/DOCS-145 Canvas and Excalidraw Property Value Pool.md": [],
         "Operon/Docs/DOCS-144 Supporting Operon.md": [],
         "Operon/Docs/DOCS-142 Embedded Task Cards.md": [],
         "Operon/Docs/DOCS-141 Canvas Task Cards.md": [],
+        "Operon/Docs/DOCS-140 Upcoming Tasks.md": [],
         "Operon/Docs/DOCS-139 Gantt view.md": [],
         "Operon/Docs/DOCS-137 Daily and Weekly Notes.md": [],
-        "Operon/Docs/DOCS-132 Developer API recovery, errors and audit.md": [],
-        "Operon/Docs/DOCS-122 Changing tasks safely.md": [],
-        "Operon/Docs/DOCS-123 Security and trust boundaries.md": [],
+        "Operon/Docs/DOCS-136 Task Router.md": [],
+        "Operon/Docs/DOCS-135 Convert task to plain.md": [],
         "Operon/Docs/DOCS-134 Backup and restore settings.md": [],
         "Operon/Docs/DOCS-133 JSONL sessions for scripts and agents.md": [],
-        "Operon/Docs/DOCS-125 CLI contract and discovery reference.md": [],
+        "Operon/Docs/DOCS-132 Developer API recovery, errors and audit.md": [],
         "Operon/Docs/DOCS-131 Developer API reads and typed mutations.md": [],
         "Operon/Docs/DOCS-130 Developer API identity and capability grants.md": [],
         "Operon/Docs/DOCS-129 In-process Developer API overview.md": [],
         "Operon/Docs/DOCS-128 Interactive shell and discovery.md": [],
         "Operon/Docs/DOCS-127 Everyday task commands.md": [],
         "Operon/Docs/DOCS-126 Compact task syntax.md": [],
+        "Operon/Docs/DOCS-125 CLI contract and discovery reference.md": [],
         "Operon/Docs/DOCS-124 Troubleshooting and recovery.md": [],
+        "Operon/Docs/DOCS-123 Security and trust boundaries.md": [],
+        "Operon/Docs/DOCS-122 Changing tasks safely.md": [],
         "Operon/Docs/DOCS-121 Reading tasks and building context.md": [],
-        "Operon/Docs/DOCS-110 Embed a table in a note.md": [],
         "Operon/Docs/DOCS-120 Your first safe task read.md": [],
-        "Operon/Docs/DOCS-118 Operon Agent Runtime overview.md": [],
         "Operon/Docs/DOCS-119 Install and verify Operon CLI.md": [],
-        "Operon/Docs/DOCS-103 Task Wikilink Overlay.md": [],
+        "Operon/Docs/DOCS-118 Operon Agent Runtime overview.md": [],
         "Operon/Docs/DOCS-116 Reminders.md": [],
         "Operon/Docs/DOCS-115 File task property columns.md": [],
         "Operon/Docs/DOCS-114 Table files.md": [],
-        "Operon/Docs/DOCS-112 Table cells display and behavior.md": [],
         "Operon/Docs/DOCS-113 Text field editor popover.md": [],
-        "Operon/Docs/DOCS-105 Table overview.md": [],
+        "Operon/Docs/DOCS-112 Table cells display and behavior.md": [],
         "Operon/Docs/DOCS-111 Export a table.md": [],
-        "Operon/Docs/DOCS-102 Do you need to use all of Operon.md": [],
+        "Operon/Docs/DOCS-110 Embed a table in a note.md": [],
         "Operon/Docs/DOCS-109 Table presets.md": [],
         "Operon/Docs/DOCS-108 Table summaries.md": [],
         "Operon/Docs/DOCS-107 Table grouping and sorting.md": [],
         "Operon/Docs/DOCS-106 Table columns.md": [],
-        "Operon/Docs/DOCS-101 Mobile General.md": [],
+        "Operon/Docs/DOCS-105 Table overview.md": [],
         "Operon/Docs/DOCS-104 Add Task Wikilink Overlay.md": [],
+        "Operon/Docs/DOCS-103 Task Wikilink Overlay.md": [],
+        "Operon/Docs/DOCS-102 Do you need to use all of Operon.md": [],
+        "Operon/Docs/DOCS-101 Mobile General.md": [],
+        "Operon/Docs/DOCS-100 Mobile Kanban.md": [],
         "Operon/Docs/DOCS-099 State Icons.md": [],
         "Operon/Docs/DOCS-098 Workspace Tweaks.md": [],
         "Operon/Docs/DOCS-097 Project serials.md": [],
-        "Operon/Docs/DOCS-100 Mobile Kanban.md": [],
-        "Operon/Docs/DOCS-093 How to migrate from TaskNotes.md": [],
-        "Operon/Docs/DOCS-094 How to create a task with Task Creator.md": [],
-        "Operon/Docs/DOCS-085 Create or edit inline task.md": [],
         "Operon/Docs/DOCS-096 Mobile Calendar.md": [],
         "Operon/Docs/DOCS-095 Calendar Task Pool.md": [],
-        "Operon/Docs/DOCS-089 Move an inline task here.md": [],
-        "Operon/Docs/DOCS-074 Kanban swimlanes.md": [],
+        "Operon/Docs/DOCS-094 How to create a task with Task Creator.md": [],
+        "Operon/Docs/DOCS-093 How to migrate from TaskNotes.md": [],
         "Operon/Docs/DOCS-092 Show index stats.md": [],
         "Operon/Docs/DOCS-091 Rebuild full index.md": [],
         "Operon/Docs/DOCS-090 Toggle task completion.md": [],
+        "Operon/Docs/DOCS-089 Move an inline task here.md": [],
         "Operon/Docs/DOCS-088 Convert file task to inline task.md": [],
         "Operon/Docs/DOCS-087 Edit or convert to file task.md": [],
-        "Operon/Docs/DOCS-075 Welcome - choose your starting point.md": [],
         "Operon/Docs/DOCS-086 Create file task.md": [],
-        "Operon/Docs/DOCS-083 Embed a filter in a note.md": [],
+        "Operon/Docs/DOCS-085 Create or edit inline task.md": [],
         "Operon/Docs/DOCS-084 Create New Operon Task.md": [],
+        "Operon/Docs/DOCS-083 Embed a filter in a note.md": [],
         "Operon/Docs/DOCS-082 Bulk convert a folder into file tasks.md": [],
         "Operon/Docs/DOCS-081 Your first 7 days with Operon.md": [],
         "Operon/Docs/DOCS-080 FAQ for TaskNotes users.md": [],
         "Operon/Docs/DOCS-079 FAQ for Obsidian Tasks users.md": [],
         "Operon/Docs/DOCS-078 Welcome - coming from TaskNotes.md": [],
         "Operon/Docs/DOCS-076 Welcome - new to tasks or plain checkboxes.md": [],
-        "Operon/Docs/DOCS-071 Recurrence rules and modes.md": [],
-        "Operon/Docs/DOCS-070 Custom field pickers.md": [],
-        "Operon/Docs/DOCS-068 Location picker.md": [],
+        "Operon/Docs/DOCS-075 Welcome - choose your starting point.md": [],
+        "Operon/Docs/DOCS-074 Kanban swimlanes.md": [],
         "Operon/Docs/DOCS-073 Filter conditions and operators.md": [],
         "Operon/Docs/DOCS-072 One workflow, two task shapes.md": [],
-        "Operon/Docs/DOCS-065 Status and priority picker.md": [],
-        "Operon/Docs/DOCS-055 Duplicate IDs.md": [],
+        "Operon/Docs/DOCS-071 Recurrence rules and modes.md": [],
+        "Operon/Docs/DOCS-070 Custom field pickers.md": [],
         "Operon/Docs/DOCS-069 Task link and list pickers.md": [],
-        "Operon/Docs/DOCS-064 Recurrence picker.md": [],
+        "Operon/Docs/DOCS-068 Location picker.md": [],
         "Operon/Docs/DOCS-067 Color picker.md": [],
         "Operon/Docs/DOCS-066 Icon picker.md": [],
-        "Operon/Docs/DOCS-054 Missing tasks.md": [],
-        "Operon/Docs/DOCS-051 Templater and QuickAdd workflows.md": [],
+        "Operon/Docs/DOCS-065 Status and priority picker.md": [],
+        "Operon/Docs/DOCS-064 Recurrence picker.md": [],
         "Operon/Docs/DOCS-063 Date and time picker.md": [],
         "Operon/Docs/DOCS-062 Field pickers overview.md": [],
         "Operon/Docs/DOCS-060 Calendar layout toolbar and sidebar.md": [],
@@ -4176,72 +4255,72 @@
         "Operon/Docs/DOCS-058 Operon inheritance rules.md": [],
         "Operon/Docs/DOCS-057 Operon FAQ.md": [],
         "Operon/Docs/DOCS-056 Calendar or Kanban rendering issues.md": [],
+        "Operon/Docs/DOCS-055 Duplicate IDs.md": [],
+        "Operon/Docs/DOCS-054 Missing tasks.md": [],
         "Operon/Docs/DOCS-053 Time session history.md": [],
         "Operon/Docs/DOCS-052 Completed task review.md": [],
-        "Operon/Docs/DOCS-047 Sync conflict safety.md": [],
+        "Operon/Docs/DOCS-051 Templater and QuickAdd workflows.md": [],
         "Operon/Docs/DOCS-050 Daily Notes workflows.md": [],
         "Operon/Docs/DOCS-048 External calendars.md": [],
-        "Operon/Docs/DOCS-042 Contextual menu actions.md": [],
+        "Operon/Docs/DOCS-047 Sync conflict safety.md": [],
         "Operon/Docs/DOCS-046 Plugin data and state files.md": [],
         "Operon/Docs/DOCS-045 Markdown task storage.md": [],
         "Operon/Docs/DOCS-044 Where Operon stores data.md": [],
         "Operon/Docs/DOCS-043 Settings search.md": [],
+        "Operon/Docs/DOCS-042 Contextual menu actions.md": [],
         "Operon/Docs/DOCS-041 Task chips display and behavior.md": [],
-        "Operon/Docs/DOCS-029 Calendar presets and time grid.md": [],
         "Operon/Docs/DOCS-036 Agent-friendly workflows.md": [],
         "Operon/Docs/DOCS-035 FlowTime focus sessions.md": [],
-        "Operon/Docs/DOCS-031 Kanban manual order.md": [],
         "Operon/Docs/DOCS-032 Pinned Task Dock.md": [],
+        "Operon/Docs/DOCS-031 Kanban manual order.md": [],
         "Operon/Docs/DOCS-030 Kanban overview.md": [],
-        "Operon/Docs/DOCS-022 Command palette reference.md": [],
+        "Operon/Docs/DOCS-029 Calendar presets and time grid.md": [],
         "Operon/Docs/DOCS-028 Calendar overview.md": [],
         "Operon/Docs/DOCS-027 Task Finder.md": [],
         "Operon/Docs/DOCS-026 Dynamic file task filter.md": [],
         "Operon/Docs/DOCS-025 Filter View.md": [],
         "Operon/Docs/DOCS-024 Task templates.md": [],
+        "Operon/Docs/DOCS-022 Command palette reference.md": [],
         "Operon/Docs/DOCS-021 Task Editor.md": [],
         "Operon/Docs/DOCS-020 Task Creator.md": [],
         "Operon/Docs/DOCS-019 Converting inline and file tasks.md": [],
-        "Operon/Docs/DOCS-010 Build your first filtered view.md": [],
         "Operon/Docs/DOCS-017 Plain checkbox lists.md": [],
-        "Operon/Docs/DOCS-003 Getting started with Operon.md": [],
+        "Operon/Docs/DOCS-010 Build your first filtered view.md": [],
+        "Operon/Docs/DOCS-008 Essential settings to configure first.md": [],
         "Operon/Docs/DOCS-007 Install and enable Operon.md": [],
         "Operon/Docs/DOCS-006 Glossary of Operon terms.md": [],
-        "Operon/Docs/DOCS-008 Essential settings to configure first.md": [],
         "Operon/Docs/DOCS-005 Operon core concepts.md": [],
         "Operon/Docs/DOCS-004 Operon system map.md": [],
+        "Operon/Docs/DOCS-003 Getting started with Operon.md": [],
         "Operon/Docs/DOCS-002 How to use these docs.md": [],
         "Operon/Docs/DOCS-001 Operon Docs MOC.md": [],
         "Operon/Demo Workspace/Operon Command Palette.md": [],
-        "Meta/Task_Board/Task_Notes/2026-02-09T09_08_49.md": [],
-        "Meta/Task_Board/Task_Notes/2026-02-09T09_26_28.md": [],
-        "Meta/Task_Board/New_Task_Notes/2025-11-29T18_01.md": [],
-        "Meta/Task_Board/New_Task_Notes/2025-11-30T09_59.md": [],
-        "Meta/Task_Board/New_Task_Notes/2025-11-29T17_48.md": [],
-        "myvault/me/inbox/DailyNotes/2025/2025-10-10.md": [],
         "New Note.md": [],
+        "myvault/me/inbox/DailyNotes/2025/2025-10-10.md": [],
+        "Meta/Task_Board/Task_Notes/2026-02-09T09_26_28.md": [],
+        "Meta/Task_Board/Task_Notes/2026-02-09T09_08_49.md": [],
+        "Meta/Task_Board/New_Task_Notes/2025-11-30T09_59.md": [],
+        "Meta/Task_Board/New_Task_Notes/2025-11-29T18_01.md": [],
+        "Meta/Task_Board/New_Task_Notes/2025-11-29T17_48.md": [],
         "Learning Async Programming.md": [],
         "Home.md": [],
-        "Destination/Task Source 1.md": [],
         "First log file-renamed.md": [],
-        "Book/Chapter 1/Story 2.md": [],
-        "Book/Chapter 1/Story 1.md": [],
-        "Book/Chapter 1/Section 1.md": [],
-        "Book/Index.md": [],
+        "Destination/Task Source 1.md": [],
         "Daily_Notes/2025-12-27.md": [],
         "Daily_Notes/2025-12-12.md": [],
         "Daily_Notes/2025-12-10.md": [],
+        "bookSimulatorSnapshots/v2.md": [],
         "bookSimulatorSnapshots/Exoclus-v2.md": [],
         "bookSimulatorSnapshots/01-Genesis-v1.md": [],
-        "bookSimulatorSnapshots/v2.md": [],
+        "Book/Index.md": [],
+        "Book/Chapter 1/Story 2.md": [],
+        "Book/Chapter 1/Story 1.md": [],
+        "Book/Chapter 1/Section 1.md": [],
         "agent_sessions/session-ses_1a29.md": [],
-        "A renamed folder/FewFiles/knee-length foam rubber.md": [],
-        "A renamed folder/FewFiles/kind-hearted hilary rodham clinton.md": [],
-        "A renamed folder/FewFiles/knightly farm boy.md": [],
         "A renamed folder/FewFiles/knockabout ravelling.md": [],
-        "A renamed folder/FewFiles/kiln-dried suasion.md": [],
+        "A renamed folder/FewFiles/knightly farm boy.md": [],
+        "A renamed folder/FewFiles/knee-length foam rubber.md": [],
         "A renamed folder/FewFiles/knee-length black comedy.md": [],
-        "A renamed folder/FewFiles/kind genus chilomeniscus.md": [],
         "A renamed folder/FewFiles/kitty-corner dail.md": [],
         "A renamed folder/FewFiles/kittenish ancistrodon.md": [],
         "A renamed folder/FewFiles/kitschy periwinkle plant derivative.md": [],
@@ -4250,23 +4329,31 @@
         "A renamed folder/FewFiles/kindled bucking bronco.md": [],
         "A renamed folder/FewFiles/kindhearted he-huckleberry.md": [],
         "A renamed folder/FewFiles/kindhearted genus glossina.md": [],
-        "A renamed folder/FewFiles/kidney-shaped zoonosis.md": [],
+        "A renamed folder/FewFiles/kind-hearted hilary rodham clinton.md": [],
         "A renamed folder/FewFiles/kind teiid lizard.md": [],
-        "A renamed folder/FewFiles/keyless daimler.md": [],
-        "A renamed folder/FewFiles/kidney-shaped rarefaction.md": [],
+        "A renamed folder/FewFiles/kind genus chilomeniscus.md": [],
+        "A renamed folder/FewFiles/kiln-dried suasion.md": [],
         "A renamed folder/FewFiles/killable polypodium.md": [],
         "A renamed folder/FewFiles/killable general security services.md": [],
-        "A renamed folder/FewFiles/katari priacanthus arenatus.md": [],
-        "A renamed folder/FewFiles/keen-eyed family calycanthaceae.md": [],
+        "A renamed folder/FewFiles/kidney-shaped zoonosis.md": [],
+        "A renamed folder/FewFiles/kidney-shaped rarefaction.md": [],
         "A renamed folder/FewFiles/keynesian populace.md": [],
-        "A renamed folder/FewFiles/keeled ageratina altissima.md": [],
+        "A renamed folder/FewFiles/keyless daimler.md": [],
         "A renamed folder/FewFiles/keyless cabin boy.md": [],
-        "A renamed folder/FewFiles/kazakhstani thermometrograph.md": [],
+        "A renamed folder/FewFiles/keen-eyed family calycanthaceae.md": [],
         "A renamed folder/FewFiles/keeled partita.md": [],
+        "A renamed folder/FewFiles/keeled ageratina altissima.md": [],
         "A renamed folder/FewFiles/kechuan ruler.md": [],
+        "A renamed folder/FewFiles/kazakhstani thermometrograph.md": [],
+        "A renamed folder/FewFiles/katari priacanthus arenatus.md": [],
         "25100116f7.md": []
     },
     "Completed": {
+        "Welcome to TileLineBase.md": [],
+        "Untitled 2.md": [],
+        "Testing Kanban Plugin.md": [],
+        "Testing Indented Task Bug.md": [],
+        "Task_Board_Temp_Tasks.md": [],
         "Tasks Plugin - Review and check your Statuses 2025-09-22 23-11-57.md": [
             {
                 "id": "612",
@@ -4300,30 +4387,28 @@
                 }
             }
         ],
-        "Welcome to TileLineBase.md": [],
-        "Untitled 2.md": [],
-        "Testing Kanban Plugin.md": [],
-        "Testing Indented Task Bug.md": [],
-        "Task_Board_Temp_Tasks.md": [],
         "TaskNotes/Views/2026-11-01-221555.md": [],
-        "TaskNotes/Tasks/Test Kanban Plugin.md": [],
         "TaskNotes/Tasks/This is a new TaskNote with only due date.md": [],
+        "TaskNotes/Tasks/Test Kanban Plugin.md": [],
         "TaskNotes/Tasks/Task Note - 2.md": [],
-        "TaskNotes/2025-10-21T19_40.md": [],
         "TaskNotes/TaskNotes.md": [],
         "TaskNotes/2025-12-16T11_13.md": [],
+        "TaskNotes/2025-10-21T19_40.md": [],
+        "TaskBoard/Tickets/696.md": [],
+        "TaskBoard/Testing/Ticket-796.md": [],
+        "TaskBoard/Testing/Ticket-779.md": [],
+        "TaskBoard/Testing/Ticket-734.md": [],
+        "TaskBoard/Testing/Testing Tags Cases.md": [],
+        "TaskBoard/Testing/Drag and Drop.md": [],
         "TaskBoard/Prompts/Store Datetime as milliseconds.md": [],
         "TaskBoard/Prompts/Sanitization.md": [],
         "TaskBoard/Prompts/Date-time fields are now custom fields.md": [],
-        "TaskBoard/Testing/Ticket-734.md": [],
-        "TaskBoard/Testing/Ticket-779.md": [],
-        "TaskBoard/Testing/Testing Tags Cases.md": [],
-        "TaskBoard/Testing/Drag and Drop.md": [],
-        "TaskBoard/Tickets/696.md": [],
+        "TaskBoard/Pending.md": [],
         "TaskBoard/Issues Found.md": [],
         "TaskBoard/Development Todo.md": [],
         "TaskBoard/Development/Some CSS for small screens.md": [],
-        "Styles for modal.md": [],
+        "TaskBoard/Development/Time and Duration.md": [],
+        "TaskBoard/Development/Retendering Task Editor.md": [],
         "Task source 2.md": [
             {
                 "id": "5",
@@ -4359,9 +4444,9 @@
                 }
             }
         ],
-        "Task/QuickCapture.md": [],
-        "Task/Sometask-renamed.md": [],
         "Task/Testing Indentation.md": [],
+        "Task/Sometask-renamed.md": [],
+        "Task/QuickCapture.md": [],
         "Task/Important Note.md": [
             {
                 "priority": 3,
@@ -4383,15 +4468,32 @@
                 }
             }
         ],
+        "Styles for modal.md": [],
         "Roll/Todo.md": [],
         "Roll/2026-04-10.md": [],
+        "Renamed.md": [],
         "Properties in Task BOard.md": [],
         "Operon/Docs/DOCS-153 Kanban presets.md": [],
+        "Operon/Docs/DOCS-152 Status Dock.md": [],
         "Operon/Docs/DOCS-151 Lightbox.md": [],
+        "Operon/Docs/DOCS-150 Using inline task templates.md": [],
+        "Operon/Docs/DOCS-149 Tasks bulk conversion.md": [],
+        "Operon/Docs/DOCS-148 Canvas and Excalidraw Task Pool.md": [],
+        "Operon/Docs/DOCS-147 Excalidraw Task Cards.md": [],
+        "Operon/Docs/DOCS-146 Operon Groups in Canvas.md": [],
+        "Operon/Docs/DOCS-145 Canvas and Excalidraw Property Value Pool.md": [],
+        "Operon/Docs/DOCS-144 Supporting Operon.md": [],
+        "Operon/Docs/DOCS-143 How to show assignee images.md": [],
+        "Operon/Docs/DOCS-142 Embedded Task Cards.md": [],
+        "Operon/Docs/DOCS-141 Canvas Task Cards.md": [],
         "Operon/Docs/DOCS-140 Upcoming Tasks.md": [],
+        "Operon/Docs/DOCS-139 Gantt view.md": [],
+        "Operon/Docs/DOCS-138 Task images and galleries.md": [],
+        "Operon/Docs/DOCS-137 Daily and Weekly Notes.md": [],
+        "Operon/Docs/DOCS-136 Task Router.md": [],
         "Operon/Docs/DOCS-135 Convert task to plain.md": [
             {
-                "id": "2696535804",
+                "id": "4109795351",
                 "legacyId": "",
                 "status": "x",
                 "title": "  - [x] Send the draft #release {{operonId:: abc1234}} {{status:: Project.Done}} {{priority:: A}}",
@@ -4407,7 +4509,7 @@
                 }
             },
             {
-                "id": "2772153350",
+                "id": "3574559601",
                 "legacyId": "",
                 "status": "x",
                 "title": "  - [x] Send the draft #release",
@@ -4423,95 +4525,77 @@
                 }
             }
         ],
-        "Operon/Docs/DOCS-152 Status Dock.md": [],
-        "Operon/Docs/DOCS-149 Tasks bulk conversion.md": [],
-        "Operon/Docs/DOCS-150 Using inline task templates.md": [],
-        "Operon/Docs/DOCS-148 Canvas and Excalidraw Task Pool.md": [],
-        "Operon/Docs/DOCS-136 Task Router.md": [],
-        "Operon/Docs/DOCS-147 Excalidraw Task Cards.md": [],
-        "Operon/Docs/DOCS-146 Operon Groups in Canvas.md": [],
-        "Operon/Docs/DOCS-145 Canvas and Excalidraw Property Value Pool.md": [],
-        "Operon/Docs/DOCS-144 Supporting Operon.md": [],
-        "Operon/Docs/DOCS-143 How to show assignee images.md": [],
-        "Operon/Docs/DOCS-142 Embedded Task Cards.md": [],
-        "Operon/Docs/DOCS-141 Canvas Task Cards.md": [],
-        "Operon/Docs/DOCS-139 Gantt view.md": [],
-        "Operon/Docs/DOCS-137 Daily and Weekly Notes.md": [],
-        "Operon/Docs/DOCS-138 Task images and galleries.md": [],
-        "Operon/Docs/DOCS-132 Developer API recovery, errors and audit.md": [],
-        "Operon/Docs/DOCS-122 Changing tasks safely.md": [],
-        "Operon/Docs/DOCS-123 Security and trust boundaries.md": [],
         "Operon/Docs/DOCS-134 Backup and restore settings.md": [],
         "Operon/Docs/DOCS-133 JSONL sessions for scripts and agents.md": [],
-        "Operon/Docs/DOCS-125 CLI contract and discovery reference.md": [],
+        "Operon/Docs/DOCS-132 Developer API recovery, errors and audit.md": [],
         "Operon/Docs/DOCS-131 Developer API reads and typed mutations.md": [],
         "Operon/Docs/DOCS-130 Developer API identity and capability grants.md": [],
         "Operon/Docs/DOCS-129 In-process Developer API overview.md": [],
         "Operon/Docs/DOCS-128 Interactive shell and discovery.md": [],
         "Operon/Docs/DOCS-127 Everyday task commands.md": [],
         "Operon/Docs/DOCS-126 Compact task syntax.md": [],
-        "Operon/Docs/DOCS-117 Reminder rules.md": [],
+        "Operon/Docs/DOCS-125 CLI contract and discovery reference.md": [],
         "Operon/Docs/DOCS-124 Troubleshooting and recovery.md": [],
+        "Operon/Docs/DOCS-123 Security and trust boundaries.md": [],
+        "Operon/Docs/DOCS-122 Changing tasks safely.md": [],
         "Operon/Docs/DOCS-121 Reading tasks and building context.md": [],
-        "Operon/Docs/DOCS-110 Embed a table in a note.md": [],
         "Operon/Docs/DOCS-120 Your first safe task read.md": [],
-        "Operon/Docs/DOCS-118 Operon Agent Runtime overview.md": [],
         "Operon/Docs/DOCS-119 Install and verify Operon CLI.md": [],
-        "Operon/Docs/DOCS-103 Task Wikilink Overlay.md": [],
+        "Operon/Docs/DOCS-118 Operon Agent Runtime overview.md": [],
+        "Operon/Docs/DOCS-117 Reminder rules.md": [],
         "Operon/Docs/DOCS-116 Reminders.md": [],
         "Operon/Docs/DOCS-115 File task property columns.md": [],
         "Operon/Docs/DOCS-114 Table files.md": [],
-        "Operon/Docs/DOCS-112 Table cells display and behavior.md": [],
         "Operon/Docs/DOCS-113 Text field editor popover.md": [],
-        "Operon/Docs/DOCS-105 Table overview.md": [],
+        "Operon/Docs/DOCS-112 Table cells display and behavior.md": [],
         "Operon/Docs/DOCS-111 Export a table.md": [],
-        "Operon/Docs/DOCS-102 Do you need to use all of Operon.md": [],
+        "Operon/Docs/DOCS-110 Embed a table in a note.md": [],
         "Operon/Docs/DOCS-109 Table presets.md": [],
         "Operon/Docs/DOCS-108 Table summaries.md": [],
         "Operon/Docs/DOCS-107 Table grouping and sorting.md": [],
         "Operon/Docs/DOCS-106 Table columns.md": [],
-        "Operon/Docs/DOCS-101 Mobile General.md": [],
+        "Operon/Docs/DOCS-105 Table overview.md": [],
         "Operon/Docs/DOCS-104 Add Task Wikilink Overlay.md": [],
+        "Operon/Docs/DOCS-103 Task Wikilink Overlay.md": [],
+        "Operon/Docs/DOCS-102 Do you need to use all of Operon.md": [],
+        "Operon/Docs/DOCS-101 Mobile General.md": [],
+        "Operon/Docs/DOCS-100 Mobile Kanban.md": [],
         "Operon/Docs/DOCS-099 State Icons.md": [],
         "Operon/Docs/DOCS-098 Workspace Tweaks.md": [],
         "Operon/Docs/DOCS-097 Project serials.md": [],
-        "Operon/Docs/DOCS-100 Mobile Kanban.md": [],
-        "Operon/Docs/DOCS-093 How to migrate from TaskNotes.md": [],
-        "Operon/Docs/DOCS-094 How to create a task with Task Creator.md": [],
-        "Operon/Docs/DOCS-085 Create or edit inline task.md": [],
         "Operon/Docs/DOCS-096 Mobile Calendar.md": [],
         "Operon/Docs/DOCS-095 Calendar Task Pool.md": [],
-        "Operon/Docs/DOCS-089 Move an inline task here.md": [],
-        "Operon/Docs/DOCS-074 Kanban swimlanes.md": [],
+        "Operon/Docs/DOCS-094 How to create a task with Task Creator.md": [],
+        "Operon/Docs/DOCS-093 How to migrate from TaskNotes.md": [],
         "Operon/Docs/DOCS-092 Show index stats.md": [],
         "Operon/Docs/DOCS-091 Rebuild full index.md": [],
         "Operon/Docs/DOCS-090 Toggle task completion.md": [],
+        "Operon/Docs/DOCS-089 Move an inline task here.md": [],
         "Operon/Docs/DOCS-088 Convert file task to inline task.md": [],
         "Operon/Docs/DOCS-087 Edit or convert to file task.md": [],
-        "Operon/Docs/DOCS-075 Welcome - choose your starting point.md": [],
         "Operon/Docs/DOCS-086 Create file task.md": [],
-        "Operon/Docs/DOCS-083 Embed a filter in a note.md": [],
+        "Operon/Docs/DOCS-085 Create or edit inline task.md": [],
         "Operon/Docs/DOCS-084 Create New Operon Task.md": [],
+        "Operon/Docs/DOCS-083 Embed a filter in a note.md": [],
         "Operon/Docs/DOCS-082 Bulk convert a folder into file tasks.md": [],
         "Operon/Docs/DOCS-081 Your first 7 days with Operon.md": [],
         "Operon/Docs/DOCS-080 FAQ for TaskNotes users.md": [],
         "Operon/Docs/DOCS-079 FAQ for Obsidian Tasks users.md": [],
         "Operon/Docs/DOCS-078 Welcome - coming from TaskNotes.md": [],
-        "Operon/Docs/DOCS-076 Welcome - new to tasks or plain checkboxes.md": [],
         "Operon/Docs/DOCS-077 Welcome - coming from Obsidian Tasks.md": [],
-        "Operon/Docs/DOCS-071 Recurrence rules and modes.md": [],
-        "Operon/Docs/DOCS-070 Custom field pickers.md": [],
-        "Operon/Docs/DOCS-068 Location picker.md": [],
+        "Operon/Docs/DOCS-076 Welcome - new to tasks or plain checkboxes.md": [],
+        "Operon/Docs/DOCS-075 Welcome - choose your starting point.md": [],
+        "Operon/Docs/DOCS-074 Kanban swimlanes.md": [],
         "Operon/Docs/DOCS-073 Filter conditions and operators.md": [],
         "Operon/Docs/DOCS-072 One workflow, two task shapes.md": [],
-        "Operon/Docs/DOCS-065 Status and priority picker.md": [],
-        "Operon/Docs/DOCS-055 Duplicate IDs.md": [],
+        "Operon/Docs/DOCS-071 Recurrence rules and modes.md": [],
+        "Operon/Docs/DOCS-070 Custom field pickers.md": [],
         "Operon/Docs/DOCS-069 Task link and list pickers.md": [],
-        "Operon/Docs/DOCS-064 Recurrence picker.md": [],
+        "Operon/Docs/DOCS-068 Location picker.md": [],
         "Operon/Docs/DOCS-067 Color picker.md": [],
         "Operon/Docs/DOCS-066 Icon picker.md": [],
-        "Operon/Docs/DOCS-054 Missing tasks.md": [],
-        "Operon/Docs/DOCS-051 Templater and QuickAdd workflows.md": [],
+        "Operon/Docs/DOCS-065 Status and priority picker.md": [],
+        "Operon/Docs/DOCS-064 Recurrence picker.md": [],
         "Operon/Docs/DOCS-063 Date and time picker.md": [],
         "Operon/Docs/DOCS-062 Field pickers overview.md": [],
         "Operon/Docs/DOCS-061 operonId template variables.md": [],
@@ -4520,63 +4604,66 @@
         "Operon/Docs/DOCS-058 Operon inheritance rules.md": [],
         "Operon/Docs/DOCS-057 Operon FAQ.md": [],
         "Operon/Docs/DOCS-056 Calendar or Kanban rendering issues.md": [],
-        "Operon/Docs/DOCS-033 Recurring tasks.md": [],
-        "Operon/Docs/DOCS-037 Pipelines and statuses.md": [],
+        "Operon/Docs/DOCS-055 Duplicate IDs.md": [],
+        "Operon/Docs/DOCS-054 Missing tasks.md": [],
         "Operon/Docs/DOCS-053 Time session history.md": [],
         "Operon/Docs/DOCS-052 Completed task review.md": [],
-        "Operon/Docs/DOCS-047 Sync conflict safety.md": [],
+        "Operon/Docs/DOCS-051 Templater and QuickAdd workflows.md": [],
         "Operon/Docs/DOCS-050 Daily Notes workflows.md": [],
         "Operon/Docs/DOCS-049 Obsidian Tasks migration.md": [],
         "Operon/Docs/DOCS-048 External calendars.md": [],
-        "Operon/Docs/DOCS-042 Contextual menu actions.md": [],
+        "Operon/Docs/DOCS-047 Sync conflict safety.md": [],
         "Operon/Docs/DOCS-046 Plugin data and state files.md": [],
         "Operon/Docs/DOCS-045 Markdown task storage.md": [],
         "Operon/Docs/DOCS-044 Where Operon stores data.md": [],
         "Operon/Docs/DOCS-043 Settings search.md": [],
-        "Operon/Docs/DOCS-039 Key mappings.md": [],
+        "Operon/Docs/DOCS-042 Contextual menu actions.md": [],
         "Operon/Docs/DOCS-041 Task chips display and behavior.md": [],
         "Operon/Docs/DOCS-040 Custom keys.md": [],
-        "Operon/Docs/DOCS-029 Calendar presets and time grid.md": [],
+        "Operon/Docs/DOCS-039 Key mappings.md": [],
         "Operon/Docs/DOCS-038 Task priorities.md": [],
+        "Operon/Docs/DOCS-037 Pipelines and statuses.md": [],
         "Operon/Docs/DOCS-036 Agent-friendly workflows.md": [],
         "Operon/Docs/DOCS-035 FlowTime focus sessions.md": [],
         "Operon/Docs/DOCS-034 Time tracking.md": [],
-        "Operon/Docs/DOCS-031 Kanban manual order.md": [],
+        "Operon/Docs/DOCS-033 Recurring tasks.md": [],
         "Operon/Docs/DOCS-032 Pinned Task Dock.md": [],
-        "Operon/Docs/DOCS-023 Create tasks from selected text.md": [],
-        "Operon/Docs/DOCS-018 Task properties.md": [],
+        "Operon/Docs/DOCS-031 Kanban manual order.md": [],
         "Operon/Docs/DOCS-030 Kanban overview.md": [],
-        "Operon/Docs/DOCS-022 Command palette reference.md": [],
+        "Operon/Docs/DOCS-029 Calendar presets and time grid.md": [],
         "Operon/Docs/DOCS-028 Calendar overview.md": [],
         "Operon/Docs/DOCS-027 Task Finder.md": [],
         "Operon/Docs/DOCS-026 Dynamic file task filter.md": [],
         "Operon/Docs/DOCS-025 Filter View.md": [],
         "Operon/Docs/DOCS-024 Task templates.md": [],
+        "Operon/Docs/DOCS-023 Create tasks from selected text.md": [],
+        "Operon/Docs/DOCS-022 Command palette reference.md": [],
         "Operon/Docs/DOCS-021 Task Editor.md": [],
-        "Operon/Docs/DOCS-014 Inline vs file tasks.md": [],
-        "Operon/Docs/DOCS-011 Inline tasks.md": [],
         "Operon/Docs/DOCS-020 Task Creator.md": [],
         "Operon/Docs/DOCS-019 Converting inline and file tasks.md": [],
-        "Operon/Docs/DOCS-010 Build your first filtered view.md": [],
+        "Operon/Docs/DOCS-018 Task properties.md": [],
         "Operon/Docs/DOCS-017 Plain checkbox lists.md": [],
         "Operon/Docs/DOCS-016 Parent and sub-tasks.md": [],
         "Operon/Docs/DOCS-015 Task identity and operonId.md": [],
+        "Operon/Docs/DOCS-014 Inline vs file tasks.md": [],
         "Operon/Docs/DOCS-013 File tasks.md": [],
-        "Operon/Docs/DOCS-003 Getting started with Operon.md": [],
         "Operon/Docs/DOCS-012 Inline task syntax.md": [],
-        "Operon/Docs/DOCS-007 Install and enable Operon.md": [],
-        "Operon/Docs/DOCS-006 Glossary of Operon terms.md": [],
+        "Operon/Docs/DOCS-011 Inline tasks.md": [],
+        "Operon/Docs/DOCS-010 Build your first filtered view.md": [],
         "Operon/Docs/DOCS-009 Create your first task.md": [],
         "Operon/Docs/DOCS-008 Essential settings to configure first.md": [],
+        "Operon/Docs/DOCS-007 Install and enable Operon.md": [],
+        "Operon/Docs/DOCS-006 Glossary of Operon terms.md": [],
         "Operon/Docs/DOCS-005 Operon core concepts.md": [],
         "Operon/Docs/DOCS-004 Operon system map.md": [],
+        "Operon/Docs/DOCS-003 Getting started with Operon.md": [],
         "Operon/Docs/DOCS-002 How to use these docs.md": [],
         "Operon/Docs/DOCS-001 Operon Docs MOC.md": [],
         "Operon/Demo Workspace/Set Up Your Obsidian Vault with Operon.md": [],
         "Operon/Demo Workspace/Operon Command Palette.md": [],
         "Operon/Demo Workspace/Operon Basics Project.md": [
             {
-                "id": "3000262947",
+                "id": "1120143034",
                 "legacyId": "",
                 "status": "x",
                 "title": "  - [x] Review this completed demo item in finished filters #operon-demo {{operonId:: eo26anb}} {{status:: Project.Finished}} {{priority:: C}} {{taskIcon:: search}} {{taskColor:: 4F46E5}} {{dateCompleted:: 2026-11-01}} {{note:: Shows that finished work stays visible when you need review history, without cluttering active lists.}} {{parentTask:: knvcrmd}} {{datetimeCreated:: 2026-11-01T18:41:13}} {{datetimeModified:: 2026-11-01T18:41:13}}",
@@ -4592,20 +4679,20 @@
                 }
             }
         ],
-        "Renamed.md": [],
-        "Meta/All Tasks.md": [],
-        "Meta/Task_Board/New_Tasks.md": [],
-        "Meta/Task_Board/Task_Notes/2026-02-09T09_08_49.md": [],
-        "Meta/Task_Board/Task_Notes/2026-02-09T09_26_28.md": [],
-        "Meta/Task_Board/New_Task_Notes/2025-11-29T18_01.md": [],
-        "Meta/Task_Board/New_Task_Notes/2025-11-30T09_59.md": [],
-        "Meta/Task_Board/New_Task_Notes/2025-11-29T17_48.md": [],
+        "New Note.md": [],
+        "myvault/me/inbox/DailyNotes/2025/2025-10-12.md": [],
         "myvault/me/inbox/DailyNotes/2025/2025-10-11.md": [],
         "myvault/me/inbox/DailyNotes/2025/2025-10-10.md": [],
-        "myvault/me/inbox/DailyNotes/2025/2025-10-12.md": [],
-        "New Note.md": [],
+        "Meta/Task_Board/Task_Notes/2026-02-09T09_26_28.md": [],
+        "Meta/Task_Board/Task_Notes/2026-02-09T09_08_49.md": [],
+        "Meta/Task_Board/New_Task_Notes/2025-11-30T09_59.md": [],
+        "Meta/Task_Board/New_Task_Notes/2025-11-29T18_01.md": [],
+        "Meta/Task_Board/New_Task_Notes/2025-11-29T17_48.md": [],
+        "Meta/Task_Board/New_Tasks.md": [],
+        "Meta/All Tasks.md": [],
         "Learning Async Programming.md": [],
         "Home.md": [],
+        "First log file-renamed.md": [],
         "Destination/Task Source 1.md": [
             {
                 "id": "1",
@@ -4679,23 +4766,51 @@
                 }
             }
         ],
-        "First log file-renamed.md": [],
-        "Book/Chapter 1/Story 2.md": [],
-        "Book/Chapter 1/Story 1.md": [],
-        "Book/Chapter 1/Section 1.md": [],
-        "Book/Index.md": [],
-        "Daily_Notes/2025-12-27.md": [],
-        "Daily_Notes/2025-10-11.md": [],
         "Daily_Notes/2026-03-15.md": [],
+        "Daily_Notes/2025-12-27.md": [],
         "Daily_Notes/2025-12-12.md": [],
         "Daily_Notes/2025-12-10.md": [],
         "Daily_Notes/2025-10-12.md": [],
-        "Daily_Notes/2024-10-10.md": [],
+        "Daily_Notes/2025-10-11.md": [],
         "Daily_Notes/2025-10-10.md": [],
+        "Daily_Notes/2024-10-10.md": [],
+        "bookSimulatorSnapshots/v2.md": [],
         "bookSimulatorSnapshots/Exoclus-v2.md": [],
         "bookSimulatorSnapshots/01-Genesis-v1.md": [],
-        "bookSimulatorSnapshots/v2.md": [],
+        "Book/Index.md": [],
+        "Book/Chapter 1/Story 2.md": [],
+        "Book/Chapter 1/Story 1.md": [],
+        "Book/Chapter 1/Section 1.md": [],
+        "Alternate Checkboxes.md": [
+            {
+                "id": "3535723845",
+                "legacyId": "",
+                "status": "x",
+                "title": "- [x] done",
+                "filePath": "Alternate Checkboxes.md",
+                "taskLocation": {
+                    "startLine": 3,
+                    "startCharIndex": 0,
+                    "endLine": 3,
+                    "endCharIndex": 10
+                }
+            },
+            {
+                "id": "50947040",
+                "legacyId": "",
+                "status": "-",
+                "title": "- [-] canceled",
+                "filePath": "Alternate Checkboxes.md",
+                "taskLocation": {
+                    "startLine": 4,
+                    "startCharIndex": 0,
+                    "endLine": 4,
+                    "endCharIndex": 14
+                }
+            }
+        ],
         "agent_sessions/session-ses_1a29.md": [],
+        "A temporary test.md": [],
         "A renamed folder/x/y/Second Note in Y.md": [
             {
                 "id": "613",
@@ -4712,13 +4827,12 @@
             }
         ],
         "A renamed folder/x/y/First note in Y.md": [],
-        "A renamed folder/FewFiles/knee-length foam rubber.md": [],
-        "A renamed folder/FewFiles/kind-hearted hilary rodham clinton.md": [],
-        "A renamed folder/FewFiles/knightly farm boy.md": [],
+        "A renamed folder/m/doc2/Doc 2 note.md": [],
+        "A renamed folder/m/doc1/A note in doc1.md": [],
         "A renamed folder/FewFiles/knockabout ravelling.md": [],
-        "A renamed folder/FewFiles/kiln-dried suasion.md": [],
+        "A renamed folder/FewFiles/knightly farm boy.md": [],
+        "A renamed folder/FewFiles/knee-length foam rubber.md": [],
         "A renamed folder/FewFiles/knee-length black comedy.md": [],
-        "A renamed folder/FewFiles/kind genus chilomeniscus.md": [],
         "A renamed folder/FewFiles/kitty-corner dail.md": [],
         "A renamed folder/FewFiles/kittenish ancistrodon.md": [],
         "A renamed folder/FewFiles/kitschy periwinkle plant derivative.md": [],
@@ -4727,52 +4841,26 @@
         "A renamed folder/FewFiles/kindled bucking bronco.md": [],
         "A renamed folder/FewFiles/kindhearted he-huckleberry.md": [],
         "A renamed folder/FewFiles/kindhearted genus glossina.md": [],
-        "A renamed folder/FewFiles/kidney-shaped zoonosis.md": [],
+        "A renamed folder/FewFiles/kind-hearted hilary rodham clinton.md": [],
         "A renamed folder/FewFiles/kind teiid lizard.md": [],
-        "A renamed folder/FewFiles/keyless daimler.md": [],
-        "A renamed folder/FewFiles/kidney-shaped rarefaction.md": [],
+        "A renamed folder/FewFiles/kind genus chilomeniscus.md": [],
+        "A renamed folder/FewFiles/kiln-dried suasion.md": [],
         "A renamed folder/FewFiles/killable polypodium.md": [],
         "A renamed folder/FewFiles/killable general security services.md": [],
-        "A renamed folder/FewFiles/katari priacanthus arenatus.md": [],
-        "A renamed folder/FewFiles/keen-eyed family calycanthaceae.md": [],
+        "A renamed folder/FewFiles/kidney-shaped zoonosis.md": [],
+        "A renamed folder/FewFiles/kidney-shaped rarefaction.md": [],
         "A renamed folder/FewFiles/keynesian populace.md": [],
-        "A renamed folder/FewFiles/keeled ageratina altissima.md": [],
+        "A renamed folder/FewFiles/keyless daimler.md": [],
         "A renamed folder/FewFiles/keyless cabin boy.md": [],
-        "A renamed folder/FewFiles/kazakhstani thermometrograph.md": [],
+        "A renamed folder/FewFiles/keen-eyed family calycanthaceae.md": [],
         "A renamed folder/FewFiles/keeled partita.md": [],
+        "A renamed folder/FewFiles/keeled ageratina altissima.md": [],
         "A renamed folder/FewFiles/kechuan ruler.md": [],
+        "A renamed folder/FewFiles/kazakhstani thermometrograph.md": [],
+        "A renamed folder/FewFiles/katari priacanthus arenatus.md": [],
         "A renamed folder/FewFiles/katabolic pouteria zapota.md": [],
         "A renamed folder/FewFiles/katabolic potassium bromide.md": [],
-        "A renamed folder/m/doc2/Doc 2 note.md": [],
-        "A renamed folder/m/doc1/A note in doc1.md": [],
-        "Alternate Checkboxes.md": [
-            {
-                "id": "1101365046",
-                "legacyId": "",
-                "status": "x",
-                "title": "- [x] done",
-                "filePath": "Alternate Checkboxes.md",
-                "taskLocation": {
-                    "startLine": 3,
-                    "startCharIndex": 0,
-                    "endLine": 3,
-                    "endCharIndex": 10
-                }
-            },
-            {
-                "id": "2719849747",
-                "legacyId": "",
-                "status": "-",
-                "title": "- [-] canceled",
-                "filePath": "Alternate Checkboxes.md",
-                "taskLocation": {
-                    "startLine": 4,
-                    "startCharIndex": 0,
-                    "endLine": 4,
-                    "endCharIndex": 14
-                }
-            }
-        ],
+        "A new note.qmd": [],
         "A new file added-renamed.md": [
             {
                 "time": "16:01 - 17:01",
@@ -4796,8 +4884,6 @@
                 }
             }
         ],
-        "A new note.qmd": [],
-        "25100116f7.md": [],
-        "A temporary test.md": []
+        "25100116f7.md": []
     }
 }
