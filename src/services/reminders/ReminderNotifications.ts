@@ -3,34 +3,40 @@ import type TaskBoard from "../../../main.js";
 import { DEFAULT_TASK_CACHE_KEYS as Key } from "../../interfaces/Enums.js";
 import { eventEmitter } from "../EventEmitter.js";
 import { ReminderScheduler, reminderKey } from "./ReminderScheduler.js";
-import { ReminderToasts } from "./ReminderToasts.js";
+import { SessionReminders } from "./SessionReminders.js";
 import { RibbonActivity } from "./RibbonActivity.js";
 
 const STORAGE_KEY = "task-board-delivered-reminders";
 const RIBBON_STORAGE_KEY = "task-board-ribbon-reminders";
 
+interface NativeNotification {
+	show(): void;
+	close?(): void;
+	on?(event: "close", listener: (details?: { reason?: string }) => void): void;
+}
+
 type ElectronNotification = {
-	remote?: { Notification?: new (options: { title: string; body: string; timeoutType: "default" | "never" }) => { show(): void } };
+	remote?: { Notification?: new (options: { title: string; body: string; timeoutType: "default" | "never" }) => NativeNotification };
 };
 
-function showSystemReminder(body: string, keepOnScreen: boolean): boolean {
+function showSystemReminder(body: string, keepOnScreen: boolean): NativeNotification | undefined {
 	if (Platform.isDesktop && window.require) {
 		try {
 			const electron = window.require("electron") as ElectronNotification;
 			if (electron.remote?.Notification) {
-				new electron.remote.Notification({ title: "Task Board", body, timeoutType: keepOnScreen ? "never" : "default" }).show();
-				return true;
+				const notification = new electron.remote.Notification({ title: "Task Board", body, timeoutType: keepOnScreen ? "never" : "default" });
+				notification.show();
+				return notification;
 			}
 		} catch (error) {
 			console.error("Task Board: could not show system notification", error);
 		}
 	}
-	return false;
+	return undefined;
 }
 
-export function startReminderNotifications(plugin: TaskBoard): () => void {
+export function startReminderNotifications(plugin: TaskBoard, reminders = new SessionReminders(plugin)): () => void {
 	const getPendingTasks = () => Object.values(plugin.vaultScanner.tasksCache.Pending ?? {}).flat();
-	const toasts = new ReminderToasts(plugin);
 	const activity = new RibbonActivity({
 		getPendingTasks,
 		getDateType: (key) => plugin.settings.data.taskProperties?.find((property) => property.key === String(key))?.type,
@@ -46,8 +52,22 @@ export function startReminderNotifications(plugin: TaskBoard): () => void {
 		getDelivery: () => plugin.settings.data.reminderDelivery,
 		deliver: (task, delivery) => {
 			const body = `${task[Key.Title]}\n${task[Key.FilePath]}`;
-			if (delivery !== "system" || !showSystemReminder(body, plugin.settings.data.keepSystemNotificationOnScreen)) {
-				toasts.show(task, reminderKey(task, task[Key.Reminder]));
+			const key = reminderKey(task, task[Key.Reminder]);
+			const notification = delivery === "system"
+				? showSystemReminder(body, plugin.settings.data.keepSystemNotificationOnScreen)
+				: undefined;
+			reminders.show(task, key, !notification);
+			if (notification) {
+				const entry = reminders.pending.get(key);
+				reminders.trackNotification(key, () => notification.close?.());
+				notification.on?.("close", (details) => {
+					// Windows also reports expiry and programmatic closure.
+					if ((details?.reason === undefined || details.reason === "userCanceled") &&
+						reminders.pending.get(key) === entry) {
+						reminders.trackNotification(key, undefined);
+						reminders.remove(key);
+					}
+				});
 			}
 			activity.notified(task);
 		},
@@ -58,8 +78,7 @@ export function startReminderNotifications(plugin: TaskBoard): () => void {
 		clearTimer: (id) => window.clearTimeout(id),
 	});
 	const refresh = () => {
-		const keys = new Set(getPendingTasks().map((task) => reminderKey(task, task[Key.Reminder])));
-		toasts.sync(keys);
+		reminders.sync(getPendingTasks());
 		activity.refresh();
 		scheduler.refresh();
 	};
@@ -71,7 +90,7 @@ export function startReminderNotifications(plugin: TaskBoard): () => void {
 	return () => {
 		scheduler.stop();
 		activity.stop();
-		toasts.destroy();
+		reminders.destroy();
 		eventEmitter.off("TASKS_CACHE_UPDATED", refresh);
 		eventEmitter.off("REMINDER_DELIVERY_CHANGED", refresh);
 		window.removeEventListener("focus", refresh);

@@ -10,28 +10,66 @@ import { sanitizeTaskProperty } from "../../utils/task_line/TaskContentFormatter
 import { getCustomFrontmatterKey, isTaskNotePresentInTags } from "../../utils/task_note/TaskNoteUtils.js";
 import { reminderKey } from "./ReminderScheduler.js";
 
-export class ReminderToasts {
+interface ReminderEntry {
+	task: taskItem;
+	toast?: HTMLElement;
+	picker?: DateTimePickerModal;
+	closeNotification?: () => void;
+	busy?: boolean;
+}
+
+/** Tracks delivered, unhandled reminders for this plugin session only. */
+export class SessionReminders {
 	private container?: HTMLElement;
-	private readonly cards = new Map<string, { el: HTMLElement; picker?: DateTimePickerModal }>();
+	private readonly entries = new Map<string, ReminderEntry>();
+	private readonly listeners = new Set<() => void>();
 
 	constructor(private readonly plugin: TaskBoard) {}
 
-	show(task: taskItem, key: string): void {
+	get pending(): ReadonlyMap<string, ReminderEntry> {
+		return this.entries;
+	}
+
+	subscribe(listener: () => void): () => void {
+		this.listeners.add(listener);
+		return () => { this.listeners.delete(listener); };
+	}
+
+	show(task: taskItem, key: string, showToast = true): void {
 		this.remove(key);
+		const entry: ReminderEntry = { task };
+		this.entries.set(key, entry);
+		if (showToast) this.showToast(task, key, entry);
+		this.changed();
+	}
+
+	trackNotification(key: string, close: (() => void) | undefined): void {
+		const entry = this.entries.get(key);
+		if (entry) entry.closeNotification = close;
+	}
+
+	private showToast(task: taskItem, key: string, entry: ReminderEntry): void {
 		this.container ??= document.body.createDiv({
 			cls: "task-board-reminder-toasts",
 			attr: { "aria-live": "polite", "aria-label": t("reminder-delivery") },
 		});
 		const el = this.container.createDiv("task-board-reminder-toast");
-		const card = { el, picker: undefined as DateTimePickerModal | undefined };
-		this.cards.set(key, card);
+		entry.toast = el;
 		el.createEl("strong", { text: task[Key.Title].replace(/^\s*[-*+]\s+\[[^\]]\]\s*/, "") });
 		el.createDiv({ cls: "task-board-reminder-toast-path", text: task[Key.FilePath] });
+		this.appendActions(el, key);
+	}
+
+	appendActions(el: HTMLElement, key: string): void {
+		const entry = this.entries.get(key);
+		if (!entry) return;
 		const actions = el.createDiv("task-board-reminder-toast-actions");
 		const done = actions.createEl("button", { text: t("reminder-toast-done"), cls: "mod-cta" });
 		const snooze = actions.createEl("button", { text: t("reminder-toast-snooze") });
 		const dismiss = actions.createEl("button", { text: t("reminder-toast-dismiss") });
 		const run = async (action: () => Promise<void>) => {
+			if (entry.busy || this.entries.get(key) !== entry) return;
+			entry.busy = true;
 			done.disabled = true;
 			snooze.disabled = true;
 			try {
@@ -39,30 +77,31 @@ export class ReminderToasts {
 			} catch {
 				new Notice(t("reminder-toast-update-failed"));
 			} finally {
+				entry.busy = false;
 				done.disabled = false;
 				snooze.disabled = false;
 			}
 		};
 
 		done.addEventListener("click", () => void run(async () => {
-			const current = await this.getCurrent(task, key);
+			const current = await this.getCurrent(entry, key);
 			const status = this.plugin.settings.data.customStatuses.find((item) => item.type === statusTypeNames.DONE);
 			if (!status) throw new Error("No completion status configured");
 			await updateTaskItemStatus(this.plugin, current, current, status.symbol);
 			// The cache update removes the card once completion actually succeeds.
 		}));
 		snooze.addEventListener("click", () => {
-			if (card.picker) return;
+			if (entry.picker || entry.busy || this.entries.get(key) !== entry) return;
 			const picker = new DateTimePickerModal(this.plugin, t("reminder"));
-			card.picker = picker;
-			picker.onClosed = () => { card.picker = undefined; };
+			entry.picker = picker;
+			picker.onClosed = () => { entry.picker = undefined; };
 			picker.onDateTimeSelected = (value) => void run(async () => {
 				const date = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value) ? new Date(value) : null;
 				if (!date || !Number.isFinite(date.getTime()) || date.getTime() <= Date.now()) {
 					new Notice(t("reminder-toast-future-required"));
 					return;
 				}
-				const current = await this.getCurrent(task, key);
+				const current = await this.getCurrent(entry, key);
 				if (await this.snooze(current, date)) this.remove(key);
 			});
 			picker.open();
@@ -70,34 +109,56 @@ export class ReminderToasts {
 		dismiss.addEventListener("click", () => this.remove(key));
 	}
 
-	sync(keys: Set<string>): void {
-		for (const key of this.cards.keys()) if (!keys.has(key)) this.remove(key);
+	sync(tasks: taskItem[]): void {
+		if (!this.entries.size) return;
+		const pending = new Map(tasks.map((task) => [reminderKey(task, task[Key.Reminder]), task]));
+		let changed = false;
+		for (const [key, entry] of this.entries) {
+			const current = pending.get(key);
+			if (!current || (!entry.task[Key.LegacyID] && current[Key.Title] !== entry.task[Key.Title])) {
+				this.remove(key, false);
+				changed = true;
+			} else if (current !== entry.task) {
+				entry.task = current;
+				changed = true;
+			}
+		}
+		if (changed) this.changed();
 	}
 
 	destroy(): void {
-		this.sync(new Set());
+		for (const key of this.entries.keys()) this.remove(key, false);
+		this.changed();
+		this.listeners.clear();
 	}
 
-	private remove(key: string): void {
-		const card = this.cards.get(key);
-		if (!card) return;
-		this.cards.delete(key);
-		card.picker?.close();
-		card.el.remove();
-		if (!this.cards.size) {
-			this.container?.remove();
+	remove(key: string, notify = true): void {
+		const entry = this.entries.get(key);
+		if (!entry) return;
+		this.entries.delete(key);
+		entry.picker?.close();
+		entry.toast?.remove();
+		entry.closeNotification?.();
+		if (this.container && !this.container.childElementCount) {
+			this.container.remove();
 			this.container = undefined;
 		}
+		if (notify) this.changed();
 	}
 
-	private async getCurrent(task: taskItem, key: string): Promise<taskItem> {
+	private changed(): void {
+		for (const listener of this.listeners) listener();
+	}
+
+	private async getCurrent(entry: ReminderEntry, key: string): Promise<taskItem> {
+		const { task } = entry;
 		const path = task[Key.FilePath];
 		await this.plugin.realTimeScanner.processAllUpdatedFiles(path);
 		const current = this.plugin.vaultScanner.tasksCache.Pending[path]?.find((candidate) =>
 			reminderKey(candidate, candidate[Key.Reminder]) === key &&
 			(task[Key.LegacyID] || candidate[Key.Title] === task[Key.Title]),
 		);
-		if (!current || !this.cards.has(key)) throw new Error("Reminder changed");
+		if (!current || this.entries.get(key) !== entry) throw new Error("Reminder changed");
 		return current;
 	}
 

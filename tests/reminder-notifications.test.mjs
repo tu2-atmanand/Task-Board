@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { build } from "esbuild";
 
 const result = await build({
-  stdin: { contents: 'export { startReminderNotifications } from "./src/services/reminders/ReminderNotifications.ts"; export { eventEmitter } from "./src/services/EventEmitter.ts";', resolveDir: process.cwd() },
+  stdin: { contents: 'export { startReminderNotifications } from "./src/services/reminders/ReminderNotifications.ts"; export { SessionReminders } from "./src/services/reminders/SessionReminders.ts"; export { eventEmitter } from "./src/services/EventEmitter.ts";', resolveDir: process.cwd() },
   bundle: true, platform: "node", format: "esm", write: false,
   plugins: [{ name: "obsidian-stub", setup(build) {
     const stubs = {
@@ -23,6 +23,7 @@ globalThis.testPlatform = { isDesktop: true };
 globalThis.testNotices = [];
 function element(parent, text) {
   const node = { text, children: [], events: {}, disabled: false };
+  Object.defineProperty(node, "childElementCount", { get: () => node.children.length });
   node.createEl = (_, options) => element(node, options.text);
   node.createDiv = () => element(node);
   node.addEventListener = (event, fn) => { node.events[event] = fn; };
@@ -31,23 +32,25 @@ function element(parent, text) {
   return node;
 }
 globalThis.document = { body: element() };
-const system = [], listeners = new Map(), timers = new Map();
+const system = [], native = [], listeners = new Map(), timers = new Map();
 let nextTimer = 0;
 globalThis.window = {
-  require: () => ({ remote: { Notification: class { constructor(options) { this.options = options; } show() { system.push(this.options); } } } }),
+  require: () => ({ remote: { Notification: class { constructor(options) { this.options = options; } show() { system.push(this.options); native.push(this); } on(_, listener) { this.onClose = listener; } close() { this.closed = true; this.onClose?.({ reason: "applicationHidden" }); } } } }),
   setTimeout: (fn) => { timers.set(++nextTimer, fn); return nextTimer; },
   clearTimeout: (id) => timers.delete(id),
   addEventListener: (name, fn) => listeners.set(name, fn),
   removeEventListener: (name) => listeners.delete(name),
 };
-const { startReminderNotifications, eventEmitter } = await import(`data:text/javascript;base64,${Buffer.from(result.outputFiles[0].contents).toString("base64")}`);
+const { startReminderNotifications, SessionReminders, eventEmitter } = await import(`data:text/javascript;base64,${Buffer.from(result.outputFiles[0].contents).toString("base64")}`);
 const task = (line) => ({ id: "random", legacyId: "", title: `Task ${line}`, filePath: "note.md", taskLocation: { startLine: line }, reminder: 1 });
 
 test("connects settings and cache updates to system delivery, mobile fallback and cleanup", () => {
   const stored = new Map(), rendered = [];
   const plugin = { settings: { data: { reminderDelivery: "off" } }, vaultScanner: { tasksCache: { Pending: { "note.md": [task(1)] } } }, app: { loadLocalStorage: (key) => stored.get(key), saveLocalStorage: (key, value) => { stored.set(key, value); } }, setRibbonActivity: (count, highlighted) => rendered.push([count, highlighted]) };
-  const stop = startReminderNotifications(plugin);
+  const reminders = new SessionReminders(plugin);
+  const stop = startReminderNotifications(plugin, reminders);
   assert.equal(system.length, 0);
+  assert.equal(reminders.pending.size, 0);
   plugin.settings.data.reminderDelivery = "system";
   eventEmitter.emit("REMINDER_DELIVERY_CHANGED");
   assert.deepEqual(system, [{ title: "Task Board", body: "Task 1\nnote.md", timeoutType: "default" }]);
@@ -56,16 +59,30 @@ test("connects settings and cache updates to system delivery, mobile fallback an
   plugin.vaultScanner.tasksCache.Pending["note.md"].push(task(4));
   eventEmitter.emit("TASKS_CACHE_UPDATED");
   assert.equal(system.at(-1).timeoutType, "never");
+  native[0].onClose({ reason: "timedOut" });
+  assert.equal(reminders.pending.size, 2);
+  native[1].onClose({ reason: "userCanceled" });
+  assert.equal(reminders.pending.size, 1);
   globalThis.testPlatform.isDesktop = false;
   plugin.vaultScanner.tasksCache.Pending["note.md"].push(task(2));
   eventEmitter.emit("TASKS_CACHE_UPDATED");
   assert.equal(document.body.children[0].children[0].children[0].text, "Task 2");
   assert.deepEqual(rendered.at(-1), [3, true]);
+  assert.equal(reminders.pending.size, 2);
+  const sidebar = element();
+  reminders.appendActions(sidebar, reminders.pending.keys().next().value);
+  sidebar.children[0].children[2].events.click();
+  assert.equal(native[0].closed, true);
+  assert.equal(reminders.pending.size, 1);
   stop();
   plugin.vaultScanner.tasksCache.Pending["note.md"].push(task(3));
   eventEmitter.emit("TASKS_CACHE_UPDATED");
   assert.equal(document.body.children.length, 0);
   assert.equal(timers.size, 0);
+  const nextSession = new SessionReminders(plugin);
+  const stopNext = startReminderNotifications(plugin, nextSession);
+  assert.deepEqual([...nextSession.pending.values()].map(({ task }) => task.title), ["Task 3"]);
+  stopNext();
   assert.equal(listeners.size, 0);
   assert.deepEqual(rendered.at(-1), [0, false]);
 });
@@ -91,23 +108,29 @@ test("toast actions dismiss, snooze through the picker, and complete via the sta
     pending.pop();
     eventEmitter.emit("TASKS_CACHE_UPDATED");
   };
-  const stop = startReminderNotifications(plugin);
+  const reminders = new SessionReminders(plugin);
+  const stop = startReminderNotifications(plugin, reminders);
   try {
     const cards = document.body.children[0];
     const click = (index, action) => cards.children[index].children[2].children[action].events.click();
-    click(0, 2);
+    const sidebar = element();
+    reminders.appendActions(sidebar, reminders.pending.keys().next().value);
+    sidebar.children[0].children[2].events.click();
     eventEmitter.emit("TASKS_CACHE_UPDATED");
     assert.equal(cards.children.length, 2);
+    assert.equal(reminders.pending.size, 2);
     click(0, 1);
     globalThis.picker.onDateTimeSelected("2090-01-15T10:30");
     globalThis.picker.close();
     await new Promise(resolve => setImmediate(resolve));
     assert.match(contents, /^Task 1\nTask 2 2090-01-15T[^\n]+\nTask 3$/);
     assert.equal(cards.children.length, 1);
+    assert.equal(reminders.pending.size, 1);
     click(0, 0);
     await new Promise(resolve => setImmediate(resolve));
     assert.equal(document.body.children.length, 0);
     assert.deepEqual(globalThis.testNotices, []);
+    assert.equal(reminders.pending.size, 0);
   } finally {
     stop();
   }

@@ -12145,3 +12145,7 @@ body .task-board-color-picker-panel button.task-board-color-picker-copy:disabled
 	gap: 8px;
 	margin-top: 12px;
 }
+
+.task-board-reminder-list > .taskItemContainer {
+	margin-block-end: 12px;
+}
