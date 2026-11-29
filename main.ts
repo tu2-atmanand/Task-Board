@@ -82,6 +82,7 @@ import {
 } from "./src/services/CommunityPlugins.js";
 import { eventEmitter } from "./src/services/EventEmitter.js";
 import { startReminderNotifications } from "./src/services/reminders/ReminderNotifications.js";
+import { renderRibbonActivity } from "./src/services/reminders/RibbonIndicator.js";
 import { TasksPluginApi } from "./src/services/tasks_plugin/api.js";
 import { isTasksPluginEnabled } from "./src/services/tasks_plugin/helpers.js";
 import {
@@ -126,7 +127,6 @@ export default class TaskBoard extends Plugin {
 
 	private ribbonIconEl: HTMLElement | null; // Store ribbonIconEl globally for reference
 	private _editorModified: boolean = false; // Private backing field
-	private _leafIsActive: boolean; // Private property to track leaf state
 
 	// Public getter/setter for editorModified that emits events
 	get editorModified(): boolean {
@@ -169,7 +169,6 @@ export default class TaskBoard extends Plugin {
 		// this.currentModifiedFile = null;
 		// this.fileUpdatedUsingModal = "";
 		this.IstasksJsonDataChanged = false;
-		this._leafIsActive = false;
 		this.ribbonIconEl = null;
 		this.isI18nInitialized = false;
 	}
@@ -337,7 +336,6 @@ export default class TaskBoard extends Plugin {
 
 			// Open or focus the leaf
 			if (leaf) {
-				this.leafIsActive = true;
 				leaf.setEphemeralState({ taskboardFilePath: filePath ?? "" });
 
 				await leaf.setViewState({
@@ -425,17 +423,17 @@ export default class TaskBoard extends Plugin {
 				// });
 			},
 		);
+		this.ribbonIconEl.classList.add("task-board-ribbon-icon");
+		this.ribbonIconEl.createSpan({ cls: "task-board-ribbon-badge", attr: { "aria-hidden": "true" } }).hidden = true;
 	}
-	get leafIsActive(): boolean {
-		return this._leafIsActive;
-	}
-	set leafIsActive(value: boolean) {
-		this._leafIsActive = value;
-		if (this._leafIsActive) {
-			this.ribbonIconEl?.addClass("task-board-ribbon-class");
-		} else {
-			this.ribbonIconEl?.removeClass("task-board-ribbon-class");
-		}
+	/** Update the ribbon badge and highlight for pending task activity. */
+	setRibbonActivity(count: number, highlighted: boolean): void {
+		renderRibbonActivity(
+			this.ribbonIconEl,
+			count,
+			highlighted,
+			count > 0 ? t("ribbon-active-tasks", { count }) : t("open-task-board"),
+		);
 	}
 
 	async loadSettings() {

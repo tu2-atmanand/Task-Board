@@ -25,21 +25,24 @@ const { startReminderNotifications, eventEmitter } = await import(`data:text/jav
 const task = (line) => ({ id: "random", legacyId: "", title: `Task ${line}`, filePath: "note.md", taskLocation: { startLine: line }, reminder: 1 });
 
 test("connects settings and cache updates to system delivery, mobile fallback and cleanup", () => {
-  let stored;
-  const plugin = { settings: { data: { reminderDelivery: "off" } }, vaultScanner: { tasksCache: { Pending: { "note.md": [task(1)] } } }, app: { loadLocalStorage: () => stored, saveLocalStorage: (_key, value) => { stored = value; } } };
+  const stored = new Map(), rendered = [];
+  const plugin = { settings: { data: { reminderDelivery: "off" } }, vaultScanner: { tasksCache: { Pending: { "note.md": [task(1)] } } }, app: { loadLocalStorage: (key) => stored.get(key), saveLocalStorage: (key, value) => { stored.set(key, value); } }, setRibbonActivity: (count, highlighted) => rendered.push([count, highlighted]) };
   const stop = startReminderNotifications(plugin);
   assert.equal(system.length, 0);
   plugin.settings.data.reminderDelivery = "system";
   eventEmitter.emit("REMINDER_DELIVERY_CHANGED");
   assert.deepEqual(system, [{ title: "Task Board", body: "Task 1\nnote.md" }]);
+  assert.deepEqual(rendered.at(-1), [1, true]);
   globalThis.testPlatform.isDesktop = false;
   plugin.vaultScanner.tasksCache.Pending["note.md"].push(task(2));
   eventEmitter.emit("TASKS_CACHE_UPDATED");
   assert.deepEqual(globalThis.testNotices, ["Task 2\nnote.md"]);
+  assert.deepEqual(rendered.at(-1), [2, true]);
   stop();
   plugin.vaultScanner.tasksCache.Pending["note.md"].push(task(3));
   eventEmitter.emit("TASKS_CACHE_UPDATED");
   assert.equal(globalThis.testNotices.length, 1);
   assert.equal(timers.size, 0);
   assert.equal(listeners.size, 0);
+  assert.deepEqual(rendered.at(-1), [0, false]);
 });

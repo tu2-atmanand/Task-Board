@@ -241,6 +241,8 @@ const en: Lang = {
 	"quickadd-plugin-choice": "Quickadd choice",
 	"show-error": "Show error",
 	"bug-report-notice-message":"Task board encountered an issue while completing the operation. Click on the show error button to read more and report.",
+	"ribbon-active-tasks_one": "Open task board — {{count}} active task or reminder",
+	"ribbon-active-tasks_other": "Open task board — {{count}} active tasks or reminders",
 	"reminder-delivery": "Task reminder notifications",
 	"reminder-delivery-description": "Choose how to show pending task reminders while Obsidian is running. System notifications use an in-app notice when unavailable, including on mobile.",
 	"reminder-delivery-notice": "In-app notice",
