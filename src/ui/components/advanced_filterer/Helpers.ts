@@ -31,7 +31,7 @@ const CONDITIONS_REQUIRING_VALUE = new Set([
 ]);
 
 export function getPropertyTypeFilterConfig(
-	type: PropertyTypeConfig,
+	type: PropertyTypeConfig | "status",
 ): PropertyTypeFilterConfig {
 	const emptyValueConditions: FilterConditionOption[] = [
 		{ value: "isEmpty", text: t("is-empty") },
@@ -117,6 +117,11 @@ export function getPropertyTypeFilterConfig(
 					...equalityConditions,
 					...emptyValueConditions,
 				],
+			};
+		case "status":
+			return {
+				inputType: "text",
+				conditionOptions: [...equalityConditions],
 			};
 		default:
 			return {

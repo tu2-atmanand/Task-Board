@@ -29,13 +29,16 @@ import {
 	getFileSuggestions,
 	getFolderSuggestions,
 } from "../../../services/MultiSuggest.js";
-import { generateRandomStringId } from "../../../utils/TaskItemUtils.js";
+import {
+	generateRandomStringId,
+	getCustomStatusOptionsForDropdown,
+	getPriorityOptionsForDropdown,
+} from "../../../utils/TaskItemUtils.js";
 import {
 	conditionRequiresValue,
 	getPropertyTypeFilterConfig,
 	isBooleanFilterProperty,
 } from "./Helpers.js";
-import { priorityDropDownOption } from "../../../interfaces/Mapping.js";
 
 export class AdvancedFilterComponent extends Component {
 	private hostEl: HTMLElement;
@@ -1325,7 +1328,9 @@ export class AdvancedFilterComponent extends Component {
 		let conditionOptions: { value: string; text: string }[] = [];
 		const configuredProperty =
 			this.plugin.settings.data.taskProperties.find(
-				(item) => item.id === property,
+				(item) =>
+					item.id === property &&
+					!["status", "priority"].includes(item.id),
 			);
 
 		if (configuredProperty) {
@@ -1351,7 +1356,7 @@ export class AdvancedFilterComponent extends Component {
 				case "content":
 					valueInput.type = "text";
 					conditionOptions = getPropertyTypeFilterConfig(
-						PropertyTypeConfig.time,
+						PropertyTypeConfig.text,
 					).conditionOptions;
 					break;
 				case "startTime":
@@ -1360,10 +1365,86 @@ export class AdvancedFilterComponent extends Component {
 						PropertyTypeConfig.time,
 					).conditionOptions;
 					break;
+				case "status":
+					valueInput.type = "dropdown";
+					{
+						const statusOptions = getCustomStatusOptionsForDropdown(
+							this.plugin.settings.data.customStatuses,
+							{ mode: "grouped" },
+						);
+						const optionsRecord: Record<string, string> = {};
+						if (statusOptions.type === "grouped") {
+							statusOptions.groups.forEach((group) => {
+								optionsRecord[`__group_${group.type}__`] =
+									`── ${group.label} ──`;
+								group.options.forEach((opt) => {
+									optionsRecord[opt.value] = opt.label;
+								});
+							});
+						} else {
+							statusOptions.options.forEach((opt) => {
+								optionsRecord[opt.value] = opt.label;
+							});
+						}
+						valueSelect.addOptions(optionsRecord);
+						window.setTimeout(() => {
+							Array.from(valueSelect.selectEl.options).forEach(
+								(option) => {
+									if (option.value.startsWith("__group_")) {
+										option.disabled = true;
+										option.addClass(
+											"taskboard_customstatus_dropdown_option",
+										);
+									}
+								},
+							);
+						}, 0);
+
+						valueSelect.setValue(
+							filterData.value || optionsRecord[0].toString(),
+						);
+						valueSelect.onChange((newValue) => {
+							filterData.value = newValue;
+						});
+					}
+					conditionOptions =
+						getPropertyTypeFilterConfig("status").conditionOptions;
+					break;
+				case "priority":
+					valueInput.hide();
+					{
+						valueSelect.addOptions(
+							getPriorityOptionsForDropdown(
+								this.plugin.settings.data.customPriorities,
+							).reduce(
+								(
+									acc: Record<number | string, string>,
+									opt: { value: number; text: string },
+								) => {
+									acc[opt.value] = opt.text;
+									return acc;
+								},
+								{},
+							),
+						);
+						valueSelect.setValue(
+							filterData.value ||
+								getPriorityOptionsForDropdown(
+									this.plugin.settings.data.customPriorities,
+								)[0].value.toString(),
+						);
+						valueSelect.onChange((newValue) => {
+							filterData.value = newValue;
+						});
+					}
+					conditionOptions = getPropertyTypeFilterConfig(
+						PropertyTypeConfig.numeric,
+					).conditionOptions;
+					break;
 				default:
 					valueInput.type = "text";
 					conditionOptions = getPropertyTypeFilterConfig(
-						PropertyTypeConfig.time,
+						PropertyTypeConfig.text,
 					).conditionOptions;
 			}
 		}

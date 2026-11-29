@@ -4,6 +4,7 @@ import { App } from "obsidian";
 import TaskBoard from "../../main.js";
 import { bugReporterManagerInsatance } from "./managers/BugReporter.js";
 import { TaskEditorModal } from "../ui/modals/TaskEditorModal.js";
+import { eventEmitter } from "../services/EventEmitter.js";
 
 /**
  * TaskBoardApi provides external plugins with a public API to interact with Task Board functionality.
@@ -73,6 +74,28 @@ export class TaskBoardApi {
 					isTaskNote,
 					filePath,
 				);
+			},
+
+			/**
+			 * Registers a listener that runs whenever Task Board finishes saving
+			 * its task cache. This lets external plugins refresh components that
+			 * depend on the cache.
+			 *
+			 * @param listener - Callback invoked after the cache is updated.
+			 * @returns An unsubscribe function for the registered listener.
+			 */
+			onTasksCacheUpdated: (listener: () => void) => {
+				eventEmitter.on("TASKS_CACHE_UPDATED", listener);
+				return () => eventEmitter.off("TASKS_CACHE_UPDATED", listener);
+			},
+
+			/**
+			 * Removes a listener previously registered with `onTasksCacheUpdated`.
+			 *
+			 * @param listener - The exact callback passed to `onTasksCacheUpdated`.
+			 */
+			offTasksCacheUpdated: (listener: () => void) => {
+				eventEmitter.off("TASKS_CACHE_UPDATED", listener);
 			},
 		};
 	}

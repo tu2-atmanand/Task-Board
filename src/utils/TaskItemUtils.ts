@@ -93,7 +93,7 @@ export function normalizeTaskItem(
 
 /**
  * @deprecated - 2.0.0 - Use this same function from VaultScanner.
- * 
+ *
  * Retrieves a task from the TaskBoard plugin's task cache using its ID.
  * @param plugin - The TaskBoard plugin instance.
  * @param id - The ID of the task to retrieve. Can be a string (legacyId) or a number (id).
@@ -348,6 +348,7 @@ export const getCustomStatusOptionsForDropdown = (
 	statusConfigs: CustomStatus[] | null | undefined,
 	config: GetCustomStatusOptionsConfig = {},
 ): StatusDropdownOutput => {
+	debugger;
 	const {
 		mode = "flat",
 		includePlaceholder = false,
@@ -367,7 +368,7 @@ export const getCustomStatusOptionsForDropdown = (
 		bugReporterManagerInsatance.addToLogs(
 			189,
 			"Empty or invalid statusConfigs provided",
-			"Mapping.ts/getCustomStatusOptionsForDropdown",
+			"TaskItemUtils.ts/getCustomStatusOptionsForDropdown",
 		);
 		return mode === "grouped"
 			? { type: "grouped", groups: [] }
@@ -386,29 +387,32 @@ export const getCustomStatusOptionsForDropdown = (
 	}
 
 	// 🔒 Validation: Filter out invalid status entries
+	console.log("StatusConfigs: ", statusConfigs);
 	const validStatuses = statusConfigs.filter((status, index) => {
 		const isValid =
 			status &&
 			typeof status.symbol === "string" &&
 			typeof status.name === "string" &&
-			status.name.trim() !== "" &&
-			typeof status.type === typeof statusTypeNames;
+			status.name.trim() !== "";
+
+		debugger;
 
 		if (!isValid) {
 			bugReporterManagerInsatance.addToLogs(
 				190,
 				`Invalid status at index ${index}: ${JSON.stringify(status)}`,
-				"Mapping.ts/getCustomStatusOptionsForDropdown",
+				"TaskItemUtils.ts/getCustomStatusOptionsForDropdown",
 			);
 		}
 		return isValid;
 	});
+	console.log("Filtered statuses: ", validStatuses);
 
 	if (validStatuses.length === 0) {
 		bugReporterManagerInsatance.addToLogs(
 			197,
 			`No valid statuses after filtering`,
-			"Mapping.ts/getCustomStatusOptionsForDropdown",
+			"TaskItemUtils.ts/getCustomStatusOptionsForDropdown",
 		);
 		return mode === "grouped"
 			? { type: "grouped", groups: [] }
@@ -430,7 +434,7 @@ export const getCustomStatusOptionsForDropdown = (
 			bugReporterManagerInsatance.addToLogs(
 				191,
 				`Duplicate status symbols detected: ${duplicates.join(", ")}.\nThis may cause unexpected behavior in dropdown selection.`,
-				"Mapping.ts/getCustomStatusOptionsForDropdown",
+				"TaskItemUtils.ts/getCustomStatusOptionsForDropdown",
 			);
 			// Optional: Deduplicate by keeping first occurrence
 			// validStatuses = Array.from(new Map(validStatuses.map(s => [s.symbol, s])).values());
@@ -697,7 +701,9 @@ export function resolveTaskPropertyTemplateCodes(
 
 			const amount = rawAmount ? Number(rawAmount) : 0;
 			const signedAmount = rawSign === "-" ? -amount : amount;
-			const unit = String(rawUnit || (code === "date" ? "d" : "m")).toLowerCase();
+			const unit = String(
+				rawUnit || (code === "date" ? "d" : "m"),
+			).toLowerCase();
 
 			let target = new Date(now);
 			if (signedAmount !== 0) {
@@ -720,11 +726,16 @@ export function resolveTaskPropertyTemplateCodes(
 			}
 
 			return code === "date"
-				? formatDateStringAsPerSettings(target, globalSettings.dateFormat)
+				? formatDateStringAsPerSettings(
+						target,
+						globalSettings.dateFormat,
+					)
 				: formatTimeAsPerSettings(
-					target,
-					getTimeFormatFromDateTimeFormat(globalSettings.dateTimeFormat),
-				);
+						target,
+						getTimeFormatFromDateTimeFormat(
+							globalSettings.dateTimeFormat,
+						),
+					);
 		},
 	);
 }
@@ -745,10 +756,18 @@ function resolveConfiguredDefaultValue(
 
 	const resolved = Array.isArray(defaultValue)
 		? defaultValue.map((item) =>
-			resolveTaskPropertyTemplateCodes(String(item), globalSettings, context),
-		)
+				resolveTaskPropertyTemplateCodes(
+					String(item),
+					globalSettings,
+					context,
+				),
+			)
 		: typeof defaultValue === "string"
-			? resolveTaskPropertyTemplateCodes(defaultValue, globalSettings, context)
+			? resolveTaskPropertyTemplateCodes(
+					defaultValue,
+					globalSettings,
+					context,
+				)
 			: defaultValue;
 
 	return coerceCustomTaskPropertyValue(

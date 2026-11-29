@@ -5,7 +5,7 @@ import { Component, Keymap, Notice, Platform, TFile, UserEvent, debounce, normal
 import { FaTimes, FaTrash } from 'react-icons/fa';
 import React, { useEffect, useRef, useState } from "react";
 import Sortable from "sortablejs";
-import { ChevronDown, ChevronRight, FileInput, Network, PanelRightOpenIcon, Plus } from "lucide-react";
+import { ChevronDown, ChevronRight, FileInput, Network, PanelRightOpenIcon, Plus, RefreshCw } from "lucide-react";
 import { ViewUpdate } from "@codemirror/view";
 import { RxDragHandleHorizontal } from "react-icons/rx";
 import TaskBoard from "../../../main.js";
@@ -106,7 +106,11 @@ export const TaskEditorRC: React.FC<{
 	onSave: (updatedTask: taskItem, quickAddPluginChoice: string, updatedNoteContent?: string) => Promise<void>;
 	onClose: () => void;
 	setIsEdited: (value: boolean) => void;
-}> = ({ plugin, root, isTaskNote, noteContent, task = EMPTY_TASK_ITEM, taskExists, inboxView = false, activeNote, filePath, onSave, onClose, setIsEdited: reportEdited }) => {
+	/** True when the task this editor is showing changed in the plugin cache. */
+	cacheUpdateNotice?: boolean;
+	/** Called by the refresh button; omit when no fresh cache copy was found. */
+	onRefreshFromCache?: () => void;
+}> = ({ plugin, root, isTaskNote, noteContent, task = EMPTY_TASK_ITEM, taskExists, inboxView = false, activeNote, filePath, onSave, onClose, setIsEdited: reportEdited, cacheUpdateNotice = false, onRefreshFromCache }) => {
 	const globalSettings = plugin.settings.data;
 	const taskWithCustomProperties =
 		task as taskItemWithCustomProperties;
@@ -1920,6 +1924,24 @@ export const TaskEditorRC: React.FC<{
 							</button>
 						)}
 						<div className="EditTaskModalHomeLeftSecScrollable">
+							{cacheUpdateNotice && (
+								<div className="TaskEditorCacheUpdateNotice" role="status">
+									<div className="TaskEditorCacheUpdateNoticeText">
+										<strong>{t("task-editor-cache-update-title")}</strong>
+										<span>{t("task-editor-cache-update-message")}</span>
+									</div>
+									{onRefreshFromCache && (
+										<button
+											type="button"
+											className="TaskEditorCacheUpdateRefreshBtn"
+											onClick={onRefreshFromCache}
+										>
+											<RefreshCw size={13} />
+											<span>{t("task-editor-cache-update-refresh")}</span>
+										</button>
+									)}
+								</div>
+							)}
 							{!isTaskNote ? (
 								<div className="EditTaskModalHomeModalTitle" ref={titleComponentRef}></div>
 							) : (

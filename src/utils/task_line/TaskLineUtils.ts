@@ -19,9 +19,9 @@ import { DEFAULT_TASK_CACHE_KEYS } from "../../interfaces/Enums.js";
 import { priorityEmojis } from "../../interfaces/Mapping.js";
 
 /**
- * @deprecated - 2.0.0 - User can now configure their own custom 
- * priorities in setting. Either use 
- * 
+ * @deprecated - 2.0.0 - User can now configure their own custom
+ * priorities in setting. Either use
+ *
  * @param priority The value of the priority or its rank.
  * @returns The emoji for inline-task specific Tasks plugin format.
  */
@@ -760,12 +760,13 @@ export const replaceOldTaskWithNewTask = async (
 			// Step 2: Check that the starting line is a task checkbox line
 			const startLineText = lines[startLine - 1];
 			if (
+				startLineText &&
 				!startLineText
-					.trim()
-					.startsWith(
+					?.trim()
+					?.startsWith(
 						oldTask[DEFAULT_TASK_CACHE_KEYS.Title]
-							.trim()
-							.substring(0, 5),
+							?.trim()
+							?.substring(0, 5),
 					)
 			) {
 				bugReporterManagerInsatance.showNotice(
@@ -801,7 +802,7 @@ export const replaceOldTaskWithNewTask = async (
 				newTaskContent: string,
 				after: string,
 			) => {
-				if (newTaskContent.trim() === "") {
+				if (newTaskContent?.trim() === "") {
 					return `${before}${
 						after
 							? after.endsWith(`\n`)

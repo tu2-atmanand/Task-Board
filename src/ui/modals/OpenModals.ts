@@ -33,7 +33,6 @@ import { ScanVaultModal } from "./ScanVaultModal.js";
 import { TaskEditorModal } from "./TaskEditorModal.js";
 import { DEFAULT_TASK_CACHE_KEYS } from "../../interfaces/Enums.js";
 
-
 // Function to open the BoardConfigModal
 export const openBoardConfigModal = (
 	plugin: TaskBoard,
@@ -76,11 +75,17 @@ export const openAddNewTaskInCurrentFileModal = (
 ) => {
 	const AddTaskModal = new TaskEditorModal(
 		plugin,
-		async (newTask: taskItem, quickAddPluginChoice: string) => {
+		async (
+			oldTask: taskItem,
+			newTask: taskItem,
+			quickAddPluginChoice: string,
+		) => {
 			void addTaskInNote(plugin, newTask, true, cursorPosition).then(
 				(newId) => {
 					plugin.realTimeScanner
-						.processAllUpdatedFiles(newTask[DEFAULT_TASK_CACHE_KEYS.FilePath])
+						.processAllUpdatedFiles(
+							newTask[DEFAULT_TASK_CACHE_KEYS.FilePath],
+						)
 						.catch((error) => {
 							bugReporterManagerInsatance.addToLogs(
 								217,
@@ -125,7 +130,11 @@ export const openAddNewTaskModal = (
 	const activeTFile = activeFile ? activeFile : preDefinedNoteFile;
 	const AddTaskModal = new TaskEditorModal(
 		plugin,
-		async (newTask: taskItem, quickAddPluginChoice: string) => {
+		async (
+			oldTask: taskItem,
+			newTask: taskItem,
+			quickAddPluginChoice: string,
+		) => {
 			const communityPlugins = new CommunityPlugins(plugin);
 			if (communityPlugins.isQuickAddPluginIntegrationEnabled()) {
 				// Call the API of QuickAdd plugin and pass the formatted content.
@@ -145,7 +154,9 @@ export const openAddNewTaskModal = (
 			} else {
 				await addTaskInNote(plugin, newTask, false).then((newId) => {
 					plugin.realTimeScanner
-						.processAllUpdatedFiles(newTask[DEFAULT_TASK_CACHE_KEYS.FilePath])
+						.processAllUpdatedFiles(
+							newTask[DEFAULT_TASK_CACHE_KEYS.FilePath],
+						)
 						.catch((error) => {
 							bugReporterManagerInsatance.addToLogs(
 								217,
@@ -183,6 +194,7 @@ export const openAddNewTaskNoteModal = (plugin: TaskBoard) => {
 	const AddTaskModal = new TaskEditorModal(
 		plugin,
 		async (
+			oldTask: taskItem,
 			newTask: taskItem,
 			quickAddPluginChoice: string,
 			noteContent?: string,
@@ -204,7 +216,10 @@ export const openAddNewTaskNoteModal = (plugin: TaskBoard) => {
 					);
 					if (!existingFile) {
 						// Check if the directory exists, create if not
-						const parts = newTask[DEFAULT_TASK_CACHE_KEYS.FilePath].split("/");
+						const parts =
+							newTask[DEFAULT_TASK_CACHE_KEYS.FilePath].split(
+								"/",
+							);
 						if (parts.length > 1) {
 							const dirPath = parts.slice(0, -1).join("/").trim();
 							if (
@@ -223,7 +238,10 @@ export const openAddNewTaskNoteModal = (plugin: TaskBoard) => {
 						}
 
 						await plugin.app.vault
-							.create(newTask[DEFAULT_TASK_CACHE_KEYS.FilePath], noteContent)
+							.create(
+								newTask[DEFAULT_TASK_CACHE_KEYS.FilePath],
+								noteContent,
+							)
 							.then(() => {
 								// This is required to rescan the updated file and refresh the board.
 								plugin.realTimeScanner.onFileModified(
@@ -244,7 +262,10 @@ export const openAddNewTaskNoteModal = (plugin: TaskBoard) => {
 							});
 					} else {
 						const newName = getCurrentLocalDateTimeString();
-						const parts = newTask[DEFAULT_TASK_CACHE_KEYS.FilePath].split("/");
+						const parts =
+							newTask[DEFAULT_TASK_CACHE_KEYS.FilePath].split(
+								"/",
+							);
 						const dirPath = parts.slice(0, -1).join("/").trim();
 						const newPath = normalizePath(
 							`${dirPath}/${newName}.md`,
@@ -306,16 +327,17 @@ export const openEditTaskModal = (
 ) => {
 	const EditTaskModal = new TaskEditorModal(
 		plugin,
-		async (updatedTask: taskItem) => {
+		async (oldTask: taskItem, updatedTask: taskItem) => {
 			let eventData: UpdateTaskEventData = {
 				taskID: existingTask[DEFAULT_TASK_CACHE_KEYS.ID],
 				state: true,
 			};
 			eventEmitter.emit("UPDATE_TASK", eventData);
 
-			updatedTask[DEFAULT_TASK_CACHE_KEYS.FilePath] = existingTask[DEFAULT_TASK_CACHE_KEYS.FilePath];
+			updatedTask[DEFAULT_TASK_CACHE_KEYS.FilePath] =
+				existingTask[DEFAULT_TASK_CACHE_KEYS.FilePath];
 			// Update the task in the file and JSON
-			updateTaskInFile(plugin, updatedTask, existingTask)
+			updateTaskInFile(plugin, updatedTask, oldTask)
 				.then((newId) => {
 					plugin.realTimeScanner
 						.processAllUpdatedFiles(
@@ -360,6 +382,7 @@ export const openEditTaskNoteModal = (
 	const EditTaskModal = new TaskEditorModal(
 		plugin,
 		async (
+			oldTask: taskItem,
 			updatedTask: taskItem,
 			quickAddPluginChoice: string,
 			newTaskContent: string | undefined,
@@ -381,7 +404,9 @@ export const openEditTaskNoteModal = (
 							// This is required to rescan the updated file and refresh the board.
 							plugin.realTimeScanner
 								.processAllUpdatedFiles(
-									updatedTask[DEFAULT_TASK_CACHE_KEYS.FilePath],
+									updatedTask[
+										DEFAULT_TASK_CACHE_KEYS.FilePath
+									],
 									existingTask[DEFAULT_TASK_CACHE_KEYS.ID],
 								)
 								.catch((error) => {
@@ -404,7 +429,9 @@ export const openEditTaskNoteModal = (
 							// This is required to rescan the updated file and refresh the board.
 							plugin.realTimeScanner
 								.processAllUpdatedFiles(
-									updatedTask[DEFAULT_TASK_CACHE_KEYS.FilePath],
+									updatedTask[
+										DEFAULT_TASK_CACHE_KEYS.FilePath
+									],
 									existingTask[DEFAULT_TASK_CACHE_KEYS.ID],
 								)
 								.catch((error) => {
@@ -683,11 +710,11 @@ export const openEditTaskView = async (
 ): Promise<WorkspaceLeaf | null> => {
 	const { workspace } = plugin.app;
 
-	const viewTypeId = task[DEFAULT_TASK_CACHE_KEYS.LegacyID]
-		? `${VIEW_TYPE_ADD_OR_EDIT_TASK}-${task[DEFAULT_TASK_CACHE_KEYS.LegacyID]}`
-		: `${VIEW_TYPE_ADD_OR_EDIT_TASK}-${task[DEFAULT_TASK_CACHE_KEYS.ID]}`;
+	const taskId = task[DEFAULT_TASK_CACHE_KEYS.LegacyID]
+		? task[DEFAULT_TASK_CACHE_KEYS.LegacyID]
+		: task[DEFAULT_TASK_CACHE_KEYS.ID];
+	const viewTypeId = `${VIEW_TYPE_ADD_OR_EDIT_TASK}-${taskId}`;
 
-	const taskId = task[DEFAULT_TASK_CACHE_KEYS.LegacyID] ? task[DEFAULT_TASK_CACHE_KEYS.LegacyID] : task[DEFAULT_TASK_CACHE_KEYS.ID];
 	const leaves = workspace.getLeavesOfType(viewTypeId);
 	const matchLeaf = leaves.find((leaf) => {
 		// const viewEphemeralState = leaf.getEphemeralState();
@@ -749,6 +776,7 @@ export const openEditTaskView = async (
 						leaf,
 						viewTypeId,
 						async (
+							oldTask,
 							updatedTask,
 							quickAddPluginChoice,
 							updatedNoteContent,
@@ -758,11 +786,13 @@ export const openEditTaskView = async (
 								await updateTaskInFile(
 									plugin,
 									updatedTask,
-									task,
+									oldTask,
 								).then((newId) => {
 									plugin.realTimeScanner
 										.processAllUpdatedFiles(
-											updatedTask[DEFAULT_TASK_CACHE_KEYS.FilePath],
+											updatedTask[
+												DEFAULT_TASK_CACHE_KEYS.FilePath
+											],
 										)
 										.catch((error) => {
 											bugReporterManagerInsatance.addToLogs(
@@ -784,7 +814,10 @@ export const openEditTaskView = async (
 											// This is required to rescan the updated file and refresh the board.
 											plugin.realTimeScanner
 												.processAllUpdatedFiles(
-													updatedTask[DEFAULT_TASK_CACHE_KEYS.FilePath],
+													updatedTask[
+														DEFAULT_TASK_CACHE_KEYS
+															.FilePath
+													],
 												)
 												.catch((error) => {
 													bugReporterManagerInsatance.addToLogs(
@@ -798,7 +831,9 @@ export const openEditTaskView = async (
 								} else {
 									await writeDataToVaultFile(
 										plugin,
-										updatedTask[DEFAULT_TASK_CACHE_KEYS.FilePath],
+										updatedTask[
+											DEFAULT_TASK_CACHE_KEYS.FilePath
+										],
 										updatedNoteContent,
 									).then(() => {
 										window.setTimeout(() => {
@@ -806,7 +841,10 @@ export const openEditTaskView = async (
 											// This is required to rescan the updated file and refresh the board.
 											plugin.realTimeScanner
 												.processAllUpdatedFiles(
-													updatedTask[DEFAULT_TASK_CACHE_KEYS.FilePath],
+													updatedTask[
+														DEFAULT_TASK_CACHE_KEYS
+															.FilePath
+													],
 												)
 												.catch((error) => {
 													bugReporterManagerInsatance.addToLogs(
@@ -833,6 +871,7 @@ export const openEditTaskView = async (
 					leaf,
 					viewTypeId,
 					async (
+						oldTask,
 						updatedTask,
 						quickAddPluginChoice,
 						updatedNoteContent,
@@ -842,11 +881,13 @@ export const openEditTaskView = async (
 							void updateTaskInFile(
 								plugin,
 								updatedTask,
-								task,
+								oldTask,
 							).then((newId) => {
 								plugin.realTimeScanner
 									.processAllUpdatedFiles(
-										updatedTask[DEFAULT_TASK_CACHE_KEYS.FilePath],
+										updatedTask[
+											DEFAULT_TASK_CACHE_KEYS.FilePath
+										],
 									)
 									.catch((error) => {
 										bugReporterManagerInsatance.addToLogs(
@@ -867,7 +908,10 @@ export const openEditTaskView = async (
 										// This delay is required to rescan the updated file and refresh the board.
 										plugin.realTimeScanner
 											.processAllUpdatedFiles(
-												updatedTask[DEFAULT_TASK_CACHE_KEYS.FilePath],
+												updatedTask[
+													DEFAULT_TASK_CACHE_KEYS
+														.FilePath
+												],
 											)
 											.catch((error) => {
 												bugReporterManagerInsatance.addToLogs(
@@ -881,14 +925,19 @@ export const openEditTaskView = async (
 							} else {
 								void writeDataToVaultFile(
 									plugin,
-									updatedTask[DEFAULT_TASK_CACHE_KEYS.FilePath],
+									updatedTask[
+										DEFAULT_TASK_CACHE_KEYS.FilePath
+									],
 									updatedNoteContent,
 								).then(() => {
 									window.setTimeout(() => {
 										// This delay is required to rescan the updated file and refresh the board.
 										plugin.realTimeScanner
 											.processAllUpdatedFiles(
-												updatedTask[DEFAULT_TASK_CACHE_KEYS.FilePath],
+												updatedTask[
+													DEFAULT_TASK_CACHE_KEYS
+														.FilePath
+												],
 											)
 											.catch((error) => {
 												bugReporterManagerInsatance.addToLogs(

@@ -6,7 +6,10 @@ import {
 	DropdownComponent,
 } from "obsidian";
 import type TaskBoard from "../../../../main.js";
-import { DEFAULT_TASK_CACHE_KEYS, PropertyTypeConfig } from "../../../interfaces/Enums.js";
+import {
+	DEFAULT_TASK_CACHE_KEYS,
+	PropertyTypeConfig,
+} from "../../../interfaces/Enums.js";
 import type {
 	Filter,
 	FilterCriterionGroup,
@@ -24,7 +27,10 @@ import {
 	getPropertyTypeFilterConfig,
 	isBooleanFilterProperty,
 } from "./Helpers.js";
-import { getCustomStatusOptionsForDropdown, getPriorityOptionsForDropdown } from "../../../utils/TaskItemUtils.js";
+import {
+	getCustomStatusOptionsForDropdown,
+	getPriorityOptionsForDropdown,
+} from "../../../utils/TaskItemUtils.js";
 
 export class FiltersWarehouseModal extends Modal {
 	private plugin: TaskBoard;
@@ -791,8 +797,7 @@ export class FiltersWarehouseModal extends Modal {
 			currentCond: string,
 			propertyType: string,
 		) => {
-			let valueActuallyNeeded =
-				conditionRequiresValue(currentCond);
+			let valueActuallyNeeded = conditionRequiresValue(currentCond);
 
 			if (
 				propertyType === "completed" &&
@@ -923,8 +928,13 @@ export class FiltersWarehouseModal extends Modal {
 				dependencies: t("dependencies"),
 				filePath: t("file-path"),
 			});
-			for (const configuredProperty of this.plugin.settings.data.taskProperties.filter((property) => !property.default)) {
-				propertySelect.addOption(configuredProperty.id, configuredProperty.name);
+			for (const configuredProperty of this.plugin.settings.data.taskProperties.filter(
+				(property) => !property.default,
+			)) {
+				propertySelect.addOption(
+					configuredProperty.id,
+					configuredProperty.name,
+				);
 			}
 		}
 		propertySelect.setValue(property);
@@ -936,7 +946,10 @@ export class FiltersWarehouseModal extends Modal {
 		) => {
 			conditionOptions = options;
 		};
-		const configuredProperty = this.plugin.settings.data.taskProperties.find((item) => !item.default && item.id === property);
+		const configuredProperty =
+			this.plugin.settings.data.taskProperties.find(
+				(item) => !item.default && item.id === property,
+			);
 		if (configuredProperty) {
 			// filterData.propertyType = configuredProperty.type;
 			const propertyFilterConfig = getPropertyTypeFilterConfig(
@@ -956,166 +969,170 @@ export class FiltersWarehouseModal extends Modal {
 		} else {
 			// delete filterData.propertyType;
 			switch (property) {
-			case "content":
-				valueInput.type = "text";
-				setConditionOptions([
-					{ value: "contains", text: t("contains") },
-					{ value: "doesNotContain", text: t("does-not-contain") },
-					{ value: "is", text: t("is") },
-					{ value: "isNot", text: t("is-not") },
-					{ value: "startsWith", text: t("starts-with") },
-					{ value: "endsWith", text: t("ends-with") },
-				]);
-				break;
-			case "filePath":
-				valueInput.type = "text";
-				setConditionOptions([
-					{ value: "contains", text: t("contains") },
-					{ value: "doesNotContain", text: t("does-not-contain") },
-					{ value: "is", text: t("is") },
-					{ value: "isNot", text: t("is-not") },
-					{ value: "startsWith", text: t("starts-with") },
-					{ value: "endsWith", text: t("ends-with") },
-				]);
-				break;
-			case "status":
-				valueInput.hide();
-				{
-					const statusOptions = getCustomStatusOptionsForDropdown(
-						this.plugin.settings.data.customStatuses,
-						{ mode: "grouped" },
-					);
-					const optionsRecord: Record<string, string> = {};
-					if (statusOptions.type === "grouped") {
-						statusOptions.groups.forEach((group) => {
-							optionsRecord[`__group_${group.type}__`] =
-								`── ${group.label} ──`;
-							group.options.forEach((opt) => {
+				case "content":
+					valueInput.type = "text";
+					setConditionOptions([
+						{ value: "contains", text: t("contains") },
+						{
+							value: "doesNotContain",
+							text: t("does-not-contain"),
+						},
+						{ value: "is", text: t("is") },
+						{ value: "isNot", text: t("is-not") },
+						{ value: "startsWith", text: t("starts-with") },
+						{ value: "endsWith", text: t("ends-with") },
+					]);
+					break;
+				case "filePath":
+					valueInput.type = "text";
+					setConditionOptions([
+						{ value: "contains", text: t("contains") },
+						{
+							value: "doesNotContain",
+							text: t("does-not-contain"),
+						},
+						{ value: "is", text: t("is") },
+						{ value: "isNot", text: t("is-not") },
+						{ value: "startsWith", text: t("starts-with") },
+						{ value: "endsWith", text: t("ends-with") },
+					]);
+					break;
+				case "status":
+					valueInput.hide();
+					{
+						const statusOptions = getCustomStatusOptionsForDropdown(
+							this.plugin.settings.data.customStatuses,
+							{ mode: "grouped" },
+						);
+						const optionsRecord: Record<string, string> = {};
+						if (statusOptions.type === "grouped") {
+							statusOptions.groups.forEach((group) => {
+								optionsRecord[`__group_${group.type}__`] =
+									`── ${group.label} ──`;
+								group.options.forEach((opt) => {
+									optionsRecord[opt.value] = opt.label;
+								});
+							});
+						} else {
+							statusOptions.options.forEach((opt) => {
 								optionsRecord[opt.value] = opt.label;
 							});
-						});
-					} else {
-						statusOptions.options.forEach((opt) => {
-							optionsRecord[opt.value] = opt.label;
+						}
+						valueSelect.addOptions(optionsRecord);
+						window.setTimeout(() => {
+							Array.from(valueSelect.selectEl.options).forEach(
+								(option) => {
+									if (option.value.startsWith("__group_")) {
+										option.disabled = true;
+										option.addClass(
+											"taskboard_customstatus_dropdown_option",
+										);
+									}
+								},
+							);
+						}, 0);
+
+						valueSelect.setValue(
+							filterData.value ||
+								getPriorityOptionsForDropdown(
+									this.plugin.settings.data.customPriorities,
+								)[0].value.toString(),
+						);
+						valueSelect.onChange((newValue) => {
+							filterData.value = newValue;
+							this.markAsEdited();
 						});
 					}
-					valueSelect.addOptions(optionsRecord);
-					window.setTimeout(() => {
-						Array.from(valueSelect.selectEl.options).forEach(
-							(option) => {
-								if (option.value.startsWith("__group_")) {
-									option.disabled = true;
-									option.addClass(
-										"taskboard_customstatus_dropdown_option",
-									);
-								}
-							},
-						);
-					}, 0);
-
-					valueSelect.setValue(
-						filterData.value ||
-							getPriorityOptionsForDropdown(
-								this.plugin.settings.data.customPriorities,
-							)[0].value.toString(),
-					);
-					valueSelect.onChange((newValue) => {
-						filterData.value = newValue;
-						this.markAsEdited();
-					});
-				}
-				setConditionOptions([
-					{ value: "is", text: t("is") },
-					{ value: "isNot", text: t("is-not") },
-				]);
-				break;
-			case "priority":
-				valueInput.hide();
-				{
-					valueSelect.addOptions(
-						getPriorityOptionsForDropdown(
-							this.plugin.settings.data.customPriorities,
-						).reduce(
-							(
-								acc: Record<number | string, string>,
-								opt: { value: number; text: string },
-							) => {
-								acc[opt.value] = opt.text;
-								return acc;
-							},
-							{},
-						),
-					);
-					valueSelect.setValue(
-						filterData.value ||
-							getPriorityOptionsForDropdown(
-								this.plugin.settings.data.customPriorities,
-							)[0].value.toString(),
-					);
-					valueSelect.onChange((newValue) => {
-						filterData.value = newValue;
-						this.markAsEdited();
-					});
-				}
-				setConditionOptions(
-					getPropertyTypeFilterConfig(
-						PropertyTypeConfig.numeric,
-					).conditionOptions,
-				);
-				break;
-			case DEFAULT_TASK_CACHE_KEYS.ID:
-				valueInput.type = "text";
-				setConditionOptions(
-					getPropertyTypeFilterConfig(
-						PropertyTypeConfig.numeric,
-					).conditionOptions,
-				);
-				break;
-			case "createdDate":
-			case "due":
-			case "startDate":
-			case "scheduledDate":
-			case "completedDate":
-			case "cancelledDate":
-				valueInput.type = "date";
-				setConditionOptions(
-					getPropertyTypeFilterConfig(
-						PropertyTypeConfig.date,
-					).conditionOptions,
-				);
-				break;
-			case "startTime":
-				valueInput.type = "time";
-				setConditionOptions(
-					getPropertyTypeFilterConfig(
-						PropertyTypeConfig.time,
-					).conditionOptions,
-				);
-				break;
-			case "tags":
-				valueInput.type = "text";
-				setConditionOptions([
-					{ value: "contains", text: t("contains-string") },
+					setConditionOptions([
+						{ value: "is", text: t("is") },
+						{ value: "isNot", text: t("is-not") },
+					]);
+					break;
+				case "priority":
+					valueInput.hide();
 					{
-						value: "doesNotContain",
-						text: t("does-not-contains-string"),
-					},
-					{ value: "isEmpty", text: t("are-empty") },
-					{ value: "isNotEmpty", text: t("are-not-empty") },
-				]);
-				break;
-			default:
-				valueInput.type = "text";
-				setConditionOptions([
-					{ value: "is", text: t("is") },
-					{ value: "isNot", text: t("is-not") },
-					{ value: "contains", text: t("contains") },
-					{ value: "doesNotContain", text: t("does-not-contains") },
-					{ value: "isEmpty", text: t("is-empty") },
-					{ value: "isNotEmpty", text: t("is-not-empty") },
-				]);
-		}
-
+						valueSelect.addOptions(
+							getPriorityOptionsForDropdown(
+								this.plugin.settings.data.customPriorities,
+							).reduce(
+								(
+									acc: Record<number | string, string>,
+									opt: { value: number; text: string },
+								) => {
+									acc[opt.value] = opt.text;
+									return acc;
+								},
+								{},
+							),
+						);
+						valueSelect.setValue(
+							filterData.value ||
+								getPriorityOptionsForDropdown(
+									this.plugin.settings.data.customPriorities,
+								)[0].value.toString(),
+						);
+						valueSelect.onChange((newValue) => {
+							filterData.value = newValue;
+							this.markAsEdited();
+						});
+					}
+					setConditionOptions(
+						getPropertyTypeFilterConfig(PropertyTypeConfig.numeric)
+							.conditionOptions,
+					);
+					break;
+				case DEFAULT_TASK_CACHE_KEYS.ID:
+					valueInput.type = "text";
+					setConditionOptions(
+						getPropertyTypeFilterConfig(PropertyTypeConfig.numeric)
+							.conditionOptions,
+					);
+					break;
+				case "createdDate":
+				case "due":
+				case "startDate":
+				case "scheduledDate":
+				case "completedDate":
+				case "cancelledDate":
+					valueInput.type = "date";
+					setConditionOptions(
+						getPropertyTypeFilterConfig(PropertyTypeConfig.date)
+							.conditionOptions,
+					);
+					break;
+				case "startTime":
+					valueInput.type = "time";
+					setConditionOptions(
+						getPropertyTypeFilterConfig(PropertyTypeConfig.time)
+							.conditionOptions,
+					);
+					break;
+				case "tags":
+					valueInput.type = "text";
+					setConditionOptions([
+						{ value: "contains", text: t("contains-string") },
+						{
+							value: "doesNotContain",
+							text: t("does-not-contains-string"),
+						},
+						{ value: "isEmpty", text: t("are-empty") },
+						{ value: "isNotEmpty", text: t("are-not-empty") },
+					]);
+					break;
+				default:
+					valueInput.type = "text";
+					setConditionOptions([
+						{ value: "is", text: t("is") },
+						{ value: "isNot", text: t("is-not") },
+						{ value: "contains", text: t("contains") },
+						{
+							value: "doesNotContain",
+							text: t("does-not-contains"),
+						},
+						{ value: "isEmpty", text: t("is-empty") },
+						{ value: "isNotEmpty", text: t("is-not-empty") },
+					]);
+			}
 		}
 		conditionSelect.selectEl.empty();
 		conditionOptions.forEach(
@@ -1135,8 +1152,7 @@ export class FiltersWarehouseModal extends Modal {
 		}
 
 		const finalConditionVal = conditionSelect.getValue();
-		let valueActuallyNeeded =
-			conditionRequiresValue(finalConditionVal);
+		let valueActuallyNeeded = conditionRequiresValue(finalConditionVal);
 		if (
 			finalConditionVal === "isEmpty" ||
 			finalConditionVal === "isNotEmpty"

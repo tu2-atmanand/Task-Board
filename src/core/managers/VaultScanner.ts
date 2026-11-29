@@ -781,18 +781,33 @@ export default class VaultScanner {
 			this.tasksCache,
 		);
 
-		window.setTimeout(() => {
+		if (!result) {
+			// If there was an issue while writing the cache to the disk, this means
+			// the changes shown in the UI will be temporarily. Hence, its necessary
+			// to load the cache again from the disk and initialize the old cache
+			// in RAM and then do a refresh.
+			await this.initializeTasksCache();
 			eventEmitter.emit("SOFT_REFRESH");
-			// 	if (this.plugin.settings.data.searchQuery) {
-			// 		console.log(
-			// 			"Refreshing the board now after saving...\nSetting : ",
-			// 			this.plugin.settings.data.searchQuery
-			// 		);
-			// 		eventEmitter.emit("REFRESH_BOARD");
-			// 	} else {
-			// 		eventEmitter.emit("SOFT_REFRESH");
-			// 	}
-		}, 100);
+		} else {
+			// Incase of successful refresh, will emit a signal that the cache has
+			// been updated for all other active views, other components and also if
+			// any other plugin is keeping and eye on this plugin cache to get a signal.
+			// They can hook on this signal.
+			eventEmitter.emit("TASKS_CACHE_UPDATED");
+
+			window.setTimeout(() => {
+				eventEmitter.emit("SOFT_REFRESH");
+				// 	if (this.plugin.settings.data.searchQuery) {
+				// 		console.log(
+				// 			"Refreshing the board now after saving...\nSetting : ",
+				// 			this.plugin.settings.data.searchQuery
+				// 		);
+				// 		eventEmitter.emit("REFRESH_BOARD");
+				// 	} else {
+				// 		eventEmitter.emit("SOFT_REFRESH");
+				// 	}
+			}, 100);
+		}
 		this.tasksDetectedOrUpdated = false;
 
 		return result;

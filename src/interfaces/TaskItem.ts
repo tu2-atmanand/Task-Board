@@ -120,8 +120,8 @@ export function coerceCustomTaskPropertyValue(
 
 export interface oldTaskItem {
 	// Essential properties
-	[DEFAULT_TASK_CACHE_KEYS.ID]: string;
-	[DEFAULT_TASK_CACHE_KEYS.LegacyID]: string; // Legacy ID to support Tasks plugin id property
+	[DEFAULT_TASK_CACHE_KEYS.ID]: string; // This is a temporary random generated number only used for rendering purposes. This should not be used as an unique identifier.
+	[DEFAULT_TASK_CACHE_KEYS.LegacyID]: string; // This will be a unique identifier which will be present on the task hardcoded and will be scanned.
 	[DEFAULT_TASK_CACHE_KEYS.Title]: string;
 	[DEFAULT_TASK_CACHE_KEYS.FilePath]: string;
 	[DEFAULT_TASK_CACHE_KEYS.Status]: string;

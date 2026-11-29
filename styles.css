@@ -2471,6 +2471,47 @@ body.taskboard-touch-dragging {
 	}
 }
 
+.TaskEditorCacheUpdateNotice {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.75rem;
+	margin-block-end: 1rem;
+	padding: 0.6rem 0.75rem;
+	border: 1px solid var(--background-modifier-border-focus);
+	border-left: 3px solid var(--interactive-accent);
+	border-radius: 6px;
+	background: var(--background-secondary);
+}
+
+.TaskEditorCacheUpdateNoticeText {
+	display: flex;
+	flex-direction: column;
+	gap: 0.15rem;
+	min-width: 0;
+}
+
+.TaskEditorCacheUpdateNoticeText strong {
+	color: var(--text-normal);
+}
+
+.TaskEditorCacheUpdateNoticeText span {
+	color: var(--text-muted);
+	font-size: 0.85em;
+}
+
+.TaskEditorCacheUpdateRefreshBtn {
+	display: inline-flex;
+	flex: 0 0 auto;
+	flex-direction: row;
+	align-items: center;
+	gap: 0.3rem;
+	padding: 0.3rem 0.55rem;
+	border-radius: 4px;
+	cursor: pointer;
+}
+
 .EditTaskModalActivityContainer {
 	opacity: 0.4;
 }

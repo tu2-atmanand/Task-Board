@@ -2,11 +2,12 @@
 
 import { t } from "i18next";
 import { Modal, normalizePath } from "obsidian";
-import ReactDOM from "react-dom/client";
+import ReactDOM, { Root } from "react-dom/client";
 import TaskBoard from "../../../main.js";
 import { TaskEditorRC } from "../components/TaskEditorRC.js";
 import { DEFAULT_SETTINGS } from "../../interfaces/GlobalSettings.js";
 import { EMPTY_TASK_ITEM } from "../../interfaces/Mapping.js";
+import type { jsonCacheData } from "../../interfaces/TaskItem.js";
 import { taskItem } from "../../interfaces/TaskItem.js";
 import { allowedFileExtensionsRegEx } from "../../utils/regular_expressions/MiscelleneousRegExpr.js";
 import { getCurrentLocalDateTimeString } from "../../utils/DateTimeCalculations.js";
@@ -15,6 +16,8 @@ import { getFormattedTaskContent, getSanitizedTaskContent } from "../../utils/ta
 import { ClosePopupConfrimationModal } from "./ClosePopupConfrimationModal.js";
 import { DEFAULT_TASK_CACHE_KEYS } from "../../interfaces/Enums.js";
 import { populateInitialValues } from "../../utils/TaskItemUtils.js";
+import { eventEmitter } from "../../services/EventEmitter.js";
+import { findTaskInUpdatedCache, hasTaskCacheChanged } from "../../utils/TaskEditorCacheUtils.js";
 
 
 
@@ -27,13 +30,20 @@ export class TaskEditorModal extends Modal {
 	isEdited: boolean;
 	isTaskNote: boolean;
 	activeNote: boolean;
-	saveTask: (updatedTask: taskItem, quickAddPluginChoice: string, updatedNoteContent?: string) => Promise<void>;
+	saveTask: (oldTask: taskItem, updatedTask: taskItem, quickAddPluginChoice: string, updatedNoteContent?: string) => Promise<void>;
 
 	public waitForClose: Promise<string>;
 	private resolvePromise: (input: string) => void = (input: string) => { };
 	private rejectPromise: (reason?: unknown) => void = (reason?: unknown) => { };
 
-	constructor(plugin: TaskBoard, saveTask: (updatedTask: taskItem, quickAddPluginChoice: string, updatedNoteContent?: string) => Promise<void>, isTaskNote: boolean, activeNote: boolean, taskExists: boolean, task?: taskItem, filePath?: string) {
+	private reactRoot: Root | null = null;
+	private noteContent = "";
+	private editorRenderVersion = 0;
+	private hasCacheUpdateNotice = false;
+	private freshTaskFromCache: taskItem | null = null;
+	private cacheUpdatedListener: ((payload?: jsonCacheData) => void) | null = null;
+
+	constructor(plugin: TaskBoard, saveTask: (oldTask: taskItem, updatedTask: taskItem, quickAddPluginChoice: string, updatedNoteContent?: string) => Promise<void>, isTaskNote: boolean, activeNote: boolean, taskExists: boolean, task?: taskItem, filePath?: string) {
 		super(plugin.app);
 		this.plugin = plugin;
 		this.filePath = filePath ? filePath : "";
@@ -59,11 +69,19 @@ export class TaskEditorModal extends Modal {
 		this.modalEl.addClass('task-board-task-editor-modal');
 		contentEl.setAttribute('modal-type', 'task-board-edit-task');
 
-		const root = ReactDOM.createRoot(this.contentEl);
+		if (!this.reactRoot) {
+			this.reactRoot = ReactDOM.createRoot(this.contentEl);
+		}
 
 		this.setTitle(this.taskExists ? t("edit-task") : t("add-new-task"));
+		if (!(await this.prepareTaskState())) return;
+		this.registerTasksCacheUpdatedListener();
+		this.renderEditor();
+	}
 
-		// If adding a new task (taskExists = false) OR editing a task and the task dont have an id 
+	/** Applies the same initial task/note preparation used when the editor opens. */
+	private async prepareTaskState(): Promise<boolean> {
+		// If adding a new task (taskExists = false) OR editing a task and the task dont have an id
 		// Then, check if user has allowed to auto add ID and assign a new id.
 		if (this.plugin.settings.data.autoAddUniqueID && (!this.taskExists || !this.task[DEFAULT_TASK_CACHE_KEYS.ID])) {
 			this.task[DEFAULT_TASK_CACHE_KEYS.ID] = this.plugin.vaultScanner.generateTaskId();
@@ -79,18 +97,22 @@ export class TaskEditorModal extends Modal {
 			}
 		}
 
+		this.noteContent = "";
+
 		// Some processing, if this is a Task-Note
-		let noteContent: string = "";
 		if (this.isTaskNote) {
 			if (this.taskExists) {
 				const data = await readDataOfVaultFile(this.plugin, this.filePath, true);
 
-				if (data == null) this.onClose();
-				else noteContent = data;
+				if (data == null) {
+					this.onClose();
+					return false;
+				}
+				this.noteContent = data;
 
 				if (!this.task[DEFAULT_TASK_CACHE_KEYS.Title]) this.task[DEFAULT_TASK_CACHE_KEYS.Title] = this.filePath.split('/').pop()?.replace(allowedFileExtensionsRegEx, "") ?? "";
 			} else {
-				noteContent = "---\ntitle: \n---\n";
+				this.noteContent = "---\ntitle: \n---\n";
 
 				const defaultLocation = normalizePath(this.plugin.settings.data.taskNoteDefaultLocation || DEFAULT_SETTINGS.data.taskNoteDefaultLocation);
 				this.task[DEFAULT_TASK_CACHE_KEYS.Title] = "";
@@ -100,30 +122,86 @@ export class TaskEditorModal extends Modal {
 				const sanitizedName = noteName.replace(/[<>:"/\\|?*]/g, '_');
 				this.filePath = normalizePath(`${defaultLocation}/${sanitizedName}.md`);
 			}
-		} else {
-			if (!this.task[DEFAULT_TASK_CACHE_KEYS.Title])
-				this.task[DEFAULT_TASK_CACHE_KEYS.Title] = "- [ ] ";
+		} else if (!this.task[DEFAULT_TASK_CACHE_KEYS.Title]) {
+			this.task[DEFAULT_TASK_CACHE_KEYS.Title] = "- [ ] ";
 		}
 
-		root.render(<TaskEditorRC
+		return true;
+	}
+
+	private renderEditor(): void {
+		this.reactRoot?.render(<TaskEditorRC
+			key={this.editorRenderVersion}
 			plugin={this.plugin}
-			root={contentEl}
+			root={this.contentEl}
 			isTaskNote={this.isTaskNote}
-			noteContent={noteContent}
+			noteContent={this.noteContent}
 			task={this.task}
 			taskExists={this.taskExists}
 			activeNote={this.activeNote}
 			filePath={this.filePath}
+			cacheUpdateNotice={this.hasCacheUpdateNotice}
+			onRefreshFromCache={this.freshTaskFromCache
+				? () => { void this.refreshTaskFromCache(); }
+				: undefined}
 			onSave={async (updatedTask: taskItem, quickAddPluginChoice: string, updatedNoteContent?: string) => {
 				this.isEdited = false;
+				this.unregisterTasksCacheUpdatedListener();
 				const formattedContent = await getFormattedTaskContent(updatedTask);
 				this.resolvePromise(formattedContent);
-				void this.saveTask(updatedTask, quickAddPluginChoice, updatedNoteContent);
+				void this.saveTask(this.task, updatedTask, quickAddPluginChoice, updatedNoteContent);
 				this.close();
 			}}
 			onClose={() => this.close()}
 			setIsEdited={(value: boolean) => { this.isEdited = value; }}
 		/>);
+	}
+
+	/**
+	 * Shows the in-component message only when the task opened in this modal is
+	 * the one that changed in the cache. A fresh copy is kept so the message can
+	 * offer a refresh button when the task is still present in the cache.
+	 */
+	private registerTasksCacheUpdatedListener(): void {
+		this.unregisterTasksCacheUpdatedListener();
+
+		this.cacheUpdatedListener = (payload?: jsonCacheData) => {
+			if (!this.taskExists) return;
+
+			const cache = payload ?? this.plugin.vaultScanner.tasksCache;
+			const freshTask = findTaskInUpdatedCache(cache, this.task);
+			if (!hasTaskCacheChanged(this.task, freshTask)) return;
+
+			this.freshTaskFromCache = freshTask ?? null;
+			this.hasCacheUpdateNotice = true;
+			this.renderEditor();
+		};
+
+		eventEmitter.on("TASKS_CACHE_UPDATED", this.cacheUpdatedListener);
+	}
+
+	private unregisterTasksCacheUpdatedListener(): void {
+		if (!this.cacheUpdatedListener) return;
+		eventEmitter.off("TASKS_CACHE_UPDATED", this.cacheUpdatedListener);
+		this.cacheUpdatedListener = null;
+	}
+
+	/** Remounts the editor with the cached copy captured when the notice appeared. */
+	private async refreshTaskFromCache(): Promise<void> {
+		if (!this.freshTaskFromCache) return;
+
+		this.task = { ...this.freshTaskFromCache };
+		this.freshTaskFromCache = null;
+		this.hasCacheUpdateNotice = false;
+		this.isEdited = false;
+		this.editorRenderVersion += 1;
+
+		if (this.isTaskNote) {
+			const data = await readDataOfVaultFile(this.plugin, this.filePath, true);
+			this.noteContent = data ?? "";
+		}
+
+		this.renderEditor();
 	}
 
 	handleCloseAttempt() {
@@ -146,6 +224,9 @@ export class TaskEditorModal extends Modal {
 
 	onClose() {
 		const { contentEl } = this;
+		this.unregisterTasksCacheUpdatedListener();
+		this.reactRoot?.unmount();
+		this.reactRoot = null;
 		contentEl.empty();
 	}
 
