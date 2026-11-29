@@ -2,6 +2,7 @@ import {
 	addDays,
 	format,
 	parse,
+	parseISO,
 	isValid,
 	eachDayOfInterval,
 	startOfToday,
@@ -222,6 +223,7 @@ export function parseDateTimeValue(
 	value: string,
 	dateTimeFormat: string = DEFAULT_DATE_TIME_FORMAT,
 	dateFormat: string = DEFAULT_DATE_FORMAT,
+	preserveMidnight = false,
 ): Date | null {
 	if (!value || typeof value !== "string") return null;
 
@@ -245,7 +247,7 @@ export function parseDateTimeValue(
 	try {
 		const parsed = parse(trimmed, dateTimeFormat, new Date());
 		if (isValid(parsed)) {
-			return normalizeDateTimeValue(parsed);
+			return preserveMidnight ? parsed : normalizeDateTimeValue(parsed);
 		}
 	} catch (error) {
 		bugReporterManagerInsatance.addToLogs(
@@ -257,7 +259,7 @@ export function parseDateTimeValue(
 
 	try {
 		const nativeDate = new Date(trimmed);
-		return isValid(nativeDate) ? normalizeDateTimeValue(nativeDate) : null;
+		return isValid(nativeDate) ? (preserveMidnight ? nativeDate : normalizeDateTimeValue(nativeDate)) : null;
 	} catch {
 		return null;
 	}
@@ -441,6 +443,7 @@ export const formatDateStringAsPerSettings = (
 export const formatDateTimeAsPerSettings = (
 	dateTimeString: string | number | Date,
 	dateTimeFormat: string = DEFAULT_DATE_TIME_FORMAT,
+	preserveInstant = false,
 ): string => {
 	if (dateTimeString === "") {
 		return String(dateTimeString);
@@ -448,6 +451,7 @@ export const formatDateTimeAsPerSettings = (
 
 	try {
 		if (
+			!preserveInstant &&
 			typeof dateTimeString === "number" &&
 			isDateOnlyEpoch(dateTimeString)
 		) {
@@ -458,6 +462,7 @@ export const formatDateTimeAsPerSettings = (
 		}
 
 		if (
+			!preserveInstant &&
 			dateTimeString instanceof Date &&
 			isDateOnlyEpoch(dateTimeString.getTime())
 		) {
@@ -476,7 +481,7 @@ export const formatDateTimeAsPerSettings = (
 
 		// If we have a valid date, format it
 		if (parsedDate && isValid(parsedDate)) {
-			return isDateOnlyEpoch(parsedDate.getTime())
+			return !preserveInstant && isDateOnlyEpoch(parsedDate.getTime())
 				? formatDateOnlyEpochAsMidnight(
 						parsedDate.getTime(),
 						dateTimeFormat,
@@ -713,3 +718,18 @@ export const getHumanReadableDateString = (
 ): string => {
 	return "3 days from now";
 };
+
+/** Parse a reminder as an instant, without converting midnight to a date-only value. */
+export function getReminderEpoch(value: unknown, dateTimeFormat = DEFAULT_DATE_TIME_FORMAT): number | undefined {
+	if (typeof value === "number" || value instanceof Date) {
+		const epoch = new Date(value).getTime();
+		return Number.isFinite(epoch) ? epoch : undefined;
+	}
+	if (typeof value !== "string") return undefined;
+	const text = value.trim();
+	if (!hasTimeComponent(text) || TIME_ONLY_REGEX.test(text)) return undefined;
+	const date = /^\d{4}-\d{2}-\d{2}T/.test(text)
+		? parseISO(text)
+		: parseDateTimeValue(text, dateTimeFormat, DEFAULT_DATE_FORMAT, true);
+	return date && isValid(date) ? date.getTime() : undefined;
+}

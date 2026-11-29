@@ -1,5 +1,6 @@
 // /src/utils/JsonFileOperations.ts
 
+import { getReminderEpoch } from "./DateTimeCalculations.js";
 import { App } from "obsidian";
 import TaskBoard from "../../main.js";
 import {
@@ -148,14 +149,16 @@ export const loadJsonCacheDataFromDisk = async (
 								continue;
 							}
 							const convertedValue =
-								coerceCustomTaskPropertyValue(
-									task[property.key],
-									property.type,
-									property.type === PropertyTypeConfig.date
-										? plugin.settings.data.dateFormat
-										: plugin.settings.data.dateTimeFormat,
-									plugin.settings.data.dateFormat,
-								);
+								property.key === String(DEFAULT_TASK_CACHE_KEYS.Reminder)
+								? getReminderEpoch(task[property.key], plugin.settings.data.dateTimeFormat)
+								: coerceCustomTaskPropertyValue(
+										task[property.key],
+										property.type,
+										property.type === PropertyTypeConfig.date
+											? plugin.settings.data.dateFormat
+											: plugin.settings.data.dateTimeFormat,
+										plugin.settings.data.dateFormat,
+									);
 							if (typeof convertedValue === "number") {
 								task[property.key] = convertedValue;
 							} else {

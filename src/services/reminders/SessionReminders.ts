@@ -1,18 +1,21 @@
 import { t } from "i18next";
-import { Notice } from "obsidian";
+import { Notice, setIcon } from "obsidian";
 import type TaskBoard from "../../../main.js";
 import {
 	DEFAULT_TASK_CACHE_KEYS as Key,
+	EditButtonMode,
 	statusTypeNames,
 } from "../../interfaces/Enums.js";
 import type { taskItem } from "../../interfaces/TaskItem.js";
 import { DateTimePickerModal } from "../../ui/modals/date_time_picker/DateTimePickerModal.js";
 import {
 	formatDateTimeAsPerSettings,
-	getDateTimeEpochFromDateValue,
-	parseDateTimeValue,
+	getReminderEpoch,
 } from "../../utils/DateTimeCalculations.js";
-import { updateTaskItemStatus } from "../../utils/UserTaskEvents.js";
+import {
+	openFileAndHighlightTask,
+	updateTaskItemStatus,
+} from "../../utils/UserTaskEvents.js";
 import {
 	cleanTaskTitleLegacy,
 	sanitizeTaskProperty,
@@ -76,10 +79,25 @@ export class SessionReminders {
 		el.createEl("strong", {
 			text: cleanTaskTitleLegacy(task, true, this.plugin.settings.data),
 		});
-		el.createDiv({
-			cls: "task-board-reminder-toast-path",
+		const path = el.createDiv("task-board-reminder-toast-path");
+		const link = path.createEl("a", {
 			text: task[Key.FilePath],
+			attr: { href: "#" },
 		});
+		link.addEventListener("click", (event) => {
+			event.preventDefault();
+			void openFileAndHighlightTask(
+				this.plugin,
+				entry.task,
+				EditButtonMode.NoteInTab,
+			);
+		});
+		const close = el.createEl("button", {
+			cls: "clickable-icon task-board-reminder-toast-close",
+			attr: { type: "button", "aria-label": t("reminder-toast-close") },
+		});
+		setIcon(close, "x");
+		close.addEventListener("click", () => this.hideToast(entry));
 		this.appendActions(el, key);
 	}
 
@@ -196,13 +214,18 @@ export class SessionReminders {
 		if (!entry) return;
 		this.entries.delete(key);
 		entry.picker?.close();
-		entry.toast?.remove();
+		this.hideToast(entry);
 		entry.closeNotification?.();
+		if (notify) this.changed();
+	}
+
+	private hideToast(entry: ReminderEntry): void {
+		entry.toast?.remove();
+		entry.toast = undefined;
 		if (this.container && !this.container.childElementCount) {
 			this.container.remove();
 			this.container = undefined;
 		}
-		if (notify) this.changed();
 	}
 
 	private changed(): void {
@@ -239,13 +262,10 @@ export class SessionReminders {
 		const formatted = formatDateTimeAsPerSettings(
 			date,
 			data.dateTimeFormat,
+			true,
 		);
 		if (
-			parseDateTimeValue(
-				formatted,
-				data.dateTimeFormat,
-				data.dateFormat,
-			)?.getTime() !== date.getTime()
+			getReminderEpoch(formatted, data.dateTimeFormat) !== date.getTime()
 		) {
 			new Notice(t("reminder-toast-format-required"));
 			return false;
@@ -264,18 +284,7 @@ export class SessionReminders {
 				file,
 				(frontmatter: Record<string, unknown>) => {
 					const old = frontmatter[field];
-					const previous =
-						typeof old === "number"
-							? old
-							: old instanceof Date
-								? getDateTimeEpochFromDateValue(old)
-								: typeof old === "string"
-									? parseDateTimeValue(
-											old,
-											data.dateTimeFormat,
-											data.dateFormat,
-										)?.getTime()
-									: undefined;
+					const previous = getReminderEpoch(old, data.dateTimeFormat);
 					if (previous !== task[Key.Reminder])
 						throw new Error("Reminder changed");
 					frontmatter[field] = formatted;
