@@ -253,6 +253,7 @@ const en: Lang = {
 	"show-system-notification": "Show system notifications",
 	"show-system-notification-desc": "Show desktop system notifications alongside in-app toasts. Persistent system notifications replace the toast when available.",
 	"reminder-toast-done": "Done",
+	"reminder-toast-close": "Close toast and keep reminder",
 	"reminder-toast-dismiss": "Dismiss",
 	"reminder-toast-snooze": "Snooze",
 	"reminder-toast-update-failed": "Could not update this reminder task. Check that the task still exists and can be edited.",

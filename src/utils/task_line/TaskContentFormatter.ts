@@ -1202,6 +1202,7 @@ function formatTaskPropertyValue(
 					? value
 					: String(value),
 				globalSettings.dateTimeFormat,
+				property.key === String(DEFAULT_TASK_CACHE_KEYS.Reminder),
 			) || value;
 	}
 

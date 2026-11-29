@@ -25,6 +25,7 @@ export function reminderKey(task: taskItem, timestamp: number | undefined): stri
 /** Checks the current cache and wakes at the next reminder, including after sleep. */
 export class ReminderScheduler {
 	private delivered: Set<string>;
+	private readonly scheduled = new Set<string>();
 	private timer: number | undefined;
 	private stopped = true;
 
@@ -41,6 +42,7 @@ export class ReminderScheduler {
 
 	stop(): void {
 		this.stopped = true;
+		this.scheduled.clear();
 		if (this.timer !== undefined) this.deps.clearTimer(this.timer);
 		this.timer = undefined;
 	}
@@ -59,14 +61,19 @@ export class ReminderScheduler {
 			if (typeof timestamp !== "number" || !Number.isFinite(timestamp)) continue;
 			const key = reminderKey(task, timestamp);
 			active.add(key);
-			if (this.delivered.has(key) || !enabled) continue;
-			if (timestamp <= now) {
+			if (this.delivered.has(key)) continue;
+			if (timestamp > now) {
+				this.scheduled.add(key);
+				if (enabled) nextDelay = Math.min(nextDelay, timestamp - now);
+			} else if (enabled && (timestamp === now || this.scheduled.has(key))) {
+				this.scheduled.delete(key);
 				this.deps.deliver(task);
 				this.delivered.add(key);
 				changed = true;
-			} else {
-				nextDelay = Math.min(nextDelay, timestamp - now);
 			}
+		}
+		for (const key of this.scheduled) {
+			if (!active.has(key)) this.scheduled.delete(key);
 		}
 		for (const key of this.delivered) {
 			if (!active.has(key)) {
