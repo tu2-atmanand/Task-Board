@@ -54,6 +54,7 @@ import {
 	DEFAULT_TASK_CACHE_KEYS,
 	scanModeOptions,
 	RibbonIconActions,
+	normalizePhoneNotificationService,
 } from "./src/interfaces/Enums.js";
 import {
 	type PluginDataJson,
@@ -80,22 +81,34 @@ import {
 	revealFileFolderInExplorer,
 } from "./src/services/CommunityPlugins.js";
 import { eventEmitter } from "./src/services/EventEmitter.js";
+import { startReminderNotifications } from "./src/services/reminders/ReminderNotifications.js";
+import { SessionReminders } from "./src/services/reminders/SessionReminders.js";
+import { ReminderListView, VIEW_TYPE_REMINDER_LIST } from "./src/ui/obsidian_views/ReminderListView.js";
+import { renderRibbonActivity } from "./src/services/reminders/RibbonIndicator.js";
 import { TasksPluginApi } from "./src/services/tasks_plugin/api.js";
 import { isTasksPluginEnabled } from "./src/services/tasks_plugin/helpers.js";
 import {
 	checkAndNotifyV2MigrationsRequired,
 	openMigrationModal,
 } from "./src/settings/2_x_x_Migrations/MigrationUtils.js";
+import { migrateReminderSettings } from "./src/settings/ReminderSettings.js";
 import { migrateSettings } from "./src/settings/SettingSynchronizer.js";
 import { TaskBoardSettingTab } from "./src/settings/TaskBoardSettingTab.js";
 import { TaskBoardApi } from "./src/core/taskboardAPIs.js";
+import { AdvancedFilterer } from "./src/core/algorithms/AdvancedFilterer.js";
 import { getCurrentLocalDateTimeString } from "./src/utils/DateTimeCalculations.js";
 import { loadTranslationsOnStartup } from "./src/utils/lang/helper.js";
 import { type Board, DEFAULT_BOARD } from "./src/interfaces/BoardConfigs.js";
 import { generateRandomStringId } from "./src/utils/TaskItemUtils.js";
 import { TaskBoardEmbedComponent } from "./src/ui/components/TaskBoardEmbedComponent.js";
 import { getHideClassForProperty } from "./src/utils/UIHelpers.js";
-import { openBoardsExplorerModal, openAddNewTaskModal, openAddNewTaskNoteModal, openAddNewTaskInCurrentFileModal, openScanVaultModal } from "./src/ui/modals/OpenModals.js";
+import {
+	openBoardsExplorerModal,
+	openAddNewTaskModal,
+	openAddNewTaskNoteModal,
+	openAddNewTaskInCurrentFileModal,
+	openScanVaultModal,
+} from "./src/ui/modals/OpenModals.js";
 
 /**
  * The entry-point of this project.
@@ -105,6 +118,7 @@ export default class TaskBoard extends Plugin {
 	// plugin: TaskBoard;
 	// view: TaskBoardView | null;
 	settings: PluginDataJson = DEFAULT_SETTINGS;
+	advancedFilterer: AdvancedFilterer;
 	vaultScanner: VaultScanner;
 	realTimeScanner: RealTimeScanner;
 	taskBoardFileManager: TaskBoardFileManager;
@@ -114,9 +128,9 @@ export default class TaskBoard extends Plugin {
 	IstasksJsonDataChanged: boolean;
 	isI18nInitialized: boolean;
 
+	private readonly sessionReminders = new SessionReminders(this);
 	private ribbonIconEl: HTMLElement | null; // Store ribbonIconEl globally for reference
 	private _editorModified: boolean = false; // Private backing field
-	private _leafIsActive: boolean; // Private property to track leaf state
 
 	// Public getter/setter for editorModified that emits events
 	get editorModified(): boolean {
@@ -151,24 +165,20 @@ export default class TaskBoard extends Plugin {
 		// this.plugin.app = app;
 		// this.view = null;
 		this.settings = DEFAULT_SETTINGS;
-		this.vaultScanner = new VaultScanner(this.app, this);
-		this.realTimeScanner = new RealTimeScanner(
-			this.app,
-			this,
-			this.vaultScanner,
-		);
+		this.advancedFilterer = new AdvancedFilterer(this);
+		this.vaultScanner = new VaultScanner(this);
+		this.realTimeScanner = new RealTimeScanner(this, this.vaultScanner);
 		this.taskBoardFileManager = new TaskBoardFileManager(this);
 		this.editorModified = false;
 		// this.currentModifiedFile = null;
 		// this.fileUpdatedUsingModal = "";
 		this.IstasksJsonDataChanged = false;
-		this._leafIsActive = false;
 		this.ribbonIconEl = null;
 		this.isI18nInitialized = false;
 	}
 
 	get api(): ReturnType<typeof TaskBoardApi.GetApi> {
-		return TaskBoardApi.GetApi(this.app, this);
+		return TaskBoardApi.GetApi(this);
 	}
 
 	async onload() {
@@ -189,10 +199,13 @@ export default class TaskBoard extends Plugin {
 		if (!this.v2MigrationsRequired) await this.runOnPluginUpdate();
 		this.addSettingTab(new TaskBoardSettingTab(this.app, this));
 
+		// Need to initialize few setting after the complete settings has been loaded
 		await this.vaultScanner.initializeTasksCache();
+		await this.taskBoardFileManager.initializeFileRegistry();
 
 		// Register the Kanban view
 		this.registerTaskBoardView();
+		this.registerView(VIEW_TYPE_REMINDER_LIST, (leaf) => new ReminderListView(leaf, this, this.sessionReminders));
 		this.registerEmbedRegistry();
 
 		// Register events and commands only on Layout is ready
@@ -203,6 +216,8 @@ export default class TaskBoard extends Plugin {
 
 			//Creates a Icon on Ribbon Bar (after i18n is initialized)
 			void this.getRibbonIcon();
+
+			this.register(startReminderNotifications(this, this.sessionReminders));
 
 			// Creating Few Events
 			this.registerEvents();
@@ -326,7 +341,6 @@ export default class TaskBoard extends Plugin {
 
 			// Open or focus the leaf
 			if (leaf) {
-				this.leafIsActive = true;
 				leaf.setEphemeralState({ taskboardFilePath: filePath ?? "" });
 
 				await leaf.setViewState({
@@ -352,79 +366,72 @@ export default class TaskBoard extends Plugin {
 		// Create a ribbon icon to open the Kanban board view
 		this.ribbonIconEl = this.addRibbonIcon(
 			TaskBoardIcon,
-			t("open-task-board") ?? "Open task board",
+			t("open-task-board"),
 			(evt: MouseEvent) => {
 				const registry: taskBoardFilesRegistryType =
 					this.settings.data.taskBoardFilesRegistry ?? {};
 				const registryValues = Object.values(registry);
 
-				switch (this.settings.data.ribbonIconAction) {
-					case RibbonIconActions.lastBoard:
-						if (registryValues.length > 0) {
-							eventEmitter.emit("OPEN_BOARD", {
-								layout: "tab",
-								filePath: registryValues[0].filePath,
-								duplicate: false,
-							});
-						} else {
-							void this.activateView("icon", false);
-						}
-						break;
-					case RibbonIconActions.allBoardsMenu:
-						if (registryValues.length > 1) {
-							const allBoardsMenu = new Menu();
-
-							registryValues.forEach((board) => {
-								allBoardsMenu.addItem((item) => {
-									item.setTitle(board.boardName);
-									item.setIcon(TaskBoardIcon);
-									item.onClick(async () => {
-										eventEmitter.emit("OPEN_BOARD", {
-											layout: "tab",
-											filePath: board.filePath,
-											duplicate: false,
-										});
-									});
-								});
-							});
-
-							// Use native event if available (React event has nativeEvent property)
-							allBoardsMenu.showAtMouseEvent(evt);
-						} else if (registryValues.length > 0) {
-							eventEmitter.emit("OPEN_BOARD", {
-								layout: "tab",
-								filePath: registryValues[0].filePath,
-								duplicate: false,
-							});
-						} else {
-							void this.activateView("icon", false);
-						}
-						break;
-					case RibbonIconActions.boardsExplorer:
+				const openBoard = (filePath?: string) => {
+					if (filePath) eventEmitter.emit("OPEN_BOARD", { layout: "tab", filePath, duplicate: false });
+					else void this.activateView("icon", false);
+				};
+				const action = this.settings.data.ribbonIconAction;
+				const showBoards = action === RibbonIconActions.allBoardsMenu && registryValues.length > 1;
+				const openDefault = () => {
+					if (action === RibbonIconActions.lastBoard || action === RibbonIconActions.allBoardsMenu) {
+						openBoard(registryValues[0]?.filePath);
+					} else {
 						openBoardsExplorerModal(this);
-						break;
-					default:
-						openBoardsExplorerModal(this);
-						break;
+					}
+				};
+				const hasReminders = this.sessionReminders.pending.size > 0;
+				if (!hasReminders && !showBoards) {
+					openDefault();
+					return;
 				}
 
-				// this.app.workspace.ensureSideLeaf(VIEW_TYPE_TASKBOARD, "right", {
-				// 	active: true,
-				// 	reveal: true,
-				// });
+				const menu = new Menu();
+				if (hasReminders) {
+					menu.addItem((item) => item.setTitle(t("reminder-list")).setIcon("bell").onClick(() => this.openReminderList()));
+					menu.addSeparator();
+				}
+				if (showBoards) {
+					for (const board of registryValues) {
+						menu.addItem((item) => item.setTitle(board.boardName).setIcon(TaskBoardIcon).onClick(() => openBoard(board.filePath)));
+					}
+				} else {
+					const label = action === RibbonIconActions.lastBoard || action === RibbonIconActions.allBoardsMenu
+						? registryValues[0]?.boardName || t("open-task-board")
+						: t("boards-explorer");
+					menu.addItem((item) => item.setTitle(label).setIcon(TaskBoardIcon).onClick(openDefault));
+				}
+				menu.showAtMouseEvent(evt);
 			},
 		);
+		this.ribbonIconEl.classList.add("task-board-ribbon-icon");
+		this.ribbonIconEl.createSpan({ cls: "task-board-ribbon-badge", attr: { "aria-hidden": "true" } }).hidden = true;
 	}
-	get leafIsActive(): boolean {
-		return this._leafIsActive;
-	}
-	set leafIsActive(value: boolean) {
-		this._leafIsActive = value;
-		if (this._leafIsActive) {
-			this.ribbonIconEl?.addClass("task-board-ribbon-class");
-		} else {
-			this.ribbonIconEl?.removeClass("task-board-ribbon-class");
+	private async openReminderList(): Promise<void> {
+		const { workspace } = this.app;
+		const existing = workspace.getLeavesOfType(VIEW_TYPE_REMINDER_LIST)[0];
+		if (existing) {
+			await workspace.revealLeaf(existing);
+			return;
 		}
+		const leaf = workspace.getRightLeaf(false) ?? workspace.getLeaf("tab");
+		await leaf.setViewState({ type: VIEW_TYPE_REMINDER_LIST, active: true });
+		await workspace.revealLeaf(leaf);
+	}
+
+	/** Update the ribbon badge and highlight for pending task activity. */
+	setRibbonActivity(count: number, highlighted: boolean): void {
+		renderRibbonActivity(
+			this.ribbonIconEl,
+			count,
+			highlighted,
+			count > 0 ? t("ribbon-unhandled-reminders", { count }) : t("open-task-board"),
+		);
 	}
 
 	async loadSettings() {
@@ -436,12 +443,13 @@ export default class TaskBoard extends Plugin {
 			data: {
 				...DEFAULT_SETTINGS.data,
 				...storedSettings?.data,
+				...migrateReminderSettings(storedSettings?.data),
 			},
 		};
-		migrateLegacyPropertySettings(
-			this.settings.data,
-			storedSettings?.data,
+		this.settings.data.notificationService = normalizePhoneNotificationService(
+			this.settings.data.notificationService,
 		);
+		migrateLegacyPropertySettings(this.settings.data, storedSettings?.data);
 		// this.migrateSettings(DEFAULT_SETTINGS, this.settings);
 		void this.saveSettings();
 	}
@@ -606,8 +614,7 @@ export default class TaskBoard extends Plugin {
 
 		// Register task property hiding extension
 		const hiddenProperties = getHiddenPropertyConfigs(
-			this.settings.data.defaultProperties,
-			this.settings.data.customProperties,
+			this.settings.data.taskProperties,
 		);
 		if (hiddenProperties.length > 0) {
 			this.registerEditorExtension(taskPropertyHidingExtension(this));
@@ -616,12 +623,10 @@ export default class TaskBoard extends Plugin {
 
 	registerReadingModePostProcessor() {
 		const hiddenPropertyConfigs = getHiddenPropertyConfigs(
-			this.settings.data.defaultProperties,
-			this.settings.data.customProperties,
+			this.settings.data.taskProperties,
 		);
 		const hiddenProperties = getPropertiesHiddenInNotes(
-			this.settings.data.defaultProperties,
-			this.settings.data.customProperties,
+			this.settings.data.taskProperties,
 		);
 		this.clearTaskPropertyVisibilityStyles();
 		if (hiddenPropertyConfigs.length === 0) {
@@ -658,13 +663,12 @@ export default class TaskBoard extends Plugin {
 					document.body.classList.add(hideClass);
 				}
 			});
-			const customProperties =
-				hiddenPropertyConfigs.filter(
-					(property) =>
-						!Object.values(DEFAULT_TASK_CACHE_KEYS).includes(
-							property.key as DEFAULT_TASK_CACHE_KEYS,
-						),
-				);
+			const customProperties = hiddenPropertyConfigs.filter(
+				(property) =>
+					!Object.values(DEFAULT_TASK_CACHE_KEYS).includes(
+						property.key as DEFAULT_TASK_CACHE_KEYS,
+					),
+			);
 			if (customProperties.length > 0) {
 				this.registerMarkdownPostProcessor((element) => {
 					element.querySelectorAll("li").forEach((listItem) => {
@@ -811,7 +815,7 @@ export default class TaskBoard extends Plugin {
 			id: "add-new-task-note",
 			name: t("add-new-task-note"),
 			callback: () => {
-				openAddNewTaskNoteModal(this.app, this);
+				openAddNewTaskNoteModal(this);
 			},
 		});
 		this.addCommand({
@@ -823,7 +827,6 @@ export default class TaskBoard extends Plugin {
 
 				if (activeEditor && activeFile) {
 					openAddNewTaskInCurrentFileModal(
-						this.app,
 						this,
 						activeFile,
 						activeEditor?.getCursor(),
@@ -1054,7 +1057,7 @@ export default class TaskBoard extends Plugin {
 				}
 			}
 
-			// Hide progress notice after completion
+			// Hide progress notice after completed
 			this.currentProgressNotice?.hide();
 			this.currentProgressNotice = null;
 
@@ -1099,72 +1102,89 @@ export default class TaskBoard extends Plugin {
 		if (this.deleteQueue.length === 0) {
 			this.currentProgressNotice?.hide();
 			this.currentProgressNotice = null;
+			this.deleteProcessingTimer = null;
 			return;
 		}
 
-		let allowedFiles = this.deleteQueue.filter(
-			(file: TFile) =>
-				fileTypeAllowedForScanning(this.settings.data, file) ||
-				file.extension === TASKBOARD_FILE_EXTENSION,
-		);
-		const totalFilesLength = allowedFiles.length;
+		const queuedFiles = this.deleteQueue.splice(0);
+		try {
+			let allowedFiles = queuedFiles.filter(
+				(file: TFile) =>
+					fileTypeAllowedForScanning(this.settings.data, file) ||
+					file.extension === TASKBOARD_FILE_EXTENSION,
+			);
+			const totalFilesLength = allowedFiles.length;
 
-		if (allowedFiles.length > 0) {
-			if (allowedFiles.length > 20) {
-				// Show progress notice
-				this.currentProgressNotice = new Notice(
-					`Processing deleted files: 0/${totalFilesLength}`,
-					0,
-				);
-			}
-
-			let processed = 0;
-			while (allowedFiles.length > 0) {
-				const file = allowedFiles.shift()!;
-
-				if (file.extension === TASKBOARD_FILE_EXTENSION) {
-					await this.taskBoardFileManager.onBoardFileDelete(
-						file.path,
+			if (allowedFiles.length > 0) {
+				if (allowedFiles.length > 20) {
+					// Show progress notice
+					this.currentProgressNotice = new Notice(
+						`Processing deleted files: 0/${totalFilesLength}`,
+						0,
 					);
-					continue;
 				}
 
-				try {
-					this.realTimeScanner.onFileDeleted(file);
-					processed++;
+				let processed = 0;
+				while (allowedFiles.length > 0) {
+					const file = allowedFiles.shift()!;
 
-					if (this.currentProgressNotice) {
-						// Update progress notice
-						this.currentProgressNotice.messageEl.textContent = `Task Board : Processing deleted files: ${processed}/${totalFilesLength}`;
+					if (file.extension === TASKBOARD_FILE_EXTENSION) {
+						await this.taskBoardFileManager.onBoardFileDelete(
+							file.path,
+						);
+						continue;
 					}
-				} catch (error) {
-					this.currentProgressNotice?.hide();
-					// this.currentProgressNotice = null;
-					bugReporterManagerInsatance.addToLogs(
-						163,
-						String(error),
-						"main.ts/processDeleteQueue",
-					);
-				}
 
-				// Add delay between processing each file to prevent blocking UI
-				if (allowedFiles.length > 0) {
-					await new Promise((resolve) =>
-						window.setTimeout(resolve, this.PROCESSING_INTERVAL),
+					try {
+						this.realTimeScanner.onFileDeleted(file);
+						processed++;
+
+						if (this.currentProgressNotice) {
+							// Update progress notice
+							this.currentProgressNotice.messageEl.textContent = `Task Board : Processing deleted files: ${processed}/${totalFilesLength}`;
+						}
+					} catch (error) {
+						this.currentProgressNotice?.hide();
+						// this.currentProgressNotice = null;
+						bugReporterManagerInsatance.addToLogs(
+							163,
+							String(error),
+							"main.ts/processDeleteQueue",
+						);
+					}
+
+					// Add delay between processing each file to prevent blocking UI
+					if (allowedFiles.length > 0) {
+						await new Promise((resolve) =>
+							window.setTimeout(
+								resolve,
+								this.PROCESSING_INTERVAL,
+							),
+						);
+					}
+				}
+				// Hide progress notice after completed
+				this.currentProgressNotice?.hide();
+				this.currentProgressNotice = null;
+
+				await this.vaultScanner.saveTasksToJsonCache();
+				eventEmitter.emit("SOFT_REFRESH");
+
+				if (processed > 20) {
+					new Notice(
+						`✓ Task Board : Finished processing ${totalFilesLength} deleted file(s)`,
 					);
 				}
 			}
-			// Hide progress notice after completion
-			this.currentProgressNotice?.hide();
-			this.currentProgressNotice = null;
-
-			await this.vaultScanner.saveTasksToJsonCache();
-			eventEmitter.emit("SOFT_REFRESH");
-
-			if (processed > 20) {
-				new Notice(
-					`✓ Task Board : Finished processing ${totalFilesLength} deleted file(s)`,
-				);
+		} finally {
+			if (this.deleteProcessingTimer) {
+				window.clearTimeout(this.deleteProcessingTimer);
+			}
+			this.deleteProcessingTimer = null;
+			if (this.deleteQueue.length > 0) {
+				this.deleteProcessingTimer = window.setTimeout(() => {
+					void this.processDeleteQueue();
+				}, this.QUEUE_DELAY);
 			}
 		}
 	}
@@ -1195,64 +1215,78 @@ export default class TaskBoard extends Plugin {
 		if (this.createQueue.length === 0) {
 			this.currentProgressNotice?.hide();
 			this.currentProgressNotice = null;
+			this.createProcessingTimer = null;
 			return;
 		}
 
-		let allowedFiles = this.createQueue.filter((file: TFile) =>
-			fileTypeAllowedForScanning(this.settings.data, file),
-		);
-		// console.log(
-		// 	"Will be processing following created files : ",
-		// 	allowedFiles,
-		// );
-		const totalFilesLength = allowedFiles.length;
-
-		// this.plugin.vaultScanner.refreshTasksFromFiles(allowedFiles, false);
-
-		// Show progress notice only if the files are more than 10
-		if (totalFilesLength > 20) {
-			this.currentProgressNotice = new Notice(
-				`Task Board : Processing created files: 0/${totalFilesLength}`,
-				0,
+		const queuedFiles = this.createQueue.splice(0);
+		try {
+			let allowedFiles = queuedFiles.filter((file: TFile) =>
+				fileTypeAllowedForScanning(this.settings.data, file),
 			);
-		}
+			// console.log(
+			// 	"Will be processing following created files : ",
+			// 	allowedFiles,
+			// );
+			const totalFilesLength = allowedFiles.length;
 
-		let processed = 0;
-		while (allowedFiles.length > 0) {
-			const file = allowedFiles.shift()!;
+			// this.plugin.vaultScanner.extractTasksFromFiles(allowedFiles, false);
 
-			try {
-				await this.realTimeScanner.processAllUpdatedFiles(file);
-				processed++;
-
-				// Update progress notice
-				if (this.currentProgressNotice)
-					this.currentProgressNotice.messageEl.textContent = `Task Board : Processing created files: ${processed}/${totalFilesLength}`;
-			} catch (error) {
-				this.currentProgressNotice?.hide();
-				// this.currentProgressNotice = null;
-				bugReporterManagerInsatance.addToLogs(
-					164,
-					String(error),
-					"main.ts/processCreateQueue",
+			// Show progress notice only if the files are more than 10
+			if (totalFilesLength > 20) {
+				this.currentProgressNotice = new Notice(
+					`Task Board : Processing created files: 0/${totalFilesLength}`,
+					0,
 				);
 			}
 
-			// Add delay between processing each file to prevent blocking UI
-			if (allowedFiles.length > 0) {
-				await new Promise((resolve) =>
-					window.setTimeout(resolve, this.PROCESSING_INTERVAL),
+			let processed = 0;
+			while (allowedFiles.length > 0) {
+				const file = allowedFiles.shift()!;
+
+				try {
+					await this.realTimeScanner.processAllUpdatedFiles(file);
+					processed++;
+
+					// Update progress notice
+					if (this.currentProgressNotice)
+						this.currentProgressNotice.messageEl.textContent = `Task Board : Processing created files: ${processed}/${totalFilesLength}`;
+				} catch (error) {
+					this.currentProgressNotice?.hide();
+					// this.currentProgressNotice = null;
+					bugReporterManagerInsatance.addToLogs(
+						164,
+						String(error),
+						"main.ts/processCreateQueue",
+					);
+				}
+
+				// Add delay between processing each file to prevent blocking UI
+				if (allowedFiles.length > 0) {
+					await new Promise((resolve) =>
+						window.setTimeout(resolve, this.PROCESSING_INTERVAL),
+					);
+				}
+			}
+
+			// Hide progress notice after completed
+			this.currentProgressNotice?.hide();
+			this.currentProgressNotice = null;
+			if (processed > 20) {
+				new Notice(
+					`✓ Task Board : Finished processing ${totalFilesLength} created file(s)`,
 				);
 			}
-		}
-
-		// Hide progress notice after completion
-		this.currentProgressNotice?.hide();
-		this.currentProgressNotice = null;
-		if (processed > 20) {
-			new Notice(
-				`✓ Task Board : Finished processing ${totalFilesLength} created file(s)`,
-			);
+		} finally {
+			if (this.createProcessingTimer) {
+				window.clearTimeout(this.createProcessingTimer);
+			}
+			this.createProcessingTimer = null;
+			if (this.createQueue.length > 0) {
+				this.createProcessingTimer = window.setTimeout(() => {
+					void this.processCreateQueue();
+				}, this.QUEUE_DELAY);
+			}
 		}
 	}
 
@@ -1324,7 +1358,7 @@ export default class TaskBoard extends Plugin {
 			if (totalFilesLength > 0) {
 				const scanAllModifiedFiles = () => {
 					void this.vaultScanner
-						.refreshTasksFromFiles(changed_files, false)
+						.extractTasksFromFiles(changed_files, false)
 						.then(async () => {
 							if (deletedFilesList.length > 0) {
 								await this.vaultScanner.deleteCacheForFiles(
@@ -1403,7 +1437,7 @@ export default class TaskBoard extends Plugin {
 												}
 											}
 
-											// Hide progress notice after completion
+											// Hide progress notice after completed
 											this.currentProgressNotice?.hide();
 											this.currentProgressNotice = null;
 											new Notice(
@@ -1450,7 +1484,7 @@ export default class TaskBoard extends Plugin {
 							this.settings.data.scanMode ===
 							scanModeOptions.REAL_TIME
 						) {
-							void this.vaultScanner.refreshTasksFromFiles(
+							void this.vaultScanner.extractTasksFromFiles(
 								[file],
 								false,
 							);
@@ -1559,7 +1593,7 @@ export default class TaskBoard extends Plugin {
 										file,
 									)
 								) {
-									void this.vaultScanner.refreshTasksFromFiles(
+									void this.vaultScanner.extractTasksFromFiles(
 										[file],
 										true,
 									);

@@ -5,24 +5,10 @@ import {
 	Notice,
 	Platform,
 	Setting,
-	SettingDefinition,
-	SettingDefinitionItem,
 	getIcon,
 	normalizePath,
 	setIcon,
 } from "obsidian";
-import PickrImport from "@simonwep/pickr";
-
-interface PickrColor {
-	toRGBA(): number[];
-}
-interface PickrInstance {
-	on(event: string, cb: (...args: unknown[]) => void): this;
-	destroy(): void;
-	hide(): void;
-}
-type PickrConstructor = new (options: Record<string, unknown>) => PickrInstance;
-const Pickr = PickrImport as unknown as PickrConstructor;
 import Sortable from "sortablejs";
 import { isValid, parse, format, differenceInHours } from "date-fns";
 import { t } from "i18next";
@@ -42,6 +28,7 @@ import {
 	EditButtonMode,
 	NotificationService,
 	RibbonIconActions,
+	DEFAULT_TASK_CACHE_KEYS,
 } from "../interfaces/Enums.js";
 import {
 	globalSettingsData,
@@ -74,35 +61,41 @@ import {
 	exportConfigurations,
 } from "./SettingSynchronizer.js";
 import { MarkdownUIRenderer } from "../services/MarkdownUIRenderer.js";
-import { setSettingsScope } from "./ScopeSettings.js";
+import { showColorPicker } from "../ui/modals/color_picker/ColorPickerModal.js";
+import { getSanitizedTaskContent } from "../utils/task_line/TaskContentFormatter.js";
+import { taskItem } from "../interfaces/TaskItem.js";
 
 export type SettingsTabPagesKey =
 	| "general"
 	| "all-ui"
-	| "default-properties"
-	| "custom-properties"
-	| "custom-statuses"
-	| "custom-priorities"
 	| "inline-tasks"
 	| "task-notes"
-	| "map-view"
+	| "dependency-map-view"
 	| "automation"
-	| "formats"
-	| "support-development"
-	| "experimental-features";
+	| "formats";
 
+/**
+ * Manager to render all the plugin setting inside the Obsidians setting tab
+ * as well as in other custom modals and views. A complete manager to handle all
+ * operations on settings. Renders the settings in organized tabs.
+ *
+ * @deprecated - From version 2.0.0 onwards, Task Board will be using the new {@link getSettingDefinitions}
+ * provided by Obsidian in version 1.13.0+. This also introduces the setting search feature, hence all the
+ * setting has been migrated in {@file TaskBoardSettingTab.ts}. We are keeping this file for backup in case
+ * if we want to render the settings in other places.
+ *
+ * @note - But note that this manager is not actively updated and for now kept on hold. Will need to pull
+ * all the latest changes from the new settings.
+ */
 export class SettingsManager {
-	win: Window;
 	app: App;
 	plugin: TaskBoard;
 	globalSettings: globalSettingsData;
-	allPickrs: unknown[] = [];
 	reloadNoticeAlreadyShown: boolean = false;
 
 	constructor(plugin: TaskBoard) {
 		this.app = plugin.app;
 		this.plugin = plugin;
-		this.win = window;
 		this.globalSettings = this.plugin.settings.data;
 	}
 
@@ -184,7 +177,7 @@ export class SettingsManager {
 			},
 			{
 				key: t("properties"),
-				handler: () => this.renderCustomStatusesTab(tabContent),
+				handler: () => this.renderPropertiesTab(tabContent),
 			},
 			{
 				key: t("inline-tasks"),
@@ -195,7 +188,7 @@ export class SettingsManager {
 				handler: () => this.renderTBNoteSettingsTab(tabContent),
 			},
 			{
-				key: t("map-view"),
+				key: t("dependency-map-view"),
 				handler: () => this.renderMapViewSettingsTab(tabContent),
 			},
 			{
@@ -248,7 +241,7 @@ export class SettingsManager {
 		// Set the last viewed tab
 		const defaultTab =
 			Object.keys(sections)[
-				this.plugin.settings.data.lastViewHistory.settingTab
+				this.plugin.settings.data.lastViewHistory.settingTab ?? 0
 			];
 		tabs[defaultTab].click();
 
@@ -276,16 +269,13 @@ export class SettingsManager {
 			case "all-ui":
 				this.renderAllUISettingsTab(contentEl);
 				break;
-			case "custom-statuses":
-				this.renderCustomStatusesTab(contentEl);
-				break;
 			case "inline-tasks":
 				this.renderInlineTasksSettingsTab(contentEl);
 				break;
 			case "task-notes":
 				this.renderTBNoteSettingsTab(contentEl);
 				break;
-			case "map-view":
+			case "dependency-map-view":
 				this.renderMapViewSettingsTab(contentEl);
 				break;
 			case "automation":
@@ -293,12 +283,6 @@ export class SettingsManager {
 				break;
 			case "formats":
 				this.renderFormatsSettingsTab(contentEl);
-				break;
-			case "experimental-features":
-				this.renderExperimentalSettingsTab(contentEl);
-				break;
-			case "support-development":
-				this.renderSupportDevelopmentSection(contentEl);
 				break;
 		}
 	}
@@ -310,17 +294,6 @@ export class SettingsManager {
 		// }
 
 		this.reloadNoticeAlreadyShown = false;
-
-		//Destroy all Pickr instances
-		this.allPickrs.forEach((pickr) => (pickr as PickrInstance).destroy());
-
-		//find all the div with calls picr-app using query-selector and remove them from the main window
-		const pickrApps = this.win.document.querySelectorAll(".pcr-app ");
-		if (pickrApps) {
-			pickrApps.forEach((app) => {
-				app.remove();
-			});
-		}
 	}
 
 	// Function to render the "Filters for scanning" tab content
@@ -749,6 +722,39 @@ export class SettingsManager {
 
 					this.openReloadNoticeIfNeeded();
 				}),
+			);
+
+		new Setting(contentEl)
+			.setName(t("enable-experimental-features"))
+			.setDesc(
+				createFragmentWithHTML(
+					t("enable-experimental-features-info-1") +
+						"<br/>" +
+						"<br/>" +
+						"<br/>" +
+						t("enable-experimental-features-info-2") +
+						"<br/>" +
+						"<br/>" +
+						"<ul>" +
+						"<li>" +
+						"<b>" +
+						t("embed-task-boards") +
+						" : " +
+						"</b>" +
+						t("embed-task-boards-info") +
+						"</li>" +
+						"</ul>",
+				),
+			)
+			.addToggle((toggle) =>
+				toggle
+					.setValue(this.globalSettings.experimentalFeatures)
+					.onChange((value) => {
+						this.globalSettings.experimentalFeatures = value;
+						void this.saveSettings();
+
+						this.openReloadNoticeIfNeeded();
+					}),
 			);
 
 		// // Helper to add filter rows
@@ -1183,71 +1189,39 @@ export class SettingsManager {
 									"taskboard-setting-tag-color-row-element-color-picker",
 								)
 								.then(() => {
-									const colorMap =
-										this.plugin.settings.data.tagColors.map(
-											(tagColor) => ({
-												color:
-													this.plugin.settings.data
-														.tagColors[
-														tagColor.priority - 1
-													]?.color || "#ff0000",
-											}),
-										);
-
-									const pickr = new Pickr({
-										el: btn.buttonEl,
-										theme: "nano",
-										swatches: colorMap.map(
-											(item) => item.color,
-										),
-										defaultRepresentation: "HEXA",
-										default: tag.color || "#ff0000",
-										comparison: false,
-										components: {
-											preview: true,
-											opacity: true,
-											hue: true,
-											interaction: {
-												hex: true,
-												rgba: true,
-												hsla: false,
-												hsva: false,
-												cmyk: false,
-												input: true,
-												clear: true,
-												cancel: true,
-												save: false,
-											},
+									btn.buttonEl.addEventListener(
+										"click",
+										() => {
+											showColorPicker(btn.buttonEl, {
+												value: tag.color,
+												outputFormat: "rgb",
+												onSelect: (color) => {
+													tag.color = color;
+													(
+														colorInputRef as {
+															setValue: (
+																val: string,
+															) => void;
+														}
+													).setValue(tag.color);
+													renderTagColors();
+													void this.saveSettings();
+												},
+												onClear: () => {
+													tag.color = "";
+													(
+														colorInputRef as {
+															setValue: (
+																val: string,
+															) => void;
+														}
+													).setValue("");
+													renderTagColors();
+													void this.saveSettings();
+												},
+											});
 										},
-									});
-
-									this.allPickrs.push(pickr);
-
-									pickr
-										.on("change", (color: unknown) => {
-											const rgbaColor = `rgba(${(
-												color as PickrColor
-											)
-												.toRGBA()
-												.map((v: number, i: number) =>
-													i < 3 ? Math.round(v) : v,
-												)
-												.join(", ")})`;
-											tag.color = rgbaColor;
-											(
-												colorInputRef as {
-													setValue: (
-														val: string,
-													) => void;
-												}
-											).setValue(rgbaColor);
-										})
-										.on("hide", () => {
-											renderTagColors();
-											void this.saveSettings();
-										})
-										.on("cancel", () => pickr.destroy())
-										.on("clear", () => pickr.hide());
+									);
 								});
 						})
 						.addText((colorInput) => {
@@ -1328,7 +1302,7 @@ export class SettingsManager {
 	}
 
 	// Function to render "All properties" tab content
-	private renderCustomStatusesTab(contentEl: HTMLElement) {
+	private renderPropertiesTab(contentEl: HTMLElement) {
 		new Setting(contentEl)
 			// .setName(t("custom-statuses"))
 			.setDesc(t("custom-statuses-info"));
@@ -1379,6 +1353,7 @@ export class SettingsManager {
 					},
 				});
 				setIcon(iconButton, isIconAvailable ? iconId : "plus");
+				if (status.color) iconButton.style.color = status.color;
 				iconButton.onclick = () => {
 					const updateStatusIcon = (value: string) => {
 						const currentStatus =
@@ -1407,10 +1382,18 @@ export class SettingsManager {
 				const statusInfoName = statusItemHeading.createDiv({
 					cls: "custom-status-field-element-heading-name",
 				});
-				statusInfoName.createDiv({
+				const statusName = statusInfoName.createDiv({
 					cls: "custom-status-field-value",
 					text: status.name,
 				});
+				if (status.color) statusName.style.color = status.color;
+
+				if (status.desc?.trim()) {
+					statusInfoContainer.createDiv({
+						cls: "custom-status-field-value custom-status-description",
+						text: status.desc,
+					});
+				}
 
 				// Status Symbol
 				const statusInfoSymbol = statusInfoContainer.createDiv({
@@ -1472,6 +1455,8 @@ export class SettingsManager {
 									updatedStatus.availableAsCommand,
 								type: updatedStatus.type,
 								lucideIcon: status.lucideIcon ?? "",
+								color: updatedStatus.color,
+								desc: updatedStatus.desc,
 							};
 							this.plugin.settings.data.customStatuses[index] =
 								customStatus;
@@ -1553,6 +1538,8 @@ export class SettingsManager {
 										statusConfig.availableAsCommand,
 									type: statusConfig.type,
 									lucideIcon: "",
+									color: statusConfig.color,
+									desc: statusConfig.desc,
 								};
 								if (!this.globalSettings.customStatuses) {
 									this.globalSettings.customStatuses = [];
@@ -1630,92 +1617,37 @@ export class SettingsManager {
 			);
 		};
 		const updatePreview = () => {
-			let taskTitle = t("dummy-task-title");
-			let priority = "⏫";
-			let time = "10:00 - 11:00";
-			let universalDateEmoji = "";
-			let universalDateString = "";
-			if (
-				this.globalSettings?.universalDate ===
-				UniversalDateOptions.startDate
-			) {
-				universalDateEmoji =
-					TASKS_PLUGIN_DEFAULT_SYMBOLS.startDateSymbol;
-				universalDateString = "start";
-			} else if (
-				this.globalSettings?.universalDate ===
-				UniversalDateOptions.scheduledDate
-			) {
-				universalDateEmoji =
-					TASKS_PLUGIN_DEFAULT_SYMBOLS.scheduledDateSymbol;
-				universalDateString = "scheduled";
-			} else if (
-				this.globalSettings?.universalDate ===
-				UniversalDateOptions.dueDate
-			) {
-				universalDateEmoji = TASKS_PLUGIN_DEFAULT_SYMBOLS.dueDateSymbol;
-				universalDateString = "due";
-			}
-			let date = "2024-09-21";
-			let tags = `#tag #test`;
-			let completionDate = "2024-09-21/12:20:33";
+			const dummyTask: taskItem = {
+				[DEFAULT_TASK_CACHE_KEYS.ID]: "221",
+				[DEFAULT_TASK_CACHE_KEYS.LegacyID]: "221",
+				[DEFAULT_TASK_CACHE_KEYS.Title]: t("dummy-task-title"),
+				[DEFAULT_TASK_CACHE_KEYS.Status]: ">",
+				[DEFAULT_TASK_CACHE_KEYS.Priority]: 3,
+				[DEFAULT_TASK_CACHE_KEYS.Time]: "10:00 - 11:00",
+				[DEFAULT_TASK_CACHE_KEYS.Tags]: ["task", "important"],
+				[DEFAULT_TASK_CACHE_KEYS.FilePath]: "",
+				[DEFAULT_TASK_CACHE_KEYS.CompletedDate]: 1726901433000,
+				[DEFAULT_TASK_CACHE_KEYS.TaskLocation]: {
+					startLine: 1,
+					startCharIndex: 1,
+					endLine: 1,
+					endCharIndex: 1,
+				},
+			};
 
-			let preview = "";
-			switch (this.globalSettings.taskPropertyFormat) {
-				// Default
-				case taskPropertyFormatOptions.default: {
-					if (
-						this.globalSettings.compatiblePlugins.dayPlannerPlugin
-					) {
-						preview = `- [>] ${time} ${taskTitle} ${priority} ${universalDateEmoji}${date} ${tags} ✅${completionDate}`;
-					} else {
-						preview = `- [>] ${taskTitle} ${priority} ⏰[${time}] ${universalDateEmoji}${date} ${tags} ✅${completionDate}`;
-					}
-					break;
-				}
-				// Tasks Plugin
-				case taskPropertyFormatOptions.tasksPlugin: {
-					if (
-						this.globalSettings.compatiblePlugins.dayPlannerPlugin
-					) {
-						preview = `- [>] ${time} ${taskTitle} ${priority} ${universalDateEmoji} ${date} ${tags} ✅ ${
-							completionDate.split("/")[0]
-						}`;
-					} else {
-						preview = `- [>] ${taskTitle} ${priority} ⏰ ${time} ${universalDateEmoji} ${date} ${tags} ✅${
-							completionDate.split("/")[0]
-						}`;
-					}
-					break;
-				}
-				// Dataview Plugin
-				case taskPropertyFormatOptions.dataviewPlugin: {
-					if (
-						this.globalSettings.compatiblePlugins.dayPlannerPlugin
-					) {
-						preview = `- [>] ${time} ${taskTitle} [priority:: 2] [${universalDateString}:: ${date}] ${tags} [completion:: ${completionDate}]`;
-					} else {
-						preview = `- [>] ${taskTitle} [priority:: 2] [time:: ${time}] [${universalDateString}:: ${date}] ${tags} [completion:: ${completionDate}]`;
-					}
-					break;
-				}
-				// Obsidian Native
-				case taskPropertyFormatOptions.obsidianNative: {
-					if (
-						this.globalSettings.compatiblePlugins.dayPlannerPlugin
-					) {
-						preview = `- [>] ${time} ${taskTitle} @priority(2) @${universalDateString}(${date}) ${tags} @completion(${completionDate})`;
-					} else {
-						preview = `- [>] ${taskTitle} @priority(2) @time(${time}) @${universalDateString}(${date}) ${tags} @completion(${completionDate})`;
-					}
-					break;
-				}
+			if (this.globalSettings?.universalDate) {
+				dummyTask[this.globalSettings.universalDate] = 1768046400000;
 			}
+
+			let preview = getSanitizedTaskContent(
+				this.globalSettings,
+				dummyTask,
+			);
 			renderMarkdownPreview(preview);
 			previewData.setText(preview);
 		};
 
-		// Setting for Due and Completion Date-Time pattern format
+		// Setting for Due and completed Date-Time pattern format
 		new Setting(contentEl)
 			.setName(t("supported-plugin-formats"))
 			.setDesc(t("supported-plugin-formats-info"))
@@ -2114,8 +2046,8 @@ export class SettingsManager {
 		// });
 
 		const {
-			autoAddUniversalDate,
-			autoAddCreatedDate,
+			// autoAddUniversalDate,
+			// autoAddCreatedDate,
 			compatiblePlugins,
 			dailyNotesPluginComp,
 			quickAddPluginDefaultChoice,
@@ -2139,26 +2071,26 @@ export class SettingsManager {
 			);
 
 		// Setting for Auto Adding Due Date while creating new Tasks through AddTaskModal
-		new Setting(contentEl)
-			.setName(t("auto-add-universal-date-to-tasks"))
-			.setDesc(t("auto-add-universal-date-to-tasks-info"))
-			.addToggle((toggle) =>
-				toggle.setValue(autoAddUniversalDate).onChange((value) => {
-					this.globalSettings.autoAddUniversalDate = value;
-					void this.saveSettings();
-				}),
-			);
+		// new Setting(contentEl)
+		// 	.setName(t("auto-add-universal-date-to-tasks"))
+		// 	.setDesc(t("auto-add-universal-date-to-tasks-info"))
+		// 	.addToggle((toggle) =>
+		// 		toggle.setValue(autoAddUniversalDate).onChange((value) => {
+		// 			this.globalSettings.autoAddUniversalDate = value;
+		// 			void this.saveSettings();
+		// 		}),
+		// 	);
 
 		// Setting for Auto Adding Created Date while creating new Tasks through AddTaskModal
-		new Setting(contentEl)
-			.setName(t("auto-add-created-date"))
-			.setDesc(t("auto-add-created-date-desc"))
-			.addToggle((toggle) =>
-				toggle.setValue(autoAddCreatedDate).onChange((value) => {
-					this.globalSettings.autoAddCreatedDate = value;
-					void this.saveSettings();
-				}),
-			);
+		// new Setting(contentEl)
+		// 	.setName(t("auto-add-created-date"))
+		// 	.setDesc(t("auto-add-created-date-desc"))
+		// 	.addToggle((toggle) =>
+		// 		toggle.setValue(autoAddCreatedDate).onChange((value) => {
+		// 			this.globalSettings.autoAddCreatedDate = value;
+		// 			void this.saveSettings();
+		// 		}),
+		// 	);
 
 		// Setting for Auto Adding Created Date while creating new Tasks through AddTaskModal
 		new Setting(contentEl)
@@ -2281,18 +2213,11 @@ export class SettingsManager {
 		}
 
 		new Setting(contentEl)
-			.setName(t("push-notification-compatibility"))
-			.setDesc(t("push-notification-compatibility-description"))
+			.setName(t("phone-notification-service"))
+			.setDesc(t("phone-notification-service-description"))
 			.addDropdown((dropdown) => {
 				dropdown.addOption(NotificationService.None, t("none"));
-				dropdown.addOption(
-					NotificationService.ReminderPlugin,
-					"Reminder " + t("plugin"),
-				);
-				// dropdown.addOption(
-				// 	NotificationService.NotifianApp,
-				// 	"Notifian " + t("app")
-				// );
+
 				dropdown.addOption(
 					NotificationService.ObsidApp,
 					"Obsi " + t("app"),
@@ -2319,8 +2244,8 @@ export class SettingsManager {
 			dateTimeFormat,
 			defaultStartTime,
 			firstDayOfWeek,
-			taskCompletionInLocalTime,
-			taskCompletionShowUtcOffset,
+			taskcompletedInLocalTime,
+			taskcompletedShowUtcOffset,
 		} = this.globalSettings;
 
 		new Setting(contentEl)
@@ -2548,15 +2473,15 @@ export class SettingsManager {
 					.setPlaceholder("Eg.: 00:00 or 23:59"),
 			);
 
-		// Text input for the taskCompletionDateTimePattern
+		// Text input for the taskcompletedDateTimePattern
 		// new Setting(contentEl)
-		// 	.setName(t("task-completion-date-time-pattern"))
-		// 	.setDesc(t("task-completion-date-time-pattern-info"))
+		// 	.setName(t("task-completed-date-time-pattern"))
+		// 	.setDesc(t("task-completed-date-time-pattern-info"))
 		// 	.addText((text) =>
 		// 		text
-		// 			.setValue(taskCompletionDateTimePattern)
+		// 			.setValue(taskcompletedDateTimePattern)
 		// 			.onChange((value) => {
-		// 				this.globalSettings!.taskCompletionDateTimePattern =
+		// 				this.globalSettings!.taskcompletedDateTimePattern =
 		// 					value;
 		// 				void this.saveSettings();
 		// 				updatePreview();
@@ -2590,111 +2515,32 @@ export class SettingsManager {
 				});
 			});
 
-		// // Setting for taskCompletionInLocalTime
+		// // Setting for taskcompletedInLocalTime
 		// new Setting(contentEl)
-		// 	.setName(t("task-completion-in-local-time"))
-		// 	.setDesc(t("task-completion-in-local-time-info"))
+		// 	.setName(t("task-completed-in-local-time"))
+		// 	.setDesc(t("task-completed-in-local-time-info"))
 		// 	.addToggle((toggle) =>
 		// 		toggle
-		// 			.setValue(taskCompletionInLocalTime)
+		// 			.setValue(taskcompletedInLocalTime)
 		// 			.onChange((value) => {
-		// 				this.globalSettings!.taskCompletionInLocalTime = value;
+		// 				this.globalSettings!.taskcompletedInLocalTime = value;
 		// 				void this.saveSettings();
 		// 			}),
 		// 	);
 
-		// // Setting for taskCompletionShowUtcOffset
+		// // Setting for taskcompletedShowUtcOffset
 		// new Setting(contentEl)
-		// 	.setName(t("show-utc-offset-for-task-completion"))
-		// 	.setDesc(t("show-utc-offset-for-task-completion-info"))
+		// 	.setName(t("show-utc-offset-for-task-completed"))
+		// 	.setDesc(t("show-utc-offset-for-task-completed-info"))
 		// 	.addToggle((toggle) =>
 		// 		toggle
-		// 			.setValue(taskCompletionShowUtcOffset)
+		// 			.setValue(taskcompletedShowUtcOffset)
 		// 			.onChange((value) => {
-		// 				this.globalSettings!.taskCompletionShowUtcOffset =
+		// 				this.globalSettings!.taskcompletedShowUtcOffset =
 		// 					value;
 		// 				void this.saveSettings();
 		// 			}),
 		// 	);
-	}
-
-	private renderExperimentalSettingsTab(contentEl: HTMLElement) {
-		new Setting(contentEl)
-			.setName(t("enable-experimental-features"))
-			.setDesc(
-				createFragmentWithHTML(
-					t("enable-experimental-features-info-1") +
-						"<br/>" +
-						"<br/>" +
-						"<br/>" +
-						t("enable-experimental-features-info-2") +
-						"<br/>" +
-						"<br/>" +
-						"<ul>" +
-						"<li>" +
-						"<b>" +
-						t("embed-task-boards") +
-						" : " +
-						"</b>" +
-						t("embed-task-boards-info") +
-						"</li>" +
-						"</ul>",
-				),
-			)
-			.addToggle((toggle) =>
-				toggle
-					.setValue(this.globalSettings.experimentalFeatures)
-					.onChange((value) => {
-						this.globalSettings.experimentalFeatures = value;
-						void this.saveSettings();
-
-						this.openReloadNoticeIfNeeded();
-					}),
-			);
-	}
-
-	private renderSupportDevelopmentSection(contentEl: HTMLElement) {
-		const footerSection = contentEl.createEl("div", {
-			cls: "settingTabFooterSection setting-item-name",
-		});
-
-		// footerSection
-		// 	.createEl("p", {
-		// 		text: t("this-plugin-is-created-by"),
-		// 	})
-		// 	.createEl("a", {
-		// 		text: t("author-name"),
-		// 		href: "https://www.github.com/tu2-atmanand",
-		// 	});
-
-		const footerText = createEl("p");
-		footerText.appendText(t("donation-message"));
-
-		footerSection.appendChild(footerText);
-
-		const parser = new DOMParser();
-
-		const donationSection = createEl("div", {
-			cls: "settingTabFooterDonationsSec",
-		});
-		donationSection.appendChild(
-			paypalButton("https://paypal.me/tu2atmanand"),
-		);
-		donationSection.appendChild(
-			buyMeACoffeeButton(
-				"https://www.buymeacoffee.com/tu2_atmanand",
-				parser.parseFromString(buyMeCoffeeSVGIcon, "text/xml")
-					.documentElement,
-			),
-		);
-		donationSection.appendChild(
-			kofiButton(
-				"https://ko-fi.com/atmanandgauns",
-				parser.parseFromString(kofiSVGIcon, "text/xml").documentElement,
-			),
-		);
-
-		footerSection.appendChild(donationSection);
 	}
 }
 

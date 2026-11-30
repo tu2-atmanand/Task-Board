@@ -31,7 +31,7 @@ export const DATAVIEW_PLUGIN_DEFAULT_SYMBOLS: DefaultDataviewSymbols = {
 		scheduledDateRegex:
 			/\[scheduled::\s*(\d{4}-\d{2}-\d{2}|\d{2}-\d{2}-\d{4})\]/,
 		dueDateRegex: /\[due::\s*(\d{4}-\d{2}-\d{2}|\d{2}-\d{2}-\d{4})\]/,
-		doneDateRegex: /\[completion::\s*(.*?)\]/,
+		doneDateRegex: /\[completed::\s*(.*?)\]/,
 		cancelledDateRegex:
 			/\[cancelled::\s*(\d{4}-\d{2}-\d{2}|\d{2}-\d{2}-\d{4})\]/,
 		recurrenceRegex: /\[recurring::\s*(.*?)\]/,
@@ -49,7 +49,7 @@ export const DATAVIEW_PLUGIN_DEFAULT_SYMBOLS: DefaultDataviewSymbols = {
 		scheduledDateRegex:
 			/\[scheduled::\s*(\d{4}-\d{2}-\d{2}|\d{2}-\d{2}-\d{4})\]/g,
 		dueDateRegex: /\[due::\s*(\d{4}-\d{2}-\d{2}|\d{2}-\d{2}-\d{4})\]/g,
-		doneDateRegex: /\[completion::\s*(.*?)\]/g,
+		doneDateRegex: /\[completed::\s*(.*?)\]/g,
 		cancelledDateRegex:
 			/\[cancelled::\s*(\d{4}-\d{2}-\d{2}|\d{2}-\d{2}-\d{4})\]/g,
 		recurrenceRegex: /\[recurring::.*?\]/g,

@@ -5,15 +5,19 @@ import { Component, Keymap, Notice, Platform, TFile, UserEvent, debounce, normal
 import { FaTimes, FaTrash } from 'react-icons/fa';
 import React, { useEffect, useRef, useState } from "react";
 import Sortable from "sortablejs";
-import { DeleteIcon, EditIcon, FileInput, Network, PanelRightOpenIcon } from "lucide-react";
+import { ChevronDown, ChevronRight, FileInput, Network, PanelRightOpenIcon, Plus, RefreshCw } from "lucide-react";
 import { ViewUpdate } from "@codemirror/view";
 import { RxDragHandleHorizontal } from "react-icons/rx";
 import TaskBoard from "../../../main.js";
-import { statusTypeNames, UniversalDateOptions, EditButtonMode, NotificationService, PropertyTypeConfig, taskPropertyFormatOptions } from "../../interfaces/Enums.js";
-import { taskItemEmpty, getPriorityOptionsForDropdown } from "../../interfaces/Mapping.js";
-import { coerceCustomTaskPropertyValue, taskItem, cursorLocationInterface } from "../../interfaces/TaskItem.js";
+import { statusTypeNames, UniversalDateOptions, EditButtonMode, PropertyTypeConfig } from "../../interfaces/Enums.js";
+import { EMPTY_TASK_ITEM } from "../../interfaces/Mapping.js";
+import {
+	coerceCustomTaskPropertyValue,
+	taskItem,
+	taskItemWithCustomProperties,
+	cursorLocationInterface,
+} from "../../interfaces/TaskItem.js";
 import { bugReporterManagerInsatance } from "../../core/managers/BugReporter.js";
-import { buildTaskFromRawContent } from "../../core/managers/VaultScanner.js";
 import { allowedFileExtensionsRegEx } from "../../utils/regular_expressions/MiscelleneousRegExpr.js";
 import { CommunityPlugins } from "../../services/CommunityPlugins.js";
 import { eventEmitter } from "../../services/EventEmitter.js";
@@ -24,19 +28,64 @@ import { getTagSuggestions, MultiSuggest, getQuickAddPluginChoices, getFileSugge
 import { openEditTaskView } from "../modals/OpenModals.js";
 import { compareTwoTags, verifySubtasksAndChildtasksAreComplete } from "../../core/algorithms/ScanningFilterer.js";
 import { getObsidianIndentationSetting, isTaskLine } from "../../utils/CheckBoxUtils.js";
-import { applyIdToTaskItem } from "../../utils/TaskItemUtils.js";
-import { getFormattedTaskContentSync, cleanTaskTitleLegacy, sanitizeStatus, sanitizeCreatedDate, sanitizeStartDate, sanitizeScheduledDate, sanitizeDueDate, sanitizeReminder, sanitizePriority, sanitizeTime, sanitizeTags, sanitizeDependsOn } from "../../utils/task_line/TaskContentFormatter.js";
-import { formatTaskNoteContent, isTaskNotePresentInTags } from "../../utils/task_note/TaskNoteUtils.js";
+import { getPriorityOptionsForDropdown } from "../../utils/TaskItemUtils.js";
+import { getFormattedTaskContentSync, cleanTaskTitleLegacy, sanitizeStatus, sanitizeCreatedDate, sanitizeStartDate, sanitizeScheduledDate, sanitizeDueDate, sanitizePriority, sanitizeTime, sanitizeTags, sanitizeDependsOn, sanitizeTaskProperty } from "../../utils/task_line/TaskContentFormatter.js";
+import {
+	formatDateStringAsPerSettings,
+	formatDateTimeAsPerSettings,
+	getCurrentLocalDateString,
+	robustDateParser,
+} from "../../utils/DateTimeCalculations.js";
+import { formatTaskNoteContent, isTaskNotePresentInTags, updateFrontmatterInMarkdownFile } from "../../utils/task_note/TaskNoteUtils.js";
 import { updateRGBAOpacity } from "../../utils/UIHelpers.js";
 import { handleEditTask } from "../../utils/UserTaskEvents.js";
 import { t } from "../../utils/lang/helper.js";
-import { openTaskSelector } from "../../services/TaskSelectorWithCreateModal.js";
+import { openTaskSelector } from "../modals/TaskSelectorWithCreateModal.js";
+import { DatePickerModal } from "../modals/date_picker/DatePickerModal.js";
+import { DateTimePickerModal } from "../modals/date_time_picker/DateTimePickerModal.js";
+import { TimePickerModal, formatTimeForDisplay, is12HourTimeFormat } from "../modals/time_picker/index.js";
+import { DEFAULT_TASK_CACHE_KEYS, getAllUIVisibleTaskProperties, viewTypeNames } from "../../interfaces/Enums.js";
+import { updateTaskInFile } from "../../utils/task_line/TaskLineUtils.js";
+import TaskCardParent from "./task_card/TaskCardParent.js";
+import { SupportedPropertiesConfig } from "../../interfaces/GlobalSettings.js";
+import { buildTaskFromRawContent } from "../../utils/task_line/PropertiesParsing.js";
 
-const BUILT_IN_TASK_ITEM_KEYS = new Set([
-	"id", "legacyId", "title", "body", "status", "priority", "tags", "frontmatterTags",
-	"time", "createdDate", "startDate", "scheduledDate", "due", "filePath", "taskLocation",
-	"dependsOn", "reminder", "completion", "cancelledDate",
+/**
+ * These task properites stored inside task cache by default will 
+ * be handled using special input fields.
+ */
+const SPECIAL_DEFAULT_TASK_PROPERTIES = new Set([
+	String(DEFAULT_TASK_CACHE_KEYS.ID),
+	String(DEFAULT_TASK_CACHE_KEYS.LegacyID),
+	String(DEFAULT_TASK_CACHE_KEYS.Title),
+	String(DEFAULT_TASK_CACHE_KEYS.Body),
+	String(DEFAULT_TASK_CACHE_KEYS.FrontMatterTags),
+	String(DEFAULT_TASK_CACHE_KEYS.Dependencies),
+	String(DEFAULT_TASK_CACHE_KEYS.FilePath),
+	String(DEFAULT_TASK_CACHE_KEYS.TaskLocation)
 ]);
+
+/**
+ * Properties rendered through the generic property list (all default properties
+ * not handled by a dedicated field plus every custom property).
+ */
+const isGenericTaskProperty = (property: SupportedPropertiesConfig): boolean =>
+	Boolean(property.key) &&
+	!SPECIAL_DEFAULT_TASK_PROPERTIES.has(property.key);
+
+/**
+ * These generic properties have purpose-built inputs in the task editor
+ * sidebar (status/priority dropdowns, time pickers and the tags field).
+ */
+const DEDICATED_TASK_PROPERTY_KEYS = new Set<string>([
+	String(DEFAULT_TASK_CACHE_KEYS.Status),
+	String(DEFAULT_TASK_CACHE_KEYS.Priority),
+	String(DEFAULT_TASK_CACHE_KEYS.Time),
+	String(DEFAULT_TASK_CACHE_KEYS.Tags),
+]);
+
+const isDedicatedTaskPropertyKey = (key: string): boolean =>
+	DEDICATED_TASK_PROPERTY_KEYS.has(key);
 
 export interface filterOptions {
 	value: string;
@@ -57,36 +106,185 @@ export const TaskEditorRC: React.FC<{
 	onSave: (updatedTask: taskItem, quickAddPluginChoice: string, updatedNoteContent?: string) => Promise<void>;
 	onClose: () => void;
 	setIsEdited: (value: boolean) => void;
-}> = ({ plugin, root, isTaskNote, noteContent, task = taskItemEmpty, taskExists, inboxView = false, activeNote, filePath, onSave, onClose, setIsEdited: reportEdited }) => {
+	/** True when the task this editor is showing changed in the plugin cache. */
+	cacheUpdateNotice?: boolean;
+	/** Called by the refresh button; omit when no fresh cache copy was found. */
+	onRefreshFromCache?: () => void;
+}> = ({ plugin, root, isTaskNote, noteContent, task = EMPTY_TASK_ITEM, taskExists, inboxView = false, activeNote, filePath, onSave, onClose, setIsEdited: reportEdited, cacheUpdateNotice = false, onRefreshFromCache }) => {
 	const globalSettings = plugin.settings.data;
+	const taskWithCustomProperties =
+		task as taskItemWithCustomProperties;
 
-	// All useState
+	/** All properties that can appear in the task editor sidebar. */
+	const genericTaskProperties =
+		globalSettings.taskProperties.filter(isGenericTaskProperty);
+	/** Generic properties whose values are written directly through dedicated handlers. */
+	const inlineGenericTaskProperties = genericTaskProperties.filter(
+		(property) => !isDedicatedTaskPropertyKey(property.key),
+	);
+	/** Property keys the user chose to keep visible, in the configured order. */
+	const visiblePropertyKeys = [
+		...new Set(globalSettings.taskEditorVisibleProperties ?? []),
+	].filter(
+		(key) =>
+			isDedicatedTaskPropertyKey(key) ||
+			genericTaskProperties.some((property) => property.key === key),
+	);
+	/** Everything else lives in the collapsed section at the bottom. */
+	const hiddenGenericTaskProperties = genericTaskProperties.filter(
+		(property) => !visiblePropertyKeys.includes(property.key),
+	);
+
+	// ------------ Date / date-time picker helpers ------------
+	/** Returns the calendar part of a value, regardless of the separator used. */
+	const getPickerDatePart = (value: string): string => {
+		const timeSeparatorIndex = value.search(/T|\s\d{1,2}:\d{2}/);
+		return timeSeparatorIndex >= 0
+			? value.slice(0, timeSeparatorIndex)
+			: value;
+	};
+
+	/** Returns the first time (HH:mm) found in a value, if any. */
+	const getPickerTimePart = (value: string): string =>
+		value.match(/\d{1,2}:\d{2}/)?.[0] ?? "";
+
+	/** Normalizes any accepted date representation to `yyyy-MM-dd`. */
+	const toPickerDate = (value: string): string => {
+		if (!value) return "";
+		const datePart = getPickerDatePart(value);
+		const parsed = robustDateParser(datePart, globalSettings.dateFormat);
+		return parsed ? formatDateStringAsPerSettings(parsed, "yyyy-MM-dd") : "";
+	};
+
+	/** Normalizes any accepted date-time representation to `yyyy-MM-ddTHH:mm`. */
+	const toPickerDateTime = (value: string): string => {
+		if (!value) return "";
+		const date = toPickerDate(value);
+		const time = getPickerTimePart(value);
+		return date ? (time ? `${date}T${time}` : date) : "";
+	};
+
+	const openDatePicker = (
+		propertyName: string,
+		currentValue: string,
+		onSelect: (value: string) => void,
+	) => {
+		const modal = new DatePickerModal(
+			plugin,
+			propertyName,
+			toPickerDate(currentValue),
+		);
+		modal.onDateSelected = (date) => onSelect(toPickerDate(date));
+		modal.open();
+	};
+
+	const openDateTimePicker = (
+		propertyName: string,
+		currentValue: string,
+		onSelect: (value: string) => void,
+	) => {
+		const modal = new DateTimePickerModal(
+			plugin,
+			propertyName,
+			toPickerDateTime(currentValue),
+		);
+		modal.onDateTimeSelected = (dateTime) =>
+			onSelect(toPickerDateTime(dateTime));
+		modal.open();
+	};
+
+	const use24HourTime = !is12HourTimeFormat(globalSettings.dateTimeFormat);
+	const formatTimeValue = (value: string): string =>
+		formatTimeForDisplay(value || null, use24HourTime);
+
+	const openTimePicker = (
+		propertyName: string,
+		currentValue: string,
+		onSelect: (value: string) => void,
+	) => {
+		const modal = new TimePickerModal(
+			plugin,
+			propertyName,
+			currentValue,
+			use24HourTime,
+		);
+		modal.onTimeSelected = onSelect;
+		modal.open();
+	};
+
+	// Special Default Task Properties
 	const [title, setTitle] = useState(
-		task.title
-			? task.title
+		task[DEFAULT_TASK_CACHE_KEYS.Title]
+			? task[DEFAULT_TASK_CACHE_KEYS.Title]
 			: isTaskNote ? "" : "- [ ] "
 	);
-	const [bodyContent, setBodyContent] = useState(isTaskNote ? noteContent : task.body?.join('\n') || '');
-	const [createdDate, setCreatedDate] = useState(task.createdDate || '');
-	const [startDate, setStartDate] = useState(task.startDate || '');
-	const [scheduledDate, setScheduledDate] = useState(task.scheduledDate || '');
-	const [due, setDue] = useState(task.due || '');
-	const [tags, setTags] = useState<string[]>(task.tags || []);
-	const [startTime, setStartTime] = useState(task.time ? task?.time?.split('-')[0]?.trim() || '' : "");
-	const [endTime, setEndTime] = useState(task.time ? task?.time?.split('-')[1]?.trim() || '' : "");
-	const [newTime, setNewTime] = useState(task.time || '');
-	const [priority, setPriority] = useState(task.priority || 0);
-	const [status, setStatus] = useState(task.status || ' ');
-	const [reminder, setReminder] = useState(task?.reminder || "");
-	const [dependsOn, setDependsOn] = useState<string[]>(task?.dependsOn || []);
+	const [bodyContent, setBodyContent] = useState(isTaskNote ? noteContent : task[DEFAULT_TASK_CACHE_KEYS.Body]?.join('\n') || '');
+	const [priority, setPriority] = useState(task[DEFAULT_TASK_CACHE_KEYS.Priority] || 0);
+	const [status, setStatus] = useState(task[DEFAULT_TASK_CACHE_KEYS.Status] || ' ');
+	const [dependsOn, setDependsOn] = useState<string[]>(task?.[DEFAULT_TASK_CACHE_KEYS.Dependencies] || []);
+	const [startTime, setStartTime] = useState(task[DEFAULT_TASK_CACHE_KEYS.Time] ? task?.[DEFAULT_TASK_CACHE_KEYS.Time]?.split('-')[0]?.trim() || '' : "");
+	const [endTime, setEndTime] = useState(task[DEFAULT_TASK_CACHE_KEYS.Time] ? task?.[DEFAULT_TASK_CACHE_KEYS.Time]?.split('-')[1]?.trim() || '' : "");
+	const [newTime, setNewTime] = useState(task[DEFAULT_TASK_CACHE_KEYS.Time] || '');
+
+	const [tags, setTags] = useState<string[]>(task[DEFAULT_TASK_CACHE_KEYS.Tags] || []);
 	const [customPropertyValues, setCustomPropertyValues] = useState<Record<string, unknown>>(() =>
-		Object.fromEntries((globalSettings.customProperties ?? []).filter(property => !BUILT_IN_TASK_ITEM_KEYS.has(property.id)).map((property) => [
+		Object.fromEntries(inlineGenericTaskProperties.map((property) => [
 			property.id,
-			(task as unknown as Record<string, unknown>)[property.id] !== undefined
-					? (task as unknown as Record<string, unknown>)[property.id]
-					: coerceCustomTaskPropertyValue(property.defaultValue, property.type),
+			taskWithCustomProperties[property.key] !== undefined
+				? taskWithCustomProperties[property.key]
+				: coerceCustomTaskPropertyValue(
+					property.defaultValue,
+					property.type,
+					property.type === PropertyTypeConfig.date
+						? globalSettings.dateFormat
+						: globalSettings.dateTimeFormat,
+					globalSettings.dateFormat,
+				),
 		])));
+	const getGenericPropertyValuesByKey = () =>
+		Object.fromEntries(
+			inlineGenericTaskProperties.map((property) => [
+				property.key,
+				customPropertyValues[property.id],
+			]),
+		);
+
+	const getGenericProperty = (key: string) =>
+		globalSettings.taskProperties.find((property) => property.key === key);
+
+	/** String representation of a generic property, used by auto-add checks. */
+	const getGenericPropertyString = (key: string): string => {
+		const property = inlineGenericTaskProperties.find(
+			(candidate) => candidate.key === key,
+		);
+		if (!property) return "";
+		const value = customPropertyValues[property.id];
+		if (value === undefined || value === null || value === "") return "";
+		if (typeof value === "number") {
+			return property.type === PropertyTypeConfig.date
+				? formatDateStringAsPerSettings(value, globalSettings.dateFormat)
+				: formatDateTimeAsPerSettings(value, globalSettings.dateTimeFormat);
+		}
+		return String(value);
+	};
+
+	const coerceGenericPropertyValue = (key: string, value: unknown) => {
+		const property = getGenericProperty(key);
+		if (!property) return undefined;
+		return coerceCustomTaskPropertyValue(
+			value,
+			property.type,
+			property.type === PropertyTypeConfig.date
+				? globalSettings.dateFormat
+				: globalSettings.dateTimeFormat,
+			globalSettings.dateFormat,
+		);
+	};
+
 	const [childTasks, setChildTasks] = useState<taskItem[]>([]);
+	const [parentTasks, setParentTasks] = useState<taskItem[]>([]);
+	const [childTasksLoading, setChildTasksLoading] = useState(true);
+	const [parentTasksLoading, setParentTasksLoading] = useState(true);
 	const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
 
 	const setIsEdited = (value: boolean) => {
@@ -108,6 +306,14 @@ export const TaskEditorRC: React.FC<{
 	const [isRightSecVisible, setIsRightSecVisible] = useState(false);
 	const rightSecRef = useRef<HTMLDivElement>(null);
 	const toggleRightSec = () => setIsRightSecVisible(!isRightSecVisible);
+
+	const [areHiddenPropertiesExpanded, setAreHiddenPropertiesExpanded] = useState(false);
+	const tagsFieldIsRendered =
+		visiblePropertyKeys.includes(String(DEFAULT_TASK_CACHE_KEYS.Tags)) ||
+		(areHiddenPropertiesExpanded &&
+			hiddenGenericTaskProperties.some(
+				(property) => property.key === String(DEFAULT_TASK_CACHE_KEYS.Tags),
+			));
 
 	const handleClickOutside = (event: MouseEvent) => {
 		if (rightSecRef.current && !rightSecRef.current.contains(event.target as Node)) {
@@ -146,7 +352,11 @@ export const TaskEditorRC: React.FC<{
 	useEffect(() => {
 		if (isTaskNote) return;
 
-		const cleanedTaskTitle = cleanTaskTitleLegacy(modifiedTask);
+		const cleanedTaskTitle = cleanTaskTitleLegacy(
+			modifiedTask,
+			globalSettings.usePipeToSeparateProperties,
+			globalSettings,
+		);
 		// setFormattedTaskContent(cleanedTaskTitle);
 		if (titleComponentRef.current && cleanedTaskTitle !== "") {
 			// Clear previous content before rendering new markdown
@@ -173,8 +383,8 @@ export const TaskEditorRC: React.FC<{
 		// setNewFilePath(normalizePath(value.trim() === "" ? filePath : value.endsWith(".md") ? value : `${value}.md`));
 	}
 
-	// // Function to toggle subtask completion
-	// const toggleSubTaskCompletion = (index: number) => {
+	// // Function to toggle subtask completed
+	// const toggleSubTaskcompleted = (index: number) => {
 	// 	const updatedBodyContent = bodyContent.split('\n');
 	// 	updatedBodyContent[index] = updatedBodyContent[index].startsWith('- [x]')
 	// 		? updatedBodyContent[index].replace('- [x]', '- [ ]')
@@ -207,7 +417,7 @@ export const TaskEditorRC: React.FC<{
 		// 	const currentDateValue = moment().format(
 		// 		globalSettings?.dateTimeFormat
 		// 	);
-		// 	const newTitle = sanitizeCompletionDate(
+		// 	const newTitle = sanitizecompletedDate(
 		// 		globalSettings,
 		// 		task.title,
 		// 		currentDateValue
@@ -229,77 +439,12 @@ export const TaskEditorRC: React.FC<{
 		// 	let newTitle = task.title;
 		// 	const globalSettings = plugin.settings.data.globalSettings;
 		// 	newTitle = sanitizeCancelledDate(globalSettings, newTitle, "");
-		// 	newTitle = sanitizeCompletionDate(globalSettings, newTitle, "");
+		// 	newTitle = sanitizecompletedDate(globalSettings, newTitle, "");
 		// 	setTitle(newTitle);
 		// }
 
 		if (!isTaskNote) {
 			const newTitle = sanitizeStatus(globalSettings, title, symbol, statusType);
-			setTitle(newTitle);
-		}
-
-		setIsEdited(true);
-		setIsEditorContentChanged(true);
-	}
-
-	const handleCreatedDateChange = (value: string) => {
-		setCreatedDate(value);
-
-		if (!isTaskNote) {
-			const newTitle = sanitizeCreatedDate(plugin.settings.data, title, value, cursorLocationRef.current ?? undefined);
-			setTitle(newTitle);
-		}
-
-		setIsEdited(true);
-		setIsEditorContentChanged(true);
-	}
-
-	const handleStartDateChange = (value: string) => {
-		setStartDate(value);
-
-		if (!isTaskNote) {
-			const newTitle = sanitizeStartDate(plugin.settings.data, title, value, cursorLocationRef.current ?? undefined);
-			setTitle(newTitle);
-		}
-
-		setIsEdited(true);
-		setIsEditorContentChanged(true);
-	}
-
-	const handleScheduledDateChange = (value: string) => {
-		setScheduledDate(value);
-
-		if (!isTaskNote) {
-			const newTitle = sanitizeScheduledDate(plugin.settings.data, title, value, cursorLocationRef.current ?? undefined);
-			setTitle(newTitle);
-		}
-
-		setIsEdited(true);
-		setIsEditorContentChanged(true);
-	}
-
-	const handleDueDateChange = (value: string) => {
-		setDue(value);
-
-		if (!isTaskNote) {
-			const newTitle = sanitizeDueDate(plugin.settings.data, title, value, cursorLocationRef.current ?? undefined);
-			setTitle(newTitle);
-		}
-
-		setIsEdited(true);
-		setIsEditorContentChanged(true);
-	}
-
-	const handleReminderChange = (value: string) => {
-		setReminder(value);
-		// if (value) {
-		// 	setTitle(`${title} (@${due} ${startTime})`);
-		// } else {
-		// 	const reminderRegex = /(\(@\d{4}-\d{2}-\d{2}( \d{2}:\d{2})?\))/;
-		// 	setTitle(title.replace(reminderRegex, ""));
-		// }
-		if (!isTaskNote) {
-			const newTitle = sanitizeReminder(plugin.settings.data, title, value, cursorLocationRef.current ?? undefined);
 			setTitle(newTitle);
 		}
 
@@ -363,8 +508,8 @@ export const TaskEditorRC: React.FC<{
 		// setIsEditorContentChanged(true);
 	}
 
-	// // Function to toggle subtask completion
-	// const toggleSubTaskCompletion = (index: number) => {
+	// // Function to toggle subtask completed
+	// const toggleSubTaskcompleted = (index: number) => {
 	// 	const updatedBodyContent = bodyContent.split('\n');
 
 	// 	// Check if the line is a task and toggle its state
@@ -466,7 +611,7 @@ export const TaskEditorRC: React.FC<{
 			}, 0);
 		};
 		new MultiSuggest(tagsInputFieldRef.current, new Set(suggestionContent), onSelectCallback, plugin.app);
-	}, [plugin.app]);
+	}, [plugin.app, tagsFieldIsRendered]);
 	// Function to remove a tag
 	const removeTag = (tagToRemove: string) => {
 		const newTags = tags.filter(tag => tag !== tagToRemove);
@@ -502,89 +647,129 @@ export const TaskEditorRC: React.FC<{
 	};
 
 	const handleCustomPropertyChange = (id: string, value: unknown, type: PropertyTypeConfig) => {
+		const property = globalSettings.taskProperties.find(
+			(candidate) => candidate.id === id,
+		);
+		const coercedValue = value === ""
+			? ""
+			: coerceCustomTaskPropertyValue(
+				value,
+				type,
+				type === PropertyTypeConfig.date
+					? globalSettings.dateFormat
+					: globalSettings.dateTimeFormat,
+				globalSettings.dateFormat,
+			);
+
 		setCustomPropertyValues((previous) => ({
 			...previous,
-			[id]: value === "" ? "" : coerceCustomTaskPropertyValue(value, type),
+			[id]: coercedValue,
 		}));
+
+		if (!isTaskNote && property?.key) {
+			const sanitizedTitle = sanitizeTaskProperty(
+				globalSettings,
+				title,
+				property.key,
+				coercedValue,
+				cursorLocationRef.current ?? undefined,
+			);
+			setTitle(sanitizedTitle);
+		}
+
 		setIsEdited(true);
 		setIsEditorContentChanged(true);
 	};
 
 	const withCustomInlineProperties = (rawTitle: string): string => {
 		let result = rawTitle;
-		for (const property of globalSettings.customProperties ?? []) {
-			if (!property.id || BUILT_IN_TASK_ITEM_KEYS.has(property.id)) continue;
-			const escaped = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-			let existing: RegExp | undefined;
-			let serialized = "";
-			const value = customPropertyValues[property.id];
-			if (globalSettings.taskPropertyFormat === taskPropertyFormatOptions.dataviewPlugin) {
-				existing = new RegExp(`\\[${escaped(property.id)}::\\s*([^\\]]*)\\]`);
-				if (value !== undefined && value !== null && value !== "") serialized = `[${property.id}:: ${Array.isArray(value) ? value.join(", ") : String(value)}]`;
-			} else if (globalSettings.taskPropertyFormat === taskPropertyFormatOptions.obsidianNative) {
-				existing = new RegExp(`@${escaped(property.id)}\\(([^)]*)\\)`);
-				if (value !== undefined && value !== null && value !== "") serialized = `@${property.id}(${Array.isArray(value) ? value.join(",") : String(value)})`;
-			} else if (property.emoji) {
-			existing = new RegExp(`(?:^|\\s)${escaped(property.emoji)}\\s+(?:"(?:[^"\\\\]|\\\\.)*"|'(?:[^'\\\\]|\\\\.)*'|[^\\s]+)`);
-				if (value !== undefined && value !== null && value !== "") {
-					const text = Array.isArray(value) ? value.join(",") : String(value);
-					serialized = `${property.emoji} ${/\s/.test(text) ? JSON.stringify(text) : text}`;
-				}
-			}
-			if (existing) result = result.replace(existing, " ").replace(/\s{2,}/g, " ").trimEnd();
-			if (serialized) result = `${result} ${serialized}`;
+		for (const property of inlineGenericTaskProperties) {
+			if (!property.key) continue;
+			result = sanitizeTaskProperty(
+				globalSettings,
+				result,
+				property.key,
+				customPropertyValues[property.id],
+			);
 		}
 		return result;
 	};
 
+	/**
+	 * @deprecated - 2.0.0 - User can now set whether they want an initial value to be 
+	 * assigned to their various properties or not inside the {@link taskProperties} 
+	 * settings.
+	 * @returns - All dates to be added.
+	 */
+	const getAutoAddedDate = (universalDateKey: string): string => {
+		if (!plugin.settings.data.autoAddUniversalDate || taskExists) return "";
+		if (getGenericPropertyString(universalDateKey)) return "";
+		const universalDateType = plugin.settings.data.universalDate;
+		if (universalDateType === universalDateKey) {
+			return getCurrentLocalDateString(globalSettings.dateFormat);
+		}
+		return "";
+	};
+
+	/**
+	 * @deprecated - 2.0.0 - User can now set whether they want an initial value to be 
+	 * assigned to their various properties or not inside the {@link taskProperties} 
+	 * settings.
+	 * @returns - All dates to be added.
+	 */
+	const getAutoAddedDateValues = (): Record<string, unknown> => {
+		const values: Record<string, unknown> = {};
+		const keys = [
+			DEFAULT_TASK_CACHE_KEYS.DueDate,
+			DEFAULT_TASK_CACHE_KEYS.StartDate,
+			DEFAULT_TASK_CACHE_KEYS.ScheduledDate,
+		];
+		for (const key of keys) {
+			const date = getAutoAddedDate(String(key));
+			if (date) values[String(key)] = coerceGenericPropertyValue(String(key), date);
+		}
+		if (globalSettings.autoAddCreatedDate && !taskExists) {
+			const date = getCurrentLocalDateString(globalSettings.dateFormat);
+			values[String(DEFAULT_TASK_CACHE_KEYS.CreatedDate)] = coerceGenericPropertyValue(
+				String(DEFAULT_TASK_CACHE_KEYS.CreatedDate),
+				date,
+			);
+		}
+		return values;
+	};
+
 	const handleSaveAsTaskLine = async () => {
-		let newDueDate = due;
-		let newStartDate = startDate;
-		let newScheduledDate = scheduledDate;
 		let newTitle = title;
 
-		if (plugin.settings.data.autoAddUniversalDate && !taskExists) {
-			const universalDateType = plugin.settings.data.universalDate;
-			if (universalDateType === UniversalDateOptions.dueDate && !due) {
-				newDueDate = new Date().toISOString().split('T')[0];
-				newTitle = sanitizeDueDate(globalSettings, newTitle, newDueDate);
-			} else if (universalDateType === UniversalDateOptions.startDate && !startDate) {
-				newStartDate = new Date().toISOString().split('T')[0];
-				newTitle = sanitizeStartDate(globalSettings, newTitle, newStartDate);
-			} else if (universalDateType === UniversalDateOptions.scheduledDate && !scheduledDate) {
-				newScheduledDate = new Date().toISOString().split('T')[0];
-				newTitle = sanitizeScheduledDate(globalSettings, newTitle, newScheduledDate);
-			}
-		}
+		// const autoDueDate = getAutoAddedDate(String(DEFAULT_TASK_CACHE_KEYS.DueDate));
+		// const autoStartDate = getAutoAddedDate(String(DEFAULT_TASK_CACHE_KEYS.StartDate));
+		// const autoScheduledDate = getAutoAddedDate(String(DEFAULT_TASK_CACHE_KEYS.ScheduledDate));
+		// if (autoDueDate) newTitle = sanitizeDueDate(globalSettings, newTitle, autoDueDate);
+		// if (autoStartDate) newTitle = sanitizeStartDate(globalSettings, newTitle, autoStartDate);
+		// if (autoScheduledDate) newTitle = sanitizeScheduledDate(globalSettings, newTitle, autoScheduledDate);
 
-		let newCreatedDate = createdDate;
-		if (globalSettings.autoAddCreatedDate && !taskExists) {
-			newCreatedDate = new Date().toISOString().split('T')[0];
-			newTitle = sanitizeCreatedDate(globalSettings, newTitle, newCreatedDate);
-		}
+		// if (globalSettings.autoAddCreatedDate && !taskExists) {
+		// 	const autoCreatedDate = getCurrentLocalDateString(globalSettings.dateFormat);
+		// 	newTitle = sanitizeCreatedDate(globalSettings, newTitle, autoCreatedDate);
+		// }
 
 		let editedFilePath = allowedFileExtensionsRegEx.test(newFilePath) ? newFilePath : `${newFilePath}.md`;
 		editedFilePath = normalizePath(editedFilePath);
 
 		const updatedTask = {
 			...task,
-			...customPropertyValues,
-			title: withCustomInlineProperties(newTitle),
-			body: [
+			[DEFAULT_TASK_CACHE_KEYS.Title]: withCustomInlineProperties(newTitle),
+			[DEFAULT_TASK_CACHE_KEYS.Body]: [
 				...bodyContent.split('\n'),
 			],
-			createdDate: newCreatedDate,
-			startDate: newStartDate,
-			scheduledDate: newScheduledDate,
-			due: newDueDate,
-			tags,
-			time: newTime,
-			priority,
-			filePath: editedFilePath,
-			taskLocation: task.taskLocation,
-			cancelledDate: task.cancelledDate || '',
-			status,
-			reminder,
+			[DEFAULT_TASK_CACHE_KEYS.Tags]: tags,
+			[DEFAULT_TASK_CACHE_KEYS.Time]: newTime,
+			[DEFAULT_TASK_CACHE_KEYS.Priority]: priority,
+			[DEFAULT_TASK_CACHE_KEYS.FilePath]: editedFilePath,
+			[DEFAULT_TASK_CACHE_KEYS.TaskLocation]: task[DEFAULT_TASK_CACHE_KEYS.TaskLocation],
+			[DEFAULT_TASK_CACHE_KEYS.Status]: status,
+			...getGenericPropertyValuesByKey(),
+			// ...getAutoAddedDateValues(),
 		};
 
 		await onSave(updatedTask, quickAddPluginChoice);
@@ -594,47 +779,22 @@ export const TaskEditorRC: React.FC<{
 
 	// Function to handle saving as task note
 	const handleSaveAsTaskNote = async () => {
-		let newDue = due;
-		let newStartDate = startDate;
-		let newScheduledDate = scheduledDate;
-
-		if (globalSettings.autoAddUniversalDate && !taskExists) {
-			const universalDateType = globalSettings.universalDate;
-			if (universalDateType === UniversalDateOptions.dueDate && !due) {
-				newDue = new Date().toISOString().split('T')[0];
-			} else if (universalDateType === UniversalDateOptions.startDate && !startDate) {
-				newStartDate = new Date().toISOString().split('T')[0];
-			} else if (universalDateType === UniversalDateOptions.scheduledDate && !scheduledDate) {
-				newScheduledDate = new Date().toISOString().split('T')[0];
-			}
-		}
-
-		let newCreatedDate = createdDate;
-		if (globalSettings.autoAddCreatedDate && !taskExists) {
-			newCreatedDate = new Date().toISOString().split('T')[0];
-		}
-
 		// Determine file path for task note
 		let taskNoteFilePath = allowedFileExtensionsRegEx.test(newFilePath) ? newFilePath : `${newFilePath}.md`;
 		taskNoteFilePath = normalizePath(taskNoteFilePath);
 
 		const taskNoteItem: taskItem = {
 			...modifiedTask,
-			title: title === "" ? taskNoteFilePath.split('/').pop() ?? "No title" : title,
-			body: formattedTaskContent ? formattedTaskContent.split('\n').filter(line => isTaskLine(line)) : [],
-			createdDate: newCreatedDate,
-			startDate: newStartDate,
-			scheduledDate: newScheduledDate,
-			due: newDue,
-			tags: [...tags, '#taskNote'], // Add taskNote tag
-			time: newTime,
-			priority: modifiedTask.priority,
-			filePath: taskNoteFilePath,
-			taskLocation: modifiedTask.taskLocation,
-			cancelledDate: modifiedTask.cancelledDate || '',
-			status: modifiedTask.status,
-			reminder: modifiedTask.reminder,
-			dependsOn: dependsOn,
+			// ...getAutoAddedDateValues(),
+			[DEFAULT_TASK_CACHE_KEYS.Title]: title === "" ? taskNoteFilePath.split('/').pop() ?? "No title" : title,
+			[DEFAULT_TASK_CACHE_KEYS.Body]: formattedTaskContent ? formattedTaskContent.split('\n').filter(line => isTaskLine(line)) : [],
+			[DEFAULT_TASK_CACHE_KEYS.Tags]: [...tags, '#taskNote'], // Add taskNote tag
+			[DEFAULT_TASK_CACHE_KEYS.Time]: newTime,
+			[DEFAULT_TASK_CACHE_KEYS.Priority]: modifiedTask[DEFAULT_TASK_CACHE_KEYS.Priority],
+			[DEFAULT_TASK_CACHE_KEYS.FilePath]: taskNoteFilePath,
+			[DEFAULT_TASK_CACHE_KEYS.TaskLocation]: modifiedTask[DEFAULT_TASK_CACHE_KEYS.TaskLocation],
+			[DEFAULT_TASK_CACHE_KEYS.Status]: modifiedTask[DEFAULT_TASK_CACHE_KEYS.Status],
+			[DEFAULT_TASK_CACHE_KEYS.Dependencies]: dependsOn,
 		};
 
 		const newFormattedNoteContent = formatTaskNoteContent(plugin, taskNoteItem, formattedTaskContent);
@@ -646,25 +806,20 @@ export const TaskEditorRC: React.FC<{
 
 	let modifiedTask: taskItem = {
 		...task,
-		title: title,
-		body: [
+		[DEFAULT_TASK_CACHE_KEYS.Title]: title,
+		[DEFAULT_TASK_CACHE_KEYS.Body]: [
 			...bodyContent.split('\n'),
 		],
-		createdDate: createdDate,
-		startDate: startDate,
-		scheduledDate: scheduledDate,
-		due: due,
-		tags: tags,
-		time: newTime,
-		priority: priority,
-		filePath: newFilePath,
-		status: status,
-		reminder: reminder,
-		taskLocation: task?.taskLocation || taskItemEmpty.taskLocation,
-		dependsOn: dependsOn,
-		...customPropertyValues,
-		completion: task.completion || '',
-		cancelledDate: task.cancelledDate || '',
+		[DEFAULT_TASK_CACHE_KEYS.Tags]: tags,
+		[DEFAULT_TASK_CACHE_KEYS.Time]: newTime,
+		[DEFAULT_TASK_CACHE_KEYS.Priority]: priority,
+		[DEFAULT_TASK_CACHE_KEYS.FilePath]: newFilePath,
+		[DEFAULT_TASK_CACHE_KEYS.Status]: status,
+		[DEFAULT_TASK_CACHE_KEYS.TaskLocation]: task?.[DEFAULT_TASK_CACHE_KEYS.TaskLocation] || EMPTY_TASK_ITEM[DEFAULT_TASK_CACHE_KEYS.TaskLocation],
+		[DEFAULT_TASK_CACHE_KEYS.Dependencies]: dependsOn,
+		...getGenericPropertyValuesByKey(),
+		[DEFAULT_TASK_CACHE_KEYS.CompletedDate]: task[DEFAULT_TASK_CACHE_KEYS.CompletedDate],
+		[DEFAULT_TASK_CACHE_KEYS.CancelledDate]: task[DEFAULT_TASK_CACHE_KEYS.CancelledDate],
 	};
 
 
@@ -706,8 +861,8 @@ export const TaskEditorRC: React.FC<{
 		// 	return;
 		// }
 
-		await applyIdToTaskItem(plugin, task).then((newId) => {
-			plugin.settings.data.lastViewHistory.taskId = newId ? String(newId) : (task.legacyId ? task.legacyId : String(globalSettings.uniqueIdCounter));
+		await plugin.vaultScanner.applyIdToTaskItem(task).then((newId) => {
+			plugin.settings.data.lastViewHistory.taskId = newId ? String(newId) : (task[DEFAULT_TASK_CACHE_KEYS.LegacyID] ? task[DEFAULT_TASK_CACHE_KEYS.LegacyID] : String(globalSettings.uniqueIdCounter));
 
 			// console.log("Preparing to open task in kanban view. Current file path:", newFilePath, "\nTask ID:", task.id, "\nLegacy ID:", task.legacyId, "\nnewId:", newId);
 
@@ -763,7 +918,7 @@ export const TaskEditorRC: React.FC<{
 			const leaf = plugin.app.workspace.getLeaf('window');
 			const file = plugin.app.vault.getAbstractFileByPath(newFilePath);
 			if (file && file instanceof TFile) {
-				await leaf.openFile(file, { eState: { line: task.taskLocation.startLine - 1 } });
+				await leaf.openFile(file, { eState: { line: task[DEFAULT_TASK_CACHE_KEYS.TaskLocation]?.startLine ?? 1 - 1 } });
 			} else {
 				bugReporterManagerInsatance.showNotice(21, "File not found", `The file at path ${newFilePath} could not be found.`, "TaskEditorModal.tsx/EditTaskContent/onOpenFilBtnClicked");
 			}
@@ -780,7 +935,7 @@ export const TaskEditorRC: React.FC<{
 			const file = plugin.app.vault.getAbstractFileByPath(newFilePath);
 
 			if (file && file instanceof TFile) {
-				await leaf.openFile(file, { eState: { line: task.taskLocation.startLine - 1 } });
+				await leaf.openFile(file, { eState: { line: task[DEFAULT_TASK_CACHE_KEYS.TaskLocation]?.startLine ?? 1 - 1 } });
 			} else {
 				// bugReporterManagerInsatance.showNotice(22, "File not found", `The file at path ${newFilePath} could not be found.`, "TaskEditorModal.tsx/EditTaskContent/onOpenFilBtnClicked");
 				new Notice(`The file at path ${newFilePath} could not be found. Maybe after you click on the save button, this file will be automatically created with the task you have entered.`, 7000);
@@ -805,20 +960,15 @@ export const TaskEditorRC: React.FC<{
 
 		const updatedTask = buildTaskFromRawContent(value, indentationString, undefined, globalSettings);
 
-		setTitle(updatedTask.title || '');
-		setBodyContent(updatedTask.body?.join('\n') || '');
-		setCreatedDate(updatedTask.createdDate || '');
-		setStartDate(updatedTask.startDate || '');
-		setScheduledDate(updatedTask.scheduledDate || '');
-		setDue(updatedTask.due || '');
-		setTags(updatedTask.tags || []);
-		setStartTime(updatedTask.time ? updatedTask.time?.split('-')[0].trim() || '' : "");
-		setEndTime(updatedTask.time ? updatedTask.time?.split('-')[1]?.trim() || '' : "");
-		setNewTime(updatedTask.time ? updatedTask.time : "");
-		setPriority(updatedTask.priority || 0);
-		setStatus(updatedTask.status || ' ');
-		setReminder(updatedTask.reminder || '');
-		setCustomPropertyValues(Object.fromEntries((globalSettings.customProperties ?? []).filter(property => !BUILT_IN_TASK_ITEM_KEYS.has(property.id)).map((property) => [property.id, (updatedTask as unknown as Record<string, unknown>)[property.id]])));
+		setTitle(updatedTask[DEFAULT_TASK_CACHE_KEYS.Title] || '');
+		setBodyContent(updatedTask[DEFAULT_TASK_CACHE_KEYS.Body]?.join('\n') || '');
+		setTags(updatedTask[DEFAULT_TASK_CACHE_KEYS.Tags] || []);
+		setStartTime(updatedTask[DEFAULT_TASK_CACHE_KEYS.Time] ? updatedTask[DEFAULT_TASK_CACHE_KEYS.Time]?.split('-')[0].trim() || '' : "");
+		setEndTime(updatedTask[DEFAULT_TASK_CACHE_KEYS.Time] ? updatedTask[DEFAULT_TASK_CACHE_KEYS.Time]?.split('-')[1]?.trim() || '' : "");
+		setNewTime(updatedTask[DEFAULT_TASK_CACHE_KEYS.Time] ? updatedTask[DEFAULT_TASK_CACHE_KEYS.Time] : "");
+		setPriority(updatedTask[DEFAULT_TASK_CACHE_KEYS.Priority] || 0);
+		setStatus(updatedTask[DEFAULT_TASK_CACHE_KEYS.Status] || ' ');
+		setCustomPropertyValues(Object.fromEntries(inlineGenericTaskProperties.map((property) => [property.id, updatedTask[property.key]])));
 	}, 50);
 
 	// // This useEffect is used to get the formatted content of the updated task, which will be rendered in the editor(s).
@@ -1043,63 +1193,234 @@ export const TaskEditorRC: React.FC<{
 	}, [markdownEditor]);
 
 
-	// ------------------ Child Tasks Management -----------------
+	// ------------------ Parent / Child Tasks Management -----------------
 
 	const childTasksListRef = useRef<HTMLDivElement>(null);
+	const [dependencyCardsParentComponent] = useState(() => new Component());
 
-	const handleOpenChildTaskSelector = async (): Promise<void> => {
+	/** All cached tasks, both pending and completed. */
+	const getCachedTasks = (): taskItem[] => {
+		const cache = plugin.vaultScanner.tasksCache;
+		return [
+			...Object.values(cache?.Pending ?? {}),
+			...Object.values(cache?.Completed ?? {}),
+		].flat();
+	};
+
+	/** Prefer the Tasks plugin legacy ID so dependency links stay stable. */
+	const getTaskIdentifier = (candidate: taskItem): string => {
+		const legacyId = candidate[DEFAULT_TASK_CACHE_KEYS.LegacyID];
+		if (legacyId !== undefined && String(legacyId).trim() !== "") {
+			return String(legacyId);
+		}
+		return String(candidate[DEFAULT_TASK_CACHE_KEYS.ID] ?? "");
+	};
+
+	/** IDs under which the currently opened task can be referenced by others. The LegacyID should be present. */
+	const getCurrentTaskIdentifiers = (): string[] =>
+		Array.from(new Set(
+			// [task[DEFAULT_TASK_CACHE_KEYS.LegacyID], task[DEFAULT_TASK_CACHE_KEYS.ID]] // "ID" is a random generated number used only in cache and for rendering, it should not be used as unique task identifier.
+			[task[DEFAULT_TASK_CACHE_KEYS.LegacyID]]
+				.filter((id) => id !== undefined && String(id).trim() !== "")
+				.map(String),
+		));
+
+	/**
+	 * Persist a dependency change on a task other than the one open in this editor.
+	 * Used by the parent section because parents store the current task in their
+	 * own `dependsOn` list.
+	 */
+	const persistTaskDependencies = async (
+		targetTask: taskItem,
+		updatedDependencies: string[],
+	): Promise<taskItem> => {
+		const updatedTask: taskItem = {
+			...targetTask,
+			[DEFAULT_TASK_CACHE_KEYS.Dependencies]: updatedDependencies,
+		};
+
+		eventEmitter.emit("UPDATE_TASK", {
+			taskID: updatedTask[DEFAULT_TASK_CACHE_KEYS.ID],
+			state: true,
+		});
+
+		if (!isTaskNotePresentInTags(globalSettings.taskNoteIdentifierTag, updatedTask[DEFAULT_TASK_CACHE_KEYS.Tags] ?? [])) {
+			updatedTask[DEFAULT_TASK_CACHE_KEYS.Title] = sanitizeTaskProperty(plugin.settings.data, updatedTask[DEFAULT_TASK_CACHE_KEYS.Title], DEFAULT_TASK_CACHE_KEYS.ID, updatedTask[DEFAULT_TASK_CACHE_KEYS.ID]);
+			updatedTask[DEFAULT_TASK_CACHE_KEYS.Title] = sanitizeDependsOn(
+				globalSettings,
+				updatedTask[DEFAULT_TASK_CACHE_KEYS.Title],
+				updatedDependencies,
+			);
+			const newId = await updateTaskInFile(plugin, updatedTask, targetTask);
+			if (newId) {
+				updatedTask[DEFAULT_TASK_CACHE_KEYS.ID] = newId;
+			}
+			await plugin.realTimeScanner.processAllUpdatedFiles(
+				updatedTask[DEFAULT_TASK_CACHE_KEYS.FilePath],
+				newId ?? updatedTask[DEFAULT_TASK_CACHE_KEYS.ID],
+			);
+		} else {
+			await updateFrontmatterInMarkdownFile(plugin, updatedTask);
+			window.setTimeout(() => {
+				void plugin.realTimeScanner.processAllUpdatedFiles(
+					updatedTask[DEFAULT_TASK_CACHE_KEYS.FilePath],
+					updatedTask[DEFAULT_TASK_CACHE_KEYS.ID],
+				).catch((error) => {
+					bugReporterManagerInsatance.addToLogs(
+						217,
+						String(error),
+						"TaskEditorRC.tsx/persistTaskDependencies",
+					);
+				});
+			}, 500);
+		}
+
+		return updatedTask;
+	};
+
+	const handleOpenParentTaskSelector = async (): Promise<void> => {
 		try {
+			debugger;
+
+			let currentIds = getCurrentTaskIdentifiers();
+			if (currentIds.length === 0) {
+				// new Notice(t("save-task-before-adding-parent"));
+				const appliedId = await plugin.vaultScanner.applyIdToTaskItem(task);
+				if (appliedId) {
+					task[DEFAULT_TASK_CACHE_KEYS.ID] = appliedId;
+					task[DEFAULT_TASK_CACHE_KEYS.LegacyID] = appliedId;
+					// const updatedTitle = sanitizeTaskProperty(plugin.settings.data, title, DEFAULT_TASK_CACHE_KEYS.ID, appliedId);
+					// setTitle(updatedTitle);
+					currentIds = [appliedId];
+				} else {
+					new Notice("There was an issue while applying a unique ID to the current task. Please check the logs.");
+					return;
+				}
+			}
+
+			const existingParentIds = new Set(parentTasks.map(getTaskIdentifier));
+			const selectableTasks = getCachedTasks().filter((candidate) => {
+				const id = getTaskIdentifier(candidate);
+				return Boolean(id) && !currentIds.includes(id) && !existingParentIds.has(id);
+			});
 
 			const handleOnChooseTask = async (selected: taskItem | null) => {
 				if (!selected) return;
 
-				const newId = await applyIdToTaskItem(plugin, selected);
+				debugger;
 
-				if (newId) {
-					await plugin.realTimeScanner.processAllUpdatedFiles(selected.filePath, selected.id);
-
-					const getUpdatedDependsOnIds = (prev: string[]) => {
-						if (!prev.includes(task.legacyId ? task.legacyId : task.id)) {
-							if (newId === undefined && !selected?.legacyId) {
-								bugReporterManagerInsatance.showNotice(24, "Both newId and legacyId are undefined", `Both newId and legacyId are undefined for the selected task titled ${selected.title}.`, "AddOrEditTaskModal.tsx/handleOpenChildTaskSelector/getUpdatedDependsOnIds");
-								return [...prev, String(globalSettings.uniqueIdCounter)];
-							} else if (newId === undefined) {
-								return [...prev, selected.legacyId];
-							} else if (newId) {
-								return [...prev, newId];
-							}
-						}
-						return prev;
-					};
-
-					setDependsOn(prev => {
-						const updated = getUpdatedDependsOnIds(prev);
-						if (!isTaskNote) {
-							const newTitle = sanitizeDependsOn(plugin.settings.data, title, updated, cursorLocationRef.current ?? undefined);
-							setTitle(newTitle);
-						}
-
-						selected.legacyId = selected.legacyId ? selected.legacyId : (newId ? String(newId) : String(globalSettings.uniqueIdCounter));
-						setChildTasks(prevChildTasks => {
-							if (!prevChildTasks.find(t => t.id === selected.id)) {
-								return [...prevChildTasks, selected];
-							}
-							return prevChildTasks;
-						});
-
-						setIsEdited(true);
-						setIsEditorContentChanged(true);
-						return updated;
-					});
+				const selectedWithId: taskItem = { ...selected };
+				if (!selectedWithId[DEFAULT_TASK_CACHE_KEYS.LegacyID]) {
+					const appliedId = plugin.vaultScanner.generateTaskId();
+					selectedWithId[DEFAULT_TASK_CACHE_KEYS.LegacyID] = appliedId;
+					selectedWithId[DEFAULT_TASK_CACHE_KEYS.ID] = appliedId;
 				}
 
-				// .catch(err => {
-				// 	bugReporterManagerInsatance.showNotice(25, "Error updating task in file", `An error occurred while updating the task in file: ${err.message}`, "AddOrEditTaskModal.tsx/handleOpenChildTaskSelector");
-				// });
-			}
+				const dependencies = Array.isArray(selectedWithId[DEFAULT_TASK_CACHE_KEYS.Dependencies])
+					? [...(selectedWithId[DEFAULT_TASK_CACHE_KEYS.Dependencies] as string[])]
+					: [];
+				if (dependencies.some((id) => currentIds.includes(String(id)))) {
+					return;
+				}
 
-			let pendingTaskItems = getPendingTasksSuggestions(plugin).filter(t => t.id !== task.id);
-			pendingTaskItems = pendingTaskItems.filter((t) => !dependsOn.includes(t.legacyId));
+				const updatedTask = await persistTaskDependencies(
+					selectedWithId,
+					[...dependencies, currentIds[0]],
+				);
+				setParentTasks((previous) => previous.some(
+					(candidate) => getTaskIdentifier(candidate) === getTaskIdentifier(updatedTask),
+				) ? previous : [...previous, updatedTask]);
+			};
+
+			openTaskSelector(plugin, selectableTasks, (selected) => {
+				void handleOnChooseTask(selected);
+			}, {
+				placeholder: t("search-parent-task"),
+				title: t("select-parent-task")
+			});
+		} catch (err) {
+			bugReporterManagerInsatance.addToLogs(
+				131,
+				String(err),
+				"TaskEditorRC.tsx/handleOpenParentTaskSelector",
+			);
+		}
+	};
+
+	const handleRemoveParentTask = async (parentId: string): Promise<void> => {
+		try {
+			const parentTask = parentTasks.find((candidate) =>
+				getTaskIdentifier(candidate) === parentId ||
+				String(candidate[DEFAULT_TASK_CACHE_KEYS.ID] ?? "") === parentId,
+			);
+			if (!parentTask) return;
+
+			const currentIds = new Set(getCurrentTaskIdentifiers());
+			const dependencies = Array.isArray(parentTask[DEFAULT_TASK_CACHE_KEYS.Dependencies])
+				? [...(parentTask[DEFAULT_TASK_CACHE_KEYS.Dependencies] as string[])]
+				: [];
+			await persistTaskDependencies(
+				parentTask,
+				dependencies.filter((id) => !currentIds.has(String(id))),
+			);
+			setParentTasks((previous) => previous.filter(
+				(candidate) => getTaskIdentifier(candidate) !== parentId &&
+					String(candidate[DEFAULT_TASK_CACHE_KEYS.ID] ?? "") !== parentId,
+			));
+		} catch (err) {
+			bugReporterManagerInsatance.addToLogs(
+				132,
+				String(err),
+				"TaskEditorRC.tsx/handleRemoveParentTask",
+			);
+		}
+	};
+
+	const handleOpenChildTaskSelector = async (): Promise<void> => {
+		try {
+			const currentTaskId = getCurrentTaskIdentifiers()[0] ?? String(globalSettings.uniqueIdCounter);
+
+			const handleOnChooseTask = async (selected: taskItem | null) => {
+				if (!selected) return;
+
+				const selectedWithId: taskItem = { ...selected };
+				const appliedId = await plugin.vaultScanner.applyIdToTaskItem(selectedWithId);
+				const childId = appliedId ?? String(selectedWithId[DEFAULT_TASK_CACHE_KEYS.ID] ?? "");
+				if (!childId) return;
+
+				await plugin.realTimeScanner.processAllUpdatedFiles(
+					selectedWithId[DEFAULT_TASK_CACHE_KEYS.FilePath],
+					childId,
+				);
+
+				if (!selectedWithId[DEFAULT_TASK_CACHE_KEYS.LegacyID]) {
+					selectedWithId[DEFAULT_TASK_CACHE_KEYS.LegacyID] = childId;
+				}
+				if (!selectedWithId[DEFAULT_TASK_CACHE_KEYS.ID]) {
+					selectedWithId[DEFAULT_TASK_CACHE_KEYS.ID] = childId;
+				}
+
+				setDependsOn((previous) => {
+					if (previous.includes(childId)) return previous;
+					const updated = [...previous, childId];
+					if (!isTaskNote) {
+						setTitle(sanitizeDependsOn(globalSettings, title, updated, cursorLocationRef.current ?? undefined));
+					}
+					return updated;
+				});
+				setChildTasks((previous) => previous.some(
+					(candidate) => getTaskIdentifier(candidate) === childId,
+				) ? previous : [...previous, selectedWithId]);
+				setIsEdited(true);
+				setIsEditorContentChanged(true);
+			};
+
+			let pendingTaskItems = getPendingTasksSuggestions(plugin).filter(
+				(candidate) => getTaskIdentifier(candidate) !== currentTaskId,
+			);
+			pendingTaskItems = pendingTaskItems.filter(
+				(candidate) => !dependsOn.some((id) => id === getTaskIdentifier(candidate) || id === String(candidate[DEFAULT_TASK_CACHE_KEYS.ID] ?? "")),
+			);
 			openTaskSelector(plugin, pendingTaskItems, (selected) => {
 				void handleOnChooseTask(selected);
 			}, {
@@ -1107,49 +1428,72 @@ export const TaskEditorRC: React.FC<{
 				title: t("select-child-task")
 			});
 		} catch (err) {
-			console.error(err);
+			bugReporterManagerInsatance.addToLogs(
+				133,
+				String(err),
+				"TaskEditorRC.tsx/handleOpenChildTaskSelector",
+			);
 		}
 	};
 
-	const childTaskTitleRefs = useRef<{ [key: string]: HTMLDivElement | null }>({});
-	// This should run only on the first render to fetch child tasks based on dependsOn IDs
+	// Both relation panels are loaded only after the task editor itself is ready.
+	// Child tasks can be resolved quickly from dependsOn; parent tasks require a
+	// full cache scan, so they are scheduled separately and may finish later.
 	useEffect(() => {
-		if (childTasks.length === 0 && dependsOn.length > 0) {
-			Promise.all(dependsOn.map(id => plugin.vaultScanner.getTaskFromID(id)))
-				.then(tasks => {
-					const validTasks = tasks.filter(Boolean) as taskItem[];
-					setChildTasks(validTasks);
-				})
-				.catch((err) => {
-					bugReporterManagerInsatance.addToLogs(
-						130,
-						String(err),
-						"TaskEditorRC.tsx/fetching child-tasks useEffect",
-					);
-				});
+		if (!markdownEditor) return;
+		let cancelled = false;
+		setChildTasksLoading(true);
+
+		if (dependsOn.length === 0) {
+			setChildTasks([]);
+			setChildTasksLoading(false);
+			return;
 		}
-	}, []);
 
-	// Render child task titles when childTasks changes
+		void Promise.all(dependsOn.map((id) => plugin.vaultScanner.getTaskFromID(id)))
+			.then((tasks) => {
+				if (!cancelled) setChildTasks(tasks.filter(Boolean) as taskItem[]);
+			})
+			.catch((err) => {
+				bugReporterManagerInsatance.addToLogs(
+					130,
+					String(err),
+					"TaskEditorRC.tsx/fetching child-tasks useEffect",
+				);
+			})
+			.finally(() => {
+				if (!cancelled) setChildTasksLoading(false);
+			});
+
+		return () => { cancelled = true; };
+	}, [markdownEditor]);
+
 	useEffect(() => {
-		childTasks.forEach((childTask, index) => {
-			const element = childTaskTitleRefs.current[childTask.legacyId ? childTask.legacyId : childTask.id];
-			if (!element) return;
+		if (!markdownEditor) return;
+		let cancelled = false;
+		setParentTasksLoading(true);
 
-			const childTaskTitle = childTask.title;
-			void MarkdownUIRenderer.safeRender(
-				plugin.app,
-				childTaskTitle,
-				element,
-				task.filePath,
-				componentRef.current
-			);
-		});
-	}, [childTasks]);
+		const timer = window.setTimeout(() => {
+			const currentIds = new Set(getCurrentTaskIdentifiers());
+			const parents = currentIds.size === 0 ? [] : getCachedTasks().filter((candidate) => {
+				const dependencies = candidate[DEFAULT_TASK_CACHE_KEYS.Dependencies];
+				return Array.isArray(dependencies) && dependencies.some((id) => currentIds.has(String(id)));
+			});
+			if (!cancelled) {
+				setParentTasks(parents);
+				setParentTasksLoading(false);
+			}
+		}, 0);
+
+		return () => {
+			cancelled = true;
+			window.clearTimeout(timer);
+		};
+	}, [markdownEditor]);
 
 	const handleOpenChildTaskModal = async (event: React.MouseEvent, taskId: string) => {
 		event.stopPropagation();
-		const childTask = childTasks.find(t => t.legacyId === taskId);
+		const childTask = childTasks.find(t => t[DEFAULT_TASK_CACHE_KEYS.LegacyID] === taskId);
 		if (!childTask) {
 			bugReporterManagerInsatance.showNotice(26, "Child task not found", `The child task with ID ${taskId} was not found in pending tasks.`, "TaskEditorModal.tsx/EditTaskContent/handleOpenChildTaskModal");
 			return;
@@ -1170,7 +1514,7 @@ export const TaskEditorRC: React.FC<{
 				break;
 			case EditButtonMode.NoteInHover:
 				event.ctrlKey = true;
-				markdownButtonHoverPreviewEvent(plugin.app, event, task.filePath);
+				markdownButtonHoverPreviewEvent(plugin.app, event, task[DEFAULT_TASK_CACHE_KEYS.FilePath]);
 				event.ctrlKey = false;
 				break;
 			case EditButtonMode.Modal:
@@ -1178,8 +1522,8 @@ export const TaskEditorRC: React.FC<{
 			case EditButtonMode.TasksPluginModal:
 			default:
 				{
-					const isTaskNotePresent = isTaskNotePresentInTags(globalSettings.taskNoteIdentifierTag, childTask.tags);
-					void openEditTaskView(plugin, isTaskNotePresent, false, true, childTask, childTask.filePath, "window");
+					const isTaskNotePresent = isTaskNotePresentInTags(globalSettings.taskNoteIdentifierTag, childTask[DEFAULT_TASK_CACHE_KEYS.Tags] ?? []);
+					void openEditTaskView(plugin, isTaskNotePresent, false, true, childTask, childTask[DEFAULT_TASK_CACHE_KEYS.FilePath], "window");
 					break;
 				}
 		}
@@ -1209,12 +1553,23 @@ export const TaskEditorRC: React.FC<{
 	};
 
 	const handleRemoveChildTask = (taskId: string) => {
-		const newDependsOn = dependsOn.filter(id => id !== taskId);
+		const childTask = childTasks.find((candidate) =>
+			getTaskIdentifier(candidate) === taskId ||
+			String(candidate[DEFAULT_TASK_CACHE_KEYS.ID] ?? "") === taskId,
+		);
+		const idsToRemove = new Set([taskId]);
+		if (childTask) {
+			idsToRemove.add(getTaskIdentifier(childTask));
+			idsToRemove.add(String(childTask[DEFAULT_TASK_CACHE_KEYS.ID] ?? ""));
+		}
+		idsToRemove.delete("");
+
+		const newDependsOn = dependsOn.filter(id => !idsToRemove.has(String(id)));
 		setDependsOn(newDependsOn);
-		setChildTasks(prevChildTasks => {
-			const newChildTasks = prevChildTasks.filter((t) => t.id !== taskId)
-			return newChildTasks;
-		});
+		setChildTasks((previous) => previous.filter((candidate) =>
+			!idsToRemove.has(getTaskIdentifier(candidate)) &&
+			!idsToRemove.has(String(candidate[DEFAULT_TASK_CACHE_KEYS.ID] ?? "")),
+		));
 		if (!isTaskNote) {
 			const newTitle = sanitizeDependsOn(plugin.settings.data, title, newDependsOn, cursorLocationRef.current ?? undefined);
 			setTitle(newTitle);
@@ -1223,9 +1578,9 @@ export const TaskEditorRC: React.FC<{
 		setIsEditorContentChanged(true);
 	};
 
-	// Initialize Sortable for child tasks reordering
+	// Initialize Sortable for child task cards reordering
 	useEffect(() => {
-		if (!childTasksListRef.current || dependsOn.length === 0) return;
+		if (childTasksLoading || !childTasksListRef.current || childTasks.length === 0) return;
 
 		const sortable = Sortable.create(childTasksListRef.current, {
 			animation: 150,
@@ -1241,7 +1596,12 @@ export const TaskEditorRC: React.FC<{
 				try {
 					if (evt.oldIndex === undefined || evt.newIndex === undefined) return;
 
-					// Reorder the dependsOn array based on the drag and drop
+					// Reorder both the cards and the dependency IDs they represent.
+					const updatedChildTasks = [...childTasks];
+					const [movedTask] = updatedChildTasks.splice(evt.oldIndex, 1);
+					updatedChildTasks.splice(evt.newIndex, 0, movedTask);
+					setChildTasks(updatedChildTasks);
+
 					const updatedDependsOn = [...dependsOn];
 					const [movedItem] = updatedDependsOn.splice(evt.oldIndex, 1);
 					updatedDependsOn.splice(evt.newIndex, 0, movedItem);
@@ -1265,7 +1625,286 @@ export const TaskEditorRC: React.FC<{
 		return () => {
 			sortable.destroy();
 		};
-	}, [dependsOn, title, isTaskNote, plugin]);
+	}, [childTasks, childTasksLoading, dependsOn, title, isTaskNote, plugin]);
+
+	/**
+	 * Date/date-time properties are shown as a clickable value instead of an
+	 * input. Clicking the value (or the add icon shown for empty values) opens
+	 * the matching Obsidian picker modal.
+	 */
+	const renderPickerField = (
+		key: string,
+		label: string,
+		displayValue: string,
+		onOpenPicker: () => void,
+		onClear?: () => void,
+	) => (
+		<div className="EditTaskModalHomeField" key={key}>
+			<div className="TaskEditorModalHomeFieldLabelContainer">
+				<label className="EditTaskModalHomeFieldTitle">{label}</label>
+				{!displayValue && (
+					<Plus
+						className="EditTaskModalHomeFieldAddIcon"
+						size={14}
+						role="button"
+						tabIndex={0}
+						aria-label={`${label} - add`}
+						onClick={onOpenPicker}
+						onKeyDown={(event) => {
+							if (event.key === "Enter" || event.key === " ") {
+								event.preventDefault();
+								onOpenPicker();
+							}
+						}}
+					/>
+				)}
+				{displayValue && onClear && (
+					<FaTrash
+						className="TaskEditorModalHomeFieldLabelContainerTimeDeleteIcon"
+						size={12}
+						role="button"
+						tabIndex={0}
+						aria-label={`${label} - clear`}
+						onClick={onClear}
+						onKeyDown={(event) => {
+							if (event.key === "Enter" || event.key === " ") {
+								event.preventDefault();
+								onClear();
+							}
+						}}
+					/>
+				)}
+			</div>
+			{displayValue && (
+				<div
+					className="EditTaskModalHomePickerValue"
+					role="button"
+					tabIndex={0}
+					title={label}
+					onClick={onOpenPicker}
+					onKeyDown={(event) => {
+						if (event.key === "Enter" || event.key === " ") {
+							event.preventDefault();
+							onOpenPicker();
+						}
+					}}
+				>
+					{displayValue}
+				</div>
+			)}
+		</div>
+	);
+
+	/** Input for a regular/custom property, driven by customPropertyValues. */
+	const renderGenericPropertyField = (property: SupportedPropertiesConfig) => {
+		const value = customPropertyValues[property.id];
+		const isDateProperty = property.type === PropertyTypeConfig.date;
+		const isDateTimeProperty = property.type === PropertyTypeConfig.dateTime;
+		const displayValue = Array.isArray(value)
+			? value.join(", ")
+			: value === undefined || value === null
+				? ""
+				: typeof value === "number" && isDateProperty
+					? formatDateStringAsPerSettings(value, "yyyy-MM-dd")
+					: typeof value === "number" && isDateTimeProperty
+						? formatDateTimeAsPerSettings(value, "yyyy-MM-dd'T'HH:mm")
+						: typeof value === "object"
+							? JSON.stringify(value)
+							: String(value);
+
+		if (isDateProperty || isDateTimeProperty) {
+			const onSelect = (next: string) =>
+				handleCustomPropertyChange(property.id, next, property.type);
+			const getPickerInitialValue = (): string => {
+				if (displayValue) return displayValue;
+				if (property.key === String(DEFAULT_TASK_CACHE_KEYS.Reminder)) {
+					const dateToUse =
+						getGenericPropertyString(String(DEFAULT_TASK_CACHE_KEYS.StartDate)) ||
+						getGenericPropertyString(String(DEFAULT_TASK_CACHE_KEYS.ScheduledDate)) ||
+						getGenericPropertyString(String(DEFAULT_TASK_CACHE_KEYS.DueDate));
+					const timeToUse = startTime || "09:00";
+					return dateToUse ? `${dateToUse}T${timeToUse}` : "";
+				}
+				return "";
+			};
+			return renderPickerField(
+				property.id,
+				property.name,
+				displayValue,
+				() => isDateProperty
+					? openDatePicker(property.name, getPickerInitialValue(), onSelect)
+					: openDateTimePicker(property.name, getPickerInitialValue(), onSelect),
+			);
+		}
+
+		return (<div className="EditTaskModalHomeField" key={property.id}>
+			<label className="EditTaskModalHomeFieldTitle">{property.name}</label>
+			{property.type === PropertyTypeConfig.boolean ? (
+				<select className="EditTaskModalHome-taskStatusValue" value={typeof value === "boolean" ? String(value) : ""} onChange={(event) => handleCustomPropertyChange(property.id, event.target.value === "" ? "" : event.target.value === "true", property.type)}>
+					<option value="">—</option><option value="true">True</option><option value="false">False</option>
+				</select>
+			) : <input className="EditTaskModalHomeDueInput" type={property.type === PropertyTypeConfig.numeric ? "number" : property.type === PropertyTypeConfig.time ? "time" : "text"} value={displayValue} onChange={(event) => {
+				const next = property.type === PropertyTypeConfig.list ? event.target.value.split(",").map(item => item.trim()).filter(Boolean) : event.target.value;
+				handleCustomPropertyChange(property.id, next, property.type);
+			}} />}
+		</div>);
+	};
+
+	/** Dedicated inputs are reused wherever their property key is rendered. */
+	const renderDedicatedPropertyField = (key: string): React.ReactNode => {
+		if (key === String(DEFAULT_TASK_CACHE_KEYS.Status)) {
+			return (
+				<div className="EditTaskModalHomeField" key={key}>
+					<label className="EditTaskModalHomeFieldTitle">{t("task-status")}</label>
+					<select className="EditTaskModalHome-taskStatusValue" value={status} onChange={(e) => void handleStatusChange(e.target.value)}>
+						{filteredStatusesDropdown.map((option) => (
+							<option key={option.value} value={option.value}>{option.text}</option>
+						))}
+					</select>
+				</div>
+			);
+		}
+
+		if (key === String(DEFAULT_TASK_CACHE_KEYS.Priority)) {
+			return (
+				<div className="EditTaskModalHomeField" key={key}>
+					<label className="EditTaskModalHomeFieldTitle">{t("priority")}</label>
+					<select className="EditTaskModalHome-priorityValue" value={priority} onChange={(e) => handlePriorityChange(parseInt(e.target.value))}>
+						{getPriorityOptionsForDropdown(globalSettings.customPriorities).map((option) => (
+							<option key={option.value} value={option.value}>{option.text}</option>
+						))}
+					</select>
+				</div>
+			);
+		}
+
+		if (key === String(DEFAULT_TASK_CACHE_KEYS.Time)) {
+			return (
+				<React.Fragment key={key}>
+					{renderPickerField(
+						"start-time",
+						t("start-time"),
+						formatTimeValue(startTime),
+						() => openTimePicker(
+							t("start-time"),
+							startTime,
+							handleStartTimeChange,
+						),
+						() => handleCompleteTimeChange("", ""),
+					)}
+					{renderPickerField(
+						"end-time",
+						t("end-time"),
+						formatTimeValue(endTime),
+						() => openTimePicker(
+							t("end-time"),
+							endTime,
+							handleEndTimeChange,
+						),
+					)}
+				</React.Fragment>
+			);
+		}
+
+		if (key === String(DEFAULT_TASK_CACHE_KEYS.Tags)) {
+			return (
+				<div className="EditTaskModalHomeField" key={key}>
+					<label className="EditTaskModalHomeFieldTitle">{t("tag")}</label>
+					<input
+						ref={tagsInputFieldRef}
+						className="EditTaskModalHome-tagValue"
+						type="text"
+						placeholder={t("hit-enter-after-typing-tag")}
+						onKeyDown={(e) => handleTagInput(e)}
+					/>
+					<div className="EditTaskModalHome-taskItemTags">
+						{tags.map((tag: string, index: number) => {
+							const customTagData = globalSettings.tagColors.find(t => compareTwoTags(t.name, tag));
+							const tagColor = customTagData?.color;
+							const backgroundColor = tagColor ? updateRGBAOpacity(tagColor, 0.1) : `var(--tag-background)`;
+							const borderColor = tagColor ? updateRGBAOpacity(tagColor, 0.5) : `var(--tag-color-hover)`;
+							return (
+								<div
+									key={`${tag}_${index}`}
+									className="EditTaskModalHome-taskItemTagsPreview"
+									style={{
+										color: tagColor,
+										border: `1px solid ${borderColor}`,
+										backgroundColor: backgroundColor,
+									}}
+								>
+									{tag}
+									<FaTimes
+										style={{ marginLeft: '8px', cursor: 'pointer', verticalAlign: 'text-bottom' }}
+										onClick={() => removeTag(tag)}
+									/>
+								</div>
+							);
+						})}
+					</div>
+				</div>
+			);
+		}
+
+		return null;
+	};
+
+	/** Resolve a configured property key to its dedicated or generic input. */
+	const renderPropertyFieldByKey = (key: string): React.ReactNode => {
+		if (isDedicatedTaskPropertyKey(key)) {
+			return renderDedicatedPropertyField(key);
+		}
+		const property = inlineGenericTaskProperties.find(
+			(candidate) => candidate.key === key,
+		);
+		return property ? renderGenericPropertyField(property) : null;
+	};
+
+	const dependencyCardProperties = getAllUIVisibleTaskProperties(globalSettings.taskProperties);
+
+	const renderDependencyCard = (
+		relationTask: taskItem,
+		section: "parent" | "child",
+		index: number,
+	): React.ReactNode => {
+		const relationTaskId = getTaskIdentifier(relationTask) || String(index);
+		return (
+			<div
+				className="EditTaskModalDependencyCard"
+				key={`${section}-${relationTaskId}`}
+			>
+				<div className="EditTaskModalDependencyCardActions">
+					{section === "child" && (
+						<RxDragHandleHorizontal
+							className="boardConfigModalColumnRowDragButton"
+							size={14}
+							enableBackground={0}
+						/>
+					)}
+					<button
+						type="button"
+						className="EditTaskModalDependencyRemoveBtn"
+						onClick={() => section === "parent"
+							? void handleRemoveParentTask(relationTaskId)
+							: handleRemoveChildTask(relationTaskId)}
+						aria-label={section === "parent" ? t("remove-parent-task") : t("remove-child-task")}
+					>
+						<FaTrash size={12} />
+					</button>
+				</div>
+				<TaskCardParent
+					dataAttributeIndex={index}
+					plugin={plugin}
+					parentComponent={dependencyCardsParentComponent}
+					task={relationTask}
+					activeBoardID=""
+					activeViewIndex={0}
+					activeViewType={viewTypeNames.list}
+					propertiesVisibleInUI={dependencyCardProperties}
+				/>
+			</div>
+		);
+	};
 
 	// ------------------ Rendering the component ------------------
 
@@ -1280,12 +1919,29 @@ export const TaskEditorRC: React.FC<{
 								className="EditTaskModalInboxSaveBtn"
 								onClick={() => void handleSave()}
 								aria-label={t("save")}
-								title={t("save")}
 							>
 								{t("save")}
 							</button>
 						)}
 						<div className="EditTaskModalHomeLeftSecScrollable">
+							{cacheUpdateNotice && (
+								<div className="TaskEditorCacheUpdateNotice" role="status">
+									<div className="TaskEditorCacheUpdateNoticeText">
+										<strong>{t("task-editor-cache-update-title")}</strong>
+										<span>{t("task-editor-cache-update-message")}</span>
+									</div>
+									{onRefreshFromCache && (
+										<button
+											type="button"
+											className="TaskEditorCacheUpdateRefreshBtn"
+											onClick={onRefreshFromCache}
+										>
+											<RefreshCw size={13} />
+											<span>{t("task-editor-cache-update-refresh")}</span>
+										</button>
+									)}
+								</div>
+							)}
 							{!isTaskNote ? (
 								<div className="EditTaskModalHomeModalTitle" ref={titleComponentRef}></div>
 							) : (
@@ -1307,7 +1963,7 @@ export const TaskEditorRC: React.FC<{
 								</div>
 								{/* <div className="EditTaskModalTabHeaderRightBtnSec">
 									{taskExists && (
-										<div className="EditTaskModalTabHeaderOpenMapBtn" onClick={handleOpenTaskInMapView} aria-placeholder={t("open-in-map-view")}>
+										<div className="EditTaskModalTabHeaderOpenMapBtn" onClick={handleOpenTaskInMapView} aria-placeholder={t("open-in-dependency-map-view")}>
 											<Network height={17} />
 										</div>
 									)}
@@ -1339,7 +1995,7 @@ export const TaskEditorRC: React.FC<{
 									<div className="EditTaskModalHomePreviewHeaderBtnSec">
 										<button className="EditTaskModalTabHeaderOpenMapBtn"
 											onClick={() => { void handleOpenTaskInMapView(); }}
-											aria-label={t("open-in-map-view")}>
+											aria-label={t("open-in-dependency-map-view")}>
 											<Network height={17} />
 										</button>
 										<button className="EditTaskModalHomeOpenFileBtn"
@@ -1386,39 +2042,61 @@ export const TaskEditorRC: React.FC<{
 								/>
 							</div>
 
-							{/* Child Tasks */}
-							<div className="EditTaskModalChildTaskHeader">
-								<label className="EditTaskModalHomeFieldTitle">{t("child-tasks")}</label>
-								<div
-									className="EditTaskModalChildTaskAddBtn"
-									onClick={() => { void handleOpenChildTaskSelector(); }}
-									aria-label={t("child-tasks-section-description")}
-								>
-									{t("add-child-task")}
-								</div>
-							</div>
-							<div className="EditTaskModalChildTasksContainer">
-								{/* All child tasks in list view */}
-								<div className="EditTaskModalChildTasksList" ref={childTasksListRef}>
-									{dependsOn.map((taskId) => (
-										<div key={taskId} className="EditTaskModalChildTasksListItem">
-											<div className="EditTaskModalChildTasksListItemFooter">
-												<div className="EditTaskModalChildTasksListItemIdSec">
-													<RxDragHandleHorizontal className="boardConfigModalColumnRowDragButton" size={15} enableBackground={0} />
-													<div className="EditTaskModalChildTasksListItemIdLabel">Task Id : </div>
-													<span className="EditTaskModalChildTasksListItemIdValue">{taskId}</span>
-												</div>
-												<div className="EditTaskModalChildTasksListItemFooterBtns">
-													{!Platform.isMobileApp && (
-														<button className="EditTaskModalChildTasksListItemEditBtn" onClick={(e) => void handleOpenChildTaskModal(e, taskId)} aria-label="Edit Child Task"><EditIcon size={17} /></button>
-													)}
-													<button className="EditTaskModalChildTasksListItemDeleteBtn" onClick={() => handleRemoveChildTask(taskId)}><DeleteIcon size={20} /></button>
-												</div>
-											</div>
-											<div className="EditTaskModalChildTasksListItemTitle" ref={(el) => { childTaskTitleRefs.current[taskId] = el; }}></div>
+							{/* Parent and child task relations */}
+							<div className="EditTaskModalDependencySections">
+								<section className="EditTaskModalDependencyPanel">
+									<div className="EditTaskModalDependencyHeader">
+										<label className="EditTaskModalHomeFieldTitle">{t("parent-tasks")}</label>
+										<button
+											type="button"
+											className="EditTaskModalDependencyAddBtn"
+											onClick={() => { void handleOpenParentTaskSelector(); }}
+											aria-label={t("parent-tasks-section-description")}
+										>
+											<Plus size={12} />
+											<span>{t("add-parent-task")}</span>
+										</button>
+									</div>
+									{parentTasksLoading ? (
+										<div className="EditTaskModalDependencyLoading">
+											<span className="EditTaskModalDependencyLoadingSpinner" aria-hidden="true" />
+											<span>{t("loading-tasks")}</span>
 										</div>
-									))}
-								</div>
+									) : parentTasks.length === 0 ? (
+										<div className="EditTaskModalDependencyEmpty">{t("no-tasks-available")}</div>
+									) : (
+										<div className="EditTaskModalDependencyCards">
+											{parentTasks.map((parentTask, index) => renderDependencyCard(parentTask, "parent", index))}
+										</div>
+									)}
+								</section>
+
+								<section className="EditTaskModalDependencyPanel">
+									<div className="EditTaskModalDependencyHeader">
+										<label className="EditTaskModalHomeFieldTitle">{t("child-tasks")}</label>
+										<button
+											type="button"
+											className="EditTaskModalDependencyAddBtn"
+											onClick={() => { void handleOpenChildTaskSelector(); }}
+											aria-label={t("child-tasks-section-description")}
+										>
+											<Plus size={12} />
+											<span>{t("add-child-task")}</span>
+										</button>
+									</div>
+									{childTasksLoading ? (
+										<div className="EditTaskModalDependencyLoading">
+											<span className="EditTaskModalDependencyLoadingSpinner" aria-hidden="true" />
+											<span>{t("loading-tasks")}</span>
+										</div>
+									) : childTasks.length === 0 ? (
+										<div className="EditTaskModalDependencyEmpty">{t("no-tasks-available")}</div>
+									) : (
+										<div className="EditTaskModalDependencyCards" ref={childTasksListRef}>
+											{childTasks.map((childTask, index) => renderDependencyCard(childTask, "child", index))}
+										</div>
+									)}
+								</section>
 							</div>
 
 
@@ -1444,158 +2122,29 @@ export const TaskEditorRC: React.FC<{
 						ref={rightSecRef}
 						className={`EditTaskModalHomeRightSec ${isRightSecVisible ? "visible" : ""}`}
 					>
-						{/* Task Status */}
-						<div className="EditTaskModalHomeField">
-							<label className="EditTaskModalHomeFieldTitle">{t("task-status")}</label>
-							<select className="EditTaskModalHome-taskStatusValue" value={status} onChange={(e) => void handleStatusChange(e.target.value)}>
-								{filteredStatusesDropdown.map((option) => (
-									<option key={`${option.value}-${Math.floor(1000 + Math.random() * 9000)}`} value={option.value}>{option.text}</option>
-								))}
-							</select>
-						</div>
+						{/* Properties selected by the user, in the configured order */}
+						{visiblePropertyKeys.map((key) => renderPropertyFieldByKey(key))}
 
-						{/* Task Time Input */}
-						<div className="EditTaskModalHomeField">
-							<div className="EditTaskModalHomeFieldTitleContainer">
-								<label className="EditTaskModalHomeFieldTitle">{t("start-time")}</label>
-								<FaTrash onClick={() => handleCompleteTimeChange("", "")} size={12} />
-							</div>
-							<input className="EditTaskModalHomeTimeInput" type="time" value={startTime} onChange={(e) => handleStartTimeChange(e.target.value)} />
-						</div>
-						<div className="EditTaskModalHomeField">
-							<label className="EditTaskModalHomeFieldTitle">{t("end-time")}</label>
-							<input className="EditTaskModalHomeTimeInput" type="time" value={endTime} onChange={(e) => handleEndTimeChange(e.target.value)} />
-						</div>
-
-						{/* Task Created Date */}
-						{!globalSettings.autoAddCreatedDate &&
-							<div className="EditTaskModalHomeField">
-								<label className="EditTaskModalHomeFieldTitle">{t("created-date")}</label>
-								<input className="EditTaskModalHomeDueInput" type="date" value={createdDate} onChange={(e) => handleCreatedDateChange(e.target.value)} />
-							</div>
-						}
-
-						{/* Task Start Date */}
-						<div className="EditTaskModalHomeField">
-							<label className="EditTaskModalHomeFieldTitle">{t("start-date")}</label>
-							<input className="EditTaskModalHomeDueInput" type="date" value={startDate} onChange={(e) => handleStartDateChange(e.target.value)} />
-						</div>
-
-						{/* Task Scheduled Date */}
-						<div className="EditTaskModalHomeField">
-							<label className="EditTaskModalHomeFieldTitle">{t("scheduled-date")}</label>
-							<input className="EditTaskModalHomeDueInput" type="date" value={scheduledDate} onChange={(e) => handleScheduledDateChange(e.target.value)} />
-						</div>
-
-						{/* Task Due Date */}
-						<div className="EditTaskModalHomeField">
-							<label className="EditTaskModalHomeFieldTitle">{t("due-date")}</label>
-							<input className="EditTaskModalHomeDueInput" type="date" value={due} onChange={(e) => handleDueDateChange(e.target.value)} />
-						</div>
-
-						{/* Task reminder date-time selector */}
-						{globalSettings.notificationService !== NotificationService.None && (
-							<div className="EditTaskModalHomeField">
-								<label className="EditTaskModalHomeFieldTitle">{t("reminder-label")}</label>
-								<input
-									className="EditTaskModalHomeReminderInput"
-									type="datetime-local"
-									value={reminder}
-									onFocus={() => {
-										if (!reminder || reminder === "") {
-											const dateToUse = startDate || scheduledDate || due;
-											const timeToUse = startTime || "09:00";
-											if (dateToUse) {
-												setReminder(`${dateToUse}T${timeToUse}`);
-												setIsEdited(true);
-												setIsEditorContentChanged(true);
-											}
-										}
-									}}
-									onChange={(e) => handleReminderChange(e.target.value)}
-								/>
+						{/* Properties hidden by the user, available on demand */}
+						{hiddenGenericTaskProperties.length > 0 && (
+							<div className="EditTaskModalHomeOtherProperties">
+								<span
+									className="EditTaskModalHomeOtherPropertiesToggle"
+									aria-expanded={areHiddenPropertiesExpanded}
+									onClick={() => setAreHiddenPropertiesExpanded((expanded) => !expanded)}
+								>
+									{areHiddenPropertiesExpanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+									<span>{t("task-editor-more-properties")} ({hiddenGenericTaskProperties.length})</span>
+								</span>
+								{areHiddenPropertiesExpanded && (
+									<div className="EditTaskModalHomeOtherPropertiesContent">
+										{hiddenGenericTaskProperties.map((property) =>
+											renderPropertyFieldByKey(property.key),
+										)}
+									</div>
+								)}
 							</div>
 						)}
-
-						{(globalSettings.customProperties ?? []).filter(property => !BUILT_IN_TASK_ITEM_KEYS.has(property.id)).map((property) => {
-							const value = customPropertyValues[property.id];
-							const displayValue = Array.isArray(value) ? value.join(", ") : value === undefined || value === null ? "" : String(value);
-							return <div className="EditTaskModalHomeField" key={property.id}>
-								<label className="EditTaskModalHomeFieldTitle">{property.name}</label>
-								{property.type === PropertyTypeConfig.boolean ? (
-									<select className="EditTaskModalHome-taskStatusValue" value={value === undefined ? "" : String(value)} onChange={(event) => handleCustomPropertyChange(property.id, event.target.value === "" ? "" : event.target.value === "true", property.type)}>
-										<option value="">—</option><option value="true">True</option><option value="false">False</option>
-									</select>
-								) : <input className="EditTaskModalHomeDueInput" type={property.type === PropertyTypeConfig.numeric ? "number" : property.type === PropertyTypeConfig.date ? "date" : property.type === PropertyTypeConfig.time ? "time" : property.type === PropertyTypeConfig.dateTime ? "datetime-local" : "text"} value={displayValue} onChange={(event) => {
-									const next = property.type === PropertyTypeConfig.list ? event.target.value.split(",").map(item => item.trim()).filter(Boolean) : event.target.value;
-									handleCustomPropertyChange(property.id, next, property.type);
-								}} />}
-							</div>;
-						})}
-
-						<div className="EditTaskModalHomeField">
-							<label className="EditTaskModalHomeFieldTitle">{t("priority")}</label>
-							<select className="EditTaskModalHome-priorityValue" value={priority} onChange={(e) => handlePriorityChange(parseInt(e.target.value))}>
-								{getPriorityOptionsForDropdown().map((option) => (
-									<option key={option.value} value={option.value}>{option.text}</option>
-								))}
-							</select>
-						</div>
-
-						{/* Tags input field */}
-						<div className="EditTaskModalHomeField">
-							<label className="EditTaskModalHomeFieldTitle">{t("tag")}</label>
-							<input
-								ref={tagsInputFieldRef}
-								className="EditTaskModalHome-tagValue"
-								type="text"
-								placeholder={t("hit-enter-after-typing-tag")}
-								onKeyDown={(e) => handleTagInput(e)}  // Call handleTagInput on change
-							/>
-							{/* Render tags with cross icon */}
-							<div className="EditTaskModalHome-taskItemTags">
-								{tags.map((tag: string, index: number) => {
-									const customTagData = globalSettings.tagColors.find(t => compareTwoTags(t.name, tag));
-									const tagColor = customTagData?.color;
-									const backgroundColor = tagColor ? updateRGBAOpacity(tagColor, 0.1) : `var(--tag-background)`;
-									const borderColor = tagColor ? updateRGBAOpacity(tagColor, 0.5) : `var(--tag-color-hover)`;
-									return (
-										<div
-											key={`${tag}_${index}`}
-											className="EditTaskModalHome-taskItemTagsPreview"
-											style={{
-												color: tagColor,
-												border: `1px solid ${borderColor}`,
-												backgroundColor: backgroundColor,
-											}}
-										>
-											{tag}
-											<FaTimes
-												style={{ marginLeft: '8px', cursor: 'pointer', verticalAlign: 'text-bottom' }}
-												onClick={() => removeTag(tag)}
-											/>
-										</div>
-									);
-								})}
-							</div>
-						</div>
-
-						{/* On Completion property */}
-						{/* <div className="EditTaskModalHomeField">
-							<label className="EditTaskModalHomeFieldTitle">{t("on-completion")}</label>
-							<select
-								value={task?.onCompletion ?? 0}
-								onChange={(e) =>
-									handleOnCompletionChange(Number(e.target.value))
-								}
-								className="boardConfigModalColumnRowContentNumericInput"
-							>
-								<option value={onCompletionOptions.NONE}>{t("none")}</option>
-								<option value={onCompletionOptions.keep}>{t("keep")}</option>
-								<option value={onCompletionOptions.delete}>{t("delete")}</option>
-								<option value={onCompletionOptions.archive}>{t("archive")}</option>
-							</select>
-						</div> */}
 					</div>
 				</div>
 			</div >

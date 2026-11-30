@@ -54,15 +54,8 @@ export class DiffContentCompareModal extends Modal {
 		const newContentDiv = rightDiv.createDiv({
 			cls: "taskboard-diff-content-compare-modal-content",
 		});
-		// newContentDiv.insertAdjacentHTML(
-		// 	"beforeend",
-		// 	this.getHighlightedDiff(
-		// 		this.cachedTaskContent,
-		// 		this.taskContentFromFile,
-		// 		"left",
-		// 	),
-		// );
-		newContentDiv.textContent = this.getHighlightedDiff(
+		this.renderHighlightedDiff(
+			newContentDiv,
 			this.cachedTaskContent,
 			this.taskContentFromFile,
 			"left",
@@ -82,15 +75,8 @@ export class DiffContentCompareModal extends Modal {
 		const oldContentDiv = leftDiv.createDiv({
 			cls: "taskboard-diff-content-compare-modal-content",
 		});
-		// oldContentDiv.insertAdjacentHTML(
-		// 	"beforeend",
-		// 	this.getHighlightedDiff(
-		// 		this.cachedTaskContent,
-		// 		this.EditedTaskContent,
-		// 		"right",
-		// 	),
-		// );
-		oldContentDiv.textContent = this.getHighlightedDiff(
+		this.renderHighlightedDiff(
+			oldContentDiv,
 			this.cachedTaskContent,
 			this.EditedTaskContent,
 			"right",
@@ -158,20 +144,12 @@ export class DiffContentCompareModal extends Modal {
 			debuInfoComparisonContainerLefttDiv.createDiv({
 				cls: "taskboard-diff-content-compare-modal-content",
 			});
-		// debuInfoComparisonContainerLefttDivContent.insertAdjacentHTML(
-		// 	"beforeend",
-		// 	this.getHighlightedDiff(
-		// 		this.cachedTaskContent,
-		// 		this.taskContentFromFile,
-		// 		"left",
-		// 	),
-		// );
-		debuInfoComparisonContainerLefttDivContent.textContent =
-			this.getHighlightedDiff(
-				this.cachedTaskContent,
-				this.taskContentFromFile,
-				"left",
-			);
+		this.renderHighlightedDiff(
+			debuInfoComparisonContainerLefttDivContent,
+			this.cachedTaskContent,
+			this.taskContentFromFile,
+			"left",
+		);
 		const debuInfoComparisonContainerRightDiv =
 			debuInfoComparisonContainer.createDiv({
 				cls: "taskboard-diff-content-compare-modal-side",
@@ -183,20 +161,12 @@ export class DiffContentCompareModal extends Modal {
 			debuInfoComparisonContainerRightDiv.createDiv({
 				cls: "taskboard-diff-content-compare-modal-content",
 			});
-		// debuInfoComparisonContainerRightDivContent.insertAdjacentHTML(
-		// 	"beforeend",
-		// 	this.getHighlightedDiff(
-		// 		this.taskContentFromFile,
-		// 		this.cachedTaskContent,
-		// 		"right",
-		// 	),
-		// );
-		debuInfoComparisonContainerRightDivContent.textContent =
-			this.getHighlightedDiff(
-				this.taskContentFromFile,
-				this.cachedTaskContent,
-				"right",
-			);
+		this.renderHighlightedDiff(
+			debuInfoComparisonContainerRightDivContent,
+			this.taskContentFromFile,
+			this.cachedTaskContent,
+			"right",
+		);
 
 		contentEl.createEl("p", {
 			text: "This 'debug info' section is just provided to find out whether the safe guard genuinely captured the difference correctly or whether this was a false alarm. Will remove this section in the future, if this safe guard feature is working as expected.",
@@ -208,87 +178,59 @@ export class DiffContentCompareModal extends Modal {
 	}
 
 	/**
-	 * Generates highlighted HTML diff between two contents.
-	 * @param oldContent The original content.
-	 * @param newContent The modified content.
-	 * @param side The side to highlight ("left" or "right").
-	 * @returns The HTML string with highlighted differences.
+	 * Renders a highlighted diff between two contents into the given container.
+	 * @param container The element to render the diff into.
+	 * @param oldContent The content to compare against.
+	 * @param newContent The content to display and highlight.
+	 * @param side The side to highlight ("left" is red, "right" is green).
 	 */
-	getHighlightedDiff(
+	renderHighlightedDiff(
+		container: HTMLElement,
 		oldContent: string,
 		newContent: string,
 		side: "left" | "right",
-	): string {
+	): void {
+		container.empty();
+
 		const oldLines = oldContent.split("\n");
 		const newLines = newContent.split("\n");
 		const maxLines = Math.max(oldLines.length, newLines.length);
-		const lines: string[] = [];
+		const lineClass =
+			side === "left"
+				? "taskboard-diff-content-compare-modal-line-red"
+				: "taskboard-diff-content-compare-modal-line-green";
+		const charClass =
+			side === "left"
+				? "taskboard-diff-content-compare-modal-char-red"
+				: "taskboard-diff-content-compare-modal-char-green";
 
 		for (let i = 0; i < maxLines; i++) {
-			const oldLine = oldLines[i] || "";
-			const newLine = newLines[i] || "";
+			const oldLine = oldLines[i] ?? "";
+			const newLine = newLines[i] ?? "";
+			const lineEl = container.createDiv();
 
 			if (oldLine === newLine) {
-				lines.push(
-					`<div>${this.escapeHtml(
-						side === "left" ? oldLine : newLine,
-					)}</div>`,
-				);
-			} else {
-				const charsOld = oldLine.split("");
-				const charsNew = newLine.split("");
-				const maxChars = Math.max(charsOld.length, charsNew.length);
-				const highlightedChars: string[] = [];
+				lineEl.textContent = side === "left" ? oldLine : newLine;
+				continue;
+			}
 
-				for (let j = 0; j < maxChars; j++) {
-					const charOld = charsOld[j] || " ";
-					const charNew = charsNew[j] || " ";
+			lineEl.addClass(lineClass);
 
-					if (charOld === charNew) {
-						const char = this.escapeHtml(
-							side === "left" ? charOld : charNew,
-						);
-						highlightedChars.push(char);
-					} else {
-						if (side === "left") {
-							highlightedChars.push(
-								`<span style="background-color:#ff5858c0;">${this.escapeHtml(
-									charNew,
-								)}</span>`,
-							);
-						} else {
-							highlightedChars.push(
-								`<span style="background-color:#26bb26c9;">${this.escapeHtml(
-									charNew,
-								)}</span>`,
-							);
-						}
-					}
+			const charsOld = oldLine.split("");
+			const charsNew = newLine.split("");
+			const maxChars = Math.max(charsOld.length, charsNew.length);
+
+			for (let j = 0; j < maxChars; j++) {
+				const charOld = charsOld[j] ?? " ";
+				const charNew = charsNew[j] ?? " ";
+
+				if (charOld === charNew) {
+					lineEl.appendText(side === "left" ? charOld : charNew);
+				} else {
+					lineEl.createSpan({ cls: charClass, text: charNew });
 				}
-
-				const fullLine = highlightedChars.join("");
-				const bgColor = side === "left" ? "#ff585825" : "#36ff3625";
-				lines.push(
-					`<div style="background-color:${bgColor};">${fullLine}</div>`,
-				);
 			}
 		}
-
-		return lines.join("");
-	}
-
-	/**
-	 * Escapes HTML special characters to prevent XSS attacks.
-	 * @param text The text to escape.
-	 * @returns The escaped text.
-	 */
-	escapeHtml(text: string): string {
-		return text
-			.replace(/&/g, "&amp;")
-			.replace(/</g, "&lt;")
-			.replace(/>/g, "&gt;")
-			.replace(/"/g, "&quot;")
-			.replace(/'/g, "&#039;");
 	}
 }
 

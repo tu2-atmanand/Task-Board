@@ -69,8 +69,14 @@ export function updateRGBAOpacity(rgba: string, newOpacity: number): string {
 		newRGBA = hexToRgba(rgba, newOpacity);
 	}
 
-	const regex = /^rgba\((\d+),\s*(\d+),\s*(\d+),\s*[\d.]+\)$/;
-	const match = newRGBA.match(regex);
+	let match;
+	if (newRGBA.startsWith("rgba(")) {
+		const regex = /^rgba\((\d+),\s*(\d+),\s*(\d+),\s*[\d.]+\)$/;
+		match = newRGBA.match(regex);
+	} else if (newRGBA.startsWith("rgb(")) {
+		const regex = /^rgb\((\d+),\s*(\d+),\s*(\d+)\)/;
+		match = newRGBA.match(regex);
+	}
 
 	if (match) {
 		return `rgba(${match[1]}, ${match[2]}, ${match[3]}, ${newOpacity})`;
@@ -96,7 +102,9 @@ export const createFragmentWithHTML = (html: string) => sanitizeHTMLToDom(html);
  * @param property - The task property name
  * @returns The corresponding CSS hide class name
  */
-export function getHideClassForProperty(property: DEFAULT_TASK_CACHE_KEYS): string {
+export function getHideClassForProperty(
+	property: DEFAULT_TASK_CACHE_KEYS,
+): string {
 	switch (property) {
 		case DEFAULT_TASK_CACHE_KEYS.ID:
 			return "hide-task-id";
@@ -110,8 +118,8 @@ export function getHideClassForProperty(property: DEFAULT_TASK_CACHE_KEYS): stri
 			return "hide-task-scheduled";
 		case DEFAULT_TASK_CACHE_KEYS.DueDate:
 			return "hide-task-due";
-		case DEFAULT_TASK_CACHE_KEYS.CompletionDate:
-			return "hide-task-completion";
+		case DEFAULT_TASK_CACHE_KEYS.CompletedDate:
+			return "hide-task-completed";
 		case DEFAULT_TASK_CACHE_KEYS.CancelledDate:
 			return "hide-task-cancelled";
 		case DEFAULT_TASK_CACHE_KEYS.Priority:
@@ -122,7 +130,7 @@ export function getHideClassForProperty(property: DEFAULT_TASK_CACHE_KEYS): stri
 			return "hide-task-dependsOn";
 		case DEFAULT_TASK_CACHE_KEYS.OnCompletion:
 			return "hide-task-onCompletion";
-		case DEFAULT_TASK_CACHE_KEYS.Recurring:
+		case DEFAULT_TASK_CACHE_KEYS.Recurrence:
 			return "hide-task-recurring";
 		default:
 			return "";

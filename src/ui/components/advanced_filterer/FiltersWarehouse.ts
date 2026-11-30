@@ -6,23 +6,23 @@ import {
 	DropdownComponent,
 } from "obsidian";
 import type TaskBoard from "../../../../main.js";
-import { PropertyTypeConfig } from "../../../interfaces/Enums.js";
 import type {
 	Filter,
 	FilterCriterionGroup,
 	FilterCriterion,
 	FiltersWarehouse,
 } from "../../../interfaces/BoardConfigs.js";
-import { generateIdForFilters } from "./Component.js";
 import {
-	getCustomStatusOptionsForDropdown,
-	getPriorityOptionsForDropdown,
-} from "../../../interfaces/Mapping.js";
-import {
-	MultiSuggest,
-	getTagSuggestions,
-	getFileSuggestions,
-} from "../../../services/MultiSuggest.js";
+	generateIdForFilters,
+	createFilterItemElement as createFilterItemElementShared,
+	addFilterToGroup as addFilterToGroupShared,
+	updateFilterPropertyOptions as updateFilterPropertyOptionsShared,
+	setupMultiSuggest as setupMultiSuggestShared,
+	updateFilterConjunctions as updateFilterConjunctionsShared,
+	updateGroupSeparatorsForFilter as updateGroupSeparatorsForFilterShared,
+	type FilterUiContext,
+} from "./Component.js";
+import { MultiSuggest } from "../../../services/MultiSuggest.js";
 
 export class FiltersWarehouseModal extends Modal {
 	private plugin: TaskBoard;
@@ -52,24 +52,6 @@ export class FiltersWarehouseModal extends Modal {
 
 	public isMultiSuggestDropdownActive = false;
 
-	public conditionsRequiringValue = [
-		"equals",
-		"contains",
-		"doesNotContain",
-		"startsWith",
-		"endsWith",
-		"is",
-		"isNot",
-		">",
-		"<",
-		">=",
-		"<=",
-		"before",
-		"onOrBefore",
-		"after",
-		"onOrAfter",
-	];
-
 	constructor(
 		plugin: TaskBoard,
 		onImport?: (filters: Filter[]) => void,
@@ -80,6 +62,23 @@ export class FiltersWarehouseModal extends Modal {
 		this._filtersWarehouseData = plugin.settings.data.filtersWarehouse;
 		this.onImport = onImport;
 		this.onCancel = onCancel;
+	}
+
+	private get filterUiContext(): FilterUiContext {
+		return {
+			plugin: this.plugin,
+			app: this.app,
+			registerDomEvent: (el, type, listener, options) =>
+				this.plugin.registerDomEvent(el, type, listener, options),
+			multiSuggestInstances: this.multiSuggestInstances,
+			onFilterEdit: () => this.markAsEdited(),
+			onValueInputClick: () => {
+				this.isMultiSuggestDropdownActive = true;
+				window.setTimeout(() => {
+					this.isMultiSuggestDropdownActive = false;
+				}, 100);
+			},
+		};
 	}
 
 	onOpen() {
@@ -736,173 +735,18 @@ export class FiltersWarehouseModal extends Modal {
 		filterData: FilterCriterion,
 		groupData: FilterCriterionGroup,
 	): HTMLElement {
-		const newFilterEl = createEl("div", {
-			attr: { id: filterData.id },
-			cls: ["filter-item"],
-		});
-
-		if (groupData.groupCondition === "any") {
-			newFilterEl.createEl("span", {
-				cls: ["filter-conjunction"],
-				text: t("or"),
-			});
-		} else if (groupData.groupCondition === "none") {
-			newFilterEl.createEl("span", {
-				cls: ["filter-conjunction"],
-				text: t("nor"),
-			});
-		} else {
-			newFilterEl.createEl("span", {
-				cls: ["filter-conjunction"],
-				text: t("and"),
-			});
-		}
-
-		const propertySelect = new DropdownComponent(newFilterEl);
-		propertySelect.selectEl.addClasses([
-			"filter-property-select",
-			"compact-select",
-		]);
-
-		const conditionSelect = new DropdownComponent(newFilterEl);
-		conditionSelect.selectEl.addClasses([
-			"filter-condition-select",
-			"compact-select",
-		]);
-
-		const valueInput = newFilterEl.createEl("input", {
-			cls: ["filter-value-input", "compact-input"],
-		});
-		valueInput.hide();
-		valueInput.addEventListener("click", () => {
-			this.isMultiSuggestDropdownActive = true;
-			window.setTimeout(() => {
-				this.isMultiSuggestDropdownActive = false;
-			}, 100);
-		});
-		const dropdownInputContainer = newFilterEl.createEl("div", {
-			cls: ["filter-value-input-container"],
-		});
-		const valueSelect = new DropdownComponent(dropdownInputContainer);
-		valueSelect.selectEl.addClasses([
-			"filter-value-select",
-			"compact-select",
-		]);
-
-		propertySelect.onChange((value) => {
-			filterData.property = value;
-			this.updateFilterPropertyOptions(
-				newFilterEl,
-				filterData,
-				propertySelect,
-				conditionSelect,
-				valueInput,
-				valueSelect,
-				dropdownInputContainer,
-			);
-			this.markAsEdited();
-		});
-
-		const toggleValueInputVisibility = (
-			currentCond: string,
-			propertyType: string,
-		) => {
-			let valueActuallyNeeded =
-				this.conditionsRequiringValue.includes(currentCond);
-
-			if (
-				propertyType === "completed" &&
-				(currentCond === "isTrue" || currentCond === "isFalse")
-			) {
-				valueActuallyNeeded = false;
-			}
-			if (currentCond === "isEmpty" || currentCond === "isNotEmpty") {
-				valueActuallyNeeded = false;
-			}
-
-			const propertyValue = propertySelect.getValue();
-			if (propertyValue === "priority" || propertyValue === "status" || this.plugin.settings.data.customProperties?.some((item) => item.id === propertyValue && item.type === PropertyTypeConfig.boolean)) {
-				valueInput.hide();
-				if (valueActuallyNeeded) dropdownInputContainer.show();
-				else dropdownInputContainer.hide();
-			} else {
-				dropdownInputContainer.hide();
-				if (valueActuallyNeeded) valueInput.show();
-				else valueInput.hide();
-			}
-
-			if (!valueActuallyNeeded && filterData.value !== undefined) {
-				filterData.value = undefined;
-				valueInput.value = "";
-			}
-		};
-
-		conditionSelect.onChange((newCondition) => {
-			filterData.condition = newCondition;
-			toggleValueInputVisibility(newCondition, filterData.property);
-			this.markAsEdited();
-		});
-
-		valueInput.value = filterData.value || "";
-
-		valueInput.addEventListener("input", (event) => {
-			filterData.value = (event.target as HTMLInputElement).value;
-			this.markAsEdited();
-		});
-
-		const removeFilterBtn = new ExtraButtonComponent(newFilterEl)
-			.setIcon("trash-2")
-			.setTooltip(t("remove-filter"))
-			.onClick(() => {
-				groupData.filters = groupData.filters.filter(
-					(f) => f.id !== filterData.id,
-				);
-				newFilterEl.remove();
-				this.updateFilterConjunctions(
-					newFilterEl.parentElement,
-					groupData.groupCondition,
-				);
-				this.markAsEdited();
-			});
-		removeFilterBtn.extraSettingsEl.addClasses([
-			"remove-filter-btn",
-			"clickable-icon",
-		]);
-
-		this.updateFilterPropertyOptions(
-			newFilterEl,
+		return createFilterItemElementShared(
+			this.filterUiContext,
 			filterData,
-			propertySelect,
-			conditionSelect,
-			valueInput,
-			valueSelect,
-			dropdownInputContainer,
+			groupData,
 		);
-
-		return newFilterEl;
 	}
 
 	private addFilterToGroup(
 		groupData: FilterCriterionGroup,
 		filtersListEl: HTMLElement,
 	): void {
-		const newFilterId = generateIdForFilters();
-		const newFilterData: FilterCriterion = {
-			id: newFilterId,
-			property: "content",
-			condition: "contains",
-			value: "",
-		};
-		groupData.filters.push(newFilterData);
-
-		const newFilterElement = this.createFilterItemElement(
-			newFilterData,
-			groupData,
-		);
-		filtersListEl.appendChild(newFilterElement);
-
-		this.updateFilterConjunctions(filtersListEl, groupData.groupCondition);
-		this.markAsEdited();
+		addFilterToGroupShared(this.filterUiContext, groupData, filtersListEl);
 	}
 
 	private updateFilterPropertyOptions(
@@ -914,305 +758,16 @@ export class FiltersWarehouseModal extends Modal {
 		valueSelect: DropdownComponent,
 		dropdownInputContainer: HTMLElement,
 	): void {
-		const property = filterData.property;
-
-		if (propertySelect.selectEl.options.length === 0) {
-			propertySelect.addOptions({
-				content: t("content"),
-				id: t("id"),
-				status: t("status"),
-				priority: t("priority"),
-				tags: t("tags"),
-				createdDate: t("created-date"),
-				startDate: t("start-date"),
-				scheduledDate: t("scheduled-date"),
-				due: t("due-date"),
-				completedDate: t("completed-date"),
-				cancelledDate: t("cancelled-date"),
-				startTime: t("start-time"),
-				reminder: t("reminder"),
-				dependencies: t("dependencies"),
-				filePath: t("file-path"),
-			});
-			for (const configuredProperty of this.plugin.settings.data.customProperties ?? []) {
-				propertySelect.addOption(configuredProperty.id, configuredProperty.name);
-			}
-		}
-		propertySelect.setValue(property);
-		valueSelect.selectEl.empty();
-
-		let conditionOptions: { value: string; text: string }[] = [];
-		const setConditionOptions = (
-			options: { value: string; text: string }[],
-		) => {
-			conditionOptions = options;
-		};
-		const configuredProperty = this.plugin.settings.data.customProperties?.find((item) => item.id === property);
-		if (configuredProperty) {
-			filterData.propertyType = configuredProperty.type;
-			switch (configuredProperty.type) {
-				case PropertyTypeConfig.numeric:
-					valueInput.type = "number";
-					setConditionOptions([{ value: "is", text: t("is") }, { value: "isNot", text: t("is-not") }, { value: ">", text: ">" }, { value: "<", text: "<" }, { value: ">=", text: ">=" }, { value: "<=", text: "<=" }, { value: "isEmpty", text: t("is-empty") }, { value: "isNotEmpty", text: t("is-not-empty") }]);
-					break;
-				case PropertyTypeConfig.date:
-				case PropertyTypeConfig.dateTime:
-					valueInput.type = configuredProperty.type === PropertyTypeConfig.date ? "date" : "datetime-local";
-					setConditionOptions([{ value: "is", text: t("is") }, { value: "isNot", text: t("is-not") }, { value: "before", text: t("before") }, { value: "onOrBefore", text: t("on-or-before") }, { value: "after", text: t("after") }, { value: "onOrAfter", text: t("on-or-after") }, { value: "isEmpty", text: t("is-empty") }, { value: "isNotEmpty", text: t("is-not-empty") }]);
-					break;
-				case PropertyTypeConfig.time:
-					valueInput.type = "time";
-					setConditionOptions([{ value: "is", text: t("is") }, { value: "isNot", text: t("is-not") }, { value: "before", text: t("before") }, { value: "onOrBefore", text: t("on-or-before") }, { value: "after", text: t("after") }, { value: "onOrAfter", text: t("on-or-after") }, { value: "isEmpty", text: t("is-empty") }, { value: "isNotEmpty", text: t("is-not-empty") }]);
-					break;
-				case PropertyTypeConfig.boolean:
-					valueInput.hide();
-					valueSelect.addOptions({ true: t("true"), false: t("false") });
-					valueSelect.setValue(filterData.value ?? "true");
-					valueSelect.onChange((newValue) => { filterData.value = newValue; this.markAsEdited(); });
-					setConditionOptions([{ value: "is", text: t("is") }, { value: "isNot", text: t("is-not") }, { value: "isEmpty", text: t("is-empty") }, { value: "isNotEmpty", text: t("is-not-empty") }]);
-					break;
-				case PropertyTypeConfig.list:
-					valueInput.type = "text";
-					setConditionOptions([{ value: "contains", text: t("contains") }, { value: "doesNotContain", text: t("does-not-contain") }, { value: "is", text: t("is") }, { value: "isNot", text: t("is-not") }, { value: "isEmpty", text: t("is-empty") }, { value: "isNotEmpty", text: t("is-not-empty") }]);
-					break;
-				default:
-					valueInput.type = "text";
-					setConditionOptions([{ value: "is", text: t("is") }, { value: "isNot", text: t("is-not") }, { value: "contains", text: t("contains") }, { value: "doesNotContain", text: t("does-not-contain") }, { value: "startsWith", text: t("starts-with") }, { value: "endsWith", text: t("ends-with") }, { value: "isEmpty", text: t("is-empty") }, { value: "isNotEmpty", text: t("is-not-empty") }]);
-			}
-		} else {
-			delete filterData.propertyType;
-			switch (property) {
-			case "content":
-				valueInput.type = "text";
-				setConditionOptions([
-					{ value: "contains", text: t("contains") },
-					{ value: "doesNotContain", text: t("does-not-contain") },
-					{ value: "is", text: t("is") },
-					{ value: "isNot", text: t("is-not") },
-					{ value: "startsWith", text: t("starts-with") },
-					{ value: "endsWith", text: t("ends-with") },
-				]);
-				break;
-			case "filePath":
-				valueInput.type = "text";
-				setConditionOptions([
-					{ value: "contains", text: t("contains") },
-					{ value: "doesNotContain", text: t("does-not-contain") },
-					{ value: "is", text: t("is") },
-					{ value: "isNot", text: t("is-not") },
-					{ value: "startsWith", text: t("starts-with") },
-					{ value: "endsWith", text: t("ends-with") },
-				]);
-				break;
-			case "status":
-				valueInput.hide();
-				{
-					const statusOptions = getCustomStatusOptionsForDropdown(
-						this.plugin.settings.data.customStatuses,
-						{ mode: "grouped" },
-					);
-					const optionsRecord: Record<string, string> = {};
-					if (statusOptions.type === "grouped") {
-						statusOptions.groups.forEach((group) => {
-							optionsRecord[`__group_${group.type}__`] =
-								`── ${group.label} ──`;
-							group.options.forEach((opt) => {
-								optionsRecord[opt.value] = opt.label;
-							});
-						});
-					} else {
-						statusOptions.options.forEach((opt) => {
-							optionsRecord[opt.value] = opt.label;
-						});
-					}
-					valueSelect.addOptions(optionsRecord);
-					window.setTimeout(() => {
-						Array.from(valueSelect.selectEl.options).forEach(
-							(option) => {
-								if (option.value.startsWith("__group_")) {
-									option.disabled = true;
-									option.addClass(
-										"taskboard_customstatus_dropdown_option",
-									);
-								}
-							},
-						);
-					}, 0);
-
-					valueSelect.setValue(
-						filterData.value ||
-							getPriorityOptionsForDropdown()[0].value.toString(),
-					);
-					valueSelect.onChange((newValue) => {
-						filterData.value = newValue;
-						this.markAsEdited();
-					});
-				}
-				setConditionOptions([
-					{ value: "is", text: t("is") },
-					{ value: "isNot", text: t("is-not") },
-				]);
-				break;
-			case "priority":
-				valueInput.hide();
-				{
-					valueSelect.addOptions(
-						getPriorityOptionsForDropdown().reduce(
-							(
-								acc: Record<number | string, string>,
-								opt: { value: number; text: string },
-							) => {
-								acc[opt.value] = opt.text;
-								return acc;
-							},
-							{},
-						),
-					);
-					valueSelect.setValue(
-						filterData.value ||
-							getPriorityOptionsForDropdown()[0].value.toString(),
-					);
-					valueSelect.onChange((newValue) => {
-						filterData.value = newValue;
-						this.markAsEdited();
-					});
-				}
-				setConditionOptions([
-					{ value: "is", text: t("is") },
-					{ value: "isNot", text: t("is-not") },
-					{ value: ">", text: ">" },
-					{ value: "<", text: "<" },
-					{ value: ">=", text: ">=" },
-					{ value: "<=", text: "<=" },
-					{ value: "isEmpty", text: t("is-empty") },
-					{ value: "isNotEmpty", text: t("is-not-empty") },
-				]);
-				break;
-			case "id":
-				valueInput.type = "text";
-				setConditionOptions([
-					{ value: "is", text: t("is") },
-					{ value: "isNot", text: t("is-not") },
-					{ value: ">", text: ">" },
-					{ value: "<", text: "<" },
-					{ value: ">=", text: ">=" },
-					{ value: "<=", text: "<=" },
-					{ value: "isEmpty", text: t("is-empty") },
-					{ value: "isNotEmpty", text: t("is-not-empty") },
-				]);
-				break;
-			case "createdDate":
-			case "due":
-			case "startDate":
-			case "scheduledDate":
-			case "completedDate":
-			case "cancelledDate":
-				valueInput.type = "date";
-				setConditionOptions([
-					{ value: "is", text: t("is") },
-					{ value: "isNot", text: t("is-not") },
-					{ value: "before", text: t("before") },
-					{ value: "onOrBefore", text: t("on-or-before") },
-					{ value: "after", text: t("after") },
-					{ value: "onOrAfter", text: t("on-or-after") },
-					{ value: "isEmpty", text: t("is-empty") },
-					{ value: "isNotEmpty", text: t("is-not-empty") },
-				]);
-				break;
-			case "startTime":
-				valueInput.type = "time";
-				setConditionOptions([
-					{ value: "is", text: t("is") },
-					{ value: "isNot", text: t("is-not") },
-					{ value: "before", text: t("before") },
-					{ value: "onOrBefore", text: t("on-or-before") },
-					{ value: "after", text: t("after") },
-					{ value: "onOrAfter", text: t("on-or-after") },
-					{ value: "isEmpty", text: t("is-empty") },
-					{ value: "isNotEmpty", text: t("is-not-empty") },
-				]);
-				break;
-			case "tags":
-				valueInput.type = "text";
-				setConditionOptions([
-					{ value: "contains", text: t("contains-string") },
-					{
-						value: "doesNotContain",
-						text: t("does-not-contains-string"),
-					},
-					{ value: "isEmpty", text: t("are-empty") },
-					{ value: "isNotEmpty", text: t("are-not-empty") },
-				]);
-				break;
-			default:
-				valueInput.type = "text";
-				setConditionOptions([
-					{ value: "is", text: t("is") },
-					{ value: "isNot", text: t("is-not") },
-					{ value: "contains", text: t("contains") },
-					{ value: "doesNotContain", text: t("does-not-contains") },
-					{ value: "isEmpty", text: t("is-empty") },
-					{ value: "isNotEmpty", text: t("is-not-empty") },
-				]);
-		}
-
-		}
-		conditionSelect.selectEl.empty();
-		conditionOptions.forEach(
-			(opt) => void conditionSelect.addOption(opt.value, opt.text),
+		updateFilterPropertyOptionsShared(
+			this.filterUiContext,
+			filterItemEl,
+			filterData,
+			propertySelect,
+			conditionSelect,
+			valueInput,
+			valueSelect,
+			dropdownInputContainer,
 		);
-
-		const currentSelectedCondition = filterData.condition;
-		if (
-			conditionOptions.some(
-				(opt) => opt.value === currentSelectedCondition,
-			)
-		) {
-			conditionSelect.setValue(currentSelectedCondition);
-		} else if (conditionOptions.length > 0) {
-			conditionSelect.setValue(conditionOptions[0].value);
-			filterData.condition = conditionOptions[0].value;
-		}
-
-		const finalConditionVal = conditionSelect.getValue();
-		let valueActuallyNeeded =
-			this.conditionsRequiringValue.includes(finalConditionVal);
-		if (
-			finalConditionVal === "isEmpty" ||
-			finalConditionVal === "isNotEmpty"
-		) {
-			valueActuallyNeeded = false;
-		}
-
-		const propertyValue = propertySelect.getValue();
-		if (propertyValue === "priority" || propertyValue === "status" || this.plugin.settings.data.customProperties?.some((item) => item.id === propertyValue && item.type === PropertyTypeConfig.boolean)) {
-			valueInput.hide();
-			if (valueActuallyNeeded) dropdownInputContainer.show();
-			else dropdownInputContainer.hide();
-		} else {
-			dropdownInputContainer.hide();
-			if (valueActuallyNeeded) valueInput.show();
-			else valueInput.hide();
-		}
-
-		if (valueActuallyNeeded) {
-			if (filterData.value !== undefined) {
-				valueInput.value = filterData.value;
-			} else {
-				if (valueInput.value !== "") {
-					valueInput.value = "";
-				}
-			}
-		} else {
-			valueInput.value = "";
-			if (filterData.value !== undefined) {
-				filterData.value = undefined;
-			}
-		}
-
-		if (valueInput.instanceOf(HTMLInputElement)) {
-			this.setupMultiSuggest(property, valueInput, filterData);
-		}
 	}
 
 	private setupMultiSuggest(
@@ -1220,40 +775,12 @@ export class FiltersWarehouseModal extends Modal {
 		valueInput: HTMLInputElement,
 		filterData: FilterCriterion,
 	): void {
-		const propertiesWithSuggestions = ["tags", "filePath"];
-		if (!propertiesWithSuggestions.includes(property)) {
-			return;
-		}
-
-		const existingInstance = this.multiSuggestInstances.get(valueInput);
-		if (existingInstance) {
-			existingInstance.close();
-			this.multiSuggestInstances.delete(valueInput);
-		}
-
-		let suggestions: string[] = [];
-		switch (property) {
-			case "tags":
-				suggestions = getTagSuggestions(this.app);
-				break;
-			case "filePath":
-				suggestions = getFileSuggestions(this.app);
-				break;
-		}
-
-		const onSelectCallback = (value: string) => {
-			filterData.value = value.replace("#", "");
-			this.markAsEdited();
-		};
-
-		const multiSuggestInstance = new MultiSuggest(
+		setupMultiSuggestShared(
+			this.filterUiContext,
+			property,
 			valueInput,
-			new Set(suggestions),
-			onSelectCallback,
-			this.app,
+			filterData,
 		);
-		multiSuggestInstance.setAutoDestroy(valueInput);
-		this.multiSuggestInstances.set(valueInput, multiSuggestInstance);
 	}
 
 	// ===================== UI UPDATES =====================
@@ -1262,71 +789,14 @@ export class FiltersWarehouseModal extends Modal {
 		filtersListEl: HTMLElement | null,
 		groupCondition: "all" | "any" | "none" = "all",
 	): void {
-		if (!filtersListEl) return;
-		const filters = filtersListEl.querySelectorAll(".filter-item");
-		filters.forEach((filter, index) => {
-			const conjunctionElement = filter.querySelector(
-				".filter-conjunction",
-			) as HTMLElement;
-			if (conjunctionElement) {
-				if (index !== 0) {
-					conjunctionElement.show();
-					if (groupCondition === "any") {
-						conjunctionElement.textContent = t("or");
-					} else if (groupCondition === "none") {
-						conjunctionElement.textContent = t("nor");
-					} else {
-						conjunctionElement.textContent = t("and");
-					}
-				} else {
-					conjunctionElement.hide();
-					if (groupCondition === "any") {
-						conjunctionElement.textContent = t("or");
-					} else if (groupCondition === "none") {
-						conjunctionElement.textContent = t("not");
-					} else {
-						conjunctionElement.textContent = t("and");
-					}
-				}
-			}
-		});
+		updateFilterConjunctionsShared(filtersListEl, groupCondition);
 	}
 
 	private updateGroupSeparatorsForFilter(
 		filter: Filter,
 		filterGroupsContainerEl: HTMLElement,
 	): void {
-		filterGroupsContainerEl
-			?.querySelectorAll(".criterion-group-separator-container")
-			.forEach((sep) => sep.remove());
-
-		const groups = Array.from(
-			filterGroupsContainerEl?.children || [],
-		).filter((child) => child.classList.contains("criterion-group"));
-
-		if (groups.length > 1) {
-			groups.forEach((group, index) => {
-				if (index < groups.length - 1) {
-					const separatorContainer = createEl("div", {
-						cls: "criterion-group-separator-container",
-					});
-					const separator = separatorContainer.createDiv({
-						cls: "criterion-group-separator",
-					});
-
-					const rootCond = filter.rootCondition;
-					let separatorText = t("or");
-					if (rootCond === "all") separatorText = t("and");
-					else if (rootCond === "none") separatorText = t("nor");
-
-					separator.textContent = separatorText.toUpperCase();
-					group.parentNode?.insertBefore(
-						separatorContainer,
-						group.nextSibling,
-					);
-				}
-			});
-		}
+		updateGroupSeparatorsForFilterShared(filter, filterGroupsContainerEl);
 	}
 
 	// ===================== WAREHOUSE OPERATIONS =====================

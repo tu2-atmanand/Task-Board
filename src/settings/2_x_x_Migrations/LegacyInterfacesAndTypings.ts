@@ -63,8 +63,8 @@ export interface globalSettingsDataLegacy {
 	dateTimeFormat: string;
 	dailyNotesPluginComp: boolean;
 	defaultStartTime: string;
-	taskCompletionInLocalTime: boolean;
-	taskCompletionShowUtcOffset: boolean;
+	taskcompletedInLocalTime: boolean;
+	taskcompletedShowUtcOffset: boolean;
 	autoAddUniversalDate: boolean;
 	autoAddCreatedDate: boolean;
 	autoAddCompletedDate: boolean;
@@ -134,6 +134,8 @@ export interface globalSettingsDataLegacy {
 	enableDragnDropTouch: boolean;
 	filtersWarehouse: Filter[];
 	ribbonIconAction: RibbonIconActions;
+	dateHumanReadable: boolean;
+	scanForAllFormat: boolean;
 }
 
 export interface PluginDataJsonLegacy {
