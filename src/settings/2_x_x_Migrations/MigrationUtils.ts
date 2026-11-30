@@ -793,6 +793,8 @@ export async function migrateVersion1_to_Version2(
 				showSystemNotification: DEFAULT_SETTINGS.data.showSystemNotification,
 				keepSystemNotificationOnScreen: DEFAULT_SETTINGS.data.keepSystemNotificationOnScreen,
 				taskProperties: [],
+				calendarShowRecurringOccurrences: DEFAULT_SETTINGS.data.calendarShowRecurringOccurrences,
+				calendarShowCompletedTasks: DEFAULT_SETTINGS.data.calendarShowCompletedTasks,
 				taskEditorVisibleProperties:
 					DEFAULT_SETTINGS.data.taskEditorVisibleProperties,
 				customPriorities: [],

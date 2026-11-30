@@ -10,6 +10,9 @@ import {
 	startOfWeek,
 } from "date-fns";
 import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
+import TaskCard, { HALF_HOUR_MINUTES, layoutTimedCards, type CalendarTask } from "./TaskCard.js";
+import { calendarOccurrences } from "../../../core/managers/Recurrence/CalendarOccurrences.js";
+import { handleEditTask } from "../../../utils/UserTaskEvents.js";
 import { Notice } from "obsidian";
 import TaskBoard from "../../../../main.js";
 import { bugReporterManagerInsatance } from "../../../core/managers/BugReporter.js";
@@ -27,6 +30,7 @@ import { isTaskNotePresentInTags, updateFrontmatterInMarkdownFile } from "../../
 import {
 	DEFAULT_TASK_CACHE_KEYS,
 	PropertyTypeConfig,
+	EditButtonMode,
 } from "../../../interfaces/Enums.js";
 
 
@@ -36,13 +40,6 @@ interface CalendarViewProps {
 	plugin: TaskBoard;
 	tasks: taskJsonMerged;
 	dateFormat: string;
-}
-
-interface CalendarTask {
-	task: taskItem;
-	dateKey: string;
-	startMinutes: number | null;
-	endMinutes: number | null;
 }
 
 type CalendarInteractionKind = "select" | "move" | "resize";
@@ -66,7 +63,6 @@ interface CalendarInteractionPreview {
 	endSlot: number;
 }
 
-const HALF_HOUR_MINUTES = 30;
 const INITIAL_ROW_HEIGHT = 48;
 const MIN_ROW_HEIGHT = 24;
 const MAX_ROW_HEIGHT = 120;
@@ -104,11 +100,6 @@ const getTaskTimeRange = (value: string): { start: number; end: number } | null 
 	return { start, end: Math.min(end, 24 * 60) };
 };
 
-const getTaskDisplayTitle = (task: taskItem): string =>
-	task[DEFAULT_TASK_CACHE_KEYS.Title]
-		.replace(/^\s*[-*]\s*\[[^\]]\]\s*/, "")
-		.trim();
-
 const formatClockTime = (minutes: number): string =>
 	`${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
 
@@ -121,62 +112,85 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat }
 	const interactionRef = useRef<CalendarInteraction | null>(null);
 	const [interactionPreview, setInteractionPreview] = useState<CalendarInteractionPreview | null>(null);
 
-	const calendarTasks = useMemo(() => {
-		const allTasks = [...tasks.Pending, ...tasks.Completed];
-		return allTasks.reduce<CalendarTask[]>((scheduledTasks, task) => {
-			const startDate = task[DEFAULT_TASK_CACHE_KEYS.StartDate];
-			const scheduledDate = task[DEFAULT_TASK_CACHE_KEYS.ScheduledDate];
-			const dueDate = task[DEFAULT_TASK_CACHE_KEYS.DueDate];
-			const dateKeyProperty =
-				startDate !== undefined
-					? DEFAULT_TASK_CACHE_KEYS.StartDate
-					: scheduledDate !== undefined
-						? DEFAULT_TASK_CACHE_KEYS.ScheduledDate
-						: DEFAULT_TASK_CACHE_KEYS.DueDate;
-			const dateValue =
-				dateKeyProperty === DEFAULT_TASK_CACHE_KEYS.StartDate
-					? startDate
-					: dateKeyProperty === DEFAULT_TASK_CACHE_KEYS.ScheduledDate
-						? scheduledDate
-						: dueDate;
+	const [expandedDays, setExpandedDays] = useState<Set<string>>(() => new Set());
+	const suppressClick = useRef(false);
+	const [, refreshDisplayOptions] = useState(0);
+	const settings = plugin.settings.data;
+	const showOccurrences = settings.calendarShowRecurringOccurrences ?? false;
+	const showCompleted = settings.calendarShowCompletedTasks ?? true;
+	const setDisplayOption = (key: "calendarShowRecurringOccurrences" | "calendarShowCompletedTasks", value: boolean) => {
+		settings[key] = value;
+		refreshDisplayOptions((revision) => revision + 1);
+		void plugin.saveSettings();
+		eventEmitter.emit("SOFT_REFRESH");
+	};
+	const openTask = (task: taskItem, event: React.MouseEvent) => {
+		if (!suppressClick.current || event.detail === 0) handleEditTask(plugin, task, EditButtonMode.Modal);
+		suppressClick.current = false;
+	};
 
-			if (typeof dateValue !== "number") {
-				return scheduledTasks;
-			}
+	const visibleDays = mode === "day"
+		? [activeDate]
+		: Array.from({ length: 7 }, (_, index) =>
+			addDays(startOfWeek(activeDate, { weekStartsOn: 0 }), index),
+		);
 
-			const parsedDate = new Date(dateValue);
-			if (Number.isNaN(parsedDate.getTime())) {
-				return scheduledTasks;
-			}
+	const monthDays = Array.from({ length: 42 }, (_, index) =>
+		addDays(startOfWeek(startOfMonth(activeDate), { weekStartsOn: 0 }), index),
+	);
 
-			const dateProperty = plugin.settings.data.taskProperties.find(
-				(property) => property.key === String(dateKeyProperty),
-			);
-			const dateKey =
-				dateProperty?.type === PropertyTypeConfig.date
-					? formatDateStringAsPerSettings(dateValue, "yyyy-MM-dd")
-					: format(parsedDate, "yyyy-MM-dd");
-
-			const timeRange = getTaskTimeRange(task[DEFAULT_TASK_CACHE_KEYS.Time] || "");
-			scheduledTasks.push({
-				task,
-				dateKey,
-				startMinutes: timeRange?.start ?? null,
-				endMinutes: timeRange?.end ?? null,
-			});
-			return scheduledTasks;
-		}, []);
-	}, [tasks, dateFormat, plugin]);
-
+	const range = mode === "month" ? monthDays : visibleDays;
+	const from = format(range[0], "yyyy-MM-dd");
+	const to = format(range[range.length - 1], "yyyy-MM-dd");
+	const today = format(new Date(), "yyyy-MM-dd");
 	const tasksByDate = useMemo(() => {
 		const grouped = new Map<string, CalendarTask[]>();
-		calendarTasks.forEach((calendarTask) => {
-			const dayTasks = grouped.get(calendarTask.dateKey) ?? [];
-			dayTasks.push(calendarTask);
-			grouped.set(calendarTask.dateKey, dayTasks);
-		});
+		const taskDate = (task: taskItem, key: DEFAULT_TASK_CACHE_KEYS) => {
+			const value = task[key];
+			if (typeof value !== "number" || !Number.isFinite(value) ||
+				Number.isNaN(new Date(value).getTime())) return undefined;
+			const property = settings.taskProperties.find((item) => item.key === key);
+			return property?.type === PropertyTypeConfig.date
+				? formatDateStringAsPerSettings(value, "yyyy-MM-dd")
+				: format(value, "yyyy-MM-dd");
+		};
+		const add = (task: taskItem, finished: boolean) => {
+			const scheduled = taskDate(task, DEFAULT_TASK_CACHE_KEYS.ScheduledDate);
+			const date = taskDate(task, DEFAULT_TASK_CACHE_KEYS.StartDate) ??
+				scheduled ?? taskDate(task, DEFAULT_TASK_CACHE_KEYS.DueDate);
+			if (!date) return;
+			const rule = task[DEFAULT_TASK_CACHE_KEYS.Recurrence];
+			const recurring = rule && isTaskNotePresentInTags(settings.taskNoteIdentifierTag, task.tags ?? []);
+			if (finished && !showCompleted && !(recurring && showOccurrences)) return;
+
+			const time = getTaskTimeRange(task.time ?? "");
+			const append = (dateKey: string, state?: CalendarTask["state"]) => {
+				if (dateKey < from || dateKey > to) return;
+				const entries = grouped.get(dateKey) ?? [];
+				entries.push({ task, dateKey, state, startMinutes: time?.start ?? null, endMinutes: time?.end ?? null });
+				grouped.set(dateKey, entries);
+			};
+			if (recurring && showOccurrences) {
+				const file = plugin.app.vault.getFileByPath(task.filePath);
+				const frontmatter = file && plugin.app.metadataCache.getFileCache(file)?.frontmatter;
+				const occurrences = calendarOccurrences({
+					rule, anchor: task.recurrenceAnchor, current: date, scheduled: scheduled ?? date,
+					finished, from, to, today,
+					completeInstances: frontmatter?.completeInstances,
+					skippedInstances: frontmatter?.skippedInstances,
+				});
+				for (const [day, state] of occurrences) append(day, state);
+			} else {
+				append(date, recurring && finished ? "completed" : undefined);
+			}
+		};
+		tasks.Pending.forEach((task) => add(task, false));
+		tasks.Completed.forEach((task) => add(task, true));
+		for (const entries of grouped.values()) {
+			entries.sort((a, b) => Number(a.state === "projection") - Number(b.state === "projection"));
+		}
 		return grouped;
-	}, [calendarTasks]);
+	}, [tasks, settings.taskProperties, settings.taskNoteIdentifierTag, showOccurrences, showCompleted, from, to, today, plugin]);
 
 	const navigate = (direction: -1 | 1) => {
 		setActiveDate((date) => {
@@ -201,15 +215,6 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat }
 		));
 	};
 
-	const visibleDays = mode === "day"
-		? [activeDate]
-		: Array.from({ length: 7 }, (_, index) =>
-			addDays(startOfWeek(activeDate, { weekStartsOn: 0 }), index),
-		);
-
-	const monthDays = Array.from({ length: 42 }, (_, index) =>
-		addDays(startOfWeek(startOfMonth(activeDate), { weekStartsOn: 0 }), index),
-	);
 
 	const getGridPosition = (clientX: number, clientY: number) => {
 		const grid = dayColumnsRef.current;
@@ -374,6 +379,7 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat }
 				return;
 			}
 
+			if (interaction.active) suppressClick.current = true;
 			if (!interaction.task || !position || !interaction.active) return;
 			const selectedDay = visibleDays[interaction.kind === "resize" ? interaction.dayIndex : position.dayIndex];
 			const startSlot = interaction.kind === "resize"
@@ -414,7 +420,7 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat }
 	}, [visibleDays, rowHeight, mode, plugin, dateFormat]);
 
 	return (
-		<div className="taskBoardCalendar">
+		<div className="taskBoardCalendar" onPointerDownCapture={() => { suppressClick.current = false; }}>
 			<header className="taskBoardCalendarHeader">
 				<div className="taskBoardCalendarHeading">
 					<CalendarDays size={20} aria-hidden="true" />
@@ -462,6 +468,18 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat }
 					</div>
 				</div>
 			</header>
+			<div className="taskBoardCalendarDisplayOptions" role="group" aria-label="Calendar display options">
+				<label>
+					<input type="checkbox" checked={showOccurrences}
+						onChange={(event) => setDisplayOption("calendarShowRecurringOccurrences", event.target.checked)} />
+					Show recurring occurrences
+				</label>
+				<label>
+					<input type="checkbox" checked={showCompleted}
+						onChange={(event) => setDisplayOption("calendarShowCompletedTasks", event.target.checked)} />
+					Show completed tasks
+				</label>
+			</div>
 
 			{mode === "month" ? (
 				<div className="taskBoardCalendarMonth" role="grid" aria-label={headerDate}>
@@ -484,17 +502,23 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat }
 								>
 									<div className="taskBoardCalendarMonthDayNumber">{format(day, "d")}</div>
 									<div className="taskBoardCalendarMonthTasks">
-										{dayTasks.slice(0, 3).map((calendarTask, index) => (
-											<div
-												key={`${calendarTask.task[DEFAULT_TASK_CACHE_KEYS.ID]}-${index}`}
-												className="taskBoardCalendarMonthTask"
-												aria-label={calendarTask.task[DEFAULT_TASK_CACHE_KEYS.Title]}
-											>
-												{getTaskDisplayTitle(calendarTask.task)}
-											</div>
+										{(expandedDays.has(format(day, "yyyy-MM-dd")) ? dayTasks : dayTasks.slice(0, 3)).map((entry, index) => (
+											<TaskCard key={`${entry.task.id}-${index}`} entry={entry} variant="month" onOpen={(event) => openTask(entry.task, event)} />
 										))}
 										{dayTasks.length > 3 && (
-											<div className="taskBoardCalendarMoreTasks">+{dayTasks.length - 3} more</div>
+											<button type="button" className="taskBoardCalendarMoreTasks"
+												aria-expanded={expandedDays.has(format(day, "yyyy-MM-dd"))}
+												onClick={() => {
+													const key = format(day, "yyyy-MM-dd");
+													setExpandedDays((previous) => {
+														const next = new Set(previous);
+														if (next.has(key)) next.delete(key);
+														else next.add(key);
+														return next;
+													});
+												}}>
+												{expandedDays.has(format(day, "yyyy-MM-dd")) ? "Show less" : `+${dayTasks.length - 3} more`}
+											</button>
 										)}
 									</div>
 								</div>
@@ -535,23 +559,17 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat }
 								const allDayTasks = dateTasks.filter((calendarTask) => calendarTask.startMinutes === null);
 								return (
 									<div className="taskBoardCalendarAllDayCell" key={format(day, "yyyy-MM-dd")}>
-										{allDayTasks.map((calendarTask, index) => (
-											<div
-												key={`${calendarTask.task[DEFAULT_TASK_CACHE_KEYS.ID]}-${index}`}
-												className="taskBoardCalendarAllDayTask"
-												aria-label={calendarTask.task[DEFAULT_TASK_CACHE_KEYS.Title]}
-												onPointerDown={(event) => startInteraction(event, {
+										{allDayTasks.map((entry, index) => (
+											<TaskCard key={`${entry.task.id}-${index}`} entry={entry} variant="allDay"
+												onOpen={(event) => openTask(entry.task, event)}
+												onMove={entry.state === "projection" || entry.state === "completed" ? undefined : (event) => startInteraction(event, {
 													kind: "move",
-													dayIndex: visibleDays.findIndex((visibleDay) =>
-														format(visibleDay, "yyyy-MM-dd") === calendarTask.dateKey,
-													),
+													dayIndex: visibleDays.indexOf(day),
 													startSlot: 0,
 													endSlot: 1,
-													task: calendarTask.task,
+													task: entry.task,
 												})}
-											>
-												{getTaskDisplayTitle(calendarTask.task)}
-											</div>
+											/>
 										))}
 									</div>
 								);
@@ -599,40 +617,18 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat }
 													backgroundSize: `100% ${rowHeight}px`,
 												}}
 											/>
-											{timedTasks.map((calendarTask, index) => {
-												const start = calendarTask.startMinutes ?? 0;
-												const end = calendarTask.endMinutes ?? start + HALF_HOUR_MINUTES;
-												return (
-													<div
-														key={`${calendarTask.task[DEFAULT_TASK_CACHE_KEYS.ID]}-${index}`}
-														className="taskBoardCalendarTimedTask"
-														style={{
-															top: (start / HALF_HOUR_MINUTES) * rowHeight,
-															height: Math.max(rowHeight, ((end - start) / HALF_HOUR_MINUTES) * rowHeight),
-														}}
-														aria-label={`${calendarTask.task[DEFAULT_TASK_CACHE_KEYS.Title]}${calendarTask.task[DEFAULT_TASK_CACHE_KEYS.Time] ? ` · ${calendarTask.task[DEFAULT_TASK_CACHE_KEYS.Time]}` : ""}`}
-													>
-														<strong>{getTaskDisplayTitle(calendarTask.task)}</strong>
-														<span>{calendarTask.task[DEFAULT_TASK_CACHE_KEYS.Time]}</span>
-														<span
-															className="taskBoardCalendarResizeHandle"
-															role="presentation"
-															onPointerDown={(event) => {
-																const dayIndex = visibleDays.findIndex(
-																	(visibleDay) => format(visibleDay, "yyyy-MM-dd") === format(day, "yyyy-MM-dd"),
-																);
-																startInteraction(event, {
-																	kind: "resize",
-																	dayIndex,
-																	startSlot: Math.floor(start / HALF_HOUR_MINUTES),
-																	endSlot: Math.ceil(end / HALF_HOUR_MINUTES),
-																	task: calendarTask.task,
-																});
-															}}
-														/>
-													</div>
-												);
-											})}
+											{layoutTimedCards(timedTasks).map(({ entry, lane, lanes }, index) => (
+												<TaskCard key={`${entry.task.id}-${index}`} entry={entry} variant="timed" rowHeight={rowHeight} lane={lane} lanes={lanes}
+													onOpen={(event) => openTask(entry.task, event)}
+													onResize={entry.state === "projection" || entry.state === "completed" ? undefined : (event, startSlot, endSlot) =>
+														startInteraction(event, {
+															kind: "resize",
+															dayIndex: visibleDays.indexOf(day),
+															startSlot, endSlot,
+															task: entry.task,
+														})}
+												/>
+											))}
 											{interactionPreview && interactionPreview.dayIndex === visibleDays.findIndex(
 												(visibleDay) => format(visibleDay, "yyyy-MM-dd") === format(day, "yyyy-MM-dd"),
 											) && (

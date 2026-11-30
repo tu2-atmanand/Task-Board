@@ -10955,7 +10955,7 @@ li[data-task=b]>p>input:checked {
 
 .taskBoardCalendarMonthGrid {
 	flex: 1;
-	grid-auto-rows: minmax(100px, 1fr);
+	grid-auto-rows: minmax(100px, auto);
 	min-height: 500px;
 }
 
@@ -12280,4 +12280,55 @@ body .task-board-color-picker-panel button.task-board-color-picker-copy:disabled
 .taskBoardRecurrenceWeekday input:focus-visible {
 	outline: 2px solid var(--interactive-accent);
 	outline-offset: 2px;
+}
+
+.taskBoardCalendarDisplayOptions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px 18px;
+	padding: 6px 12px;
+	color: var(--text-muted);
+	font-size: var(--font-ui-small);
+}
+
+.taskBoardCalendarDisplayOptions label {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+}
+
+.taskBoardCalendarCard .taskBoardCalendarCardOpen {
+	display: block;
+	width: 100%;
+	height: 100%;
+	padding: 0;
+	border: 0;
+	background: transparent;
+	box-shadow: none;
+	color: inherit;
+	font: inherit;
+	text-align: start;
+	cursor: pointer;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.taskBoardCalendarCardOpen strong,
+.taskBoardCalendarCardOpen span {
+	display: block;
+}
+
+.taskBoardCalendarCard:focus-within {
+	outline: 2px solid var(--interactive-accent);
+	outline-offset: -2px;
+}
+
+.taskBoardCalendarCard.is-completed {
+	background: var(--background-modifier-hover);
+	border-color: var(--text-muted);
+	color: var(--text-muted);
+}
+
+.taskBoardCalendarCard.is-projection {
+	opacity: 0.55;
 }

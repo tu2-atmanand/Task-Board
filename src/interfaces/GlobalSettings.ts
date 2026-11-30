@@ -127,6 +127,8 @@ export interface globalSettingsData {
 
 	// All UI Tab
 	taskEditorVisibleProperties: string[];
+	calendarShowRecurringOccurrences: boolean;
+	calendarShowCompletedTasks: boolean;
 	taskCardStyle: taskCardStyleNames;
 	showTaskWithoutMetadata: boolean;
 	usePipeToSeparateProperties: boolean;
@@ -871,6 +873,8 @@ export const DEFAULT_SETTINGS: PluginDataJson = {
 		dateHumanReadable: false,
 		scanForAllFormat: false,
 		usePipeToSeparateProperties: false,
+		calendarShowRecurringOccurrences: false,
+		calendarShowCompletedTasks: true,
 		taskEditorVisibleProperties: [
 			DEFAULT_TASK_CACHE_KEYS.Status,
 			DEFAULT_TASK_CACHE_KEYS.Priority,
