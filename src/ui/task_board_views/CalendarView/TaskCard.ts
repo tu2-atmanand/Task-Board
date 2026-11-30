@@ -64,7 +64,7 @@ export default function TaskCard({ entry, variant, rowHeight = 0, lane = 0, lane
 	const kind = variant === "month" ? "Month" : variant === "timed" ? "Timed" : "AllDay";
 
 	return createElement("div", {
-		className: `taskBoardCalendarCard taskBoardCalendar${kind}Task${state ? ` is-${state}` : ""}`,
+		className: `taskBoardCalendarCard taskBoardCalendar${kind}Task${state ? ` is-${state}` : ""}${onMove ? " is-draggable" : ""}`,
 		style: timed ? {
 			left: `calc(${lane / lanes * 100}% + 3px)`,
 			right: `calc(${(lanes - lane - 1) / lanes * 100}% + 3px)`,

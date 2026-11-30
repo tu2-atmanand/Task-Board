@@ -12332,3 +12332,62 @@ body .task-board-color-picker-panel button.task-board-color-picker-copy:disabled
 .taskBoardCalendarCard.is-projection {
 	opacity: 0.55;
 }
+
+.taskBoardCalendarAllDayCount {
+	font-size: var(--font-ui-smaller);
+	height: auto;
+	padding: 2px 5px;
+	white-space: nowrap;
+}
+
+.taskBoardCalendarDayHeader:has(.taskBoardCalendarAllDayCount) {
+	flex-wrap: wrap;
+}
+
+.taskBoardCalendarDrawerAnchor {
+	position: sticky;
+	top: 0;
+	left: 0;
+	width: min(250px, 44%);
+	height: 0;
+	z-index: 6;
+}
+
+.taskBoardCalendarDrawer {
+	background: var(--background-primary);
+	border: 1px solid var(--background-modifier-border);
+	border-radius: 0 0 var(--radius-m) 0;
+	box-shadow: var(--shadow-s);
+	max-height: min(60vh, 420px);
+	overflow: auto;
+	padding: 10px;
+	transform: translateX(-105%);
+	visibility: hidden;
+	transition: transform 180ms ease, visibility 180ms;
+}
+
+.taskBoardCalendarDrawerAnchor.is-open .taskBoardCalendarDrawer {
+	transform: translateX(0);
+	visibility: visible;
+}
+
+.taskBoardCalendarDrawer header {
+	display: flex;
+	justify-content: space-between;
+	align-items: flex-start;
+	gap: 4px;
+	margin-bottom: 8px;
+}
+
+.taskBoardCalendarCard.is-draggable .taskBoardCalendarCardOpen {
+	cursor: grab;
+	touch-action: none;
+}
+
+.taskBoardCalendarCard.is-draggable .taskBoardCalendarCardOpen:active {
+	cursor: grabbing;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.taskBoardCalendarDrawer { transition: none; }
+}

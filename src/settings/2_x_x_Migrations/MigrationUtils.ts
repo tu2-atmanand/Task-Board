@@ -795,6 +795,7 @@ export async function migrateVersion1_to_Version2(
 				taskProperties: [],
 				calendarShowRecurringOccurrences: DEFAULT_SETTINGS.data.calendarShowRecurringOccurrences,
 				calendarShowCompletedTasks: DEFAULT_SETTINGS.data.calendarShowCompletedTasks,
+				calendarShowAllDayRow: DEFAULT_SETTINGS.data.calendarShowAllDayRow,
 				taskEditorVisibleProperties:
 					DEFAULT_SETTINGS.data.taskEditorVisibleProperties,
 				customPriorities: [],
