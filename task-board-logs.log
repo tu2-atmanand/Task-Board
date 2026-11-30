@@ -18,7 +18,46 @@
 
 ## Recent Bug Reports
 
-Timestamp : 2026-11-29T16:56
+Timestamp : 2026-11-29T17:22
+ID : 103
+Message : 
+Context : MultiSuggest.ts/getQuickAddPluginChoices
+Version : 2.0.0-beta-6
+
+#### Bug Content
+```log
+Error: QuickAdd plugin object is undefined.
+```
+
+-------------
+
+Timestamp : 2026-11-29T17:57
+ID : 103
+Message : 
+Context : MultiSuggest.ts/getQuickAddPluginChoices
+Version : 2.0.0-beta-6
+
+#### Bug Content
+```log
+Error: QuickAdd plugin object is undefined.
+```
+
+-------------
+
+Timestamp : 2026-11-29T18:02
+ID : 103
+Message : 
+Context : MultiSuggest.ts/getQuickAddPluginChoices
+Version : 2.0.0-beta-6
+
+#### Bug Content
+```log
+Error: QuickAdd plugin object is undefined.
+```
+
+-------------
+
+Timestamp : 2026-11-29T22:30
 ID : 103
 Message : 
 Context : MultiSuggest.ts/getQuickAddPluginChoices
