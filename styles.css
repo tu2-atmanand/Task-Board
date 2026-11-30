@@ -455,7 +455,9 @@ button.clickable-icon.view-action.taskboardScanVaultBtn.highlight {
 	justify-content: space-between;
 	padding: 4px;
 	padding-block-end: 8px;
-	border-bottom: 1px solid var(--text-normal);
+	border-width: 0 0 var(--border-width) 0;
+	border-color: var(--bases-table-border-color, #333333);
+	border-style: solid;
 	flex-shrink: 0;
 	min-width: 0;
 	/* Allow flex container to shrink below content */
@@ -760,6 +762,7 @@ button.clickable-icon.view-action.taskboardScanVaultBtn.highlight {
 	transition: flex 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 	overflow: hidden;
 	max-height: inherit;
+	padding-top: 7px;
 }
 
 .taskBoardViewSectionWrapper--shifted {
@@ -2730,8 +2733,8 @@ body.taskboard-touch-dragging {
 	border-radius: 5px;
 	background: var(--background-primary-alt);
 	padding: 0.5em;
-	min-width: 14vw;
-	max-width: 15vw;
+	min-width: 180px;
+	max-width: 200px;
 	box-sizing: border-box;
 	transition: transform 0.3s ease-in-out;
 	overflow: auto;
@@ -2865,7 +2868,7 @@ body.taskboard-touch-dragging {
 }
 
 /* Mobile-specific styles */
-@media (max-width: 1100px) {
+@media (max-width: 550px) {
 	.EditTaskModalHomeBody {
 		flex-direction: column;
 		position: relative;
@@ -12134,7 +12137,7 @@ body .task-board-color-picker-panel button.task-board-color-picker-copy:disabled
 	overflow-wrap: anywhere;
 }
 
-.task-board-reminder-toast > strong {
+.task-board-reminder-toast>strong {
 	display: block;
 	padding-inline-end: 24px;
 }
@@ -12158,6 +12161,6 @@ body .task-board-color-picker-panel button.task-board-color-picker-copy:disabled
 	margin-top: 12px;
 }
 
-.task-board-reminder-list > .taskItemContainer {
+.task-board-reminder-list>.taskItemContainer {
 	margin-block-end: 12px;
 }
