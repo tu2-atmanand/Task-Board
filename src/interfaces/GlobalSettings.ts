@@ -97,10 +97,6 @@ export interface CustomPriority {
 	desc?: string;
 }
 
-export interface RecurrenceConfigs {
-	frequency: string; // Daily, Weekly, Monthly, Yearly
-}
-
 export interface TaskBoardAction {
 	enabled: boolean;
 	trigger: "Complete" | "Incomplete";
@@ -461,6 +457,19 @@ const DEFAULT_TASK_PROPERTIES_PRESENTATION: SupportedPropertiesConfig[] = [
 		hidePropertyInNotesForInlineTasks: false,
 		defaultValue: "",
 		rank: 15,
+	},
+	{
+		default: true,
+		key: DEFAULT_TASK_CACHE_KEYS.Recurrence,
+		id: DEFAULT_TASK_CACHE_KEYS.Recurrence,
+		name: taskItemKeyToNameMapping[DEFAULT_TASK_CACHE_KEYS.Recurrence],
+		desc: "A repeat rule for task notes.",
+		type: PropertyTypeConfig.text,
+		emoji: "",
+		icon: TASK_PROPERTIES_TO_ICON_MAPPING[DEFAULT_TASK_CACHE_KEYS.Recurrence],
+		hidePropertyInNotesForInlineTasks: false,
+		defaultValue: "",
+		rank: 16,
 	},
 ];
 
@@ -870,6 +879,7 @@ export const DEFAULT_SETTINGS: PluginDataJson = {
 			DEFAULT_TASK_CACHE_KEYS.StartDate,
 			DEFAULT_TASK_CACHE_KEYS.ScheduledDate,
 			DEFAULT_TASK_CACHE_KEYS.DueDate,
+			DEFAULT_TASK_CACHE_KEYS.Recurrence,
 			DEFAULT_TASK_CACHE_KEYS.Tags,
 		],
 	},

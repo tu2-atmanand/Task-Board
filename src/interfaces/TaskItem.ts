@@ -141,6 +141,7 @@ export interface oldTaskItem {
 	[DEFAULT_TASK_CACHE_KEYS.Reminder]?: number; // Epoch milliseconds.
 	[DEFAULT_TASK_CACHE_KEYS.Dependencies]?: string[]; // Array of task IDs that this task depends on
 	[DEFAULT_TASK_CACHE_KEYS.Recurrence]?: string;
+	recurrenceAnchor?: "scheduled" | "completion";
 	// onCompletion?: number;
 }
 

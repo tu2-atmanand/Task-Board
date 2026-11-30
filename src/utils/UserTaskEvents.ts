@@ -297,7 +297,10 @@ export const updateTaskItemStatus = async (
 						});
 				}, 1000);
 			})
-			.catch((error) => {});
+			.catch((error) => {
+				eventEmitter.emit("UPDATE_TASK", { ...eventData, state: false });
+				new Notice(`Unable to update task note: ${String(error)}`);
+			});
 	} else {
 		newTask[DEFAULT_TASK_CACHE_KEYS.Title] = sanitizeStatus(
 			plugin.settings.data,

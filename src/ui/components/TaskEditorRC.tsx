@@ -48,6 +48,8 @@ import { DEFAULT_TASK_CACHE_KEYS, getAllUIVisibleTaskProperties, viewTypeNames }
 import { updateTaskInFile } from "../../utils/task_line/TaskLineUtils.js";
 import TaskCardParent from "./task_card/TaskCardParent.js";
 import { SupportedPropertiesConfig } from "../../interfaces/GlobalSettings.js";
+import { RecurrencePicker, type RecurrenceChoice } from "../../core/managers/Recurrence/Picker.js";
+import { describeRule, type RecurrenceAnchor } from "../../core/managers/Recurrence/Rule.js";
 import { buildTaskFromRawContent } from "../../utils/task_line/PropertiesParsing.js";
 
 /**
@@ -117,7 +119,9 @@ export const TaskEditorRC: React.FC<{
 
 	/** All properties that can appear in the task editor sidebar. */
 	const genericTaskProperties =
-		globalSettings.taskProperties.filter(isGenericTaskProperty);
+		globalSettings.taskProperties.filter((property) =>
+			isGenericTaskProperty(property) && (isTaskNote || property.key !== DEFAULT_TASK_CACHE_KEYS.Recurrence),
+		);
 	/** Generic properties whose values are written directly through dedicated handlers. */
 	const inlineGenericTaskProperties = genericTaskProperties.filter(
 		(property) => !isDedicatedTaskPropertyKey(property.key),
@@ -227,6 +231,7 @@ export const TaskEditorRC: React.FC<{
 	const [newTime, setNewTime] = useState(task[DEFAULT_TASK_CACHE_KEYS.Time] || '');
 
 	const [tags, setTags] = useState<string[]>(task[DEFAULT_TASK_CACHE_KEYS.Tags] || []);
+	const [recurrenceAnchor, setRecurrenceAnchor] = useState<RecurrenceAnchor>(task.recurrenceAnchor ?? "scheduled");
 	const [customPropertyValues, setCustomPropertyValues] = useState<Record<string, unknown>>(() =>
 		Object.fromEntries(inlineGenericTaskProperties.map((property) => [
 			property.id,
@@ -797,10 +802,12 @@ export const TaskEditorRC: React.FC<{
 			[DEFAULT_TASK_CACHE_KEYS.Dependencies]: dependsOn,
 		};
 
-		const newFormattedNoteContent = formatTaskNoteContent(plugin, taskNoteItem, formattedTaskContent);
+		const newFormattedNoteContent = formatTaskNoteContent(plugin, taskNoteItem, formattedTaskContent, {
+			previousTask: taskExists ? task : undefined,
+		});
 
 		// Call onSave with the task note item
-		await onSave(taskNoteItem, quickAddPluginChoice, newFormattedNoteContent.newContent ? newFormattedNoteContent.newContent : undefined);
+		await onSave(newFormattedNoteContent.task, quickAddPluginChoice, newFormattedNoteContent.newContent ? newFormattedNoteContent.newContent : undefined);
 		setIsEdited(false);
 	};
 
@@ -818,6 +825,7 @@ export const TaskEditorRC: React.FC<{
 		[DEFAULT_TASK_CACHE_KEYS.TaskLocation]: task?.[DEFAULT_TASK_CACHE_KEYS.TaskLocation] || EMPTY_TASK_ITEM[DEFAULT_TASK_CACHE_KEYS.TaskLocation],
 		[DEFAULT_TASK_CACHE_KEYS.Dependencies]: dependsOn,
 		...getGenericPropertyValuesByKey(),
+		...(isTaskNote ? { recurrenceAnchor } : {}),
 		[DEFAULT_TASK_CACHE_KEYS.CompletedDate]: task[DEFAULT_TASK_CACHE_KEYS.CompletedDate],
 		[DEFAULT_TASK_CACHE_KEYS.CancelledDate]: task[DEFAULT_TASK_CACHE_KEYS.CancelledDate],
 	};
@@ -1698,6 +1706,21 @@ export const TaskEditorRC: React.FC<{
 	/** Input for a regular/custom property, driven by customPropertyValues. */
 	const renderGenericPropertyField = (property: SupportedPropertiesConfig) => {
 		const value = customPropertyValues[property.id];
+		if (property.key === DEFAULT_TASK_CACHE_KEYS.Recurrence) {
+			const current = typeof value === "string" && value ? { rule: value, anchor: recurrenceAnchor } : undefined;
+			const apply = (choice?: RecurrenceChoice) => {
+				setRecurrenceAnchor(choice?.anchor ?? "scheduled");
+				handleCustomPropertyChange(property.id, choice?.rule ?? "", PropertyTypeConfig.text);
+			};
+			const start = [DEFAULT_TASK_CACHE_KEYS.ScheduledDate, DEFAULT_TASK_CACHE_KEYS.DueDate,
+				DEFAULT_TASK_CACHE_KEYS.StartDate]
+				.map((key) => toPickerDate(getGenericPropertyString(key))).find(Boolean) || getCurrentLocalDateString();
+			const label = current
+				? describeRule(current.rule) + (current.anchor === "completion" ? " · After completion" : "")
+				: "";
+			return renderPickerField(property.id, property.name, label,
+				() => new RecurrencePicker(plugin.app, current, start, apply).open(), () => apply());
+		}
 		const isDateProperty = property.type === PropertyTypeConfig.date;
 		const isDateTimeProperty = property.type === PropertyTypeConfig.dateTime;
 		const displayValue = Array.isArray(value)

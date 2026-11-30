@@ -1,0 +1,145 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { build } from "esbuild";
+
+process.env.TZ = "America/New_York";
+const result = await build({
+  stdin: { resolveDir: process.cwd(), contents: `
+    export * from "./src/core/managers/Recurrence/Rule.ts";
+    export * from "./src/core/managers/Recurrence/TaskNoteRecurrence.ts";
+    export { extractTaskPropertiesOfSingleFormat } from "./src/utils/task_line/PropertiesParsing.ts";
+    export { extractTaskNoteProperties, updateFrontmatterInMarkdownFile } from "./src/utils/task_note/TaskNoteUtils.ts";
+  ` },
+  bundle: true, platform: "node", format: "esm", write: false,
+  plugins: [{ name: "obsidian-note-stubs", setup(builder) {
+    builder.onResolve({ filter: /^(obsidian|.*BugReporter\.js)$/ }, ({ path }) => ({ path, namespace: "stub" }));
+    builder.onLoad({ filter: /.*/, namespace: "stub" }, () => ({ contents: `
+      export const moment = {};
+      export const Notice = class {};
+      export const TFile = class {};
+      export const Platform = {};
+      export const parseYaml = JSON.parse;
+      export const stringifyYaml = JSON.stringify;
+      export const normalizePath = (path) => path;
+      export const bugReporterManagerInsatance = { addToLogs() {} };
+    ` }));
+  } }],
+});
+const { initialOccurrence, completeOccurrence, applyTaskNoteRecurrence, readRecurrenceAnchor, writeRecurrenceAnchor,
+  extractTaskPropertiesOfSingleFormat, extractTaskNoteProperties, updateFrontmatterInMarkdownFile } =
+  await import(`data:text/javascript;base64,${Buffer.from(result.outputFiles[0].contents).toString("base64")}`);
+
+test("weekdays start on the next matching day and retain a fixed DTSTART", () => {
+  const rule = initialOccurrence("FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR", "2026-03-07");
+  assert.equal(rule.date, "2026-03-09");
+  assert.match(rule.recurrence, /^DTSTART:20260307;/);
+  const result = completeOccurrence(rule.recurrence, "scheduled", {
+    scheduled: "2026-03-09", due: "2026-03-11", start: "2026-03-08",
+  }, "2026-03-06", []);
+  assert.deepEqual(result.completeInstances, ["2026-03-09"]);
+  assert.deepEqual(result.next, { scheduled: "2026-03-10", due: "2026-03-12", start: "2026-03-09" });
+});
+
+test("overdue fixed recurrence catches up, respects exclusions, and stops at COUNT", () => {
+  const rule = "DTSTART:20261101;FREQ=DAILY;COUNT=7";
+  const result = completeOccurrence(rule, "scheduled", { scheduled: "2026-11-02" },
+    "2026-11-05", ["2026-11-01"], ["2026-11-05", "2026-11-06"]);
+  assert.equal(result.next.scheduled, "2026-11-07");
+  assert.equal(result.recurrence, rule);
+  assert.equal(completeOccurrence(rule, "scheduled", result.next, "2026-11-07",
+    result.completeInstances).next, undefined);
+});
+
+test("completion anchor resets the interval and consumes one count per completion", () => {
+  const first = completeOccurrence("DTSTART:20261101;FREQ=DAILY;INTERVAL=3;COUNT=2",
+    "completion", { scheduled: "2026-11-01" }, "2026-11-05", []);
+  assert.deepEqual(first.completeInstances, ["2026-11-05"]);
+  assert.equal(first.next.scheduled, "2026-11-08");
+  assert.match(first.recurrence, /^DTSTART:20261105;.*COUNT=1/);
+  const last = completeOccurrence(first.recurrence, "completion", first.next, "2026-11-08", first.completeInstances);
+  assert.deepEqual(last.completeInstances, ["2026-11-05", "2026-11-08"]);
+  assert.equal(last.next, undefined);
+});
+
+test("RFC date-only DTSTART, monthly ordinal and inclusive UNTIL work; Tasks text is rejected", () => {
+  const rule = "DTSTART;VALUE=DATE:20261101\nRRULE:FREQ=MONTHLY;BYDAY=-1FR;UNTIL=20261225";
+  const first = initialOccurrence(rule, "2026-11-05");
+  assert.equal(first.date, "2026-11-27");
+  const next = completeOccurrence(first.recurrence, "scheduled", { scheduled: first.date }, first.date, []);
+  assert.equal(next.next.scheduled, "2026-12-25");
+  assert.equal(completeOccurrence(next.recurrence, "scheduled", next.next, "2026-12-25", []).next, undefined);
+  for (const invalid of ["every week when done", "FREQ=DAILY;INTERVAL=0", "FREQ=DAILY;COUNT=-1"]) {
+    assert.throws(() => initialOccurrence(invalid, "2026-11-05"));
+  }
+});
+
+test("note completion keeps pending status while another occurrence exists and ignores a stale repeat click", () => {
+  const frontmatter = {};
+  const settings = { customStatuses: [{ symbol: " ", type: "TODO" }, { symbol: "x", type: "DONE" }] };
+  const scheduled = new Date(2099, 10, 6).getTime();
+  const recurrence = "DTSTART:20991106;FREQ=DAILY;COUNT=2";
+  const request = { status: "x", recurrence, scheduledDate: scheduled, completedDate: scheduled };
+  const next = applyTaskNoteRecurrence(settings, frontmatter, request, " ", recurrence, scheduled);
+  assert.equal(next.status, " ");
+  assert.equal(next.completedDate, undefined);
+  assert.equal(next.scheduledDate, new Date(2099, 10, 7).getTime());
+  assert.deepEqual(frontmatter.completeInstances, ["2099-11-06"]);
+  assert.equal(applyTaskNoteRecurrence(settings, frontmatter, request, " ", recurrence, next.scheduledDate), null);
+  const last = applyTaskNoteRecurrence(settings, frontmatter,
+    { ...next, status: "x" }, " ", recurrence, next.scheduledDate);
+  assert.equal(last.status, "x");
+  assert.deepEqual(frontmatter.completeInstances, ["2099-11-06", "2099-11-07"]);
+});
+
+test("clearing recurrence only removes its anchor and preserves occurrence history", () => {
+  const frontmatter = { recurrenceAnchor: "completion", completeInstances: ["2026-11-06"] };
+  assert.equal(readRecurrenceAnchor(frontmatter), "completion");
+  writeRecurrenceAnchor(frontmatter, { recurrence: "", recurrenceAnchor: "scheduled" });
+  assert.equal(readRecurrenceAnchor(frontmatter), undefined);
+  assert.deepEqual(frontmatter.completeInstances, ["2026-11-06"]);
+});
+
+test("editing a series does not move its active date backwards", () => {
+  const dates = { scheduledDate: new Date(2099, 10, 12).getTime() };
+  const next = applyTaskNoteRecurrence({ customStatuses: [] }, {}, {
+    ...dates, recurrence: "DTSTART:20991105;FREQ=DAILY;INTERVAL=2",
+  }, " ", "DTSTART:20991105;FREQ=DAILY");
+  assert.equal(next.scheduledDate, new Date(2099, 10, 13).getTime());
+});
+
+test("reads a configured task note field without treating an inline recurrence as a board rule", () => {
+  const properties = [{ key: "recurrence", id: "repeats", type: "text", default: true }];
+  const data = { taskProperties: properties, taskPropertyFormat: "3" };
+  const recurrence = "FREQ=MONTHLY;BYMONTHDAY=3";
+  const note = extractTaskNoteProperties({ repeats: recurrence, recurrenceAnchor: "completion" }, { data });
+  assert.equal(note.recurrence, recurrence);
+  assert.equal(note.recurrenceAnchor, "completion");
+  const inline = extractTaskPropertiesOfSingleFormat(`- [ ] Sample [repeats:: ${recurrence}] 🔁 every week`, data);
+  assert.equal(inline.recurrence, undefined);
+});
+
+test("completion updates mapped note frontmatter while preserving unrelated fields", async () => {
+  const setting = (key, id, type) => ({ key, id, type, default: true });
+  const recurrence = "DTSTART:20991106;FREQ=DAILY;COUNT=2";
+  const frontmatter = { state: "Todo", repeats: recurrence, planned: "2099-11-06",
+    labels: ["taskNote"], unrelated: "keep" };
+  const plugin = {
+    settings: { data: {
+      dateFormat: "yyyy-MM-dd", dateTimeFormat: "yyyy-MM-dd HH:mm", taskNoteIdentifierTag: "taskNote",
+      taskProperties: [setting("status", "state", "text"), setting("scheduledDate", "planned", "date"),
+        setting("recurrence", "repeats", "text"), setting("tags", "labels", "list")],
+      customStatuses: [{ name: "Todo", symbol: " ", type: "TODO" }, { name: "Done", symbol: "x", type: "DONE" }],
+    } },
+    app: { vault: { getFileByPath: () => ({}) }, fileManager: {
+      processFrontMatter: async (_file, update) => update(frontmatter),
+    } },
+  };
+  await updateFrontmatterInMarkdownFile(plugin, {
+    ...extractTaskNoteProperties(frontmatter, plugin.settings), status: "x", filePath: "Note.md",
+  });
+  assert.equal(frontmatter.state, "Todo");
+  assert.equal(frontmatter.planned, "2099-11-07");
+  assert.equal(frontmatter.repeats, recurrence);
+  assert.equal(frontmatter.unrelated, "keep");
+  assert.deepEqual(frontmatter.completeInstances, ["2099-11-06"]);
+});

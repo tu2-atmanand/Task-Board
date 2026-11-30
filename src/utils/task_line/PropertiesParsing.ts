@@ -137,7 +137,8 @@ function extractConfiguredTaskProperties(
 	}
 
 	for (const property of settings.taskProperties) {
-		if (!property.id || SPECIAL_TASK_PROPERTY_KEYS.has(property.key)) {
+		if (!property.id || property.key === DEFAULT_TASK_CACHE_KEYS.Recurrence ||
+			SPECIAL_TASK_PROPERTY_KEYS.has(property.key)) {
 			continue;
 		}
 		try {
