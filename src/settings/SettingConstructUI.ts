@@ -2213,18 +2213,11 @@ export class SettingsManager {
 		}
 
 		new Setting(contentEl)
-			.setName(t("push-notification-compatibility"))
-			.setDesc(t("push-notification-compatibility-description"))
+			.setName(t("phone-notification-service"))
+			.setDesc(t("phone-notification-service-description"))
 			.addDropdown((dropdown) => {
 				dropdown.addOption(NotificationService.None, t("none"));
-				dropdown.addOption(
-					NotificationService.ReminderPlugin,
-					"Reminder " + t("plugin"),
-				);
-				// dropdown.addOption(
-				// 	NotificationService.NotifianApp,
-				// 	"Notifian " + t("app")
-				// );
+
 				dropdown.addOption(
 					NotificationService.ObsidApp,
 					"Obsi " + t("app"),

@@ -7,6 +7,7 @@ export class DateTimePickerModal extends Modal {
 	private dateTimeName?: string;
 	private initialValue?: string;
 	public dateTimePickerComponent!: DateTimePickerComponent;
+	public onClosed?: () => void;
 	public onDateTimeSelected: ((dateTime: string) => void) | null = null;
 
 	constructor(
@@ -56,5 +57,6 @@ export class DateTimePickerModal extends Modal {
 		}
 
 		contentEl.empty();
+		this.onClosed?.();
 	}
 }

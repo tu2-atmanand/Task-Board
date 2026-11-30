@@ -6,6 +6,7 @@ import {
 	eachDayOfInterval,
 	startOfToday,
 	compareAsc,
+	parseISO,
 } from "date-fns";
 import { moment as _moment } from "obsidian";
 import { bugReporterManagerInsatance } from "../core/managers/BugReporter.js";
@@ -713,3 +714,18 @@ export const getHumanReadableDateString = (
 ): string => {
 	return "3 days from now";
 };
+
+/** Parse a reminder as an instant, without converting midnight to a date-only value. */
+export function getReminderEpoch(value: unknown, dateTimeFormat = DEFAULT_DATE_TIME_FORMAT): number | undefined {
+	if (typeof value === "number" || value instanceof Date) {
+		const epoch = new Date(value).getTime();
+		return Number.isFinite(epoch) ? epoch : undefined;
+	}
+	if (typeof value !== "string") return undefined;
+	const text = value.trim();
+	if (!hasTimeComponent(text) || TIME_ONLY_REGEX.test(text)) return undefined;
+	const date = /^\d{4}-\d{2}-\d{2}T/.test(text)
+		? parseISO(text)
+		: parseDateTimeValue(text, dateTimeFormat, DEFAULT_DATE_FORMAT);
+	return date && isValid(date) ? date.getTime() : undefined;
+}

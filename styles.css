@@ -391,6 +391,29 @@
 	color: var(--color-orange);
 }
 
+.task-board-ribbon-icon {
+	position: relative;
+}
+
+.task-board-ribbon-badge {
+	position: absolute;
+	top: 0;
+	right: 0;
+	min-width: 16px;
+	padding: 0 3px;
+	border-radius: 10px;
+	background: var(--color-orange);
+	color: var(--text-on-accent);
+	font-size: 10px;
+	line-height: 16px;
+	text-align: center;
+	pointer-events: none;
+}
+
+.task-board-ribbon-badge[hidden] {
+	display: none;
+}
+
 button.clickable-icon.view-action.taskboardScanVaultBtn.highlight {
 	background-color: var(--color-yellow) !important;
 	color: black !important;
@@ -12085,4 +12108,56 @@ body .task-board-color-picker-panel button.task-board-color-picker-copy:disabled
 
 .task-board-mobile-picker-surface.task-board-color-picker-panel .task-board-color-picker-actions .task-board-floating-btn {
 	flex: 1 1 0;
+}
+
+.task-board-reminder-toasts {
+	position: fixed;
+	z-index: var(--layer-notice, 1000);
+	inset-inline-end: 16px;
+	bottom: 40px;
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	width: min(360px, calc(100vw - 32px));
+	max-height: 70vh;
+	overflow-y: auto;
+}
+
+.task-board-reminder-toast {
+	position: relative;
+	flex: 0 0 auto;
+	padding: 14px;
+	border: 1px solid var(--background-modifier-border);
+	border-radius: var(--radius-m);
+	background: var(--background-primary);
+	color: var(--text-normal);
+	overflow-wrap: anywhere;
+}
+
+.task-board-reminder-toast > strong {
+	display: block;
+	padding-inline-end: 24px;
+}
+
+.task-board-reminder-toast-close {
+	position: absolute;
+	inset-block-start: 6px;
+	inset-inline-end: 6px;
+}
+
+.task-board-reminder-toast-path {
+	margin-top: 4px;
+	color: var(--text-muted);
+	font-size: var(--font-ui-small);
+}
+
+.task-board-reminder-toast-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	margin-top: 12px;
+}
+
+.task-board-reminder-list > .taskItemContainer {
+	margin-block-end: 12px;
 }

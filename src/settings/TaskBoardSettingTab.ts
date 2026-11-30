@@ -1,3 +1,4 @@
+import { eventEmitter } from "../services/EventEmitter.js";
 // src/views/TaskBoardSettingTab.ts
 
 import { t } from "i18next";
@@ -1289,359 +1290,660 @@ export class TaskBoardSettingTab extends PluginSettingTab {
 				name: t("features-and-board-views"),
 				items: [
 					{
-						type: "page",
-						name: t("dependency-map-view"),
-						desc: t("map-view-tab-info"),
+						type: "group",
+						heading: t("Board views"),
 						items: [
 							{
-								type: "group",
+								type: "page",
+								name: t("dependency-map-view"),
+								desc: t("map-view-tab-info"),
 								items: [
 									{
-										name: t("dfp-methodology"),
-										desc: createFragmentWithHTML(
-											t("dfp-methodology-description-1") +
-												"<br />" +
-												t(
-													"dfp-methodology-description-2",
-												) +
-												" <a href='https://github.com/tu2-atmanand/Task-Board/discussions/400'>" +
-												t("dfp-methodology") +
-												"." +
-												"</a>",
-										),
-										render: (setting) => {
-											setting
-												.setName(t("dfp-methodology"))
-												.setDesc(
-													createFragmentWithHTML(
+										type: "group",
+										items: [
+											{
+												name: t("dfp-methodology"),
+												desc: createFragmentWithHTML(
+													t(
+														"dfp-methodology-description-1",
+													) +
+														"<br />" +
 														t(
-															"dfp-methodology-description-1",
+															"dfp-methodology-description-2",
 														) +
-															"<br />" +
-															t(
-																"dfp-methodology-description-2",
-															) +
-															" <a href='https://github.com/tu2-atmanand/Task-Board/discussions/400'>" +
+														" <a href='https://github.com/tu2-atmanand/Task-Board/discussions/400'>" +
+														t("dfp-methodology") +
+														"." +
+														"</a>",
+												),
+												render: (setting) => {
+													setting
+														.setName(
 															t(
 																"dfp-methodology",
-															) +
-															"." +
-															"</a>",
-													),
-												);
-										},
+															),
+														)
+														.setDesc(
+															createFragmentWithHTML(
+																t(
+																	"dfp-methodology-description-1",
+																) +
+																	"<br />" +
+																	t(
+																		"dfp-methodology-description-2",
+																	) +
+																	" <a href='https://github.com/tu2-atmanand/Task-Board/discussions/400'>" +
+																	t(
+																		"dfp-methodology",
+																	) +
+																	"." +
+																	"</a>",
+															),
+														);
+												},
+											},
+										],
 									},
-								],
-							},
-							{
-								type: "group",
-								heading: t("performance"),
-								items: [
 									{
-										name: t("render-only-visible-nodes"),
-										desc: createFragmentWithHTML(
-											"<ul>" +
-												"<li>" +
-												t(
-													"render-only-visible-nodes-description-1",
-												) +
-												"</li>" +
-												"<li>" +
-												t(
-													"render-only-visible-nodes-description-2",
-												) +
-												"</li>" +
-												"</ul>",
-										),
-										render: (setting) => {
-											setting
-												.setName(
-													t(
-														"render-only-visible-nodes",
-													),
-												)
-												.setDesc(
-													createFragmentWithHTML(
-														"<ul>" +
-															"<li>" +
+										type: "group",
+										heading: t("performance"),
+										items: [
+											{
+												name: t(
+													"render-only-visible-nodes",
+												),
+												desc: createFragmentWithHTML(
+													"<ul>" +
+														"<li>" +
+														t(
+															"render-only-visible-nodes-description-1",
+														) +
+														"</li>" +
+														"<li>" +
+														t(
+															"render-only-visible-nodes-description-2",
+														) +
+														"</li>" +
+														"</ul>",
+												),
+												render: (setting) => {
+													setting
+														.setName(
 															t(
-																"render-only-visible-nodes-description-1",
-															) +
-															"</li>" +
-															"<li>" +
+																"render-only-visible-nodes",
+															),
+														)
+														.setDesc(
+															createFragmentWithHTML(
+																"<ul>" +
+																	"<li>" +
+																	t(
+																		"render-only-visible-nodes-description-1",
+																	) +
+																	"</li>" +
+																	"<li>" +
+																	t(
+																		"render-only-visible-nodes-description-2",
+																	) +
+																	"</li>" +
+																	"</ul>",
+															),
+														)
+														.addToggle((toggle) =>
+															toggle
+																.setValue(
+																	this
+																		.globalSettings
+																		.mapView
+																		.renderVisibleNodes,
+																)
+																.onChange(
+																	(value) => {
+																		this.globalSettings.mapView.renderVisibleNodes =
+																			value;
+																		void this.saveSettings();
+																	},
+																),
+														);
+												},
+											},
+										],
+									},
+									{
+										type: "group",
+										heading: t("controls"),
+										items: [
+											{
+												name: t(
+													"mouse-wheel-behaviour",
+												),
+												desc: t(
+													"mouse-wheel-behaviour-description",
+												),
+												render: (setting) => {
+													setting
+														.setName(
 															t(
-																"render-only-visible-nodes-description-2",
-															) +
-															"</li>" +
-															"</ul>",
-													),
-												)
-												.addToggle((toggle) =>
-													toggle
-														.setValue(
-															this.globalSettings
-																.mapView
-																.renderVisibleNodes,
+																"mouse-wheel-behaviour",
+															),
 														)
-														.onChange((value) => {
-															this.globalSettings.mapView.renderVisibleNodes =
-																value;
-															void this.saveSettings();
-														}),
-												);
-										},
+														.setDesc(
+															t(
+																"mouse-wheel-behaviour-description",
+															),
+														)
+														.addDropdown(
+															(dropdown) =>
+																dropdown
+																	.addOptions(
+																		{
+																			[mapViewScrollAction.zoom]:
+																				t(
+																					"zoom",
+																				),
+																			[mapViewScrollAction.pan]:
+																				t(
+																					"pan",
+																				),
+																		},
+																	)
+																	.setValue(
+																		this
+																			.globalSettings
+																			.mapView
+																			.scrollAction,
+																	)
+																	.onChange(
+																		(
+																			value,
+																		) => {
+																			this.globalSettings.mapView.scrollAction =
+																				value as mapViewScrollAction;
+																			void this.saveSettings();
+																		},
+																	),
+														);
+												},
+											},
+										],
+									},
+									{
+										type: "group",
+										heading: t("appearance"),
+										items: [
+											{
+												name: t("canvas-background"),
+												desc: t(
+													"canvas-background-description",
+												),
+												render: (setting) => {
+													setting
+														.setName(
+															t(
+																"canvas-background",
+															),
+														)
+														.setDesc(
+															t(
+																"canvas-background-description",
+															),
+														)
+														.addDropdown(
+															(dropdown) =>
+																dropdown
+																	.addOptions(
+																		{
+																			[mapViewBackgrounVariantTypes.none]:
+																				t(
+																					"default",
+																				),
+																			[mapViewBackgrounVariantTypes.transparent]:
+																				t(
+																					"transparent",
+																				),
+																			[mapViewBackgrounVariantTypes.dots]:
+																				t(
+																					"dots",
+																				),
+																			[mapViewBackgrounVariantTypes.lines]:
+																				t(
+																					"lines",
+																				),
+																			[mapViewBackgrounVariantTypes.cross]:
+																				t(
+																					"cross",
+																				),
+																		},
+																	)
+																	.setValue(
+																		this
+																			.globalSettings
+																			.mapView
+																			.background,
+																	)
+																	.onChange(
+																		(
+																			value,
+																		) => {
+																			this.globalSettings.mapView.background =
+																				value as mapViewBackgrounVariantTypes;
+																			void this.saveSettings();
+																		},
+																	),
+														);
+												},
+											},
+											{
+												name: t("map-orientation"),
+												desc: t(
+													"map-orientation-description",
+												),
+												render: (setting) => {
+													setting
+														.setName(
+															t(
+																"map-orientation",
+															),
+														)
+														.setDesc(
+															t(
+																"map-orientation-description",
+															),
+														)
+														.addDropdown(
+															(dropdown) =>
+																dropdown
+																	.addOptions(
+																		{
+																			[mapViewNodeMapOrientation.horizontal]:
+																				t(
+																					"horizontal",
+																				),
+																			[mapViewNodeMapOrientation.vertical]:
+																				t(
+																					"vertical",
+																				),
+																		},
+																	)
+																	.setValue(
+																		this
+																			.globalSettings
+																			.mapView
+																			.mapOrientation,
+																	)
+																	.onChange(
+																		(
+																			value,
+																		) => {
+																			this.globalSettings.mapView.mapOrientation =
+																				value as mapViewNodeMapOrientation;
+																			void this.saveSettings();
+																		},
+																	),
+														);
+												},
+											},
+											{
+												name: t("link-arrow-direction"),
+												desc: t(
+													"link-arrow-direction-description",
+												),
+												render: (setting) => {
+													setting
+														.setName(
+															t(
+																"link-arrow-direction",
+															),
+														)
+														.setDesc(
+															t(
+																"link-arrow-direction-description",
+															),
+														)
+														.addDropdown(
+															(dropdown) =>
+																dropdown
+																	.addOptions(
+																		{
+																			[mapViewArrowDirection.childToParent]:
+																				t(
+																					"child-to-parent",
+																				),
+																			[mapViewArrowDirection.parentToChild]:
+																				t(
+																					"parent-to-child",
+																				),
+																			[mapViewArrowDirection.bothWay]:
+																				t(
+																					"both-way",
+																				),
+																		},
+																	)
+																	.setValue(
+																		this
+																			.globalSettings
+																			.mapView
+																			.arrowDirection,
+																	)
+																	.onChange(
+																		(
+																			value,
+																		) => {
+																			this.globalSettings.mapView.arrowDirection =
+																				value as mapViewArrowDirection;
+																			void this.saveSettings();
+																		},
+																	),
+														);
+												},
+											},
+											{
+												name: t("link-style"),
+												desc: t(
+													"link-style-description",
+												),
+												render: (setting) => {
+													setting
+														.setName(
+															t("link-style"),
+														)
+														.setDesc(
+															t(
+																"link-style-description",
+															),
+														)
+														.addDropdown(
+															(dropdown) =>
+																dropdown
+																	.addOptions(
+																		{
+																			[mapViewEdgeType.straight]:
+																				t(
+																					"straight",
+																				),
+																			[mapViewEdgeType.step]:
+																				t(
+																					"step",
+																				),
+																			[mapViewEdgeType.smoothstep]:
+																				t(
+																					"smooth-step",
+																				),
+																			[mapViewEdgeType.bezier]:
+																				t(
+																					"curved",
+																				),
+																		},
+																	)
+																	.setValue(
+																		this
+																			.globalSettings
+																			.mapView
+																			.edgeType,
+																	)
+																	.onChange(
+																		(
+																			value,
+																		) => {
+																			this.globalSettings.mapView.edgeType =
+																				value as mapViewEdgeType;
+																			void this.saveSettings();
+																		},
+																	),
+														);
+												},
+											},
+											{
+												name: t("animate-links"),
+												desc: t(
+													"animate-links-description",
+												),
+												render: (setting) => {
+													setting
+														.setName(
+															t("animate-links"),
+														)
+														.setDesc(
+															t(
+																"animate-links-description",
+															),
+														)
+														.addToggle((toggle) =>
+															toggle
+																.setValue(
+																	this
+																		.globalSettings
+																		.mapView
+																		.animatedEdges,
+																)
+																.onChange(
+																	(value) => {
+																		this.globalSettings.mapView.animatedEdges =
+																			value;
+																		void this.saveSettings();
+																	},
+																),
+														);
+												},
+											},
+											{
+												name: t("show-minimap"),
+												desc: t(
+													"show-minimap-description",
+												),
+												render: (setting) => {
+													setting
+														.setName(
+															t("show-minimap"),
+														)
+														.setDesc(
+															t(
+																"show-minimap-description",
+															),
+														)
+														.addToggle((toggle) =>
+															toggle
+																.setValue(
+																	this
+																		.globalSettings
+																		.mapView
+																		.showMinimap,
+																)
+																.onChange(
+																	(value) => {
+																		this.globalSettings.mapView.showMinimap =
+																			value;
+																		void this.saveSettings();
+																	},
+																),
+														);
+												},
+											},
+										],
 									},
 								],
 							},
+						],
+					},
+					{
+						type: "group",
+						items: [
 							{
-								type: "group",
-								heading: t("controls"),
+								type: "page",
+								name: t("reminders-and-notifications"),
 								items: [
 									{
-										name: t("mouse-wheel-behaviour"),
-										desc: t(
-											"mouse-wheel-behaviour-description",
-										),
-										render: (setting) => {
-											setting
-												.setName(
-													t("mouse-wheel-behaviour"),
-												)
-												.setDesc(
-													t(
-														"mouse-wheel-behaviour-description",
-													),
-												)
-												.addDropdown((dropdown) =>
-													dropdown
-														.addOptions({
-															[mapViewScrollAction.zoom]:
-																t("zoom"),
-															[mapViewScrollAction.pan]:
-																t("pan"),
-														})
-														.setValue(
-															this.globalSettings
-																.mapView
-																.scrollAction,
+										type: "group",
+										items: [
+											{
+												name: t("reminder-delivery"),
+												desc: t(
+													"reminder-delivery-desc",
+												),
+												render: (setting) => {
+													setting
+														.setName(
+															t(
+																"reminder-delivery",
+															),
 														)
-														.onChange((value) => {
-															this.globalSettings.mapView.scrollAction =
-																value as mapViewScrollAction;
-															void this.saveSettings();
-														}),
-												);
-										},
-									},
-								],
-							},
-							{
-								type: "group",
-								heading: t("appearance"),
-								items: [
-									{
-										name: t("canvas-background"),
-										desc: t(
-											"canvas-background-description",
-										),
-										render: (setting) => {
-											setting
-												.setName(t("canvas-background"))
-												.setDesc(
-													t(
-														"canvas-background-description",
-													),
-												)
-												.addDropdown((dropdown) =>
-													dropdown
-														.addOptions({
-															[mapViewBackgrounVariantTypes.none]:
-																t("default"),
-															[mapViewBackgrounVariantTypes.transparent]:
-																t(
-																	"transparent",
+														.setDesc(
+															t(
+																"reminder-delivery-desc",
+															),
+														)
+														.addToggle((toggle) =>
+															toggle
+																.setValue(
+																	this
+																		.globalSettings
+																		.reminderDelivery,
+																)
+																.onChange(
+																	(value) => {
+																		this.globalSettings.reminderDelivery =
+																			value;
+																		void this.saveSettings();
+																		eventEmitter.emit("REMINDER_DELIVERY_CHANGED");
+																		this.updateNativeSettingsDefinitions();
+																	},
 																),
-															[mapViewBackgrounVariantTypes.dots]:
-																t("dots"),
-															[mapViewBackgrounVariantTypes.lines]:
-																t("lines"),
-															[mapViewBackgrounVariantTypes.cross]:
-																t("cross"),
-														})
-														.setValue(
-															this.globalSettings
-																.mapView
-																.background,
+														);
+												},
+											},
+											{
+												name: t(
+													"show-system-notification",
+												),
+												desc: t(
+													"show-system-notification-desc",
+												),
+												visible:
+													this.globalSettings
+														.reminderDelivery,
+												render: (setting) => {
+													setting
+														.setName(
+															t(
+																"show-system-notification",
+															),
 														)
-														.onChange((value) => {
-															this.globalSettings.mapView.background =
-																value as mapViewBackgrounVariantTypes;
-															void this.saveSettings();
-														}),
-												);
-										},
-									},
-									{
-										name: t("map-orientation"),
-										desc: t("map-orientation-description"),
-										render: (setting) => {
-											setting
-												.setName(t("map-orientation"))
-												.setDesc(
-													t(
-														"map-orientation-description",
-													),
-												)
-												.addDropdown((dropdown) =>
-													dropdown
-														.addOptions({
-															[mapViewNodeMapOrientation.horizontal]:
-																t("horizontal"),
-															[mapViewNodeMapOrientation.vertical]:
-																t("vertical"),
-														})
-														.setValue(
-															this.globalSettings
-																.mapView
-																.mapOrientation,
+														.setDesc(
+															t(
+																"show-system-notification-desc",
+															),
 														)
-														.onChange((value) => {
-															this.globalSettings.mapView.mapOrientation =
-																value as mapViewNodeMapOrientation;
-															void this.saveSettings();
-														}),
-												);
-										},
-									},
-									{
-										name: t("link-arrow-direction"),
-										desc: t(
-											"link-arrow-direction-description",
-										),
-										render: (setting) => {
-											setting
-												.setName(
-													t("link-arrow-direction"),
-												)
-												.setDesc(
-													t(
-														"link-arrow-direction-description",
-													),
-												)
-												.addDropdown((dropdown) =>
-													dropdown
-														.addOptions({
-															[mapViewArrowDirection.childToParent]:
-																t(
-																	"child-to-parent",
+														.addToggle((toggle) =>
+															toggle
+																.setValue(
+																	this
+																		.globalSettings
+																		.showSystemNotification,
+																)
+																.onChange(
+																	(value) => {
+																		this.globalSettings.showSystemNotification =
+																			value;
+																		void this.saveSettings();
+																		eventEmitter.emit("REMINDER_DELIVERY_CHANGED");
+																		this.updateNativeSettingsDefinitions();
+																	},
 																),
-															[mapViewArrowDirection.parentToChild]:
-																t(
-																	"parent-to-child",
+														);
+												},
+											},
+											{
+												name: t(
+													"keep-system-notification-on-screen",
+												),
+												desc: t(
+													"keep-system-notification-on-screen-description",
+												),
+												visible:
+													this.globalSettings
+														.showSystemNotification,
+												render: (setting) => {
+													setting
+														.setName(
+															t(
+																"keep-system-notification-on-screen",
+															),
+														)
+														.setDesc(
+															t(
+																"keep-system-notification-on-screen-description",
+															),
+														)
+														.addToggle((toggle) =>
+															toggle
+																.setValue(
+																	this
+																		.globalSettings
+																		.keepSystemNotificationOnScreen,
+																)
+																.onChange(
+																	(value) => {
+																		this.globalSettings.keepSystemNotificationOnScreen =
+																			value;
+																		void this.saveSettings();
+																	},
 																),
-															[mapViewArrowDirection.bothWay]:
-																t("both-way"),
-														})
-														.setValue(
-															this.globalSettings
-																.mapView
-																.arrowDirection,
-														)
-														.onChange((value) => {
-															this.globalSettings.mapView.arrowDirection =
-																value as mapViewArrowDirection;
-															void this.saveSettings();
-														}),
-												);
-										},
+														);
+												},
+											},
+										],
 									},
 									{
-										name: t("link-style"),
-										desc: t("link-style-description"),
-										render: (setting) => {
-											setting
-												.setName(t("link-style"))
-												.setDesc(
-													t("link-style-description"),
-												)
-												.addDropdown((dropdown) =>
-													dropdown
-														.addOptions({
-															[mapViewEdgeType.straight]:
-																t("straight"),
-															[mapViewEdgeType.step]:
-																t("step"),
-															[mapViewEdgeType.smoothstep]:
-																t(
-																	"smooth-step",
-																),
-															[mapViewEdgeType.bezier]:
-																t("curved"),
-														})
-														.setValue(
-															this.globalSettings
-																.mapView
-																.edgeType,
+										type: "group",
+										heading: t("smartphone-support"),
+										items: [
+											{
+												name: t(
+													"phone-notification-service",
+												),
+												desc: t(
+													"phone-notification-service-description",
+												),
+												render: (setting) => {
+													setting
+														.setName(
+															t(
+																"phone-notification-service",
+															),
 														)
-														.onChange((value) => {
-															this.globalSettings.mapView.edgeType =
-																value as mapViewEdgeType;
-															void this.saveSettings();
-														}),
-												);
-										},
-									},
-									{
-										name: t("animate-links"),
-										desc: t("animate-links-description"),
-										render: (setting) => {
-											setting
-												.setName(t("animate-links"))
-												.setDesc(
-													t(
-														"animate-links-description",
-													),
-												)
-												.addToggle((toggle) =>
-													toggle
-														.setValue(
-															this.globalSettings
-																.mapView
-																.animatedEdges,
+														.setDesc(
+															t(
+																"phone-notification-service-description",
+															),
 														)
-														.onChange((value) => {
-															this.globalSettings.mapView.animatedEdges =
-																value;
-															void this.saveSettings();
-														}),
-												);
-										},
-									},
-									{
-										name: t("show-minimap"),
-										desc: t("show-minimap-description"),
-										render: (setting) => {
-											setting
-												.setName(t("show-minimap"))
-												.setDesc(
-													t(
-														"show-minimap-description",
-													),
-												)
-												.addToggle((toggle) =>
-													toggle
-														.setValue(
-															this.globalSettings
-																.mapView
-																.showMinimap,
-														)
-														.onChange((value) => {
-															this.globalSettings.mapView.showMinimap =
-																value;
-															void this.saveSettings();
-														}),
-												);
-										},
+														.addDropdown(
+															(dropdown) => {
+																dropdown.addOption(
+																	NotificationService.None,
+																	t("none"),
+																);
+																dropdown.addOption(
+																	NotificationService.ObsidApp,
+																	"Obsi App",
+																);
+
+																dropdown.setValue(
+																	this
+																		.globalSettings
+																		.notificationService,
+																);
+																dropdown.onChange(
+																	(value) => {
+																		this.globalSettings.notificationService =
+																			value as NotificationService;
+																		void this.saveSettings();
+																	},
+																);
+															},
+														);
+												},
+											},
+										],
 									},
 								],
 							},
@@ -2509,53 +2811,6 @@ export class TaskBoardSettingTab extends PluginSettingTab {
 												onSelectCallback,
 												this.app,
 											);
-										});
-								},
-							},
-							{
-								name: t("push-notification-compatibility"),
-								desc: t(
-									"push-notification-compatibility-description",
-								),
-								render: (setting) => {
-									setting
-										.setName(
-											t(
-												"push-notification-compatibility",
-											),
-										)
-										.setDesc(
-											t(
-												"push-notification-compatibility-description",
-											),
-										)
-										.addDropdown((dropdown) => {
-											dropdown.addOption(
-												NotificationService.None,
-												t("none"),
-											);
-											dropdown.addOption(
-												NotificationService.ReminderPlugin,
-												"Reminder " + t("plugin"),
-											);
-											// dropdown.addOption(
-											// 	NotificationService.NotifianApp,
-											// 	"Notifian " + t("app")
-											// );
-											dropdown.addOption(
-												NotificationService.ObsidApp,
-												"Obsi " + t("app"),
-											);
-
-											dropdown.setValue(
-												this.globalSettings
-													.notificationService,
-											);
-											dropdown.onChange((value) => {
-												this.globalSettings.notificationService =
-													value as NotificationService;
-												void this.saveSettings();
-											});
 										});
 								},
 							},

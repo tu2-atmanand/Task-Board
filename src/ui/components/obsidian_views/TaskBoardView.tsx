@@ -461,7 +461,6 @@ export class TaskBoardView extends ItemView {
 	async onClose() {
 		// Clean up when view is closed
 		this.root?.unmount();
-		this.plugin.leafIsActive = false;
 		// onUnloadSave(this.plugin);
 	}
 }

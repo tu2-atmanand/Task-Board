@@ -293,8 +293,7 @@ export const writeJsonCacheDataToDisk = async (
 					value === undefined ||
 					value === null ||
 					(typeof value === "string" && value.trim() === "") ||
-					(key === DEFAULT_TASK_CACHE_KEYS.Priority &&
-						value === 0) ||
+					(key === DEFAULT_TASK_CACHE_KEYS.Priority && value === 0) ||
 					(Array.isArray(value) && value.length === 0);
 				if (optionalTaskKeys.has(key) && isEmpty) {
 					delete compactTask[key];
@@ -311,12 +310,10 @@ export const writeJsonCacheDataToDisk = async (
 				]),
 			),
 			Completed: Object.fromEntries(
-				Object.entries(tasksData.Completed).map(
-					([filePath, tasks]) => [
-						filePath,
-						tasks.map(stripEmptyProperties),
-					],
-				),
+				Object.entries(tasksData.Completed).map(([filePath, tasks]) => [
+					filePath,
+					tasks.map(stripEmptyProperties),
+				]),
 			),
 		};
 
