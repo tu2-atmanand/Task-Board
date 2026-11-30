@@ -12161,3 +12161,120 @@ body .task-board-color-picker-panel button.task-board-color-picker-copy:disabled
 .task-board-reminder-list > .taskItemContainer {
 	margin-block-end: 12px;
 }
+
+/* Custom recurrence preview and weekday controls. */
+.taskBoardRecurrencePreview {
+	display: flex;
+	align-items: flex-start;
+	gap: 12px;
+	margin: 0 0 16px;
+	padding: 12px 14px;
+	border: 1px solid var(--background-modifier-border);
+	border-radius: var(--radius-m);
+	background: var(--background-secondary);
+}
+
+.taskBoardRecurrencePreviewContent {
+	flex: 1;
+	min-width: 0;
+}
+
+.taskBoardRecurrencePreviewText {
+	min-width: 0;
+	margin: 0;
+	color: var(--text-normal);
+	line-height: 1.5;
+	overflow-wrap: anywhere;
+}
+
+.taskBoardRecurrenceRuleInput {
+	width: 100%;
+	min-width: 0;
+	resize: vertical;
+	font-family: var(--font-monospace);
+}
+
+.taskBoardRecurrenceError {
+	margin: 6px 0 0;
+	color: var(--text-error);
+	font-size: var(--font-ui-small);
+	overflow-wrap: anywhere;
+}
+
+.taskBoardRecurrencePreviewText[hidden],
+.taskBoardRecurrenceRuleInput[hidden],
+.taskBoardRecurrenceError[hidden] {
+	display: none;
+}
+
+.taskBoardRecurrenceEditButton {
+	flex: 0 0 auto;
+}
+
+.taskBoardRecurrenceWeekdaySetting {
+	flex-direction: column;
+	align-items: stretch;
+	gap: 8px;
+}
+
+.taskBoardRecurrenceWeekdaySetting .setting-item-control {
+	justify-content: flex-start;
+}
+
+.taskBoardRecurrenceWeekdays {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+}
+
+/* Weekday chips adapted from TaskNotes, Copyright 2025 Callum Alpass.
+   See src/core/managers/Recurrence/LICENSE.tasknotes. */
+.taskBoardRecurrenceWeekday {
+	position: relative;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-width: 38px;
+	height: 36px;
+	padding: 0 8px;
+	border: 1px solid var(--background-modifier-border);
+	border-radius: var(--radius-m);
+	color: var(--text-muted);
+	font-size: var(--font-ui-small);
+	cursor: var(--cursor-link, pointer);
+}
+
+.taskBoardRecurrenceWeekday input[type="checkbox"],
+.taskBoardRecurrenceWeekday input[type="checkbox"]:checked {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	margin: 0;
+	border: 0;
+	border-radius: inherit;
+	background: transparent;
+	appearance: none;
+	cursor: inherit;
+}
+
+.taskBoardRecurrenceWeekday input[type="checkbox"]::after,
+.taskBoardRecurrenceWeekday input[type="checkbox"]:checked::after {
+	content: none;
+}
+
+.taskBoardRecurrenceWeekday:hover {
+	background: var(--background-modifier-hover);
+	color: var(--text-normal);
+}
+
+.taskBoardRecurrenceWeekday.is-selected {
+	border-color: transparent;
+	background: var(--interactive-accent);
+	color: var(--text-on-accent);
+}
+
+.taskBoardRecurrenceWeekday input:focus-visible {
+	outline: 2px solid var(--interactive-accent);
+	outline-offset: 2px;
+}

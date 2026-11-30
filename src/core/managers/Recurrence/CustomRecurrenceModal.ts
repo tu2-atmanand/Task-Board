@@ -1,4 +1,4 @@
-import { Modal, Setting, type App, ButtonComponent } from "obsidian";
+import { Modal, Setting, setIcon, type App, ButtonComponent } from "obsidian";
 import { RRule, type Options } from "rrule";
 import { calendarDay, describeRule, initialOccurrence, parseRule, serializeRule } from "./Rule.js";
 import type { RecurrenceChoice } from "./Picker.js";
@@ -14,6 +14,7 @@ export class CustomRecurrenceModal extends Modal {
 	onOpen(): void {
 		this.setTitle("Custom recurrence");
 		const { contentEl } = this;
+		contentEl.empty();
 		let existing: RRule | undefined;
 		try {
 			if (this.current) existing = parseRule(this.current.rule, this.start);
@@ -28,7 +29,7 @@ export class CustomRecurrenceModal extends Modal {
 		let until = existing?.options.until?.toISOString().slice(0, 10) ?? start;
 		let end = existing?.options.until ? "until" : existing?.options.count ? "count" : "never";
 		const weekdayFromStart = () => (calendarDay(start).getUTCDay() + 6) % 7;
-		const selected = new Set(existing?.options.byweekday ?? []);
+		const selected = new Set(existing?.origOptions.byweekday == null ? [] : existing.options.byweekday ?? []);
 		const ordinal = existing?.options.bynweekday?.[0];
 		let monthMode = ordinal ? "weekday" : existing?.options.bynmonthday?.[0] === -1 ? "last" :
 			existing?.origOptions.bymonthday == null ? "anchor" : "day";
@@ -37,7 +38,7 @@ export class CustomRecurrenceModal extends Modal {
 		let nth = ordinal?.[1] ?? 1;
 		let nthDay = ordinal?.[0] ?? weekdayFromStart();
 		let raw = this.current?.rule ?? "";
-		let advanced = Boolean(existing && (
+		let advanced = Boolean(this.current?.rule && !existing) || Boolean(existing && (
 			Object.keys(existing.origOptions).some((key) => !["freq", "dtstart", "interval", "byweekday",
 				"bymonthday", "bymonth", "count", "until"].includes(key)) ||
 			(existing.options.bynweekday?.length ?? 0) > 1 ||
@@ -60,17 +61,55 @@ export class CustomRecurrenceModal extends Modal {
 				input.inputEl.setAttribute("aria-label", label);
 				input.setValue(String(value)).onChange((next) => { change(Number(next)); refresh(); });
 			});
+		// The preview and its editor share a single box so the rule stays visible.
+		const previewBox = contentEl.createDiv({ cls: "taskBoardRecurrencePreview" });
+		const previewContent = previewBox.createDiv({ cls: "taskBoardRecurrencePreviewContent" });
+		const preview = previewContent.createEl("p", {
+			cls: "taskBoardRecurrencePreviewText",
+			attr: { role: "status", "aria-live": "polite" },
+		});
+		const rawInput = previewContent.createEl("textarea", {
+			cls: "taskBoardRecurrenceRuleInput",
+			attr: { "aria-label": "Recurrence rule", rows: "3" },
+		});
+		const editingError = previewContent.createEl("p", {
+			cls: "taskBoardRecurrenceError",
+			attr: { role: "status", "aria-live": "polite" },
+		});
+		const editButton = previewBox.createEl("button", {
+			cls: "clickable-icon taskBoardRecurrenceEditButton",
+			attr: { type: "button" },
+		});
+		setIcon(editButton, "pencil");
+		let editingRule = false;
+		rawInput.value = raw;
+		rawInput.addEventListener("input", () => { raw = rawInput.value; refresh(); });
+		editButton.addEventListener("click", () => {
+			if (!editingRule) {
+				if (!advanced) raw = makeChoice().choice?.rule ?? raw;
+				advanced = true;
+				rawInput.value = raw;
+				editingRule = true;
+				refresh();
+				rawInput.focus();
+				return;
+			}
+
+			const result = makeChoice();
+			if (result.choice) {
+				// Rebuild the structured controls from the edited rule when possible.
+				this.current = result.choice;
+				this.onOpen();
+				contentEl.querySelector<HTMLButtonElement>(".taskBoardRecurrenceEditButton")?.focus();
+			} else {
+				editingRule = false;
+				refresh();
+			}
+		});
+
 		new Setting(contentEl).setName("Repeat from").addDropdown((input) => input
 			.addOption("scheduled", "Scheduled date").addOption("completion", "Completion date")
 			.setValue(anchor).onChange((next) => { anchor = next === "completion" ? "completion" : "scheduled"; refresh(); }));
-		new Setting(contentEl).setName("Edit rule text").addToggle((input) => input.setValue(advanced)
-			.onChange((next) => { if (next) raw = makeChoice().choice?.rule ?? raw; advanced = next; rawInput.value = raw; refresh(); }));
-		const rawSetting = new Setting(contentEl).setName("Recurrence rule");
-		const rawInput = contentEl.ownerDocument.createElement("textarea");
-		rawInput.setAttribute("aria-label", "Recurrence rule");
-		rawInput.value = raw;
-		rawInput.addEventListener("input", () => { raw = rawInput.value; refresh(); });
-		rawSetting.controlEl.appendChild(rawInput);
 
 		const startField = dateField("Starts on", start, (next) => { start = next; });
 		const freqField = new Setting(contentEl).setName("Frequency").addDropdown((input) => input
@@ -79,15 +118,24 @@ export class CustomRecurrenceModal extends Modal {
 			.setValue(String(freq)).onChange((next) => { freq = Number(next); refresh(); }));
 		const intervalField = numberField("Repeat every", interval, (next) => { interval = next; });
 		const weekdayField = new Setting(contentEl).setName("Repeat on");
-		days.forEach((day, index) => weekdayField.addToggle((toggle) => {
-			toggle.setValue(selected.has(index)).setTooltip(day).onChange((enabled) => {
-				if (enabled) selected.add(index);
+		weekdayField.settingEl.addClass("taskBoardRecurrenceWeekdaySetting");
+		const daysContainer = weekdayField.controlEl.createDiv({ cls: "taskBoardRecurrenceWeekdays" });
+		const dayNames = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+		const weekdayInputs: { label: HTMLLabelElement; input: HTMLInputElement }[] = [];
+		days.forEach((day, index) => {
+			const dayLabel = daysContainer.createEl("label", { cls: "taskBoardRecurrenceWeekday" });
+			const checkbox = dayLabel.createEl("input", {
+				type: "checkbox",
+				attr: { "aria-label": dayNames[index] },
+			});
+			weekdayInputs.push({ label: dayLabel, input: checkbox });
+			checkbox.addEventListener("change", () => {
+				if (checkbox.checked) selected.add(index);
 				else selected.delete(index);
 				refresh();
 			});
-			toggle.toggleEl.setAttribute("aria-label", day);
-			toggle.toggleEl.insertAdjacentText("afterend", day);
-		}));
+			dayLabel.createSpan({ text: day });
+		});
 		const monthModeField = new Setting(contentEl).setName("Repeat on").addDropdown((input) => input
 			.addOption("anchor", "Day of the start or completion date").addOption("day", "Day of the month")
 			.addOption("last", "Last day of the month").addOption("weekday", "Weekday of the month")
@@ -107,7 +155,6 @@ export class CustomRecurrenceModal extends Modal {
 			.setValue(end).onChange((next) => { end = next; refresh(); }));
 		const countField = numberField("Occurrences", count, (next) => { count = next; });
 		const untilField = dateField("Last date", until, (next) => { until = next; });
-		const preview = contentEl.createEl("p", { attr: { role: "status" } });
 		const buttons = new Setting(contentEl).addButton((button) => button.setButtonText("Cancel").onClick(() => this.close()));
 		const applyButton = new ButtonComponent(buttons.controlEl).setButtonText("Apply").setCta();
 
@@ -148,7 +195,11 @@ export class CustomRecurrenceModal extends Modal {
 		function refresh() {
 			const show = (setting: Setting, visible: boolean) => { setting.settingEl.style.display = visible ? "" : "none"; };
 			const monthly = freq === RRule.MONTHLY || freq === RRule.YEARLY;
-			show(rawSetting, advanced);
+			preview.hidden = editingRule;
+			rawInput.hidden = !editingRule;
+			editButton.setAttribute("aria-label", editingRule ? "Show recurrence preview" : "Edit recurrence rule");
+			editButton.setAttribute("title", editingRule ? "Show recurrence preview" : "Edit recurrence rule");
+			editButton.setAttribute("aria-pressed", String(editingRule));
 			for (const field of [startField, freqField, intervalField, endField]) show(field, !advanced);
 			show(weekdayField, !advanced && freq === RRule.WEEKLY);
 			show(monthModeField, !advanced && monthly);
@@ -157,8 +208,20 @@ export class CustomRecurrenceModal extends Modal {
 			show(ordinalField, !advanced && monthly && monthMode === "weekday");
 			show(countField, !advanced && end === "count");
 			show(untilField, !advanced && end === "until");
+			let defaultDay = -1;
+			try {
+				if (!selected.size && anchor === "scheduled") defaultDay = weekdayFromStart();
+			} catch {
+				// The date input may be incomplete while it is being edited.
+			}
+			weekdayInputs.forEach(({ label, input }, index) => {
+				input.checked = selected.has(index) || index === defaultDay;
+				label.toggleClass("is-selected", input.checked);
+			});
 			const { text, choice } = makeChoice();
 			preview.setText(text);
+			editingError.hidden = !editingRule || Boolean(choice);
+			editingError.setText(choice ? "" : text);
 			applyButton.setDisabled(!choice);
 		}
 		applyButton.onClick(() => {
@@ -168,6 +231,25 @@ export class CustomRecurrenceModal extends Modal {
 				this.close();
 			}
 		});
+		// If the controls cannot express the stored rule exactly, keep the rule
+		// as the source of truth instead of dropping any of its clauses.
+		if (existing && !advanced) {
+			try {
+				const structured = makeChoice().choice?.rule;
+				if (!structured) {
+					advanced = true;
+				} else {
+					const rebuilt = parseRule(structured, this.start);
+					advanced = JSON.stringify(rebuilt.options) !== JSON.stringify(existing.options) ||
+						(anchor === "completion" &&
+							["byweekday", "bymonthday", "bymonth"].some((key) =>
+								(existing.origOptions[key as keyof Options] == null) !==
+								(rebuilt.origOptions[key as keyof Options] == null)));
+				}
+			} catch {
+				advanced = true;
+			}
+		}
 		refresh();
 	}
 
