@@ -1,6 +1,6 @@
 {
     "VaultName": "TemplateToDevelopPlugin",
-    "Modified_at": "2026-11-29T12:48",
+    "Modified_at": "2026-11-30T00:45",
     "Pending": {
         "A new file added-renamed.md": [
             {
@@ -48,13 +48,13 @@
             },
             {
                 "id": "2322",
-                "dueDate": 1795953600000,
+                "dueDate": 1796040000000,
                 "dependsOn": [
                     "2321"
                 ],
                 "legacyId": "2322",
                 "status": " ",
-                "title": "- [ ] This is a simple task for today. This will be the Grand Parent task. 📅 2026-11-29 🆔 2322 ⛔ 2321",
+                "title": "- [ ] This is a simple task for today. This will be the Grand Parent task. 📅 2026-11-30 🆔 2322 ⛔ 2321",
                 "filePath": "A new file added-renamed.md",
                 "taskLocation": {
                     "startLine": 60,
@@ -64,32 +64,33 @@
                 }
             },
             {
+                "time": "00:43 - 01:43",
                 "id": "2323",
-                "dueDate": 1795953600000,
+                "dueDate": 1796040000000,
                 "dependsOn": [
                     "2321"
                 ],
                 "legacyId": "2323",
                 "status": " ",
-                "title": "- [ ] This is also for today and the second Grand Parent task. 📅 2026-11-29 🆔 2323 ⛔ 2321",
+                "title": "- [ ] This is also for today and the second Grand Parent task. 📅 2026-11-30 🆔 2323 ⛔ 2321 ⏰ 00:43 - 01:43",
                 "filePath": "A new file added-renamed.md",
                 "taskLocation": {
                     "startLine": 61,
                     "startCharIndex": 0,
                     "endLine": 61,
-                    "endCharIndex": 91
+                    "endCharIndex": 107
                 }
             },
             {
                 "id": "2321",
-                "dueDate": 1795953600000,
+                "dueDate": 1796040000000,
                 "dependsOn": [
                     "2316",
                     "2317"
                 ],
                 "legacyId": "2321",
                 "status": " ",
-                "title": "- [ ] This is the task for today and the parent task. 📅 2026-11-29 ⛔ 2316,2317 🆔 2321",
+                "title": "- [ ] This is the task for today and the parent task. 📅 2026-11-30 ⛔ 2316,2317 🆔 2321",
                 "filePath": "A new file added-renamed.md",
                 "taskLocation": {
                     "startLine": 62,
@@ -100,24 +101,25 @@
             },
             {
                 "id": "2316",
-                "dueDate": 1795953600000,
+                "reminder": 1795979820000,
+                "dueDate": 1796040000000,
                 "legacyId": "2316",
                 "status": " ",
-                "title": "- [ ] This is for today and the first child. 📅 2026-11-29 🆔 2316",
+                "title": "- [ ] This is for today and the first child. 📅 2026-11-30 🆔 2316 🔔 2026-11-30T00:47",
                 "filePath": "A new file added-renamed.md",
                 "taskLocation": {
                     "startLine": 63,
                     "startCharIndex": 0,
                     "endLine": 63,
-                    "endCharIndex": 67
+                    "endCharIndex": 86
                 }
             },
             {
                 "id": "2317",
-                "dueDate": 1795953600000,
+                "dueDate": 1796040000000,
                 "legacyId": "2317",
                 "status": " ",
-                "title": "- [ ] This is the second child task. Updating inside Task Editor. 📅 2026-11-29 🆔 2317",
+                "title": "- [ ] This is the second child task. Updating inside Task Editor. 📅 2026-11-30 🆔 2317",
                 "filePath": "A new file added-renamed.md",
                 "taskLocation": {
                     "startLine": 64,

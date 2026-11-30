@@ -54,6 +54,7 @@ import {
 	DEFAULT_TASK_CACHE_KEYS,
 	scanModeOptions,
 	RibbonIconActions,
+	normalizePhoneNotificationService,
 } from "./src/interfaces/Enums.js";
 import {
 	type PluginDataJson,
@@ -80,12 +81,17 @@ import {
 	revealFileFolderInExplorer,
 } from "./src/services/CommunityPlugins.js";
 import { eventEmitter } from "./src/services/EventEmitter.js";
+import { startReminderNotifications } from "./src/services/reminders/ReminderNotifications.js";
+import { SessionReminders } from "./src/services/reminders/SessionReminders.js";
+import { ReminderListView, VIEW_TYPE_REMINDER_LIST } from "./src/ui/obsidian_views/ReminderListView.js";
+import { renderRibbonActivity } from "./src/services/reminders/RibbonIndicator.js";
 import { TasksPluginApi } from "./src/services/tasks_plugin/api.js";
 import { isTasksPluginEnabled } from "./src/services/tasks_plugin/helpers.js";
 import {
 	checkAndNotifyV2MigrationsRequired,
 	openMigrationModal,
 } from "./src/settings/2_x_x_Migrations/MigrationUtils.js";
+import { migrateReminderSettings } from "./src/settings/ReminderSettings.js";
 import { migrateSettings } from "./src/settings/SettingSynchronizer.js";
 import { TaskBoardSettingTab } from "./src/settings/TaskBoardSettingTab.js";
 import { TaskBoardApi } from "./src/core/taskboardAPIs.js";
@@ -122,9 +128,9 @@ export default class TaskBoard extends Plugin {
 	IstasksJsonDataChanged: boolean;
 	isI18nInitialized: boolean;
 
+	private readonly sessionReminders = new SessionReminders(this);
 	private ribbonIconEl: HTMLElement | null; // Store ribbonIconEl globally for reference
 	private _editorModified: boolean = false; // Private backing field
-	private _leafIsActive: boolean; // Private property to track leaf state
 
 	// Public getter/setter for editorModified that emits events
 	get editorModified(): boolean {
@@ -167,7 +173,6 @@ export default class TaskBoard extends Plugin {
 		// this.currentModifiedFile = null;
 		// this.fileUpdatedUsingModal = "";
 		this.IstasksJsonDataChanged = false;
-		this._leafIsActive = false;
 		this.ribbonIconEl = null;
 		this.isI18nInitialized = false;
 	}
@@ -200,6 +205,7 @@ export default class TaskBoard extends Plugin {
 
 		// Register the Kanban view
 		this.registerTaskBoardView();
+		this.registerView(VIEW_TYPE_REMINDER_LIST, (leaf) => new ReminderListView(leaf, this, this.sessionReminders));
 		this.registerEmbedRegistry();
 
 		// Register events and commands only on Layout is ready
@@ -210,6 +216,8 @@ export default class TaskBoard extends Plugin {
 
 			//Creates a Icon on Ribbon Bar (after i18n is initialized)
 			void this.getRibbonIcon();
+
+			this.register(startReminderNotifications(this, this.sessionReminders));
 
 			// Creating Few Events
 			this.registerEvents();
@@ -333,7 +341,6 @@ export default class TaskBoard extends Plugin {
 
 			// Open or focus the leaf
 			if (leaf) {
-				this.leafIsActive = true;
 				leaf.setEphemeralState({ taskboardFilePath: filePath ?? "" });
 
 				await leaf.setViewState({
@@ -365,73 +372,66 @@ export default class TaskBoard extends Plugin {
 					this.settings.data.taskBoardFilesRegistry ?? {};
 				const registryValues = Object.values(registry);
 
-				switch (this.settings.data.ribbonIconAction) {
-					case RibbonIconActions.lastBoard:
-						if (registryValues.length > 0) {
-							eventEmitter.emit("OPEN_BOARD", {
-								layout: "tab",
-								filePath: registryValues[0].filePath,
-								duplicate: false,
-							});
-						} else {
-							void this.activateView("icon", false);
-						}
-						break;
-					case RibbonIconActions.allBoardsMenu:
-						if (registryValues.length > 1) {
-							const allBoardsMenu = new Menu();
-
-							registryValues.forEach((board) => {
-								allBoardsMenu.addItem((item) => {
-									item.setTitle(board.boardName);
-									item.setIcon(TaskBoardIcon);
-									item.onClick(async () => {
-										eventEmitter.emit("OPEN_BOARD", {
-											layout: "tab",
-											filePath: board.filePath,
-											duplicate: false,
-										});
-									});
-								});
-							});
-
-							// Use native event if available (React event has nativeEvent property)
-							allBoardsMenu.showAtMouseEvent(evt);
-						} else if (registryValues.length > 0) {
-							eventEmitter.emit("OPEN_BOARD", {
-								layout: "tab",
-								filePath: registryValues[0].filePath,
-								duplicate: false,
-							});
-						} else {
-							void this.activateView("icon", false);
-						}
-						break;
-					case RibbonIconActions.boardsExplorer:
+				const openBoard = (filePath?: string) => {
+					if (filePath) eventEmitter.emit("OPEN_BOARD", { layout: "tab", filePath, duplicate: false });
+					else void this.activateView("icon", false);
+				};
+				const action = this.settings.data.ribbonIconAction;
+				const showBoards = action === RibbonIconActions.allBoardsMenu && registryValues.length > 1;
+				const openDefault = () => {
+					if (action === RibbonIconActions.lastBoard || action === RibbonIconActions.allBoardsMenu) {
+						openBoard(registryValues[0]?.filePath);
+					} else {
 						openBoardsExplorerModal(this);
-						break;
-					default:
-						openBoardsExplorerModal(this);
-						break;
+					}
+				};
+				const hasReminders = this.sessionReminders.pending.size > 0;
+				if (!hasReminders && !showBoards) {
+					openDefault();
+					return;
 				}
 
-				// this.app.workspace.ensureSideLeaf(VIEW_TYPE_TASKBOARD, "right", {
-				// 	active: true,
-				// 	reveal: true,
-				// });
+				const menu = new Menu();
+				if (hasReminders) {
+					menu.addItem((item) => item.setTitle(t("reminder-list")).setIcon("bell").onClick(() => this.openReminderList()));
+					menu.addSeparator();
+				}
+				if (showBoards) {
+					for (const board of registryValues) {
+						menu.addItem((item) => item.setTitle(board.boardName).setIcon(TaskBoardIcon).onClick(() => openBoard(board.filePath)));
+					}
+				} else {
+					const label = action === RibbonIconActions.lastBoard || action === RibbonIconActions.allBoardsMenu
+						? registryValues[0]?.boardName || t("open-task-board")
+						: t("boards-explorer");
+					menu.addItem((item) => item.setTitle(label).setIcon(TaskBoardIcon).onClick(openDefault));
+				}
+				menu.showAtMouseEvent(evt);
 			},
 		);
+		this.ribbonIconEl.classList.add("task-board-ribbon-icon");
+		this.ribbonIconEl.createSpan({ cls: "task-board-ribbon-badge", attr: { "aria-hidden": "true" } }).hidden = true;
 	}
-	get leafIsActive(): boolean {
-		return this._leafIsActive;
-	}
-	set leafIsActive(value: boolean) {
-		this._leafIsActive = value;
-		if (this._leafIsActive) {
-			this.ribbonIconEl?.addClass("task-board-ribbon-class");
-		} else {
-			this.ribbonIconEl?.removeClass("task-board-ribbon-class");
+	private async openReminderList(): Promise<void> {
+		const { workspace } = this.app;
+		const existing = workspace.getLeavesOfType(VIEW_TYPE_REMINDER_LIST)[0];
+		if (existing) {
+			await workspace.revealLeaf(existing);
+			return;
 		}
+		const leaf = workspace.getRightLeaf(false) ?? workspace.getLeaf("tab");
+		await leaf.setViewState({ type: VIEW_TYPE_REMINDER_LIST, active: true });
+		await workspace.revealLeaf(leaf);
+	}
+
+	/** Update the ribbon badge and highlight for pending task activity. */
+	setRibbonActivity(count: number, highlighted: boolean): void {
+		renderRibbonActivity(
+			this.ribbonIconEl,
+			count,
+			highlighted,
+			count > 0 ? t("ribbon-unhandled-reminders", { count }) : t("open-task-board"),
+		);
 	}
 
 	async loadSettings() {
@@ -443,8 +443,12 @@ export default class TaskBoard extends Plugin {
 			data: {
 				...DEFAULT_SETTINGS.data,
 				...storedSettings?.data,
+				...migrateReminderSettings(storedSettings?.data),
 			},
 		};
+		this.settings.data.notificationService = normalizePhoneNotificationService(
+			this.settings.data.notificationService,
+		);
 		migrateLegacyPropertySettings(this.settings.data, storedSettings?.data);
 		// this.migrateSettings(DEFAULT_SETTINGS, this.settings);
 		void this.saveSettings();

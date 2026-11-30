@@ -183,6 +183,9 @@
     "showFrontmatterTagsOnCards": false,
     "tasksCacheFilePath": "",
     "notificationService": "none",
+    "reminderDelivery": true,
+    "showSystemNotification": true,
+    "keepSystemNotificationOnScreen": false,
     "actions": [
       {
         "enabled": true,
@@ -222,12 +225,6 @@
         "boardId": "board_241148547",
         "filePath": "Meta/Task_Board/Boards/Testing Project.taskboard",
         "boardName": "Testing Project Board",
-        "boardDescription": "This is my personal project. This is a default board created by Task Board for you to kick start your journey with Task Board. Feel free to edit or create new boards."
-      },
-      "board_329394": {
-        "boardId": "board_329394",
-        "filePath": "My Project.taskboard",
-        "boardName": "My Project",
         "boardDescription": "This is my personal project. This is a default board created by Task Board for you to kick start your journey with Task Board. Feel free to edit or create new boards."
       }
     },

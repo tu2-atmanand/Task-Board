@@ -213,6 +213,9 @@ export interface globalSettingsData {
 	uniqueIdCounter: number; // Counter to generate unique IDs for tasks. This will keep track of the last used ID.
 	dragAutoScrollEdgePercent: number;
 	notificationService: NotificationService;
+	reminderDelivery: boolean;
+	showSystemNotification: boolean;
+	keepSystemNotificationOnScreen: boolean;
 	actions: TaskBoardAction[];
 	searchQuery?: string;
 	lastViewHistory: {
@@ -821,6 +824,9 @@ export const DEFAULT_SETTINGS: PluginDataJson = {
 		showFrontmatterTagsOnCards: false,
 		tasksCacheFilePath: "",
 		notificationService: NotificationService.None,
+		reminderDelivery: true,
+		showSystemNotification: false,
+		keepSystemNotificationOnScreen: false,
 		actions: [
 			{
 				enabled: true,
