@@ -6,10 +6,7 @@ import {
 	parseDateOnlyValue,
 	parseDateTimeValue,
 } from "../utils/DateTimeCalculations.js";
-import {
-	DEFAULT_DATE_FORMAT,
-	DEFAULT_DATE_TIME_FORMAT,
-} from "./Constants.js";
+import { DEFAULT_DATE_FORMAT, DEFAULT_DATE_TIME_FORMAT } from "./Constants.js";
 
 export interface taskLocation {
 	startLine: number; // The line number where the task starts
@@ -78,7 +75,9 @@ export function coerceCustomTaskPropertyValue(
 				if (typeof value !== "string") return undefined;
 				const dateOnlyValue = parseDateOnlyValue(
 					value,
-					preferredDateFormat ?? fallbackDateFormat ?? DEFAULT_DATE_FORMAT,
+					preferredDateFormat ??
+						fallbackDateFormat ??
+						DEFAULT_DATE_FORMAT,
 				);
 				return dateOnlyValue && Number.isFinite(dateOnlyValue.getTime())
 					? dateOnlyValue.getTime()
@@ -141,6 +140,7 @@ export interface oldTaskItem {
 	[DEFAULT_TASK_CACHE_KEYS.CancelledDate]?: number;
 	[DEFAULT_TASK_CACHE_KEYS.Reminder]?: number; // Epoch milliseconds.
 	[DEFAULT_TASK_CACHE_KEYS.Dependencies]?: string[]; // Array of task IDs that this task depends on
+	[DEFAULT_TASK_CACHE_KEYS.Recurrence]?: string;
 	// onCompletion?: number;
 }
 
