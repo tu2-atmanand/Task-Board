@@ -10739,11 +10739,23 @@ li[data-task=b]>p>input:checked {
 	color: var(--text-on-accent);
 }
 
-.taskBoardCalendarTimeScroll,
+.taskBoardCalendarTimeGridScroll,
 .taskBoardCalendarMonth {
 	flex: 1;
 	min-height: 0;
 	overflow: auto;
+}
+
+.taskBoardCalendarTimeScroll {
+	container-type: inline-size;
+	display: flex;
+	flex: 1;
+	min-height: 0;
+	min-width: 0;
+}
+
+.taskBoardCalendarTimeGridScroll {
+	min-width: 0;
 }
 
 .taskBoardCalendarTimeView {
@@ -12345,30 +12357,49 @@ body .task-board-color-picker-panel button.task-board-color-picker-copy:disabled
 }
 
 .taskBoardCalendarDrawerAnchor {
-	position: sticky;
-	top: 0;
-	left: 0;
-	width: min(250px, 44%);
-	height: 0;
-	z-index: 6;
+	--calendar-drawer-width: min(240px, 55cqw);
+	flex: 0 0 auto;
+	width: 0;
+	min-height: 0;
+	overflow: hidden;
+	transition: width 280ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.taskBoardCalendarDrawerAnchor.is-open {
+	width: var(--calendar-drawer-width);
 }
 
 .taskBoardCalendarDrawer {
+	box-sizing: border-box;
+	width: var(--calendar-drawer-width);
+	height: 100%;
 	background: var(--background-primary);
-	border: 1px solid var(--background-modifier-border);
-	border-radius: 0 0 var(--radius-m) 0;
-	box-shadow: var(--shadow-s);
-	max-height: min(60vh, 420px);
+	border-right: 1px solid var(--background-modifier-border);
 	overflow: auto;
 	padding: 10px;
-	transform: translateX(-105%);
-	visibility: hidden;
-	transition: transform 180ms ease, visibility 180ms;
+	transform: translateX(-100%);
+	transition: transform 280ms cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .taskBoardCalendarDrawerAnchor.is-open .taskBoardCalendarDrawer {
 	transform: translateX(0);
-	visibility: visible;
+}
+
+.taskBoardCalendarDrawer .taskBoardCalendarCard {
+	display: flex;
+	flex-direction: column;
+	box-sizing: border-box;
+	min-height: 100px;
+	margin: 0 0 8px;
+}
+
+.taskBoardCalendarDrawer .taskBoardCalendarCardOpen {
+	flex: 1;
+	height: auto;
+	min-height: 0;
+	padding: 8px;
+	white-space: normal;
+	overflow-wrap: anywhere;
 }
 
 .taskBoardCalendarDrawer header {
@@ -12389,5 +12420,6 @@ body .task-board-color-picker-panel button.task-board-color-picker-copy:disabled
 }
 
 @media (prefers-reduced-motion: reduce) {
+	.taskBoardCalendarDrawerAnchor,
 	.taskBoardCalendarDrawer { transition: none; }
 }

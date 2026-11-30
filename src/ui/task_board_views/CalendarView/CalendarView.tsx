@@ -615,9 +615,7 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat }
 			) : (
 				<div
 					className="taskBoardCalendarTimeScroll"
-					ref={scrollRef}
 					onWheel={handleCalendarWheel}
-					aria-label="Hold Ctrl and scroll to zoom the time grid"
 				>
 					<div className={`taskBoardCalendarDrawerAnchor${drawerVisible ? " is-open" : ""}`}>
 						<aside className="taskBoardCalendarDrawer" aria-label="All-day tasks"
@@ -634,115 +632,118 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat }
 								: <p>No all-day tasks</p>)}
 						</aside>
 					</div>
-					<div className="taskBoardCalendarTimeView" style={{ minWidth: mode === "week" ? 7 * 170 + 56 : 420 }}>
-						<div
-							className="taskBoardCalendarDayHeaders"
-							style={{ gridTemplateColumns: `56px repeat(${visibleDays.length}, minmax(0, 1fr))` }}
-						>
-							<div className="taskBoardCalendarTimeGutter" />
-							{visibleDays.map((day) => (
-								<div
-									key={format(day, "yyyy-MM-dd")}
-									className={`taskBoardCalendarDayHeader${isSameDay(day, new Date()) ? " is-today" : ""}`}
-								>
-									<span>{format(day, "EEE")}</span>
-									<strong>{format(day, "d")}</strong>
-									{!showAllDayRow && allDayByDate(format(day, "yyyy-MM-dd")).length > 0 && (
-										<button type="button" className="taskBoardCalendarAllDayCount"
-											aria-label={`Show ${allDayByDate(format(day, "yyyy-MM-dd")).length} all-day tasks for ${format(day, "MMMM d")}`}
-											onClick={(event) => openDrawer(event, format(day, "yyyy-MM-dd"))}>
-											{allDayByDate(format(day, "yyyy-MM-dd")).length} all-day
-										</button>
-									)}
-								</div>
-							))}
-						</div>
-						{showAllDayRow && <div
-							className="taskBoardCalendarAllDayRow"
-							style={{ gridTemplateColumns: `56px repeat(${visibleDays.length}, minmax(0, 1fr))` }}
-						>
-							<div className="taskBoardCalendarAllDayLabel">All day</div>
-							{visibleDays.map((day, dayIndex) => {
-								const key = format(day, "yyyy-MM-dd");
-								const allDayTasks = allDayByDate(key);
-								return (
-									<div className="taskBoardCalendarAllDayCell" key={key}>
-										{allDayTasks.slice(0, 2).map((entry, index) => renderAllDayCard(entry, index, dayIndex))}
-										{allDayTasks.length > 2 && <button type="button"
-											className="taskBoardCalendarAllDayCount" onClick={(event) => openDrawer(event, key)}>Show all</button>}
-									</div>
-								);
-							})}
-						</div>}
-						<div className="taskBoardCalendarTimeGrid">
-							<div className="taskBoardCalendarTimeLabels">
-								{Array.from({ length: TIME_SLOTS }, (_, slot) => (
+					<div className="taskBoardCalendarTimeGridScroll" ref={scrollRef}
+						aria-label="Hold Ctrl and scroll to zoom the time grid">
+						<div className="taskBoardCalendarTimeView" style={{ minWidth: mode === "week" ? 7 * 170 + 56 : 420 }}>
+							<div
+								className="taskBoardCalendarDayHeaders"
+								style={{ gridTemplateColumns: `56px repeat(${visibleDays.length}, minmax(0, 1fr))` }}
+							>
+								<div className="taskBoardCalendarTimeGutter" />
+								{visibleDays.map((day) => (
 									<div
-										key={slot}
-										className="taskBoardCalendarTimeLabel"
-										style={{ height: rowHeight }}
+										key={format(day, "yyyy-MM-dd")}
+										className={`taskBoardCalendarDayHeader${isSameDay(day, new Date()) ? " is-today" : ""}`}
 									>
-										{slot % 2 === 0 ? `${String(slot / 2).padStart(2, "0")}:00` : ""}
+										<span>{format(day, "EEE")}</span>
+										<strong>{format(day, "d")}</strong>
+										{!showAllDayRow && allDayByDate(format(day, "yyyy-MM-dd")).length > 0 && (
+											<button type="button" className="taskBoardCalendarAllDayCount"
+												aria-label={`Show ${allDayByDate(format(day, "yyyy-MM-dd")).length} all-day tasks for ${format(day, "MMMM d")}`}
+												onClick={(event) => openDrawer(event, format(day, "yyyy-MM-dd"))}>
+												{allDayByDate(format(day, "yyyy-MM-dd")).length} all-day
+											</button>
+										)}
 									</div>
 								))}
 							</div>
-							<div
-								className="taskBoardCalendarDayColumns"
-								ref={dayColumnsRef}
-								style={{ gridTemplateColumns: `repeat(${visibleDays.length}, minmax(0, 1fr))` }}
-								onPointerDown={(event) => {
-									if ((event.target as HTMLElement).closest(".taskBoardCalendarTimedTask")) return;
-									const position = getGridPosition(event.clientX, event.clientY);
-									if (!position) return;
-									startInteraction(event, {
-										kind: "select",
-										dayIndex: position.dayIndex,
-										startSlot: position.startSlot,
-										endSlot: position.startSlot + 1,
-									});
-								}}
+							{showAllDayRow && <div
+								className="taskBoardCalendarAllDayRow"
+								style={{ gridTemplateColumns: `56px repeat(${visibleDays.length}, minmax(0, 1fr))` }}
 							>
-								{visibleDays.map((day) => {
-									const dateTasks = tasksByDate.get(format(day, "yyyy-MM-dd")) ?? [];
-									const timedTasks = dateTasks.filter(
-										(calendarTask) => calendarTask.startMinutes !== null,
-									);
+								<div className="taskBoardCalendarAllDayLabel">All day</div>
+								{visibleDays.map((day, dayIndex) => {
+									const key = format(day, "yyyy-MM-dd");
+									const allDayTasks = allDayByDate(key);
 									return (
-										<div className="taskBoardCalendarDayColumn" key={format(day, "yyyy-MM-dd")}>
-											<div
-												className="taskBoardCalendarHourLines"
-												style={{
-													height: rowHeight * TIME_SLOTS,
-													backgroundSize: `100% ${rowHeight}px`,
-												}}
-											/>
-											{layoutTimedCards(timedTasks).map(({ entry, lane, lanes }, index) => (
-												<TaskCard key={`${entry.task.id}-${index}`} entry={entry} variant="timed" rowHeight={rowHeight} lane={lane} lanes={lanes}
-													onOpen={(event) => openTask(entry.task, event)}
-													onMove={canReschedule(entry) ? (event) => beginMove(event, entry, visibleDays.indexOf(day)) : undefined}
-													onResize={!canReschedule(entry) ? undefined : (event, startSlot, endSlot) =>
-														startInteraction(event, {
-															kind: "resize",
-															dayIndex: visibleDays.indexOf(day),
-															startSlot, endSlot, resizeStart: entry.startMinutes ?? undefined,
-															task: entry.task,
-														})}
-												/>
-											))}
-											{interactionPreview && interactionPreview.dayIndex === visibleDays.findIndex(
-												(visibleDay) => format(visibleDay, "yyyy-MM-dd") === format(day, "yyyy-MM-dd"),
-											) && (
-												<div
-													className="taskBoardCalendarInteractionPreview"
-													style={{
-														top: interactionPreview.startSlot * rowHeight,
-														height: Math.max(1, interactionPreview.endSlot - interactionPreview.startSlot) * rowHeight,
-													}}
-												/>
-											)}
+										<div className="taskBoardCalendarAllDayCell" key={key}>
+											{allDayTasks.slice(0, 2).map((entry, index) => renderAllDayCard(entry, index, dayIndex))}
+											{allDayTasks.length > 2 && <button type="button"
+												className="taskBoardCalendarAllDayCount" onClick={(event) => openDrawer(event, key)}>Show all</button>}
 										</div>
 									);
 								})}
+							</div>}
+							<div className="taskBoardCalendarTimeGrid">
+								<div className="taskBoardCalendarTimeLabels">
+									{Array.from({ length: TIME_SLOTS }, (_, slot) => (
+										<div
+											key={slot}
+											className="taskBoardCalendarTimeLabel"
+											style={{ height: rowHeight }}
+										>
+											{slot % 2 === 0 ? `${String(slot / 2).padStart(2, "0")}:00` : ""}
+										</div>
+									))}
+								</div>
+								<div
+									className="taskBoardCalendarDayColumns"
+									ref={dayColumnsRef}
+									style={{ gridTemplateColumns: `repeat(${visibleDays.length}, minmax(0, 1fr))` }}
+									onPointerDown={(event) => {
+										if ((event.target as HTMLElement).closest(".taskBoardCalendarTimedTask")) return;
+										const position = getGridPosition(event.clientX, event.clientY);
+										if (!position) return;
+										startInteraction(event, {
+											kind: "select",
+											dayIndex: position.dayIndex,
+											startSlot: position.startSlot,
+											endSlot: position.startSlot + 1,
+										});
+									}}
+								>
+									{visibleDays.map((day) => {
+										const dateTasks = tasksByDate.get(format(day, "yyyy-MM-dd")) ?? [];
+										const timedTasks = dateTasks.filter(
+											(calendarTask) => calendarTask.startMinutes !== null,
+										);
+										return (
+											<div className="taskBoardCalendarDayColumn" key={format(day, "yyyy-MM-dd")}>
+												<div
+													className="taskBoardCalendarHourLines"
+													style={{
+														height: rowHeight * TIME_SLOTS,
+														backgroundSize: `100% ${rowHeight}px`,
+													}}
+												/>
+												{layoutTimedCards(timedTasks).map(({ entry, lane, lanes }, index) => (
+													<TaskCard key={`${entry.task.id}-${index}`} entry={entry} variant="timed" rowHeight={rowHeight} lane={lane} lanes={lanes}
+														onOpen={(event) => openTask(entry.task, event)}
+														onMove={canReschedule(entry) ? (event) => beginMove(event, entry, visibleDays.indexOf(day)) : undefined}
+														onResize={!canReschedule(entry) ? undefined : (event, startSlot, endSlot) =>
+															startInteraction(event, {
+																kind: "resize",
+																dayIndex: visibleDays.indexOf(day),
+																startSlot, endSlot, resizeStart: entry.startMinutes ?? undefined,
+																task: entry.task,
+															})}
+													/>
+												))}
+												{interactionPreview && interactionPreview.dayIndex === visibleDays.findIndex(
+													(visibleDay) => format(visibleDay, "yyyy-MM-dd") === format(day, "yyyy-MM-dd"),
+												) && (
+													<div
+														className="taskBoardCalendarInteractionPreview"
+														style={{
+															top: interactionPreview.startSlot * rowHeight,
+															height: Math.max(1, interactionPreview.endSlot - interactionPreview.startSlot) * rowHeight,
+														}}
+													/>
+												)}
+											</div>
+										);
+									})}
+								</div>
 							</div>
 						</div>
 					</div>
