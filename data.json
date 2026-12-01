@@ -335,6 +335,19 @@
       },
       {
         "default": true,
+        "key": "duration",
+        "id": "duration",
+        "name": "Duration",
+        "desc": "While using the start-date-time and duration format to provide time estimate value for the task, use this property to add time estimate for the task in minutes.",
+        "type": "numeric",
+        "emoji": "🕐",
+        "icon": "clock",
+        "hidePropertyInNotesForInlineTasks": false,
+        "defaultValue": "",
+        "rank": 39
+      },
+      {
+        "default": true,
         "key": "reminder",
         "id": "reminder",
         "name": "Reminder",
@@ -455,6 +468,19 @@
         "rank": 15
       },
       {
+        "default": true,
+        "key": "recurrence",
+        "id": "recurrence",
+        "name": "Recurrence",
+        "desc": "A repeat rule for task notes.",
+        "type": "text",
+        "emoji": "",
+        "icon": "calendar-sync",
+        "hidePropertyInNotesForInlineTasks": false,
+        "defaultValue": "",
+        "rank": 32
+      },
+      {
         "default": false,
         "key": "assignee",
         "id": "assignee",
@@ -472,6 +498,9 @@
     "dateHumanReadable": false,
     "scanForAllFormat": true,
     "usePipeToSeparateProperties": true,
+    "calendarShowRecurringOccurrences": true,
+    "calendarShowCompletedTasks": true,
+    "calendarShowAllDayRow": false,
     "taskEditorVisibleProperties": [
       "status",
       "assignee",
@@ -481,8 +510,11 @@
       "startDate",
       "scheduledDate",
       "dueDate",
-      "tags"
+      "tags",
+      "recurrence"
     ],
+    "timeEstimateProperty": "startAndEndTime",
+    "taskEditorDefaultTaskType": "inlineTask",
     "autoAddCreatedDate": false,
     "taskCompletionInLocalTime": true,
     "taskCompletionShowUtcOffset": false,
