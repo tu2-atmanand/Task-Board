@@ -109,10 +109,37 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat }
 	const [mode, setMode] = useState<CalendarMode>("week");
 	const [activeDate, setActiveDate] = useState(() => new Date());
 	const [rowHeight, setRowHeight] = useState(INITIAL_ROW_HEIGHT);
+	const [now, setNow] = useState(() => new Date());
+	const calendarRef = useRef<HTMLDivElement>(null);
 	const scrollRef = useRef<HTMLDivElement>(null);
 	const dayColumnsRef = useRef<HTMLDivElement>(null);
 	const interactionRef = useRef<CalendarInteraction | null>(null);
 	const [interactionPreview, setInteractionPreview] = useState<CalendarInteractionPreview | null>(null);
+
+	// Align updates to the minute and refresh on return from a suspended window.
+	useEffect(() => {
+		const doc = calendarRef.current?.ownerDocument;
+		const host = doc?.defaultView;
+		if (!doc || !host) return;
+		let timer: number;
+		const update = () => {
+			host.clearTimeout(timer);
+			const current = new Date();
+			setNow(current);
+			timer = host.setTimeout(update, 60_000 - (current.getSeconds() * 1000 + current.getMilliseconds()));
+		};
+		const onVisibilityChange = () => {
+			if (!doc.hidden) update();
+		};
+		update();
+		host.addEventListener("focus", update);
+		doc.addEventListener("visibilitychange", onVisibilityChange);
+		return () => {
+			host.clearTimeout(timer);
+			host.removeEventListener("focus", update);
+			doc.removeEventListener("visibilitychange", onVisibilityChange);
+		};
+	}, []);
 
 	const [expandedDays, setExpandedDays] = useState<Set<string>>(() => new Set());
 	const suppressClick = useRef(false);
@@ -155,7 +182,9 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat }
 	const range = mode === "month" ? monthDays : visibleDays;
 	const from = format(range[0], "yyyy-MM-dd");
 	const to = format(range[range.length - 1], "yyyy-MM-dd");
-	const today = format(new Date(), "yyyy-MM-dd");
+	const today = format(now, "yyyy-MM-dd");
+	const currentMinute = now.getHours() * 60 + now.getMinutes();
+	const currentTimeLabel = `Current time: ${formatClockTime(currentMinute)}`;
 	const tasksByDate = useMemo(() => {
 		const grouped = new Map<string, CalendarTask[]>();
 		const taskDate = (task: taskItem, key: DEFAULT_TASK_CACHE_KEYS) => {
@@ -516,7 +545,7 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat }
 	}, [visibleDays, rowHeight, mode, plugin, dateFormat, settings, settings.timeEstimateProperty, settings.universalDate]);
 
 	return (
-		<div className="taskBoardCalendar" onPointerDownCapture={() => { suppressClick.current = false; }}>
+		<div className="taskBoardCalendar" ref={calendarRef} onPointerDownCapture={() => { suppressClick.current = false; }}>
 			<header className="taskBoardCalendarHeader">
 				<div className="taskBoardCalendarHeading">
 					<CalendarDays size={20} aria-hidden="true" />
@@ -597,11 +626,16 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat }
 							return (
 								<div
 									key={format(day, "yyyy-MM-dd")}
-									className={`taskBoardCalendarMonthDay${isSameMonth(day, activeDate) ? "" : " is-outside-month"}${isSameDay(day, new Date()) ? " is-today" : ""}`}
+									className={`taskBoardCalendarMonthDay${isSameMonth(day, activeDate) ? "" : " is-outside-month"}${isSameDay(day, now) ? " is-today" : ""}`}
 									role="gridcell"
 									aria-label={format(day, "EEEE, MMMM d, yyyy")}
 								>
 									<div className="taskBoardCalendarMonthDayNumber">{format(day, "d")}</div>
+									{isSameDay(day, now) && (
+										<div className="taskBoardCalendarMonthTimeTrack" role="img" aria-label={currentTimeLabel}>
+											<div className="taskBoardCalendarMonthTimeLine" style={{ width: `${currentMinute / 1440 * 100}%` }} />
+										</div>
+									)}
 									<div className="taskBoardCalendarMonthTasks">
 										{(expandedDays.has(format(day, "yyyy-MM-dd")) ? dayTasks : dayTasks.slice(0, 3)).map((entry, index) => (
 											<TaskCard key={`${entry.task.id}-${index}`} entry={entry} variant="month" onOpen={(event) => openTask(entry.task, event)} />
@@ -658,7 +692,7 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat }
 								{visibleDays.map((day) => (
 									<div
 										key={format(day, "yyyy-MM-dd")}
-										className={`taskBoardCalendarDayHeader${isSameDay(day, new Date()) ? " is-today" : ""}`}
+										className={`taskBoardCalendarDayHeader${isSameDay(day, now) ? " is-today" : ""}${mode === "week" && isSameDay(day, now) ? " is-current-week-day" : ""}`}
 									>
 										<span>{format(day, "EEE")}</span>
 										<strong>{format(day, "d")}</strong>
@@ -681,7 +715,7 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat }
 									const key = format(day, "yyyy-MM-dd");
 									const allDayTasks = allDayByDate(key);
 									return (
-										<div className="taskBoardCalendarAllDayCell" key={key}>
+										<div className={`taskBoardCalendarAllDayCell${mode === "week" && isSameDay(day, now) ? " is-current-week-day" : ""}`} key={key}>
 											{allDayTasks.slice(0, 2).map((entry, index) => renderAllDayCard(entry, index, dayIndex))}
 											{allDayTasks.length > 2 && <button type="button"
 												className="taskBoardCalendarAllDayCount" onClick={(event) => openDrawer(event, key)}>Show all</button>}
@@ -723,7 +757,7 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat }
 											(calendarTask) => calendarTask.startMinutes !== null,
 										);
 										return (
-											<div className="taskBoardCalendarDayColumn" key={format(day, "yyyy-MM-dd")}>
+											<div className={`taskBoardCalendarDayColumn${mode === "week" && isSameDay(day, now) ? " is-current-week-day" : ""}`} key={format(day, "yyyy-MM-dd")}>
 												<div
 													className="taskBoardCalendarHourLines"
 													style={{
@@ -731,6 +765,10 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat }
 														backgroundSize: `100% ${rowHeight}px`,
 													}}
 												/>
+												{isSameDay(day, now) && (
+													<div className="taskBoardCalendarCurrentTimeLine" role="img" aria-label={currentTimeLabel}
+														style={{ top: currentMinute / HALF_HOUR_MINUTES * rowHeight }} />
+												)}
 												{layoutTimedCards(timedTasks).map(({ entry, lane, lanes }, index) => (
 													<TaskCard key={`${entry.task.id}-${index}`} entry={entry} variant="timed" rowHeight={rowHeight} lane={lane} lanes={lanes}
 														onOpen={(event) => openTask(entry.task, event)}

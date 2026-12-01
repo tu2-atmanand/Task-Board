@@ -10810,6 +10810,13 @@ li[data-task=b]>p>input:checked {
 	color: var(--text-on-accent);
 }
 
+.taskBoardCalendarDayHeader.is-current-week-day,
+.taskBoardCalendarAllDayCell.is-current-week-day,
+.taskBoardCalendarDayColumn.is-current-week-day,
+.taskBoardCalendarMonthDay.is-today {
+	background: color-mix(in srgb, var(--interactive-accent) 7%, var(--background-primary));
+}
+
 .taskBoardCalendarAllDayRow {
 	border-bottom: 1px solid var(--background-modifier-border);
 	min-height: 34px;
@@ -10875,6 +10882,28 @@ li[data-task=b]>p>input:checked {
 			var(--background-modifier-border) 1px,
 			transparent 1px,
 			transparent 100%);
+}
+
+.taskBoardCalendarCurrentTimeLine {
+	position: absolute;
+	left: 0;
+	right: 0;
+	height: 2px;
+	background: #e53935;
+	pointer-events: none;
+	z-index: 2;
+}
+
+.taskBoardCalendarCurrentTimeLine::before {
+	content: "";
+	position: absolute;
+	left: 0;
+	top: 50%;
+	width: 8px;
+	height: 8px;
+	border-radius: 50%;
+	background: #e53935;
+	transform: translateY(-50%);
 }
 
 .taskBoardCalendarTimedTask {
@@ -10976,6 +11005,7 @@ li[data-task=b]>p>input:checked {
 }
 
 .taskBoardCalendarMonthDay {
+	position: relative;
 	border-bottom: 1px solid var(--background-modifier-border);
 	border-right: 1px solid var(--background-modifier-border);
 	min-width: 0;
@@ -10985,6 +11015,33 @@ li[data-task=b]>p>input:checked {
 .taskBoardCalendarMonthDay.is-outside-month {
 	background: var(--background-secondary);
 	color: var(--text-faint);
+}
+
+.taskBoardCalendarMonthTimeTrack {
+	position: absolute;
+	left: 5px;
+	right: 5px;
+	bottom: 3px;
+	height: 2px;
+	pointer-events: none;
+}
+
+.taskBoardCalendarMonthTimeLine {
+	position: relative;
+	height: 2px;
+	background: #e53935;
+}
+
+.taskBoardCalendarMonthTimeLine::after {
+	content: "";
+	position: absolute;
+	right: 0;
+	top: 50%;
+	width: 6px;
+	height: 6px;
+	border-radius: 50%;
+	background: #e53935;
+	transform: translate(50%, -50%);
 }
 
 .taskBoardCalendarMonthDayNumber {
