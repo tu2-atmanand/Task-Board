@@ -12487,3 +12487,32 @@ body .task-board-color-picker-panel button.task-board-color-picker-copy:disabled
 		transition: none;
 	}
 }
+
+/* Pomodoro sidebar */
+
+.tb-pomodoro { container-type: inline-size; height: 100%; overflow: auto; }
+.tb-pomodoro-layout { display: flex; flex-direction: column; min-height: 100%; }
+.tb-pomodoro-main { box-sizing: border-box; padding: 24px 20px; min-width: 0; text-align: center; }
+.tb-pomodoro-kicker { text-transform: uppercase; letter-spacing: .12em; color: var(--text-muted); font-size: var(--font-smallest); font-weight: 600; }
+.tb-pomodoro-circle { width: min(210px, 80%); aspect-ratio: 1; margin: 22px auto; border-radius: 50%; display: grid; place-items: center; background: conic-gradient(var(--interactive-accent) calc(var(--progress) * 1%), var(--background-modifier-border) 0); padding: 7px; }
+.tb-pomodoro-circle-inner { width: 100%; height: 100%; border-radius: 50%; background: var(--background-primary); display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.tb-pomodoro-time { font-size: clamp(32px, 10cqw, 46px); font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -.04em; }
+.tb-pomodoro-adjust { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+.tb-pomodoro-adjust button { padding: 2px 8px; height: auto; }
+.tb-pomodoro-task { text-align: left; margin: 20px 0 14px; }
+.tb-pomodoro-task label { display: block; color: var(--text-muted); font-size: var(--font-small); margin-bottom: 6px; }
+.tb-pomodoro-task select { width: 100%; }
+.tb-pomodoro-controls { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; }
+.tb-pomodoro-controls button { min-width: 90px; }
+.tb-pomodoro-stats { margin: 24px 0 0; color: var(--text-muted); font-size: var(--font-small); }
+.tb-pomodoro-timeline { box-sizing: border-box; border-top: 1px solid var(--background-modifier-border); min-width: 0; }
+.tb-pomodoro-timeline summary { cursor: pointer; font-weight: 600; padding: 15px 18px; }
+.tb-pomodoro-date { color: var(--text-muted); font-size: var(--font-small); padding: 0 18px 10px; }
+.tb-pomodoro-all-day { padding: 0 12px 12px; display: grid; gap: 4px; }
+.tb-pomodoro-all-day button { height: auto; text-align: left; white-space: normal; }
+.tb-pomodoro-scroll { max-height: 520px; overflow: auto; padding: 0 12px 16px; }
+.tb-pomodoro-grid { height: 1152px; position: relative; margin-left: 42px; border-left: 1px solid var(--background-modifier-border); background: repeating-linear-gradient(to bottom, var(--background-modifier-border) 0 1px, transparent 1px 48px); }
+.tb-pomodoro-hour { position: absolute; left: -42px; font-size: 10px; color: var(--text-muted); transform: translateY(-50%); }
+.tb-pomodoro-event { position: absolute; left: 4px; right: auto; overflow: hidden; border-radius: 4px; background: var(--background-modifier-hover); border-left: 3px solid var(--interactive-accent); padding: 2px 5px; text-align: left; height: auto; font-size: var(--font-smallest); white-space: normal; }
+.tb-pomodoro-now { position: absolute; left: 0; right: 0; border-top: 2px solid var(--color-red); pointer-events: none; z-index: 2; }
+@container (width > 400px) { .tb-pomodoro-layout { flex-direction: row; } .tb-pomodoro-main { flex: 0 0 60%; } .tb-pomodoro-timeline { flex: 0 0 40%; border-top: 0; border-left: 1px solid var(--background-modifier-border); } }
