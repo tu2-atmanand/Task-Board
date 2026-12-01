@@ -354,7 +354,7 @@ const DEFAULT_TASK_PROPERTIES_PRESENTATION: SupportedPropertiesConfig[] = [
 		emoji: TASKS_PLUGIN_DEFAULT_SYMBOLS.duration,
 		icon: TASK_PROPERTIES_TO_ICON_MAPPING[DEFAULT_TASK_CACHE_KEYS.Duration],
 		hidePropertyInNotesForInlineTasks: false,
-		defaultValue: "",
+		defaultValue: 60, // 1 hour default value
 		rank: 7,
 	},
 	{
