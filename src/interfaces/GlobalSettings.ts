@@ -97,6 +97,16 @@ export interface CustomPriority {
 	desc?: string;
 }
 
+export enum TimeEstimatePropertyTypes {
+	StartAndEndTime = "startAndEndTime",
+	Duration = "duration",
+}
+
+export enum TaskTypes {
+	InlineTask = "inlineTask",
+	NoteTask = "noteTask",
+}
+
 export interface TaskBoardAction {
 	enabled: boolean;
 	trigger: "Complete" | "Incomplete";
@@ -126,6 +136,7 @@ export interface globalSettingsData {
 	safeGuardFeature: boolean;
 
 	// All UI Tab
+	taskEditorDefaultTaskType: TaskTypes;
 	taskEditorVisibleProperties: string[];
 	calendarShowRecurringOccurrences: boolean;
 	calendarShowCompletedTasks: boolean;
@@ -145,6 +156,7 @@ export interface globalSettingsData {
 	taskProperties: SupportedPropertiesConfig[];
 	customStatuses: CustomStatus[];
 	customPriorities: CustomPriority[];
+	timeEstimateProperty: TimeEstimatePropertyTypes;
 
 	// Views
 	//     Map View
@@ -326,11 +338,24 @@ const DEFAULT_TASK_PROPERTIES_PRESENTATION: SupportedPropertiesConfig[] = [
 		name: taskItemKeyToNameMapping[DEFAULT_TASK_CACHE_KEYS.Time],
 		desc: "Add a start and end time seperated by hyphen(-).",
 		type: PropertyTypeConfig.time,
-		emoji: TASKS_PLUGIN_DEFAULT_SYMBOLS.duration,
+		emoji: TASKS_PLUGIN_DEFAULT_SYMBOLS.time,
 		icon: TASK_PROPERTIES_TO_ICON_MAPPING[DEFAULT_TASK_CACHE_KEYS.Time],
 		hidePropertyInNotesForInlineTasks: false,
 		defaultValue: "",
 		rank: 6,
+	},
+	{
+		default: true,
+		key: DEFAULT_TASK_CACHE_KEYS.Duration,
+		id: DEFAULT_TASK_CACHE_KEYS.Duration,
+		name: taskItemKeyToNameMapping[DEFAULT_TASK_CACHE_KEYS.Duration],
+		desc: "While using the start-date-time and duration format to provide time estimate value for the task, use this property to add time estimate for the task in minutes.",
+		type: PropertyTypeConfig.numeric,
+		emoji: TASKS_PLUGIN_DEFAULT_SYMBOLS.duration,
+		icon: TASK_PROPERTIES_TO_ICON_MAPPING[DEFAULT_TASK_CACHE_KEYS.Duration],
+		hidePropertyInNotesForInlineTasks: false,
+		defaultValue: "",
+		rank: 7,
 	},
 	{
 		default: true,
@@ -339,11 +364,11 @@ const DEFAULT_TASK_PROPERTIES_PRESENTATION: SupportedPropertiesConfig[] = [
 		name: taskItemKeyToNameMapping[DEFAULT_TASK_CACHE_KEYS.Reminder],
 		desc: "A date-time value when a reminder notification should be sent.",
 		type: PropertyTypeConfig.dateTime,
-		emoji: "",
+		emoji: TASKS_PLUGIN_DEFAULT_SYMBOLS.reminder,
 		icon: TASK_PROPERTIES_TO_ICON_MAPPING[DEFAULT_TASK_CACHE_KEYS.Reminder],
 		hidePropertyInNotesForInlineTasks: false,
 		defaultValue: "",
-		rank: 7,
+		rank: 8,
 	},
 	{
 		default: true,
@@ -358,7 +383,7 @@ const DEFAULT_TASK_PROPERTIES_PRESENTATION: SupportedPropertiesConfig[] = [
 		],
 		hidePropertyInNotesForInlineTasks: false,
 		defaultValue: "",
-		rank: 8,
+		rank: 9,
 	},
 	{
 		default: true,
@@ -373,7 +398,7 @@ const DEFAULT_TASK_PROPERTIES_PRESENTATION: SupportedPropertiesConfig[] = [
 		],
 		hidePropertyInNotesForInlineTasks: false,
 		defaultValue: "",
-		rank: 9,
+		rank: 10,
 	},
 	{
 		default: true,
@@ -388,7 +413,7 @@ const DEFAULT_TASK_PROPERTIES_PRESENTATION: SupportedPropertiesConfig[] = [
 		],
 		hidePropertyInNotesForInlineTasks: false,
 		defaultValue: "",
-		rank: 10,
+		rank: 11,
 	},
 	{
 		default: true,
@@ -401,7 +426,7 @@ const DEFAULT_TASK_PROPERTIES_PRESENTATION: SupportedPropertiesConfig[] = [
 		icon: TASK_PROPERTIES_TO_ICON_MAPPING[DEFAULT_TASK_CACHE_KEYS.DueDate],
 		hidePropertyInNotesForInlineTasks: false,
 		defaultValue: "",
-		rank: 11,
+		rank: 12,
 	},
 	{
 		default: true,
@@ -416,7 +441,7 @@ const DEFAULT_TASK_PROPERTIES_PRESENTATION: SupportedPropertiesConfig[] = [
 		],
 		hidePropertyInNotesForInlineTasks: false,
 		defaultValue: "",
-		rank: 12,
+		rank: 13,
 	},
 	{
 		default: true,
@@ -431,7 +456,7 @@ const DEFAULT_TASK_PROPERTIES_PRESENTATION: SupportedPropertiesConfig[] = [
 		],
 		hidePropertyInNotesForInlineTasks: false,
 		defaultValue: "",
-		rank: 13,
+		rank: 14,
 	},
 	{
 		default: true,
@@ -446,7 +471,7 @@ const DEFAULT_TASK_PROPERTIES_PRESENTATION: SupportedPropertiesConfig[] = [
 		],
 		hidePropertyInNotesForInlineTasks: false,
 		defaultValue: "",
-		rank: 14,
+		rank: 15,
 	},
 	{
 		default: true,
@@ -459,7 +484,7 @@ const DEFAULT_TASK_PROPERTIES_PRESENTATION: SupportedPropertiesConfig[] = [
 		icon: TASK_PROPERTIES_TO_ICON_MAPPING[DEFAULT_TASK_CACHE_KEYS.FilePath],
 		hidePropertyInNotesForInlineTasks: false,
 		defaultValue: "",
-		rank: 15,
+		rank: 16,
 	},
 	{
 		default: true,
@@ -469,10 +494,12 @@ const DEFAULT_TASK_PROPERTIES_PRESENTATION: SupportedPropertiesConfig[] = [
 		desc: "A repeat rule for task notes.",
 		type: PropertyTypeConfig.text,
 		emoji: "",
-		icon: TASK_PROPERTIES_TO_ICON_MAPPING[DEFAULT_TASK_CACHE_KEYS.Recurrence],
+		icon: TASK_PROPERTIES_TO_ICON_MAPPING[
+			DEFAULT_TASK_CACHE_KEYS.Recurrence
+		],
 		hidePropertyInNotesForInlineTasks: false,
 		defaultValue: "",
-		rank: 16,
+		rank: 17,
 	},
 ];
 
@@ -888,6 +915,8 @@ export const DEFAULT_SETTINGS: PluginDataJson = {
 			DEFAULT_TASK_CACHE_KEYS.Recurrence,
 			DEFAULT_TASK_CACHE_KEYS.Tags,
 		],
+		timeEstimateProperty: TimeEstimatePropertyTypes.StartAndEndTime,
+		taskEditorDefaultTaskType: TaskTypes.InlineTask,
 	},
 };
 

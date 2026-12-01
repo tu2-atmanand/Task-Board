@@ -4236,6 +4236,10 @@ li:hover .taskboard-hidden-property {
 	flex-direction: column !important;
 }
 
+.taskboard-task-editor-properties-item .setting-item-icon {
+	display: block !important;
+}
+
 @media (max-width: 768px) {
 	.settingTabFooterDonationsSec {
 		display: flex;
@@ -12420,6 +12424,9 @@ body .task-board-color-picker-panel button.task-board-color-picker-copy:disabled
 }
 
 @media (prefers-reduced-motion: reduce) {
+
 	.taskBoardCalendarDrawerAnchor,
-	.taskBoardCalendarDrawer { transition: none; }
+	.taskBoardCalendarDrawer {
+		transition: none;
+	}
 }

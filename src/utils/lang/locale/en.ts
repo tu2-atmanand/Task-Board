@@ -809,7 +809,14 @@ const en: Lang = {
 	"failed-to-save-priority-order": "Failed to save priority order.",
 	"delete-connection": "Delete connection",
 	"change-connection-color": "Change color (coming soon)",
-	"features-and-board-views": "Features and board views"
+	"features-and-board-views": "Features and board views",
+	"time-estimate": "Time estimate",
+	"select-time-estimate-property": "Select time estimate property",
+	"select-time-estimate-property-desc": "Select what property to use for adding the time-estimate property on the task. If you choose 'duration', make sure that the universal date you have configured is present on the task and its of type date-time.",
+	"start-end-time": "Start and end time",
+	"duration": "Duration",
+	"default-note-type-creation": "Default task type creation",
+	"default-note-type-creation-desc": "Select what kind of task to create through task editor when opened through board. You can still open individually through command."
 };
 
 export default en;

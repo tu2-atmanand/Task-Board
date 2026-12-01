@@ -24,6 +24,8 @@ import {
 	CustomStatus,
 	globalSettingsData,
 	SupportedPropertiesConfig,
+	TaskTypes,
+	TimeEstimatePropertyTypes,
 } from "../interfaces/GlobalSettings.js";
 import {
 	DEFAULT_TASK_CACHE_KEYS,
@@ -352,23 +354,32 @@ export class TaskBoardSettingTab extends PluginSettingTab {
 			},
 			items: displayedProperties.map((property) => ({
 				name: property.name,
+				displayValue: property.type,
 				render: (setting) => {
-					setting.setName(property.name).addToggle((toggle) =>
-						toggle
-							.setValue(
-								getVisiblePropertyKeys().includes(property.key),
-							)
-							.onChange((enabled) => {
-								const visibleKeys = getVisiblePropertyKeys();
-								saveVisiblePropertyKeys(
-									displayedKeys.filter((key) =>
-										key === property.key
-											? enabled
-											: visibleKeys.includes(key),
+					setting
+						.setClass("taskboard-task-editor-properties-item")
+						.setIcon(property.icon)
+						.setName(property.name)
+						// .setDesc(property.desc)
+						.addToggle((toggle) =>
+							toggle
+								.setValue(
+									getVisiblePropertyKeys().includes(
+										property.key,
 									),
-								);
-							}),
-					);
+								)
+								.onChange((enabled) => {
+									const visibleKeys =
+										getVisiblePropertyKeys();
+									saveVisiblePropertyKeys(
+										displayedKeys.filter((key) =>
+											key === property.key
+												? enabled
+												: visibleKeys.includes(key),
+										),
+									);
+								}),
+						);
 				},
 			})),
 		};
@@ -926,21 +937,22 @@ export class TaskBoardSettingTab extends PluginSettingTab {
 								items: [
 									{
 										type: "group",
-										heading: "Other setting",
 										items: [
 											{
-												name: "some setting",
-												desc: "some desc",
+												name: t(
+													"default-note-type-creation",
+												),
+												desc: "default-note-type-creation-desc",
 												render: (setting) => {
 													setting
 														.setName(
 															t(
-																"task-card-style",
+																"default-note-type-creation",
 															),
 														)
 														.setDesc(
 															t(
-																"task-card-style-info",
+																"default-note-type-creation-desc",
 															),
 														)
 														.addDropdown(
@@ -948,32 +960,27 @@ export class TaskBoardSettingTab extends PluginSettingTab {
 																dropdown
 																	.addOptions(
 																		{
-																			[taskCardStyleNames.EMOJI]:
+																			[TaskTypes.InlineTask]:
 																				t(
-																					"tasks-plugin-emoji",
+																					"inline-task",
 																				),
 																			[taskCardStyleNames.BASES]:
 																				t(
-																					"bases-cards-style",
+																					"task-note",
 																				),
-																			[taskCardStyleNames.ICONS]:
-																				t(
-																					"lucide-icons-style",
-																				),
-																			// [taskCardStyleNames.DATAVIEW]: t("dataview-style"),
 																		},
 																	)
 																	.setValue(
 																		this
 																			.globalSettings
-																			.taskCardStyle,
+																			.taskEditorDefaultTaskType,
 																	)
 																	.onChange(
 																		(
 																			value,
 																		) => {
-																			this.globalSettings.taskCardStyle =
-																				value as taskCardStyleNames;
+																			this.globalSettings.taskEditorDefaultTaskType =
+																				value as TaskTypes;
 																			void this.saveSettings();
 																		},
 																	),
@@ -2081,6 +2088,50 @@ export class TaskBoardSettingTab extends PluginSettingTab {
 										],
 									},
 								],
+							},
+						],
+					},
+					{
+						type: "group",
+						heading: t("time-estimate"),
+						items: [
+							{
+								name: t("select-time-estimate-property"),
+								desc: t("select-time-estimate-property-desc"),
+								render: (setting) => {
+									setting
+										.setName(
+											t("select-time-estimate-property"),
+										)
+										.setDesc(
+											t(
+												"select-time-estimate-property-desc",
+											),
+										)
+										.addDropdown((dropdown) => {
+											dropdown.addOption(
+												TimeEstimatePropertyTypes.StartAndEndTime,
+												t("start-end-time"),
+											);
+											dropdown.addOption(
+												TimeEstimatePropertyTypes.Duration,
+												t("duration"),
+											);
+
+											dropdown.setValue(
+												this.globalSettings
+													.timeEstimateProperty,
+											);
+											dropdown.onChange((value) => {
+												this.globalSettings.timeEstimateProperty =
+													value as TimeEstimatePropertyTypes;
+												void this.saveSettings();
+												this.update();
+
+												this.openReloadNoticeIfNeeded();
+											});
+										});
+								},
 							},
 						],
 					},
