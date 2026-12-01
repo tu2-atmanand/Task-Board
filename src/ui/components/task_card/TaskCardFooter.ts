@@ -1,3 +1,4 @@
+import { describeRule } from "../../../core/managers/Recurrence/Rule.js";
 import { createElement, type ReactNode } from "react";
 import { setIcon } from "obsidian";
 import { t } from "../../../utils/lang/helper.js";
@@ -66,6 +67,10 @@ export function getTaskCardFooterProperties(
 			);
 
 			if (valueNtype.propertyValue === undefined) return [];
+			if (property.key === DEFAULT_TASK_CACHE_KEYS.Recurrence && typeof valueNtype.propertyValue === "string") {
+				const suffix = task.recurrenceAnchor === "completion" ? " · After completion" : "";
+				return [{ property, value: describeRule(valueNtype.propertyValue) + suffix }];
+			}
 
 			if (
 				valueNtype.propertyType === PropertyTypeConfig.date ||

@@ -455,7 +455,9 @@ button.clickable-icon.view-action.taskboardScanVaultBtn.highlight {
 	justify-content: space-between;
 	padding: 4px;
 	padding-block-end: 8px;
-	border-bottom: 1px solid var(--text-normal);
+	border-width: 0 0 var(--border-width) 0;
+	border-color: var(--bases-table-border-color, #333333);
+	border-style: solid;
 	flex-shrink: 0;
 	min-width: 0;
 	/* Allow flex container to shrink below content */
@@ -760,6 +762,7 @@ button.clickable-icon.view-action.taskboardScanVaultBtn.highlight {
 	transition: flex 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 	overflow: hidden;
 	max-height: inherit;
+	padding-top: 7px;
 }
 
 .taskBoardViewSectionWrapper--shifted {
@@ -2730,8 +2733,8 @@ body.taskboard-touch-dragging {
 	border-radius: 5px;
 	background: var(--background-primary-alt);
 	padding: 0.5em;
-	min-width: 14vw;
-	max-width: 15vw;
+	min-width: 180px;
+	max-width: 200px;
 	box-sizing: border-box;
 	transition: transform 0.3s ease-in-out;
 	overflow: auto;
@@ -2865,7 +2868,7 @@ body.taskboard-touch-dragging {
 }
 
 /* Mobile-specific styles */
-@media (max-width: 1100px) {
+@media (max-width: 550px) {
 	.EditTaskModalHomeBody {
 		flex-direction: column;
 		position: relative;
@@ -4231,6 +4234,10 @@ li:hover .taskboard-hidden-property {
 	width: 100% !important;
 	display: flex !important;
 	flex-direction: column !important;
+}
+
+.taskboard-task-editor-properties-item .setting-item-icon {
+	display: block !important;
 }
 
 @media (max-width: 768px) {
@@ -10736,11 +10743,23 @@ li[data-task=b]>p>input:checked {
 	color: var(--text-on-accent);
 }
 
-.taskBoardCalendarTimeScroll,
+.taskBoardCalendarTimeGridScroll,
 .taskBoardCalendarMonth {
 	flex: 1;
 	min-height: 0;
 	overflow: auto;
+}
+
+.taskBoardCalendarTimeScroll {
+	container-type: inline-size;
+	display: flex;
+	flex: 1;
+	min-height: 0;
+	min-width: 0;
+}
+
+.taskBoardCalendarTimeGridScroll {
+	min-width: 0;
 }
 
 .taskBoardCalendarTimeView {
@@ -10789,6 +10808,13 @@ li[data-task=b]>p>input:checked {
 .taskBoardCalendarDayHeader.is-today strong {
 	background: var(--interactive-accent);
 	color: var(--text-on-accent);
+}
+
+.taskBoardCalendarDayHeader.is-current-week-day,
+.taskBoardCalendarAllDayCell.is-current-week-day,
+.taskBoardCalendarDayColumn.is-current-week-day,
+.taskBoardCalendarMonthDay.is-today {
+	background: color-mix(in srgb, var(--interactive-accent) 7%, var(--background-primary));
 }
 
 .taskBoardCalendarAllDayRow {
@@ -10856,6 +10882,28 @@ li[data-task=b]>p>input:checked {
 			var(--background-modifier-border) 1px,
 			transparent 1px,
 			transparent 100%);
+}
+
+.taskBoardCalendarCurrentTimeLine {
+	position: absolute;
+	left: 0;
+	right: 0;
+	height: 2px;
+	background: #e53935;
+	pointer-events: none;
+	z-index: 2;
+}
+
+.taskBoardCalendarCurrentTimeLine::before {
+	content: "";
+	position: absolute;
+	left: 0;
+	top: 50%;
+	width: 8px;
+	height: 8px;
+	border-radius: 50%;
+	background: #e53935;
+	transform: translateY(-50%);
 }
 
 .taskBoardCalendarTimedTask {
@@ -10952,11 +11000,12 @@ li[data-task=b]>p>input:checked {
 
 .taskBoardCalendarMonthGrid {
 	flex: 1;
-	grid-auto-rows: minmax(100px, 1fr);
+	grid-auto-rows: minmax(100px, auto);
 	min-height: 500px;
 }
 
 .taskBoardCalendarMonthDay {
+	position: relative;
 	border-bottom: 1px solid var(--background-modifier-border);
 	border-right: 1px solid var(--background-modifier-border);
 	min-width: 0;
@@ -10966,6 +11015,33 @@ li[data-task=b]>p>input:checked {
 .taskBoardCalendarMonthDay.is-outside-month {
 	background: var(--background-secondary);
 	color: var(--text-faint);
+}
+
+.taskBoardCalendarMonthTimeTrack {
+	position: absolute;
+	left: 5px;
+	right: 5px;
+	bottom: 3px;
+	height: 2px;
+	pointer-events: none;
+}
+
+.taskBoardCalendarMonthTimeLine {
+	position: relative;
+	height: 2px;
+	background: #e53935;
+}
+
+.taskBoardCalendarMonthTimeLine::after {
+	content: "";
+	position: absolute;
+	right: 0;
+	top: 50%;
+	width: 6px;
+	height: 6px;
+	border-radius: 50%;
+	background: #e53935;
+	transform: translate(50%, -50%);
 }
 
 .taskBoardCalendarMonthDayNumber {
@@ -12134,7 +12210,7 @@ body .task-board-color-picker-panel button.task-board-color-picker-copy:disabled
 	overflow-wrap: anywhere;
 }
 
-.task-board-reminder-toast > strong {
+.task-board-reminder-toast>strong {
 	display: block;
 	padding-inline-end: 24px;
 }
@@ -12158,6 +12234,256 @@ body .task-board-color-picker-panel button.task-board-color-picker-copy:disabled
 	margin-top: 12px;
 }
 
-.task-board-reminder-list > .taskItemContainer {
+.task-board-reminder-list>.taskItemContainer {
 	margin-block-end: 12px;
+}
+
+/* Custom recurrence preview and weekday controls. */
+.taskBoardRecurrencePreview {
+	display: flex;
+	align-items: flex-start;
+	gap: 12px;
+	margin: 0 0 16px;
+	padding: 12px 14px;
+	border: 1px solid var(--background-modifier-border);
+	border-radius: var(--radius-m);
+	background: var(--background-secondary);
+}
+
+.taskBoardRecurrencePreviewContent {
+	flex: 1;
+	min-width: 0;
+}
+
+.taskBoardRecurrencePreviewText {
+	min-width: 0;
+	margin: 0;
+	color: var(--text-normal);
+	line-height: 1.5;
+	overflow-wrap: anywhere;
+}
+
+.taskBoardRecurrenceRuleInput {
+	width: 100%;
+	min-width: 0;
+	resize: vertical;
+	font-family: var(--font-monospace);
+}
+
+.taskBoardRecurrenceError {
+	margin: 6px 0 0;
+	color: var(--text-error);
+	font-size: var(--font-ui-small);
+	overflow-wrap: anywhere;
+}
+
+.taskBoardRecurrencePreviewText[hidden],
+.taskBoardRecurrenceRuleInput[hidden],
+.taskBoardRecurrenceError[hidden] {
+	display: none;
+}
+
+.taskBoardRecurrenceEditButton {
+	flex: 0 0 auto;
+}
+
+.taskBoardRecurrenceWeekdaySetting {
+	flex-direction: column;
+	align-items: stretch;
+	gap: 8px;
+}
+
+.taskBoardRecurrenceWeekdaySetting .setting-item-control {
+	justify-content: flex-start;
+}
+
+.taskBoardRecurrenceWeekdays {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+}
+
+/* Weekday chips adapted from TaskNotes, Copyright 2025 Callum Alpass.
+   See src/core/managers/Recurrence/LICENSE.tasknotes. */
+.taskBoardRecurrenceWeekday {
+	position: relative;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-width: 38px;
+	height: 36px;
+	padding: 0 8px;
+	border: 1px solid var(--background-modifier-border);
+	border-radius: var(--radius-m);
+	color: var(--text-muted);
+	font-size: var(--font-ui-small);
+	cursor: var(--cursor-link, pointer);
+}
+
+.taskBoardRecurrenceWeekday input[type="checkbox"],
+.taskBoardRecurrenceWeekday input[type="checkbox"]:checked {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	margin: 0;
+	border: 0;
+	border-radius: inherit;
+	background: transparent;
+	appearance: none;
+	cursor: inherit;
+}
+
+.taskBoardRecurrenceWeekday input[type="checkbox"]::after,
+.taskBoardRecurrenceWeekday input[type="checkbox"]:checked::after {
+	content: none;
+}
+
+.taskBoardRecurrenceWeekday:hover {
+	background: var(--background-modifier-hover);
+	color: var(--text-normal);
+}
+
+.taskBoardRecurrenceWeekday.is-selected {
+	border-color: transparent;
+	background: var(--interactive-accent);
+	color: var(--text-on-accent);
+}
+
+.taskBoardRecurrenceWeekday input:focus-visible {
+	outline: 2px solid var(--interactive-accent);
+	outline-offset: 2px;
+}
+
+.taskBoardCalendarDisplayOptions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px 18px;
+	padding: 6px 12px;
+	color: var(--text-muted);
+	font-size: var(--font-ui-small);
+}
+
+.taskBoardCalendarDisplayOptions label {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+}
+
+.taskBoardCalendarCard .taskBoardCalendarCardOpen {
+	display: block;
+	width: 100%;
+	height: 100%;
+	padding: 0;
+	border: 0;
+	background: transparent;
+	box-shadow: none;
+	color: inherit;
+	font: inherit;
+	text-align: start;
+	cursor: pointer;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.taskBoardCalendarCardOpen strong,
+.taskBoardCalendarCardOpen span {
+	display: block;
+}
+
+.taskBoardCalendarCard:focus-within {
+	outline: 2px solid var(--interactive-accent);
+	outline-offset: -2px;
+}
+
+.taskBoardCalendarCard.is-completed {
+	background: var(--background-modifier-hover);
+	border-color: var(--text-muted);
+	color: var(--text-muted);
+}
+
+.taskBoardCalendarCard.is-projection {
+	opacity: 0.55;
+}
+
+.taskBoardCalendarAllDayCount {
+	font-size: var(--font-ui-smaller);
+	height: auto;
+	padding: 2px 5px;
+	white-space: nowrap;
+}
+
+.taskBoardCalendarDayHeader:has(.taskBoardCalendarAllDayCount) {
+	flex-wrap: wrap;
+}
+
+.taskBoardCalendarDrawerAnchor {
+	--calendar-drawer-width: min(240px, 55cqw);
+	flex: 0 0 auto;
+	width: 0;
+	min-height: 0;
+	overflow: hidden;
+	transition: width 280ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.taskBoardCalendarDrawerAnchor.is-open {
+	width: var(--calendar-drawer-width);
+}
+
+.taskBoardCalendarDrawer {
+	box-sizing: border-box;
+	width: var(--calendar-drawer-width);
+	height: 100%;
+	background: var(--background-primary);
+	border-right: 1px solid var(--background-modifier-border);
+	overflow: auto;
+	padding: 10px;
+	transform: translateX(-100%);
+	transition: transform 280ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.taskBoardCalendarDrawerAnchor.is-open .taskBoardCalendarDrawer {
+	transform: translateX(0);
+}
+
+.taskBoardCalendarDrawer .taskBoardCalendarCard {
+	display: flex;
+	flex-direction: column;
+	box-sizing: border-box;
+	min-height: 100px;
+	margin: 0 0 8px;
+}
+
+.taskBoardCalendarDrawer .taskBoardCalendarCardOpen {
+	flex: 1;
+	height: auto;
+	min-height: 0;
+	padding: 8px;
+	white-space: normal;
+	overflow-wrap: anywhere;
+}
+
+.taskBoardCalendarDrawer header {
+	display: flex;
+	justify-content: space-between;
+	align-items: flex-start;
+	gap: 4px;
+	margin-bottom: 8px;
+}
+
+.taskBoardCalendarCard.is-draggable .taskBoardCalendarCardOpen {
+	cursor: grab;
+	touch-action: none;
+}
+
+.taskBoardCalendarCard.is-draggable .taskBoardCalendarCardOpen:active {
+	cursor: grabbing;
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+	.taskBoardCalendarDrawerAnchor,
+	.taskBoardCalendarDrawer {
+		transition: none;
+	}
 }

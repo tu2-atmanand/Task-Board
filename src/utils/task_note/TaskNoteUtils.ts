@@ -1,5 +1,11 @@
 // /src/utils/TaskNoteUtils.ts
 
+import {
+	applyTaskNoteRecurrence,
+	previousNoteStatus,
+	readRecurrenceAnchor,
+	writeRecurrenceAnchor,
+} from "../../core/managers/Recurrence/TaskNoteRecurrence.js";
 import { Notice, normalizePath } from "obsidian";
 import TaskBoard from "../../../main.js";
 import {
@@ -133,6 +139,11 @@ export function extractTaskNoteProperties(
 						);
 				}
 				break;
+			case DEFAULT_TASK_CACHE_KEYS.Recurrence:
+				if (typeof rawValue === "string" && rawValue.trim()) {
+					taskItemData[DEFAULT_TASK_CACHE_KEYS.Recurrence] = rawValue.trim();
+				}
+				break;
 			case DEFAULT_TASK_CACHE_KEYS.Dependencies:
 				taskPropertiesByKey[property.key] =
 					coerceCustomTaskPropertyValue(
@@ -162,6 +173,9 @@ export function extractTaskNoteProperties(
 		}
 	}
 
+	if (taskItemData[DEFAULT_TASK_CACHE_KEYS.Recurrence]) {
+		taskItemData.recurrenceAnchor = readRecurrenceAnchor(frontmatter) ?? "scheduled";
+	}
 	return taskItemData;
 }
 
@@ -186,16 +200,25 @@ export function formatTaskNoteContent(
 	plugin: TaskBoard,
 	updatedTask: taskItem,
 	oldNoteContent: string,
+	save?: { previousTask?: taskItem },
 ): {
+	task: taskItem;
 	newContent: string;
 	newFrontmatter: string;
 	contentWithoutFrontmatter: string;
 } {
 	try {
-		const existingFrontmatter = extractFrontmatterFromContent(
-			plugin,
-			oldNoteContent,
-		);
+		const existingFrontmatter = extractFrontmatterFromContent(plugin, oldNoteContent) ?? {};
+		if (save) {
+			updatedTask = applyTaskNoteRecurrence(
+				plugin.settings.data,
+				existingFrontmatter,
+				updatedTask,
+				save.previousTask?.[DEFAULT_TASK_CACHE_KEYS.Status],
+				save.previousTask?.[DEFAULT_TASK_CACHE_KEYS.Recurrence],
+			) ?? updatedTask;
+		}
+		writeRecurrenceAnchor(existingFrontmatter, updatedTask);
 
 		// Update frontmatter properties based on updatedTask
 		const updatedFrontmatter = updateFrontmatterProperties(
@@ -212,14 +235,16 @@ export function formatTaskNoteContent(
 		const newContent = `---\n${newFrontmatter}---${
 			contentWithoutFrontmatter || ""
 		}`; // I hope the content returned from the stringifyYaml API will always have a newline at the end.
-		return { newContent, newFrontmatter, contentWithoutFrontmatter };
+		return { task: updatedTask, newContent, newFrontmatter, contentWithoutFrontmatter };
 	} catch (error) {
 		bugReporterManagerInsatance.addToLogs(
 			157,
 			String(error),
 			"TaskNoteUtils.ts/formatTaskNoteContent",
 		);
+		if (save) throw error;
 		return {
+			task: updatedTask,
 			newContent: "",
 			newFrontmatter: "",
 			contentWithoutFrontmatter: "",
@@ -232,7 +257,7 @@ export function formatTaskNoteContent(
  * @param plugin - TaskBoard plugin instance
  * @param task - Task item with updated properties
  * @param forceId (Optional) - Whether to forcefully add ID property in frontmatter
- * @returns Promise<void>
+ * @returns The saved task, including any recurrence changes.
  *
  * @error_code 158
  */
@@ -240,8 +265,9 @@ export async function updateFrontmatterInMarkdownFile(
 	plugin: TaskBoard,
 	task: taskItem,
 	forceId?: boolean,
-): Promise<void> {
+): Promise<taskItem | undefined> {
 	try {
+		let savedTask: taskItem | undefined;
 		const file = plugin.app.vault.getFileByPath(
 			task[DEFAULT_TASK_CACHE_KEYS.FilePath],
 		);
@@ -255,19 +281,31 @@ export async function updateFrontmatterInMarkdownFile(
 		await plugin.app.fileManager.processFrontMatter(
 			file,
 			(existing: customFrontmatterCache) => {
-				const updated = updateFrontmatterProperties(
-					plugin,
+				const settings = plugin.settings.data;
+				const previousTask = extractTaskNoteProperties(existing, plugin.settings);
+				const adjustedTask = isTaskNotePresentInFrontmatter(
+					settings.taskNoteIdentifierTag,
+					existing,
+					getCustomFrontmatterKey(DEFAULT_TASK_CACHE_KEYS.Tags, settings.taskProperties),
+				) ? applyTaskNoteRecurrence(
+					settings,
 					existing,
 					task,
-					forceId,
-				);
+					previousNoteStatus(settings, existing),
+					previousTask[DEFAULT_TASK_CACHE_KEYS.Recurrence],
+					previousTask[DEFAULT_TASK_CACHE_KEYS.ScheduledDate],
+				) : task;
+				if (!adjustedTask) return;
+				savedTask = adjustedTask;
+				writeRecurrenceAnchor(existing, adjustedTask);
+				const updated = updateFrontmatterProperties(plugin, existing, adjustedTask, forceId);
 				for (const key of Object.keys(updated)) {
 					existing[key] = updated[key] as unknown;
 				}
 			},
 		);
 
-		return;
+		return savedTask;
 
 		// METHOD 2 - Using custom logic
 

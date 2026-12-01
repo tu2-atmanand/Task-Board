@@ -1,3 +1,4 @@
+import { defaultDuration, getDurationDate, validDuration, withTimeEstimate } from "../../utils/TimeEstimate.js";
 // /src/components/TaskEditorRC.tsx
 // React component for adding or editing tasks, usable in both modals and views
 
@@ -48,6 +49,8 @@ import { DEFAULT_TASK_CACHE_KEYS, getAllUIVisibleTaskProperties, viewTypeNames }
 import { updateTaskInFile } from "../../utils/task_line/TaskLineUtils.js";
 import TaskCardParent from "./task_card/TaskCardParent.js";
 import { SupportedPropertiesConfig } from "../../interfaces/GlobalSettings.js";
+import { RecurrencePicker, type RecurrenceChoice } from "../../core/managers/Recurrence/Picker.js";
+import { describeRule, type RecurrenceAnchor } from "../../core/managers/Recurrence/Rule.js";
 import { buildTaskFromRawContent } from "../../utils/task_line/PropertiesParsing.js";
 
 /**
@@ -117,7 +120,9 @@ export const TaskEditorRC: React.FC<{
 
 	/** All properties that can appear in the task editor sidebar. */
 	const genericTaskProperties =
-		globalSettings.taskProperties.filter(isGenericTaskProperty);
+		globalSettings.taskProperties.filter((property) =>
+			isGenericTaskProperty(property) && (isTaskNote || property.key !== DEFAULT_TASK_CACHE_KEYS.Recurrence),
+		);
 	/** Generic properties whose values are written directly through dedicated handlers. */
 	const inlineGenericTaskProperties = genericTaskProperties.filter(
 		(property) => !isDedicatedTaskPropertyKey(property.key),
@@ -130,9 +135,12 @@ export const TaskEditorRC: React.FC<{
 			isDedicatedTaskPropertyKey(key) ||
 			genericTaskProperties.some((property) => property.key === key),
 	);
+	if (visiblePropertyKeys.includes(DEFAULT_TASK_CACHE_KEYS.Duration) && !visiblePropertyKeys.includes(DEFAULT_TASK_CACHE_KEYS.Time)) {
+		visiblePropertyKeys[visiblePropertyKeys.indexOf(DEFAULT_TASK_CACHE_KEYS.Duration)] = DEFAULT_TASK_CACHE_KEYS.Time;
+	}
 	/** Everything else lives in the collapsed section at the bottom. */
 	const hiddenGenericTaskProperties = genericTaskProperties.filter(
-		(property) => !visiblePropertyKeys.includes(property.key),
+		(property) => property.key !== DEFAULT_TASK_CACHE_KEYS.Duration && !visiblePropertyKeys.includes(property.key),
 	);
 
 	// ------------ Date / date-time picker helpers ------------
@@ -227,12 +235,13 @@ export const TaskEditorRC: React.FC<{
 	const [newTime, setNewTime] = useState(task[DEFAULT_TASK_CACHE_KEYS.Time] || '');
 
 	const [tags, setTags] = useState<string[]>(task[DEFAULT_TASK_CACHE_KEYS.Tags] || []);
+	const [recurrenceAnchor, setRecurrenceAnchor] = useState<RecurrenceAnchor>(task.recurrenceAnchor ?? "scheduled");
 	const [customPropertyValues, setCustomPropertyValues] = useState<Record<string, unknown>>(() =>
 		Object.fromEntries(inlineGenericTaskProperties.map((property) => [
 			property.id,
 			taskWithCustomProperties[property.key] !== undefined
 				? taskWithCustomProperties[property.key]
-				: coerceCustomTaskPropertyValue(
+				: property.key === DEFAULT_TASK_CACHE_KEYS.Duration ? undefined : coerceCustomTaskPropertyValue(
 					property.defaultValue,
 					property.type,
 					property.type === PropertyTypeConfig.date
@@ -772,7 +781,10 @@ export const TaskEditorRC: React.FC<{
 			// ...getAutoAddedDateValues(),
 		};
 
-		await onSave(updatedTask, quickAddPluginChoice);
+		const estimatedTask = withTimeEstimate(globalSettings, updatedTask);
+		estimatedTask.title = sanitizeTaskProperty(globalSettings, estimatedTask.title,
+			DEFAULT_TASK_CACHE_KEYS.Duration, estimatedTask[DEFAULT_TASK_CACHE_KEYS.Duration]);
+		await onSave(estimatedTask, quickAddPluginChoice);
 		setIsEdited(false);
 		// onClose();
 	}
@@ -797,14 +809,16 @@ export const TaskEditorRC: React.FC<{
 			[DEFAULT_TASK_CACHE_KEYS.Dependencies]: dependsOn,
 		};
 
-		const newFormattedNoteContent = formatTaskNoteContent(plugin, taskNoteItem, formattedTaskContent);
+		const newFormattedNoteContent = formatTaskNoteContent(plugin, taskNoteItem, formattedTaskContent, {
+			previousTask: taskExists ? task : undefined,
+		});
 
 		// Call onSave with the task note item
-		await onSave(taskNoteItem, quickAddPluginChoice, newFormattedNoteContent.newContent ? newFormattedNoteContent.newContent : undefined);
+		await onSave(newFormattedNoteContent.task, quickAddPluginChoice, newFormattedNoteContent.newContent ? newFormattedNoteContent.newContent : undefined);
 		setIsEdited(false);
 	};
 
-	let modifiedTask: taskItem = {
+	const modifiedTask = withTimeEstimate(globalSettings, {
 		...task,
 		[DEFAULT_TASK_CACHE_KEYS.Title]: title,
 		[DEFAULT_TASK_CACHE_KEYS.Body]: [
@@ -818,9 +832,11 @@ export const TaskEditorRC: React.FC<{
 		[DEFAULT_TASK_CACHE_KEYS.TaskLocation]: task?.[DEFAULT_TASK_CACHE_KEYS.TaskLocation] || EMPTY_TASK_ITEM[DEFAULT_TASK_CACHE_KEYS.TaskLocation],
 		[DEFAULT_TASK_CACHE_KEYS.Dependencies]: dependsOn,
 		...getGenericPropertyValuesByKey(),
+		...(isTaskNote ? { recurrenceAnchor } : {}),
 		[DEFAULT_TASK_CACHE_KEYS.CompletedDate]: task[DEFAULT_TASK_CACHE_KEYS.CompletedDate],
 		[DEFAULT_TASK_CACHE_KEYS.CancelledDate]: task[DEFAULT_TASK_CACHE_KEYS.CancelledDate],
-	};
+	});
+	const useDuration = getDurationDate(globalSettings, modifiedTask) !== undefined;
 
 
 	// ------------------ Tab Switching and other components ------------------
@@ -1697,7 +1713,25 @@ export const TaskEditorRC: React.FC<{
 
 	/** Input for a regular/custom property, driven by customPropertyValues. */
 	const renderGenericPropertyField = (property: SupportedPropertiesConfig) => {
-		const value = customPropertyValues[property.id];
+		const value = property.key === DEFAULT_TASK_CACHE_KEYS.Duration
+			? customPropertyValues[property.id] === "" ? "" :
+				validDuration(customPropertyValues[property.id]) ?? defaultDuration(globalSettings)
+			: customPropertyValues[property.id];
+		if (property.key === DEFAULT_TASK_CACHE_KEYS.Recurrence) {
+			const current = typeof value === "string" && value ? { rule: value, anchor: recurrenceAnchor } : undefined;
+			const apply = (choice?: RecurrenceChoice) => {
+				setRecurrenceAnchor(choice?.anchor ?? "scheduled");
+				handleCustomPropertyChange(property.id, choice?.rule ?? "", PropertyTypeConfig.text);
+			};
+			const start = [DEFAULT_TASK_CACHE_KEYS.ScheduledDate, DEFAULT_TASK_CACHE_KEYS.DueDate,
+				DEFAULT_TASK_CACHE_KEYS.StartDate]
+				.map((key) => toPickerDate(getGenericPropertyString(key))).find(Boolean) || getCurrentLocalDateString();
+			const label = current
+				? describeRule(current.rule) + (current.anchor === "completion" ? " · After completion" : "")
+				: "";
+			return renderPickerField(property.id, property.name, label,
+				() => new RecurrencePicker(plugin.app, current, start, apply).open(), () => apply());
+		}
 		const isDateProperty = property.type === PropertyTypeConfig.date;
 		const isDateTimeProperty = property.type === PropertyTypeConfig.dateTime;
 		const displayValue = Array.isArray(value)
@@ -1851,6 +1885,11 @@ export const TaskEditorRC: React.FC<{
 
 	/** Resolve a configured property key to its dedicated or generic input. */
 	const renderPropertyFieldByKey = (key: string): React.ReactNode => {
+		if (key === DEFAULT_TASK_CACHE_KEYS.Duration) return null;
+		if (key === DEFAULT_TASK_CACHE_KEYS.Time && useDuration) {
+			const property = getGenericProperty(DEFAULT_TASK_CACHE_KEYS.Duration);
+			return property ? renderGenericPropertyField(property) : null;
+		}
 		if (isDedicatedTaskPropertyKey(key)) {
 			return renderDedicatedPropertyField(key);
 		}

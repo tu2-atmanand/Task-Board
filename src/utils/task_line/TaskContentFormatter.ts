@@ -280,6 +280,7 @@ export const cleanTaskTitleLegacy = (
 
 		for (const property of globalSettings.taskProperties) {
 			if (
+				isTaskPropertyKey(property, DEFAULT_TASK_CACHE_KEYS.Recurrence) ||
 				isTaskPropertyKey(property, DEFAULT_TASK_CACHE_KEYS.Title) ||
 				isTaskPropertyKey(property, DEFAULT_TASK_CACHE_KEYS.Body) ||
 				isTaskPropertyKey(property, DEFAULT_TASK_CACHE_KEYS.Status) ||
@@ -564,6 +565,7 @@ export const getSanitizedTaskContent = (
 
 	for (const property of globalSettings.taskProperties) {
 		if (
+			isTaskPropertyKey(property, DEFAULT_TASK_CACHE_KEYS.Recurrence) ||
 			isTaskPropertyKey(property, DEFAULT_TASK_CACHE_KEYS.Title) ||
 			isTaskPropertyKey(property, DEFAULT_TASK_CACHE_KEYS.Body) ||
 			isTaskPropertyKey(property, DEFAULT_TASK_CACHE_KEYS.Status) ||
@@ -1143,8 +1145,11 @@ function findTaskPropertyMatch(
 	}
 
 	if (property.emoji) {
+		const clock = property.type === PropertyTypeConfig.dateTime
+			? "(?:[ \t]+\\d{1,2}:\\d{2}(?::\\d{2})?(?:[ \t]*[aApP][mM])?)?"
+			: "";
 		const pattern = new RegExp(
-			`(^|\\s)${escapeTaskPropertyRegex(property.emoji)}\\uFE0F? ?[^\\s]+`,
+			`(^|\\s)${escapeTaskPropertyRegex(property.emoji)}\\uFE0F? ?[^\\s]+${clock}`,
 		);
 		const match = pattern.exec(title);
 		if (match && typeof match.index === "number") {
@@ -1252,6 +1257,7 @@ export const sanitizeTaskProperty = (
 	newValue: unknown,
 	cursorLocation?: cursorLocationInterface,
 ): string => {
+	if (propertyKey === DEFAULT_TASK_CACHE_KEYS.Recurrence) return taskTitle;
 	const property = globalSettings.taskProperties.find(
 		(candidate) => candidate.key === propertyKey,
 	);

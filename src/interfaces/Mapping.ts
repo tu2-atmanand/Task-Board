@@ -139,11 +139,12 @@ export const taskItemKeyToNameMapping: { [key: string]: string } = {
 	[DEFAULT_TASK_CACHE_KEYS.FilePath]: "Source file",
 	[DEFAULT_TASK_CACHE_KEYS.FrontMatterTags]: "Frontmatter tags",
 	[DEFAULT_TASK_CACHE_KEYS.TaskLocation]: "Task location",
+	[DEFAULT_TASK_CACHE_KEYS.Recurrence]: "Recurrence",
+	[DEFAULT_TASK_CACHE_KEYS.Duration]: "Duration",
 
 	// Below properties are not supported yet but will be implemented soon.
 	[DEFAULT_TASK_CACHE_KEYS.LastModified]: "Last modified",
 	[DEFAULT_TASK_CACHE_KEYS.OnCompletion]: "On completion",
-	[DEFAULT_TASK_CACHE_KEYS.Recurrence]: "Recurrence",
 };
 
 export const columnTypeAndNameMapping: { [key: string]: string } = {

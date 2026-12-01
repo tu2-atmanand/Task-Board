@@ -14,6 +14,7 @@ import {
 	SettingDefinition,
 	SettingDefinitionGroup,
 	SettingDefinitionItem,
+	SettingDefinitionList,
 	SettingDefinitionPage,
 } from "obsidian";
 import TaskBoard from "../../main.js";
@@ -23,6 +24,8 @@ import {
 	CustomStatus,
 	globalSettingsData,
 	SupportedPropertiesConfig,
+	TaskTypes,
+	TimeEstimatePropertyTypes,
 } from "../interfaces/GlobalSettings.js";
 import {
 	DEFAULT_TASK_CACHE_KEYS,
@@ -275,7 +278,7 @@ export class TaskBoardSettingTab extends PluginSettingTab {
 		this.update();
 	}
 
-	private renderTaskEditorPopertiesConfiguration(): SettingDefinitionPage {
+	private renderTaskEditorPopertiesConfiguration(): SettingDefinitionList {
 		const notAllowedPropertiesInSidebar: string[] = [
 			DEFAULT_TASK_CACHE_KEYS.Title,
 			DEFAULT_TASK_CACHE_KEYS.Dependencies,
@@ -338,51 +341,47 @@ export class TaskBoardSettingTab extends PluginSettingTab {
 		};
 
 		return {
-			type: "page",
-			name: t("task-editor-visible-properties"),
-			desc: t("task-editor-visible-properties-info"),
-			// displayValue: () =>
-			// 	getVisiblePropertyKeys()
-			// 		.map((key) => propertyByKey.get(key)?.name ?? key)
-			// 		.join(", "),
-			items: [
-				{
-					type: "list",
-					onReorder: (from, to) => {
-						const visibleKeys = new Set(getVisiblePropertyKeys());
-						saveVisiblePropertyKeys(
-							reorder(displayedKeys, from, to).filter((key) =>
-								visibleKeys.has(key),
-							),
-						);
-						this.updateNativeSettingsDefinitions();
-					},
-					items: displayedProperties.map((property) => ({
-						name: property.name,
-						render: (setting) => {
-							setting.setName(property.name).addToggle((toggle) =>
-								toggle
-									.setValue(
-										getVisiblePropertyKeys().includes(
-											property.key,
+			type: "list",
+			heading: t("right-sidebar-properties"),
+			onReorder: (from, to) => {
+				const visibleKeys = new Set(getVisiblePropertyKeys());
+				saveVisiblePropertyKeys(
+					reorder(displayedKeys, from, to).filter((key) =>
+						visibleKeys.has(key),
+					),
+				);
+				this.updateNativeSettingsDefinitions();
+			},
+			items: displayedProperties.map((property) => ({
+				name: property.name,
+				displayValue: property.type,
+				render: (setting) => {
+					setting
+						.setClass("taskboard-task-editor-properties-item")
+						.setIcon(property.icon)
+						.setName(property.name)
+						// .setDesc(property.desc)
+						.addToggle((toggle) =>
+							toggle
+								.setValue(
+									getVisiblePropertyKeys().includes(
+										property.key,
+									),
+								)
+								.onChange((enabled) => {
+									const visibleKeys =
+										getVisiblePropertyKeys();
+									saveVisiblePropertyKeys(
+										displayedKeys.filter((key) =>
+											key === property.key
+												? enabled
+												: visibleKeys.includes(key),
 										),
-									)
-									.onChange((enabled) => {
-										const visibleKeys =
-											getVisiblePropertyKeys();
-										saveVisiblePropertyKeys(
-											displayedKeys.filter((key) =>
-												key === property.key
-													? enabled
-													: visibleKeys.includes(key),
-											),
-										);
-									}),
-							);
-						},
-					})),
+									);
+								}),
+						);
 				},
-			],
+			})),
 		};
 	}
 
@@ -931,7 +930,69 @@ export class TaskBoardSettingTab extends PluginSettingTab {
 					{
 						type: "group",
 						heading: t("components"),
-						items: [this.renderTaskEditorPopertiesConfiguration()],
+						items: [
+							{
+								type: "page",
+								name: t("task-editor"),
+								items: [
+									{
+										type: "group",
+										items: [
+											{
+												name: t(
+													"default-note-type-creation",
+												),
+												desc: "default-note-type-creation-desc",
+												render: (setting) => {
+													setting
+														.setName(
+															t(
+																"default-note-type-creation",
+															),
+														)
+														.setDesc(
+															t(
+																"default-note-type-creation-desc",
+															),
+														)
+														.addDropdown(
+															(dropdown) =>
+																dropdown
+																	.addOptions(
+																		{
+																			[TaskTypes.InlineTask]:
+																				t(
+																					"inline-task",
+																				),
+																			[taskCardStyleNames.BASES]:
+																				t(
+																					"task-note",
+																				),
+																		},
+																	)
+																	.setValue(
+																		this
+																			.globalSettings
+																			.taskEditorDefaultTaskType,
+																	)
+																	.onChange(
+																		(
+																			value,
+																		) => {
+																			this.globalSettings.taskEditorDefaultTaskType =
+																				value as TaskTypes;
+																			void this.saveSettings();
+																		},
+																	),
+														);
+												},
+											},
+										],
+									},
+									this.renderTaskEditorPopertiesConfiguration(),
+								],
+							},
+						],
 					},
 					{
 						type: "group",
@@ -962,66 +1023,6 @@ export class TaskBoardSettingTab extends PluginSettingTab {
 												.onChange((value) => {
 													this.globalSettings.taskCardStyle =
 														value as taskCardStyleNames;
-													void this.saveSettings();
-												}),
-										);
-								},
-							},
-							{
-								name: t("show-task-without-metadata"),
-								desc: t("show-task-without-metadata-info"),
-								render: (setting) => {
-									setting
-										.setName(
-											t("show-task-without-metadata"),
-										)
-										.setDesc(
-											t(
-												"show-task-without-metadata-info",
-											),
-										)
-										.addToggle((toggle) =>
-											toggle
-												.setValue(
-													this.globalSettings
-														.showTaskWithoutMetadata,
-												)
-												.onChange((value) => {
-													this.globalSettings.showTaskWithoutMetadata =
-														value;
-													void this.saveSettings();
-												}),
-										);
-								},
-							},
-							{
-								name: t(
-									"use-pipe-symbol-to-separate-properties",
-								),
-								desc: t(
-									"use-pipe-symbol-to-separate-properties-info",
-								),
-								render: (setting) => {
-									setting
-										.setName(
-											t(
-												"use-pipe-symbol-to-separate-properties",
-											),
-										)
-										.setDesc(
-											t(
-												"use-pipe-symbol-to-separate-properties-info",
-											),
-										)
-										.addToggle((toggle) =>
-											toggle
-												.setValue(
-													this.globalSettings
-														.usePipeToSeparateProperties,
-												)
-												.onChange((value) => {
-													this.globalSettings.usePipeToSeparateProperties =
-														value;
 													void this.saveSettings();
 												}),
 										);
@@ -1804,7 +1805,9 @@ export class TaskBoardSettingTab extends PluginSettingTab {
 																		this.globalSettings.reminderDelivery =
 																			value;
 																		void this.saveSettings();
-																		eventEmitter.emit("REMINDER_DELIVERY_CHANGED");
+																		eventEmitter.emit(
+																			"REMINDER_DELIVERY_CHANGED",
+																		);
 																		this.updateNativeSettingsDefinitions();
 																	},
 																),
@@ -1845,7 +1848,9 @@ export class TaskBoardSettingTab extends PluginSettingTab {
 																		this.globalSettings.showSystemNotification =
 																			value;
 																		void this.saveSettings();
-																		eventEmitter.emit("REMINDER_DELIVERY_CHANGED");
+																		eventEmitter.emit(
+																			"REMINDER_DELIVERY_CHANGED",
+																		);
 																		this.updateNativeSettingsDefinitions();
 																	},
 																),
@@ -2086,6 +2091,50 @@ export class TaskBoardSettingTab extends PluginSettingTab {
 							},
 						],
 					},
+					{
+						type: "group",
+						heading: t("time-estimate"),
+						items: [
+							{
+								name: t("select-time-estimate-property"),
+								desc: t("select-time-estimate-property-desc"),
+								render: (setting) => {
+									setting
+										.setName(
+											t("select-time-estimate-property"),
+										)
+										.setDesc(
+											t(
+												"select-time-estimate-property-desc",
+											),
+										)
+										.addDropdown((dropdown) => {
+											dropdown.addOption(
+												TimeEstimatePropertyTypes.StartAndEndTime,
+												t("start-end-time"),
+											);
+											dropdown.addOption(
+												TimeEstimatePropertyTypes.Duration,
+												t("duration"),
+											);
+
+											dropdown.setValue(
+												this.globalSettings
+													.timeEstimateProperty,
+											);
+											dropdown.onChange((value) => {
+												this.globalSettings.timeEstimateProperty =
+													value as TimeEstimatePropertyTypes;
+												void this.saveSettings();
+												this.update();
+
+												this.openReloadNoticeIfNeeded();
+											});
+										});
+								},
+							},
+						],
+					},
 				],
 			},
 			// Inline tasks page
@@ -2199,6 +2248,72 @@ export class TaskBoardSettingTab extends PluginSettingTab {
 												)
 												.onChange((value) => {
 													this.globalSettings.showFrontmatterTagsOnCards =
+														value;
+													void this.saveSettings();
+												}),
+										);
+								},
+							},
+						],
+					},
+					{
+						type: "group",
+						heading: t("appearance"),
+						items: [
+							{
+								name: t("show-task-without-metadata"),
+								desc: t("show-task-without-metadata-info"),
+								render: (setting) => {
+									setting
+										.setName(
+											t("show-task-without-metadata"),
+										)
+										.setDesc(
+											t(
+												"show-task-without-metadata-info",
+											),
+										)
+										.addToggle((toggle) =>
+											toggle
+												.setValue(
+													this.globalSettings
+														.showTaskWithoutMetadata,
+												)
+												.onChange((value) => {
+													this.globalSettings.showTaskWithoutMetadata =
+														value;
+													void this.saveSettings();
+												}),
+										);
+								},
+							},
+							{
+								name: t(
+									"use-pipe-symbol-to-separate-properties",
+								),
+								desc: t(
+									"use-pipe-symbol-to-separate-properties-info",
+								),
+								render: (setting) => {
+									setting
+										.setName(
+											t(
+												"use-pipe-symbol-to-separate-properties",
+											),
+										)
+										.setDesc(
+											t(
+												"use-pipe-symbol-to-separate-properties-info",
+											),
+										)
+										.addToggle((toggle) =>
+											toggle
+												.setValue(
+													this.globalSettings
+														.usePipeToSeparateProperties,
+												)
+												.onChange((value) => {
+													this.globalSettings.usePipeToSeparateProperties =
 														value;
 													void this.saveSettings();
 												}),
