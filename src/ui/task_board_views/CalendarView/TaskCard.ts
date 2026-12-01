@@ -8,6 +8,7 @@ export interface CalendarTask {
 	task: taskItem;
 	dateKey: string;
 	startMinutes: number | null;
+	timeLabel?: string;
 	endMinutes: number | null;
 	state?: OccurrenceState;
 }
@@ -56,7 +57,7 @@ export default function TaskCard({ entry, variant, rowHeight = 0, lane = 0, lane
 	const { task, state } = entry;
 	const title = task.title.replace(/^\s*[-*]\s*\[[^\]]\]\s*/, "").trim() || "Untitled task";
 	const timed = variant === "timed";
-	const time = timed ? task.time : undefined;
+	const time = timed ? entry.timeLabel : undefined;
 	const start = entry.startMinutes ?? 0;
 	const end = entry.endMinutes ?? start + HALF_HOUR_MINUTES;
 	const status = state === "completed" ? "Completed occurrence" : state === "projection" ? "Projected occurrence" : undefined;

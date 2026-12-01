@@ -1,5 +1,5 @@
 import { format } from "date-fns";
-import { DEFAULT_TASK_CACHE_KEYS as Key, statusTypeNames } from "../../../interfaces/Enums.js";
+import { DEFAULT_TASK_CACHE_KEYS as Key, PropertyTypeConfig, statusTypeNames } from "../../../interfaces/Enums.js";
 import type { globalSettingsData } from "../../../interfaces/GlobalSettings.js";
 import type { customFrontmatterCache, taskItem } from "../../../interfaces/TaskItem.js";
 import { completeOccurrence, initialOccurrence, shiftDates } from "./Rule.js";
@@ -72,9 +72,20 @@ export function applyTaskNoteRecurrence(
 
 	const update: taskItem = { ...requested };
 	const applyDates = (next: ReturnType<typeof shiftDates>) => {
-		update[Key.ScheduledDate] = asLocalEpoch(next.scheduled);
-		if (next.due) update[Key.DueDate] = asLocalEpoch(next.due);
-		if (next.start) update[Key.StartDate] = asLocalEpoch(next.start);
+		const shiftDate = (key: Key.ScheduledDate | Key.DueDate | Key.StartDate, day?: string) => {
+			if (!day) return;
+			const date = new Date(asLocalEpoch(day));
+			const previous = requested[key];
+			if (typeof previous === "number" && settings.taskProperties?.some((property) =>
+				property.key === key && property.type === PropertyTypeConfig.dateTime)) {
+				const time = new Date(previous);
+				date.setHours(time.getHours(), time.getMinutes(), time.getSeconds(), time.getMilliseconds());
+			}
+			update[key] = +date;
+		};
+		shiftDate(Key.ScheduledDate, next.scheduled);
+		shiftDate(Key.DueDate, next.due);
+		shiftDate(Key.StartDate, next.start);
 	};
 
 	if (completing) {

@@ -1145,8 +1145,11 @@ function findTaskPropertyMatch(
 	}
 
 	if (property.emoji) {
+		const clock = property.type === PropertyTypeConfig.dateTime
+			? "(?:[ \t]+\\d{1,2}:\\d{2}(?::\\d{2})?(?:[ \t]*[aApP][mM])?)?"
+			: "";
 		const pattern = new RegExp(
-			`(^|\\s)${escapeTaskPropertyRegex(property.emoji)}\\uFE0F? ?[^\\s]+`,
+			`(^|\\s)${escapeTaskPropertyRegex(property.emoji)}\\uFE0F? ?[^\\s]+${clock}`,
 		);
 		const match = pattern.exec(title);
 		if (match && typeof match.index === "number") {

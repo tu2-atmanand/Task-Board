@@ -226,11 +226,14 @@ function matchTaskProperty(
 				break;
 			default:
 				if (property.emoji) {
-					// expression = new RegExp(
-					// 	`(?:^|\\s)${escapeRegExp(property.emoji)} ?([^\\s]+)`,
-					// );
+					const usesTimeEstimate = property.key === DEFAULT_TASK_CACHE_KEYS.Duration ||
+						property.type === PropertyTypeConfig.dateTime;
+					const separator = usesTimeEstimate ? "[ \t]?" : " ";
+					const clock = property.type === PropertyTypeConfig.dateTime
+						? "(?:[ \t]+\\d{1,2}:\\d{2}(?::\\d{2})?(?:[ \t]*[aApP][mM])?)?"
+						: "";
 					expression = RegExp(
-						`(?<=^|\\s)${escapeRegExp(property.emoji)} ([^\\s]+)`,
+						`(?<=^|\\s)${escapeRegExp(property.emoji)}${separator}([^\\s]+${clock})`,
 						"u",
 					);
 				}

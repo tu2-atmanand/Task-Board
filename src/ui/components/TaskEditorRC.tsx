@@ -1,3 +1,4 @@
+import { defaultDuration, getDurationDate, validDuration, withTimeEstimate } from "../../utils/TimeEstimate.js";
 // /src/components/TaskEditorRC.tsx
 // React component for adding or editing tasks, usable in both modals and views
 
@@ -134,9 +135,12 @@ export const TaskEditorRC: React.FC<{
 			isDedicatedTaskPropertyKey(key) ||
 			genericTaskProperties.some((property) => property.key === key),
 	);
+	if (visiblePropertyKeys.includes(DEFAULT_TASK_CACHE_KEYS.Duration) && !visiblePropertyKeys.includes(DEFAULT_TASK_CACHE_KEYS.Time)) {
+		visiblePropertyKeys[visiblePropertyKeys.indexOf(DEFAULT_TASK_CACHE_KEYS.Duration)] = DEFAULT_TASK_CACHE_KEYS.Time;
+	}
 	/** Everything else lives in the collapsed section at the bottom. */
 	const hiddenGenericTaskProperties = genericTaskProperties.filter(
-		(property) => !visiblePropertyKeys.includes(property.key),
+		(property) => property.key !== DEFAULT_TASK_CACHE_KEYS.Duration && !visiblePropertyKeys.includes(property.key),
 	);
 
 	// ------------ Date / date-time picker helpers ------------
@@ -237,7 +241,7 @@ export const TaskEditorRC: React.FC<{
 			property.id,
 			taskWithCustomProperties[property.key] !== undefined
 				? taskWithCustomProperties[property.key]
-				: coerceCustomTaskPropertyValue(
+				: property.key === DEFAULT_TASK_CACHE_KEYS.Duration ? undefined : coerceCustomTaskPropertyValue(
 					property.defaultValue,
 					property.type,
 					property.type === PropertyTypeConfig.date
@@ -777,7 +781,10 @@ export const TaskEditorRC: React.FC<{
 			// ...getAutoAddedDateValues(),
 		};
 
-		await onSave(updatedTask, quickAddPluginChoice);
+		const estimatedTask = withTimeEstimate(globalSettings, updatedTask);
+		estimatedTask.title = sanitizeTaskProperty(globalSettings, estimatedTask.title,
+			DEFAULT_TASK_CACHE_KEYS.Duration, estimatedTask[DEFAULT_TASK_CACHE_KEYS.Duration]);
+		await onSave(estimatedTask, quickAddPluginChoice);
 		setIsEdited(false);
 		// onClose();
 	}
@@ -811,7 +818,7 @@ export const TaskEditorRC: React.FC<{
 		setIsEdited(false);
 	};
 
-	let modifiedTask: taskItem = {
+	const modifiedTask = withTimeEstimate(globalSettings, {
 		...task,
 		[DEFAULT_TASK_CACHE_KEYS.Title]: title,
 		[DEFAULT_TASK_CACHE_KEYS.Body]: [
@@ -828,7 +835,8 @@ export const TaskEditorRC: React.FC<{
 		...(isTaskNote ? { recurrenceAnchor } : {}),
 		[DEFAULT_TASK_CACHE_KEYS.CompletedDate]: task[DEFAULT_TASK_CACHE_KEYS.CompletedDate],
 		[DEFAULT_TASK_CACHE_KEYS.CancelledDate]: task[DEFAULT_TASK_CACHE_KEYS.CancelledDate],
-	};
+	});
+	const useDuration = getDurationDate(globalSettings, modifiedTask) !== undefined;
 
 
 	// ------------------ Tab Switching and other components ------------------
@@ -1705,7 +1713,10 @@ export const TaskEditorRC: React.FC<{
 
 	/** Input for a regular/custom property, driven by customPropertyValues. */
 	const renderGenericPropertyField = (property: SupportedPropertiesConfig) => {
-		const value = customPropertyValues[property.id];
+		const value = property.key === DEFAULT_TASK_CACHE_KEYS.Duration
+			? customPropertyValues[property.id] === "" ? "" :
+				validDuration(customPropertyValues[property.id]) ?? defaultDuration(globalSettings)
+			: customPropertyValues[property.id];
 		if (property.key === DEFAULT_TASK_CACHE_KEYS.Recurrence) {
 			const current = typeof value === "string" && value ? { rule: value, anchor: recurrenceAnchor } : undefined;
 			const apply = (choice?: RecurrenceChoice) => {
@@ -1874,6 +1885,11 @@ export const TaskEditorRC: React.FC<{
 
 	/** Resolve a configured property key to its dedicated or generic input. */
 	const renderPropertyFieldByKey = (key: string): React.ReactNode => {
+		if (key === DEFAULT_TASK_CACHE_KEYS.Duration) return null;
+		if (key === DEFAULT_TASK_CACHE_KEYS.Time && useDuration) {
+			const property = getGenericProperty(DEFAULT_TASK_CACHE_KEYS.Duration);
+			return property ? renderGenericPropertyField(property) : null;
+		}
 		if (isDedicatedTaskPropertyKey(key)) {
 			return renderDedicatedPropertyField(key);
 		}

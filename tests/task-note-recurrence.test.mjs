@@ -6,6 +6,8 @@ process.env.TZ = "America/New_York";
 const result = await build({
   stdin: { resolveDir: process.cwd(), contents: `
     export * from "./src/core/managers/Recurrence/Rule.ts";
+    export * from "./src/utils/TimeEstimate.ts";
+    export { sanitizeTaskProperty } from "./src/utils/task_line/TaskContentFormatter.ts";
     export * from "./src/core/managers/Recurrence/TaskNoteRecurrence.ts";
     export { extractTaskPropertiesOfSingleFormat } from "./src/utils/task_line/PropertiesParsing.ts";
     export { extractTaskNoteProperties, updateFrontmatterInMarkdownFile } from "./src/utils/task_note/TaskNoteUtils.ts";
@@ -26,7 +28,8 @@ const result = await build({
   } }],
 });
 const { initialOccurrence, completeOccurrence, applyTaskNoteRecurrence, readRecurrenceAnchor, writeRecurrenceAnchor,
-  extractTaskPropertiesOfSingleFormat, extractTaskNoteProperties, updateFrontmatterInMarkdownFile } =
+  extractTaskPropertiesOfSingleFormat, extractTaskNoteProperties, updateFrontmatterInMarkdownFile,
+  calendarDurationFields, withTimeEstimate, sanitizeTaskProperty } =
   await import(`data:text/javascript;base64,${Buffer.from(result.outputFiles[0].contents).toString("base64")}`);
 
 test("weekdays start on the next matching day and retain a fixed DTSTART", () => {
@@ -142,4 +145,49 @@ test("completion updates mapped note frontmatter while preserving unrelated fiel
   assert.equal(frontmatter.repeats, recurrence);
   assert.equal(frontmatter.unrelated, "keep");
   assert.deepEqual(frontmatter.completeInstances, ["2099-11-06"]);
+});
+
+const estimateSettings = {
+  timeEstimateProperty: "duration", universalDate: "scheduledDate",
+  dateFormat: "yyyy-MM-dd", dateTimeFormat: "yyyy-MM-dd HH:mm",
+  taskProperties: [
+    { key: "scheduledDate", id: "scheduled", type: "date-time", emoji: "⏳", default: true },
+    { key: "duration", id: "estimate", type: "numeric", emoji: "🕐", default: true, defaultValue: 75 },
+  ],
+};
+test("duration defaults only when the selected date-time is actually present", () => {
+  const undated = { time: "09:00 - 10:00" };
+  assert.deepEqual(withTimeEstimate(estimateSettings, undated), undated);
+  const task = { scheduledDate: +new Date(2026, 11, 1, 9) };
+  assert.equal(withTimeEstimate(estimateSettings, task).duration, 75);
+  assert.equal(withTimeEstimate(estimateSettings, { ...task, duration: 25 }).duration, 25);
+  const dateOnly = { ...estimateSettings, taskProperties: [{ ...estimateSettings.taskProperties[0], type: "date" }] };
+  assert.deepEqual(withTimeEstimate(dateOnly, task), task);
+  assert.deepEqual(withTimeEstimate({ ...estimateSettings, timeEstimateProperty: "startAndEndTime" }, task), task);
+});
+test("calendar date and duration round-trip in all inline formats and task note YAML", () => {
+  const task = calendarDurationFields(estimateSettings, new Date(2026, 11, 1), 9 * 60 + 30);
+  assert.deepEqual(task, { scheduledDate: +new Date(2026, 11, 1, 9, 30), duration: 75, time: undefined });
+  for (const taskPropertyFormat of ["1", "2", "3", "4"]) {
+    const settings = { ...estimateSettings, taskPropertyFormat };
+    let line = "- [ ] Test";
+    for (const key of ["scheduledDate", "duration"]) line = sanitizeTaskProperty(settings, line, key, task[key]);
+    const parsed = extractTaskPropertiesOfSingleFormat(line, settings);
+    assert.equal(parsed.scheduledDate, task.scheduledDate);
+    assert.equal(parsed.duration, 75);
+    const updated = sanitizeTaskProperty(settings, line, "scheduledDate", +new Date(2026, 11, 2, 11));
+    assert.equal(extractTaskPropertiesOfSingleFormat(updated, settings).scheduledDate, +new Date(2026, 11, 2, 11));
+    assert.ok(!updated.includes("09:30"), updated);
+  }
+  assert.equal(extractTaskNoteProperties({ scheduled: "2026-12-01 09:30", estimate: 75 }, { data: estimateSettings }).scheduledDate, task.scheduledDate);
+  assert.equal(calendarDurationFields(estimateSettings, new Date(2026, 11, 1), 570, 45).duration, 45);
+});
+test("completing a recurring date-time task retains its wall-clock start", () => {
+  const settings = { ...estimateSettings, customStatuses: [{ symbol: " ", type: "TODO" }, { symbol: "x", type: "DONE" }] };
+  const scheduledDate = +new Date(2099, 10, 6, 9, 30);
+  const recurrence = "DTSTART:20991106;FREQ=DAILY;COUNT=2";
+  const next = applyTaskNoteRecurrence(settings, {}, { recurrence, scheduledDate, duration: 75, status: "x" },
+    " ", recurrence, scheduledDate);
+  assert.equal(next.scheduledDate, +new Date(2099, 10, 7, 9, 30));
+  assert.equal(next.duration, 75);
 });

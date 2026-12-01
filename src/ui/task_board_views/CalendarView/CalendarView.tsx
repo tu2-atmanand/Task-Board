@@ -1,3 +1,4 @@
+import { calendarDurationFields, defaultDuration, formatClockTime, getDurationDate, getDurationDateKey, validDuration } from "../../../utils/TimeEstimate.js";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
 	addDays,
@@ -24,7 +25,7 @@ import {
 	formatDateStringAsPerSettings,
 	getDateOnlyEpochFromLocalDate,
 } from "../../../utils/DateTimeCalculations.js";
-import { sanitizeStartDate, sanitizeTime } from "../../../utils/task_line/TaskContentFormatter.js";
+import { sanitizeStartDate, sanitizeTaskProperty, sanitizeTime } from "../../../utils/task_line/TaskContentFormatter.js";
 import { updateTaskInFile } from "../../../utils/task_line/TaskLineUtils.js";
 import { isTaskNotePresentInTags, updateFrontmatterInMarkdownFile } from "../../../utils/task_note/TaskNoteUtils.js";
 import {
@@ -104,9 +105,6 @@ const getTaskTimeRange = (value: string): { start: number; end: number } | null 
 	return { start, end: Math.min(end, 24 * 60) };
 };
 
-const formatClockTime = (minutes: number): string =>
-	`${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
-
 const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat }) => {
 	const [mode, setMode] = useState<CalendarMode>("week");
 	const [activeDate, setActiveDate] = useState(() => new Date());
@@ -171,18 +169,23 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat }
 		};
 		const add = (task: taskItem, finished: boolean) => {
 			const scheduled = taskDate(task, DEFAULT_TASK_CACHE_KEYS.ScheduledDate);
-			const date = taskDate(task, DEFAULT_TASK_CACHE_KEYS.StartDate) ??
+			const dateTime = getDurationDate(settings, task);
+			const date = dateTime !== undefined ? format(dateTime, "yyyy-MM-dd") : taskDate(task, DEFAULT_TASK_CACHE_KEYS.StartDate) ??
 				scheduled ?? taskDate(task, DEFAULT_TASK_CACHE_KEYS.DueDate);
 			if (!date) return;
 			const rule = task[DEFAULT_TASK_CACHE_KEYS.Recurrence];
 			const recurring = rule && isTaskNotePresentInTags(settings.taskNoteIdentifierTag, task.tags ?? []);
 			if (finished && !showCompleted && !(recurring && showOccurrences)) return;
 
-			const time = getTaskTimeRange(task.time ?? "");
+			const start = dateTime === undefined ? undefined :
+				new Date(dateTime).getHours() * 60 + new Date(dateTime).getMinutes();
+			const duration = validDuration(task.duration) ?? defaultDuration(settings);
+			const time = start === undefined ? getTaskTimeRange(task.time ?? "") :
+				{ start, end: Math.min(start + duration, 1440) };
 			const append = (dateKey: string, state?: CalendarTask["state"]) => {
 				if (dateKey < from || dateKey > to) return;
 				const entries = grouped.get(dateKey) ?? [];
-				entries.push({ task, dateKey, state, startMinutes: time?.start ?? null, endMinutes: time?.end ?? null });
+				entries.push({ task, dateKey, state, timeLabel: start === undefined ? task.time : `${formatClockTime(start)} · ${duration} min`, startMinutes: time?.start ?? null, endMinutes: time?.end ?? null });
 				grouped.set(dateKey, entries);
 			};
 			if (recurring && showOccurrences) {
@@ -205,7 +208,7 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat }
 			entries.sort((a, b) => Number(a.state === "projection") - Number(b.state === "projection"));
 		}
 		return grouped;
-	}, [tasks, settings.taskProperties, settings.taskNoteIdentifierTag, showOccurrences, showCompleted, from, to, today, plugin]);
+	}, [tasks, settings.timeEstimateProperty, settings.universalDate, settings.taskProperties, settings.taskNoteIdentifierTag, showOccurrences, showCompleted, from, to, today, plugin]);
 
 	const allDayByDate = (key: string) => (tasksByDate.get(key) ?? []).filter((entry) => entry.startMinutes === null);
 	const drawerVisible = drawerDay !== null && visibleDays.some((day) => format(day, "yyyy-MM-dd") === drawerDay);
@@ -290,7 +293,7 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat }
 		const pointerMinutes = grid ? (event.clientY - grid.getBoundingClientRect().top) / rowHeight * HALF_HOUR_MINUTES : 0;
 		startInteraction(event, {
 			kind: "move", dayIndex, startSlot: 0, endSlot: 1, task: entry.task,
-			moveDuration: start === null ? HALF_HOUR_MINUTES : (entry.endMinutes ?? start + HALF_HOUR_MINUTES) - start,
+			moveDuration: getDurationDateKey(settings) ? Math.min(defaultDuration(settings), 1440) : start === null ? HALF_HOUR_MINUTES : (entry.endMinutes ?? start + HALF_HOUR_MINUTES) - start,
 			moveStart: start ?? undefined,
 			grabOffset: start === null ? 0 : pointerMinutes - start,
 		});
@@ -307,11 +310,13 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat }
 		day: Date,
 		startMinutes: number,
 		endMinutes: number,
+		resizing: boolean,
 	) => {
 		const startDate = getDateOnlyEpochFromLocalDate(day);
 		const dateValue = formatDateStringAsPerSettings(startDate, dateFormat);
 		const timeValue = `${formatClockTime(startMinutes)} - ${formatClockTime(endMinutes)}`;
-		const updatedTask = { ...task, startDate, time: timeValue };
+		const durationFields = calendarDurationFields(settings, day, startMinutes, resizing ? endMinutes - startMinutes : undefined);
+		const updatedTask = { ...task, ...(durationFields ?? { startDate, time: timeValue }) };
 
 		eventEmitter.emit("UPDATE_TASK", { taskID: task[DEFAULT_TASK_CACHE_KEYS.ID], state: true });
 		if (isTaskNotePresentInTags(plugin.settings.data.taskNoteIdentifierTag, task[DEFAULT_TASK_CACHE_KEYS.Tags] ?? [])) {
@@ -329,8 +334,16 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat }
 			return;
 		}
 
-		updatedTask[DEFAULT_TASK_CACHE_KEYS.Title] = sanitizeStartDate(plugin.settings.data, updatedTask[DEFAULT_TASK_CACHE_KEYS.Title], dateValue);
-		updatedTask[DEFAULT_TASK_CACHE_KEYS.Title] = sanitizeTime(plugin.settings.data, updatedTask[DEFAULT_TASK_CACHE_KEYS.Title], timeValue);
+		if (durationFields) {
+			for (const [key, value] of Object.entries(durationFields)) {
+				updatedTask.title = key === DEFAULT_TASK_CACHE_KEYS.Time
+					? sanitizeTime(settings, updatedTask.title, "")
+					: sanitizeTaskProperty(settings, updatedTask.title, key, value);
+			}
+		} else {
+			updatedTask.title = sanitizeStartDate(settings, updatedTask.title, dateValue);
+			updatedTask.title = sanitizeTime(settings, updatedTask.title, timeValue);
+		}
 		await updateTaskInFile(plugin, updatedTask, task);
 		try {
 			await plugin.realTimeScanner.processAllUpdatedFiles(task[DEFAULT_TASK_CACHE_KEYS.FilePath], task[DEFAULT_TASK_CACHE_KEYS.ID]);
@@ -456,8 +469,10 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat }
 					body: [],
 					tags: [],
 					frontmatterTags: [],
-					startDate: getDateOnlyEpochFromLocalDate(selectedDay),
-					time: `${formatClockTime(startMinutes)} - ${formatClockTime(endMinutes)}`,
+					...(calendarDurationFields(settings, selectedDay, startMinutes) ?? {
+						startDate: getDateOnlyEpochFromLocalDate(selectedDay),
+						time: `${formatClockTime(startMinutes)} - ${formatClockTime(endMinutes)}`,
+					}),
 				};
 				openAddNewTaskModal(plugin, undefined, initialTask);
 				return;
@@ -472,7 +487,7 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat }
 					start: interaction.resizeStart ?? interaction.startSlot * HALF_HOUR_MINUTES,
 					end: Math.max(interaction.startSlot + 1, position.startSlot + 1) * HALF_HOUR_MINUTES,
 				};
-			void persistCalendarTaskTime(interaction.task, selectedDay, start, end
+			void persistCalendarTaskTime(interaction.task, selectedDay, start, end, interaction.kind === "resize"
 			).catch((error: unknown) => {
 				bugReporterManagerInsatance.addToLogs(
 					217,
@@ -498,7 +513,7 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat }
 			host.removeEventListener("pointercancel", handlePointerCancel);
 			if (frame) host.cancelAnimationFrame(frame);
 		};
-	}, [visibleDays, rowHeight, mode, plugin, dateFormat]);
+	}, [visibleDays, rowHeight, mode, plugin, dateFormat, settings, settings.timeEstimateProperty, settings.universalDate]);
 
 	return (
 		<div className="taskBoardCalendar" onPointerDownCapture={() => { suppressClick.current = false; }}>

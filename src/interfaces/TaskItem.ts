@@ -132,6 +132,7 @@ export interface oldTaskItem {
 	[DEFAULT_TASK_CACHE_KEYS.Tags]?: string[];
 	[DEFAULT_TASK_CACHE_KEYS.FrontMatterTags]?: string[]; // Tags extracted from frontmatter
 	[DEFAULT_TASK_CACHE_KEYS.Time]?: string;
+	[DEFAULT_TASK_CACHE_KEYS.Duration]?: number;
 	[DEFAULT_TASK_CACHE_KEYS.CreatedDate]?: number;
 	[DEFAULT_TASK_CACHE_KEYS.StartDate]?: number;
 	[DEFAULT_TASK_CACHE_KEYS.ScheduledDate]?: number;
