@@ -1,3 +1,4 @@
+import { renderPomodoroSettings } from "../core/managers/Pomodoro/Settings.js";
 import { eventEmitter } from "../services/EventEmitter.js";
 // src/views/TaskBoardSettingTab.ts
 
@@ -2141,6 +2142,11 @@ export class TaskBoardSettingTab extends PluginSettingTab {
 								],
 							},
 						],
+					},
+					{
+						type: "group",
+						heading: "Pomodoro",
+						items: [{ name: "Initial Pomodoro duration", render: (setting) => renderPomodoroSettings(setting, this.plugin) }],
 					},
 					{
 						type: "group",

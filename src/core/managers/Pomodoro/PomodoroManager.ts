@@ -2,6 +2,7 @@ import { Notice, TFile } from "obsidian";
 import type TaskBoard from "../../../../main.js";
 import type { customFrontmatterCache } from "../../../interfaces/TaskItem.js";
 import { DEFAULT_TASK_CACHE_KEYS as Key } from "../../../interfaces/Enums.js";
+import { focusMinutes, taskNotes } from "./Selection.js";
 import { isTaskNotePresentInFrontmatter } from "../../../utils/task_note/TaskNoteUtils.js";
 
 export type Phase = "work" | "short-break" | "long-break";
@@ -11,6 +12,7 @@ export interface PomodoroState {
  remaining: number;
  runningSince?: number;
  taskPath?: string;
+ selectedTaskPath?: string;
  entryStart?: string;
  completed: number;
  completedDay: string;
@@ -26,21 +28,25 @@ export class PomodoroManager {
  private timer?: number;
  private busy = false;
  private completionFailed = false;
+ private lastWorkEstimate?: number;
  constructor(private plugin: TaskBoard) {}
  initialize() {
   const saved = this.plugin.app.loadLocalStorage("task-board-pomodoro-state") as PomodoroState | null;
   if (saved && ["work", "short-break", "long-break"].includes(saved.phase) && Number.isFinite(saved.duration) && saved.duration > 0 && Number.isFinite(saved.remaining) && saved.remaining >= 0 && typeof saved.active === "boolean" && (saved.runningSince === undefined || Number.isFinite(saved.runningSince))) this.state = saved;
+  if (!this.state.selectedTaskPath && this.state.taskPath) this.state.selectedTaskPath = this.state.taskPath;
+  if (!this.state.active && this.state.phase === "work") this.refreshWorkDuration(true);
   this.timer = window.setInterval(() => { void this.tick(); }, 1000);
   void this.tick();
  }
  destroy() { if (this.timer !== undefined) window.clearInterval(this.timer); }
+ get isBusy() { return this.busy; }
  subscribe(listener: () => void) { this.listeners.add(listener); return () => this.listeners.delete(listener); }
  private save() { this.plugin.app.saveLocalStorage("task-board-pomodoro-state", this.state); this.emit(); }
  private emit() { this.listeners.forEach(listener => listener()); }
  remaining(now = Date.now()) { return Math.max(0, this.state.remaining - (this.state.runningSince === undefined ? 0 : (now - this.state.runningSince) / 1000)); }
  private async exclusive(action: () => Promise<void>): Promise<boolean> {
   if (this.busy) return false;
-  this.busy = true;
+  this.busy = true; this.emit();
   try { await action(); return true; } catch (error) { new Notice(`Pomodoro: ${error instanceof Error ? error.message : String(error)}`); return false; }
   finally { this.busy = false; this.emit(); }
  }
@@ -94,8 +100,30 @@ export class PomodoroManager {
   this.prepare("work");
  }); }
  skipBreak() { if (!this.state.active && this.state.phase !== "work") this.prepare("work"); }
- setDuration(minutes: number) { if (!this.state.active && Number.isInteger(minutes) && minutes >= 1 && minutes <= 180) { this.state.duration = minutes * 60; this.state.remaining = minutes * 60; this.save(); } }
- private prepare(phase: Phase) { this.completionFailed = false; this.state = { ...this.state, phase, duration: durations[phase], remaining: durations[phase], active: false, runningSince: undefined, taskPath: undefined, entryStart: undefined }; this.save(); }
+ setDuration(minutes: number) { if (!this.busy && !this.state.active && Number.isSafeInteger(minutes) && minutes >= 1 && minutes <= Math.floor(Number.MAX_SAFE_INTEGER / 60000)) { this.state.duration = minutes * 60; this.state.remaining = minutes * 60; this.save(); } }
+ selectedTask() { return this.state.selectedTaskPath ? taskNotes(this.plugin).find(task => task.filePath === this.state.selectedTaskPath) : undefined; }
+ private workMinutes() { return focusMinutes(this.selectedTask(), this.plugin.settings.data.pomodoroInitialDuration, this.plugin.settings.data.timeEstimateProperty); }
+ selectTask(path?: string) {
+  if (this.busy || this.state.active || this.state.phase !== "work") return;
+  if (path && !taskNotes(this.plugin).some(task => task.filePath === path)) return;
+  this.state.selectedTaskPath = path;
+  this.refreshWorkDuration(true);
+ }
+ refreshWorkDuration(force = false) {
+  if (this.busy || this.state.active || this.state.phase !== "work") return;
+  const minutes = this.workMinutes();
+  if (force || minutes !== this.lastWorkEstimate) {
+   this.lastWorkEstimate = minutes;
+   this.state.duration = this.state.remaining = minutes * 60;
+   this.save();
+  }
+ }
+ private prepare(phase: Phase) {
+  this.completionFailed = false;
+  const duration = phase === "work" ? this.workMinutes() * 60 : durations[phase];
+  if (phase === "work") this.lastWorkEstimate = duration / 60;
+  this.state = { ...this.state, phase, duration, remaining: duration, active: false, runningSince: undefined, taskPath: undefined, entryStart: undefined }; this.save();
+ }
  private async finish(at: number) {
   if (this.state.taskPath && this.state.entryStart) await this.entry(this.state.taskPath, this.state.entryStart, new Date(at).toISOString());
   const work = this.state.phase === "work";
@@ -109,5 +137,12 @@ export class PomodoroManager {
   if (this.state.runningSince !== undefined && this.remaining() <= 0 && !this.completionFailed) { const ok = await this.exclusive(async () => { if (this.state.runningSince !== undefined && this.remaining() <= 0) await this.finish(this.state.runningSince + this.state.remaining * 1000); }); if (!ok) this.completionFailed = true; }
   else this.emit();
  }
- rename(oldPath: string, newPath: string) { if (this.state.taskPath === oldPath || this.state.taskPath?.startsWith(oldPath + "/")) { this.state.taskPath = newPath + this.state.taskPath.slice(oldPath.length); this.save(); } }
+ rename(oldPath: string, newPath: string) {
+  let changed = false;
+  for (const key of ["taskPath", "selectedTaskPath"] as const) {
+   const path = this.state[key];
+   if (path === oldPath || path?.startsWith(oldPath + "/")) { this.state[key] = newPath + path.slice(oldPath.length); changed = true; }
+  }
+  if (changed) this.save();
+ }
 }

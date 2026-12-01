@@ -141,6 +141,7 @@ export interface globalSettingsData {
 	calendarShowRecurringOccurrences: boolean;
 	calendarShowCompletedTasks: boolean;
 	calendarShowAllDayRow: boolean;
+	pomodoroInitialDuration: number;
 	taskCardStyle: taskCardStyleNames;
 	showTaskWithoutMetadata: boolean;
 	usePipeToSeparateProperties: boolean;
@@ -907,6 +908,7 @@ export const DEFAULT_SETTINGS: PluginDataJson = {
 		calendarShowRecurringOccurrences: false,
 		calendarShowCompletedTasks: true,
 		calendarShowAllDayRow: true,
+		pomodoroInitialDuration: 25,
 		taskEditorVisibleProperties: [
 			DEFAULT_TASK_CACHE_KEYS.Status,
 			DEFAULT_TASK_CACHE_KEYS.Priority,

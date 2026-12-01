@@ -1,10 +1,14 @@
+import { eventEmitter } from "../../../services/EventEmitter.js";
 import type TaskBoard from "../../../../main.js";
 import { PomodoroManager } from "./PomodoroManager.js";
 import { PomodoroView, VIEW_TYPE_POMODORO } from "./PomodoroView.js";
 
 export function registerPomodoro(plugin: TaskBoard) {
  const manager = new PomodoroManager(plugin); manager.initialize();
- plugin.register(() => manager.destroy());
+ const refresh = () => manager.refreshWorkDuration();
+ eventEmitter.on("POMODORO_SETTINGS_CHANGED", refresh);
+ eventEmitter.on("TASKS_CACHE_UPDATED", refresh);
+ plugin.register(() => { manager.destroy(); eventEmitter.off("POMODORO_SETTINGS_CHANGED", refresh); eventEmitter.off("TASKS_CACHE_UPDATED", refresh); });
  plugin.registerEvent(plugin.app.vault.on("rename", (file, oldPath) => manager.rename(oldPath, file.path)));
  plugin.registerView(VIEW_TYPE_POMODORO, leaf => new PomodoroView(leaf, plugin, manager));
  const open = async () => {

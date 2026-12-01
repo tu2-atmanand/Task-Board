@@ -798,6 +798,7 @@ export async function migrateVersion1_to_Version2(
 				timeEstimateProperty: DEFAULT_SETTINGS.data.timeEstimateProperty,
 				taskEditorDefaultTaskType: DEFAULT_SETTINGS.data.taskEditorDefaultTaskType,
 				calendarShowAllDayRow: DEFAULT_SETTINGS.data.calendarShowAllDayRow,
+				pomodoroInitialDuration: DEFAULT_SETTINGS.data.pomodoroInitialDuration,
 				taskEditorVisibleProperties:
 					DEFAULT_SETTINGS.data.taskEditorVisibleProperties,
 				customPriorities: [],

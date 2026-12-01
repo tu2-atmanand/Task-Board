@@ -1,7 +1,11 @@
 import { ItemView, type WorkspaceLeaf } from "obsidian";
 import type TaskBoard from "../../../../main.js";
-import { DEFAULT_TASK_CACHE_KEYS as Key } from "../../../interfaces/Enums.js";
-import { isTaskNotePresentInFrontmatter } from "../../../utils/task_note/TaskNoteUtils.js";
+import React from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { getAllUIVisibleTaskProperties, viewTypeNames } from "../../../interfaces/Enums.js";
+import TaskCardParent from "../../../ui/components/task_card/TaskCardParent.js";
+import { openTaskSelector } from "../../../ui/modals/TaskSelectorWithCreateModal.js";
+import { taskNotes } from "./Selection.js";
 import { eventEmitter } from "../../../services/EventEmitter.js";
 import { formatClockTime } from "../../../utils/TimeEstimate.js";
 import { PomodoroManager } from "./PomodoroManager.js";
@@ -17,9 +21,10 @@ export class PomodoroView extends ItemView {
  private timerEl!: HTMLElement;
  private statusEl!: HTMLElement;
  private circle!: HTMLElement;
- private select!: HTMLSelectElement;
+ private taskSelector!: HTMLElement;
+ private clearButton!: HTMLButtonElement;
+ private cardRoot?: Root;
  private startButton!: HTMLButtonElement;
- private pauseButton!: HTMLButtonElement;
  private stopButton!: HTMLButtonElement;
  private skipButton!: HTMLButtonElement;
  private minus!: HTMLButtonElement;
@@ -47,15 +52,30 @@ export class PomodoroView extends ItemView {
   this.minus.onclick = () => this.manager.setDuration(this.manager.state.duration / 60 - 1);
   this.plus.onclick = () => this.manager.setDuration(this.manager.state.duration / 60 + 1);
   const task = main.createDiv({ cls: "tb-pomodoro-task" });
-  const label = task.createEl("label", { text: "Focus on a task note", attr: { for: `pomodoro-task-${this.leaf.id}` } });
-  this.select = task.createEl("select", { attr: { id: label.htmlFor, "aria-label": "Choose a task note" } });
+  task.createDiv({ cls: "tb-pomodoro-task-label", text: "Focus on a task note" });
+  this.taskSelector = task.createSpan({ cls: "tb-pomodoro-task-selector", text: "Choose a task note…", attr: { role: "button", tabindex: "0", "aria-label": "Choose a task note" } });
+  const choose = () => {
+   if (this.manager.isBusy || this.manager.state.active || this.manager.state.phase !== "work") return;
+   openTaskSelector(this.plugin, taskNotes(this.plugin), selected => {
+    if (selected) this.manager.selectTask(selected.filePath);
+   }, { title: "Choose a task note", placeholder: "Search task notes" });
+  };
+  this.taskSelector.onclick = choose;
+  this.taskSelector.onkeydown = event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); choose(); } };
+  this.clearButton = task.createEl("button", { text: "Clear task", cls: "tb-pomodoro-clear" });
+  this.clearButton.onclick = () => this.manager.selectTask();
+  const card = task.createDiv({ cls: "tb-pomodoro-card" });
+  this.cardRoot = createRoot(card);
   const controls = main.createDiv({ cls: "tb-pomodoro-controls" });
-  this.startButton = controls.createEl("button", { cls: "mod-cta" });
-  this.pauseButton = controls.createEl("button", { text: "Pause" });
+  this.startButton = controls.createEl("button", { cls: "tb-pomodoro-start" });
   this.stopButton = controls.createEl("button", { text: "Stop" });
   this.skipButton = controls.createEl("button", { text: "Skip break" });
-  this.startButton.onclick = () => { if (this.manager.state.active) void this.manager.resume(); else void this.manager.start(this.select.value || undefined); };
-  this.pauseButton.onclick = () => { void this.manager.pause(); };
+  this.startButton.onclick = () => {
+   const state = this.manager.state;
+   if (!state.active) void this.manager.start(state.selectedTaskPath);
+   else if (state.runningSince === undefined) void this.manager.resume();
+   else void this.manager.pause();
+  };
   this.stopButton.onclick = () => { void this.manager.stop(); };
   this.skipButton.onclick = () => this.manager.skipBreak();
   this.stats = main.createDiv({ cls: "tb-pomodoro-stats" });
@@ -70,40 +90,44 @@ export class PomodoroView extends ItemView {
   this.registerEvent(this.app.vault.on("delete", () => this.queueRefresh()));
   this.refreshTasks(); this.update();
  }
- async onClose() { eventEmitter.off("TASKS_CACHE_UPDATED", this.cacheUpdated); this.unsubscribe?.(); if (this.refreshTimer !== undefined) window.clearTimeout(this.refreshTimer); this.contentEl.empty(); }
+ async onClose() { eventEmitter.off("TASKS_CACHE_UPDATED", this.cacheUpdated); this.unsubscribe?.(); this.cardRoot?.unmount(); this.cardRoot = undefined; if (this.refreshTimer !== undefined) window.clearTimeout(this.refreshTimer); this.contentEl.empty(); }
  private queueRefresh() { if (this.refreshTimer !== undefined) window.clearTimeout(this.refreshTimer); this.refreshTimer = window.setTimeout(() => this.refreshTasks(), 500); }
  private refreshTasks() {
-  const selected = this.select.value || this.manager.state.taskPath || "";
-  this.select.empty(); this.select.createEl("option", { text: "No task selected", value: "" });
-  const tasks = [...Object.values(this.plugin.vaultScanner.tasksCache.Pending).flat(), ...Object.values(this.plugin.vaultScanner.tasksCache.Completed).flat()]
-   .filter(t => {
-    const file = this.app.vault.getFileByPath(t.filePath);
-    const fm = file && this.app.metadataCache.getFileCache(file)?.frontmatter;
-    const key = this.plugin.settings.data.taskProperties.find(p => p.key === String(Key.Tags))?.id;
-    return isTaskNotePresentInFrontmatter(this.plugin.settings.data.taskNoteIdentifierTag, fm || undefined, key);
-   })
-   .sort((a, b) => a.title.localeCompare(b.title));
-  for (const task of tasks) this.select.createEl("option", { text: `${task.title} (${task.filePath})`, value: task.filePath });
-  this.select.value = selected; if (this.select.selectedIndex < 0) this.select.value = "";
+  this.renderTaskCard();
   this.renderTimeline();
+ }
+ private renderTaskCard() {
+  const task = this.manager.selectedTask();
+  this.taskSelector.textContent = task ? "Change task…" : this.manager.state.selectedTaskPath ? "Task unavailable · choose another…" : "Choose a task note…";
+  this.clearButton.hidden = !this.manager.state.selectedTaskPath;
+  this.cardRoot?.render(task ? React.createElement(TaskCardParent, {
+   key: task.filePath, plugin: this.plugin, task, parentComponent: this,
+   dataAttributeIndex: 0, activeBoardID: "", activeViewIndex: 0,
+   activeViewType: viewTypeNames.list,
+   propertiesVisibleInUI: getAllUIVisibleTaskProperties(this.plugin.settings.data.taskProperties),
+  }) : null);
  }
  private update() {
   const state = this.manager.state; const remaining = this.manager.remaining();
   const seconds = Math.ceil(remaining); this.timerEl.textContent = `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
   this.circle.style.setProperty("--progress", String(Math.max(0, Math.min(100, (1 - remaining / state.duration) * 100))));
   this.statusEl.textContent = `${state.phase === "work" ? "Focus" : state.phase === "short-break" ? "Short break" : "Long break"} · ${state.active ? state.runningSince === undefined ? "Paused" : "In progress" : "Ready"}`;
-  this.startButton.textContent = state.active ? "Resume" : state.phase === "work" ? "Start focus" : "Start break";
-  this.startButton.hidden = state.active && state.runningSince !== undefined;
-  this.pauseButton.hidden = !state.active || state.runningSince === undefined;
+  const running = state.active && state.runningSince !== undefined;
+  this.startButton.textContent = running ? "Pause" : state.active ? "Resume" : state.phase === "work" ? "Start focus" : "Start break";
+  this.startButton.classList.toggle("is-running", running);
+  this.startButton.disabled = this.stopButton.disabled = this.skipButton.disabled = this.manager.isBusy;
   this.stopButton.hidden = !state.active; this.skipButton.hidden = state.active || state.phase === "work";
-  this.select.disabled = state.active || state.phase !== "work";
-  this.minus.disabled = this.plus.disabled = state.active;
+  const selectionDisabled = this.manager.isBusy || state.active || state.phase !== "work";
+  this.taskSelector.setAttribute("aria-disabled", String(selectionDisabled));
+  this.taskSelector.tabIndex = selectionDisabled ? -1 : 0;
+  this.clearButton.disabled = selectionDisabled;
+  this.minus.disabled = this.plus.disabled = this.manager.isBusy || state.active;
   const today = new Date(); const day = `${today.getFullYear()}-${today.getMonth() + 1}-${today.getDate()}`;
   this.stats.textContent = `${state.completedDay === day ? state.completed : 0} focus sessions completed today`;
   const minute = `${day}-${today.getHours()}-${today.getMinutes()}`;
   if (minute !== this.lastTimelineMinute) { this.lastTimelineMinute = minute; this.renderTimeline(); }
-  const signature = `${state.active}-${state.taskPath ?? ""}`;
-  if (signature !== this.lastSignature) { this.lastSignature = signature; if (state.taskPath) this.select.value = state.taskPath; }
+  const signature = state.selectedTaskPath ?? "";
+  if (signature !== this.lastSignature) { this.lastSignature = signature; this.renderTaskCard(); }
  }
  private renderTimeline() {
   if (!this.timeline) return;
