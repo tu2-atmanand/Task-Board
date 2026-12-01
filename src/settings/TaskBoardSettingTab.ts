@@ -1954,6 +1954,57 @@ export class TaskBoardSettingTab extends PluginSettingTab {
 							},
 						],
 					},
+					{
+						type: "group",
+						items: [
+							{
+								type: "page",
+								name: t("pomodoro"),
+								items: [
+									{
+										name: t("default-pomodoro-interval"),
+										desc: t(
+											"default-pomodoro-interval-desc",
+										),
+										render: (setting) => {
+											setting
+												.setName(
+													t(
+														"default-pomodoro-interval",
+													),
+												)
+												.setDesc(
+													t(
+														"default-pomodoro-interval-desc",
+													),
+												)
+												.addText((text) => {
+													text.setValue(
+														String(
+															this.globalSettings
+																.pomodoroInitialDuration,
+														),
+													).onChange((value) => {
+														if (
+															this.globalSettings
+														) {
+															const normalized =
+																normalizePath(
+																	value,
+																);
+															this.globalSettings.pomodoroInitialDuration =
+																Number(
+																	normalized,
+																);
+														}
+													});
+												});
+										},
+									},
+								],
+							},
+						],
+					},
 				],
 			},
 			// Task properties page

@@ -171,6 +171,9 @@ export interface globalSettingsData {
 		showMinimap: boolean;
 	};
 
+	// Pomodoro
+	pomodoroInitialDuration: number;
+
 	// Inline Tasks Tab
 	taskPropertyFormat: taskPropertyFormatOptions;
 	scanForAllFormat: boolean;
@@ -917,6 +920,7 @@ export const DEFAULT_SETTINGS: PluginDataJson = {
 		],
 		timeEstimateProperty: TimeEstimatePropertyTypes.StartAndEndTime,
 		taskEditorDefaultTaskType: TaskTypes.InlineTask,
+		pomodoroInitialDuration: 60,
 	},
 };
 
