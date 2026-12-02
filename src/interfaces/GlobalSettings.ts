@@ -141,7 +141,6 @@ export interface globalSettingsData {
 	calendarShowRecurringOccurrences: boolean;
 	calendarShowCompletedTasks: boolean;
 	calendarShowAllDayRow: boolean;
-	calendarTimeDisplay: "assigned" | "actual" | "both";
 	taskCardStyle: taskCardStyleNames;
 	showTaskWithoutMetadata: boolean;
 	usePipeToSeparateProperties: boolean;
@@ -174,6 +173,9 @@ export interface globalSettingsData {
 
 	// Pomodoro
 	pomodoroInitialDuration: number;
+	pomodoroAutoSelectNextTask: boolean;
+	pomodoroAutoStopTaskOnEndTime: boolean;
+	pomodoroAutoStopTaskOnDurationComplete: boolean;
 
 	// Inline Tasks Tab
 	taskPropertyFormat: taskPropertyFormatOptions;
@@ -908,7 +910,6 @@ export const DEFAULT_SETTINGS: PluginDataJson = {
 		calendarShowRecurringOccurrences: false,
 		calendarShowCompletedTasks: true,
 		calendarShowAllDayRow: true,
-		calendarTimeDisplay: "assigned",
 		taskEditorVisibleProperties: [
 			DEFAULT_TASK_CACHE_KEYS.Status,
 			DEFAULT_TASK_CACHE_KEYS.Priority,
@@ -923,6 +924,9 @@ export const DEFAULT_SETTINGS: PluginDataJson = {
 		timeEstimateProperty: TimeEstimatePropertyTypes.StartAndEndTime,
 		taskEditorDefaultTaskType: TaskTypes.InlineTask,
 		pomodoroInitialDuration: 60,
+		pomodoroAutoSelectNextTask: true,
+		pomodoroAutoStopTaskOnDurationComplete: false,
+		pomodoroAutoStopTaskOnEndTime: false,
 	},
 };
 
