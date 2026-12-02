@@ -15,7 +15,7 @@ export function registerPomodoro(plugin: TaskBoard) {
   });
   if (files.length) void plugin.vaultScanner.extractTasksFromFiles(files, false);
  });
- const refresh = () => manager.refreshWorkDuration();
+ const refresh = () => manager.refreshSchedule();
  eventEmitter.on("POMODORO_SETTINGS_CHANGED", refresh);
  eventEmitter.on("TASKS_CACHE_UPDATED", refresh);
  plugin.register(() => { manager.destroy(); eventEmitter.off("POMODORO_SETTINGS_CHANGED", refresh); eventEmitter.off("TASKS_CACHE_UPDATED", refresh); });

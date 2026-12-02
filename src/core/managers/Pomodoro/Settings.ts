@@ -25,3 +25,23 @@ export function renderPomodoroSettings(setting: Setting, plugin: TaskBoard): voi
    });
   });
 }
+
+export function pomodoroAutomationSettings(plugin: TaskBoard) {
+ const options = [
+  ["pomodoroAutoSelectNextTask", "Automatically select the next task", "Select scheduled task notes when their Calendar interval starts. Replaces breaks with the time until the next task."],
+  ["pomodoroAutoStopTaskOnDurationComplete", "Stop when the assigned duration is complete", "Stop tracking when focus time reaches the task estimate, excluding pauses."],
+  ["pomodoroAutoStopTaskOnEndTime", "Stop at the scheduled end time", "Stop tracking at the Calendar interval’s end, even if you started late."],
+ ] as const;
+ return options.map(([key, name, desc]) => ({
+  name, desc,
+  render: (setting: Setting) => {
+   setting.setName(name).setDesc(desc).addToggle(toggle => toggle
+    .setValue(plugin.settings.data[key])
+    .onChange(async value => {
+     plugin.settings.data[key] = value;
+     eventEmitter.emit("POMODORO_SETTINGS_CHANGED");
+     await plugin.saveSettings();
+    }));
+  },
+ }));
+}

@@ -2,13 +2,13 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { build } from "esbuild";
 process.env.TZ = "America/New_York";
-const result = await build({ stdin: { resolveDir: process.cwd(), contents: `export * from "./src/core/managers/Pomodoro/PomodoroManager.ts"; export * from "./src/ui/task_board_views/CalendarView/ActualTime.ts"; export * from "./src/core/managers/Pomodoro/TimeEntries.ts"; export * from "./src/core/managers/Pomodoro/Selection.ts"; export { TFile, notices } from "obsidian";` }, bundle: true, platform: "node", format: "esm", write: false,
+const result = await build({ stdin: { resolveDir: process.cwd(), contents: `export * from "./src/core/managers/Pomodoro/PomodoroManager.ts"; export * from "./src/ui/task_board_views/CalendarView/ActualTime.ts"; export * from "./src/core/managers/Pomodoro/TimeEntries.ts"; export * from "./src/core/managers/Pomodoro/Selection.ts"; export { DEFAULT_SETTINGS } from "./src/interfaces/GlobalSettings.ts"; export { TFile, notices } from "obsidian";` }, bundle: true, platform: "node", format: "esm", write: false,
  plugins: [{ name: "stubs", setup(builder) {
   builder.onResolve({ filter: /^(obsidian|.*TaskNoteUtils\.js|.*BugReporter\.js)$/ }, ({ path }) => ({ path, namespace: "stub" }));
   builder.onLoad({ filter: /.*/, namespace: "stub" }, ({ path }) => ({ contents: path === "obsidian" ? `export class TFile { constructor(path) { this.path = path; } } export const notices = []; export class Notice { constructor(message) { notices.push(message); } } export const moment = {}; export const Platform = {};` : path.includes("TaskNoteUtils") ? `export function isTaskNotePresentInFrontmatter(tag, fm, key = "tags") { return (fm?.[key] || []).includes(tag); } export function isTaskNotePresentInTags(tag, tags) { return tags.includes(tag); }` : `export const bugReporterManagerInsatance = { addToLogs() {} };` }));
  } }] });
-const { PomodoroManager, actualTimeByDay, readTimeEntries, focusMinutes, taskNotes, TFile, notices } = await import(`data:text/javascript;base64,${Buffer.from(result.outputFiles[0].contents).toString("base64")}`);
-globalThis.window = { setInterval: () => 1, clearInterval: () => {} };
+const { DEFAULT_SETTINGS, PomodoroManager, actualTimeByDay, readTimeEntries, focusMinutes, taskNotes, TFile, notices } = await import(`data:text/javascript;base64,${Buffer.from(result.outputFiles[0].contents).toString("base64")}`);
+globalThis.window = { setTimeout: () => 1, clearTimeout: () => {} };
 function fixture() {
  const file = new TFile("note.md"); const fm = { tags: ["taskNote"] }; let saved = null;
  const task = { title: "Note", filePath: "note.md", tags: ["taskNote"] };
@@ -32,13 +32,13 @@ test("focus entries use UTC instants, exclude pauses and survive a reload", asyn
  } finally { Date.now = original; }
 });
 
-test("completion after reload closes at the deadline and prepares a break", async () => {
+test("completion after reload closes at the deadline and returns to focus", async () => {
  const f = fixture(); const original = Date.now; let now = Date.parse("2026-12-01T07:00:00Z"); Date.now = () => now;
  try {
   const manager = new PomodoroManager(f.plugin); manager.initialize(); manager.setDuration(1); await manager.start("note.md");
   now += 120000; const restored = new PomodoroManager(f.plugin); restored.initialize(); await new Promise(resolve => setImmediate(resolve));
   assert.equal(f.fm.timeEntries[1].endTime, "2026-12-01T07:01:00.000Z");
-  assert.equal(restored.state.phase, "short-break"); assert.equal(restored.state.completed, 1);
+  assert.equal(restored.state.phase, "work"); assert.equal(restored.state.completed, 1);
  } finally { Date.now = original; }
 });
 
@@ -96,13 +96,13 @@ test("task selector candidates require task-note frontmatter", () => {
  f.fm.tags = []; assert.deepEqual(taskNotes(f.plugin), []);
 });
 
-test("selection and estimate survive reopening and return after a break", async () => {
+test("selection and estimate survive reopening and session completion", async () => {
  const f = fixture(); f.task.time = "10:00 - 11:20"; const original = Date.now; let now = Date.parse("2026-12-01T07:00:00Z"); Date.now = () => now;
  try {
   let manager = new PomodoroManager(f.plugin); manager.initialize(); manager.selectTask("note.md");
   manager = new PomodoroManager(f.plugin); manager.initialize(); assert.equal(manager.state.selectedTaskPath, "note.md"); assert.equal(manager.state.remaining, 80 * 60);
-  await manager.start("note.md"); now += 80 * 60000; await manager.tick(); assert.equal(manager.state.phase, "short-break");
-  manager.skipBreak(); assert.equal(manager.state.selectedTaskPath, "note.md"); assert.equal(manager.state.remaining, 80 * 60);
+  await manager.start("note.md"); now += 80 * 60000; await manager.tick(); assert.equal(manager.state.phase, "work");
+  assert.equal(manager.state.selectedTaskPath, "note.md"); assert.equal(manager.state.remaining, 80 * 60);
  } finally { Date.now = original; }
 });
 
@@ -148,4 +148,96 @@ test("actual time uses local dates and splits individual sessions at midnight in
  const fields = entries => entries.map(e => [e.startMinutes, e.endMinutes, e.timeLabel]);
  assert.deepEqual(fields(result.get("2026-12-01")), [[1425, 1440, "23:45 – 24:00 · 30m 0s"]]);
  assert.deepEqual(fields(result.get("2026-12-02")), [[0, 15, "00:00 – 00:15 · 30m 0s"], [20, 40, "00:20 – In progress · 20m 0s"]]);
+});
+
+test("five-minute adjustments persist the mapped estimate and preserve elapsed focus through pause", async () => {
+ const f = fixture();
+ f.plugin.settings.data.taskProperties.push({key:"time",id:"interval"});
+ f.task.time = f.fm.interval = "10:15 - 10:45";
+ const original = Date.now; let now = +new Date(2026, 11, 2, 10, 20); Date.now = () => now;
+ try {
+  const manager = new PomodoroManager(f.plugin); manager.initialize(); manager.selectTask("note.md");
+  await manager.start("note.md"); now += 120000;
+  await manager.adjustDuration(5);
+  assert.equal(f.fm.interval, "10:15 - 10:50"); assert.equal(manager.remaining(), 33 * 60);
+  await manager.pause(); now += 180000; await manager.adjustDuration(-5);
+  assert.equal(f.fm.interval, "10:15 - 10:45"); assert.equal(manager.remaining(), 28 * 60);
+  assert.equal(f.fm.timeEntries[0].totalTimeSpent, 120);
+ } finally { Date.now = original; }
+});
+
+test("scheduled end stops a late start and retains the task while the elapsed duration limit is disabled", async () => {
+ const f = fixture();
+ Object.assign(f.plugin.settings.data, {pomodoroAutoStopTaskOnEndTime:true,pomodoroAutoStopTaskOnDurationComplete:false,timeEstimateProperty:"duration",universalDate:"scheduledDate"});
+ f.plugin.settings.data.taskProperties.push({key:"scheduledDate",type:"date-time"});
+ f.task.scheduledDate = +new Date(2026, 11, 2, 10, 15); f.task.duration = f.fm.duration = 30;
+ const original = Date.now; let now = +new Date(2026, 11, 2, 10, 35); Date.now = () => now;
+ try {
+  const manager = new PomodoroManager(f.plugin); manager.initialize(); manager.selectTask("note.md");
+  await manager.start("note.md"); await manager.adjustDuration(5); assert.equal(f.fm.duration, 35);
+  now = +new Date(2026, 11, 2, 10, 51); await manager.tick();
+  assert.equal(manager.state.active, false); assert.equal(manager.state.selectedTaskPath, "note.md");
+  assert.equal(f.fm.timeEntries[1].endTime, new Date(2026, 11, 2, 10, 50).toISOString());
+ } finally { Date.now = original; }
+});
+
+test("auto-selection shows a minute countdown and selects without starting or undoing Clear task", async () => {
+ const f = fixture();
+ f.plugin.settings.data.pomodoroAutoSelectNextTask = true;
+ f.plugin.settings.data.taskProperties.push({key:"scheduledDate",type:"date"});
+ f.task.scheduledDate = Date.UTC(2026, 11, 2, 12); f.task.time = "12:50 - 13:30";
+ const original = Date.now; let now = +new Date(2026, 11, 2, 12, 20); Date.now = () => now;
+ try {
+  const manager = new PomodoroManager(f.plugin); manager.initialize();
+  assert.equal(manager.nextTaskMinutes, 30); assert.equal(manager.state.selectedTaskPath, undefined);
+  now += 30 * 60000; await manager.tick();
+  assert.equal(manager.state.selectedTaskPath, "note.md"); assert.equal(manager.remaining(), 40 * 60);
+  assert.equal(manager.state.active, false); assert.equal(f.fm.timeEntries, undefined);
+  manager.selectTask(); await manager.tick(); assert.equal(manager.state.selectedTaskPath, undefined);
+ } finally { Date.now = original; }
+});
+
+test("disabling both limits keeps tracking overtime until stopped manually", async () => {
+ const f = fixture(); f.plugin.settings.data.pomodoroAutoStopTaskOnDurationComplete = false;
+ const original = Date.now; let now = +new Date(2026, 11, 2, 10); Date.now = () => now;
+ try {
+  const manager = new PomodoroManager(f.plugin); manager.initialize(); manager.setDuration(1);
+  await manager.start("note.md"); now += 120000; await manager.tick();
+  assert.equal(manager.state.active, true); assert.equal(manager.remaining(), -60);
+  await manager.stop(); assert.equal(f.fm.timeEntries[0].totalTimeSpent, 120);
+ } finally { Date.now = original; }
+});
+
+test("scheduled end stops a paused task without adding the paused time", async () => {
+ const f = fixture(); f.plugin.settings.data.pomodoroAutoStopTaskOnEndTime = true;
+ f.plugin.settings.data.taskProperties.push({key:"scheduledDate",type:"date"});
+ f.task.scheduledDate = Date.UTC(2026, 11, 2, 12); f.task.time = "10:15 - 10:45";
+ const original = Date.now; let now = +new Date(2026, 11, 2, 10, 35); Date.now = () => now;
+ try {
+  const manager = new PomodoroManager(f.plugin); manager.initialize(); manager.selectTask("note.md");
+  await manager.start("note.md"); now += 120000; await manager.pause();
+  now += 8 * 60000; await manager.tick();
+  assert.equal(manager.state.active, false); assert.equal(manager.state.selectedTaskPath, "note.md");
+  assert.equal(f.fm.timeEntries[0].totalTimeSpent, 120);
+ } finally { Date.now = original; }
+});
+
+
+test("new vault defaults select scheduled tasks, keep tracking after the estimate, and use the assigned calendar", async () => {
+ const { pomodoroAutoSelectNextTask, pomodoroAutoStopTaskOnDurationComplete, pomodoroAutoStopTaskOnEndTime, calendarTimeDisplay } = DEFAULT_SETTINGS.data;
+ assert.deepEqual({ pomodoroAutoSelectNextTask, pomodoroAutoStopTaskOnDurationComplete, pomodoroAutoStopTaskOnEndTime, calendarTimeDisplay }, {
+  pomodoroAutoSelectNextTask: true, pomodoroAutoStopTaskOnDurationComplete: false,
+  pomodoroAutoStopTaskOnEndTime: false, calendarTimeDisplay: "assigned",
+ });
+ const f = fixture(); Object.assign(f.plugin.settings.data, { pomodoroAutoSelectNextTask, pomodoroAutoStopTaskOnDurationComplete, pomodoroAutoStopTaskOnEndTime });
+ f.plugin.settings.data.taskProperties.push({ key: "scheduledDate", type: "date" });
+ f.task.scheduledDate = Date.UTC(2026, 11, 2, 12); f.task.time = "12:50 - 13:30";
+ const original = Date.now; let now = +new Date(2026, 11, 2, 12, 50); Date.now = () => now;
+ try {
+  const manager = new PomodoroManager(f.plugin); manager.initialize();
+  assert.equal(manager.state.selectedTaskPath, "note.md");
+  await manager.start("note.md"); now += 41 * 60000; await manager.tick();
+  assert.equal(manager.state.active, true); assert.equal(manager.remaining(), -60);
+  await manager.stop(); assert.equal(f.fm.timeEntries[0].totalTimeSpent, 41 * 60);
+ } finally { Date.now = original; }
 });

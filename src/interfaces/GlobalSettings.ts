@@ -141,6 +141,7 @@ export interface globalSettingsData {
 	calendarShowRecurringOccurrences: boolean;
 	calendarShowCompletedTasks: boolean;
 	calendarShowAllDayRow: boolean;
+	calendarTimeDisplay: "assigned" | "actual" | "both";
 	taskCardStyle: taskCardStyleNames;
 	showTaskWithoutMetadata: boolean;
 	usePipeToSeparateProperties: boolean;
@@ -910,6 +911,7 @@ export const DEFAULT_SETTINGS: PluginDataJson = {
 		calendarShowRecurringOccurrences: false,
 		calendarShowCompletedTasks: true,
 		calendarShowAllDayRow: true,
+		calendarTimeDisplay: "assigned",
 		taskEditorVisibleProperties: [
 			DEFAULT_TASK_CACHE_KEYS.Status,
 			DEFAULT_TASK_CACHE_KEYS.Priority,

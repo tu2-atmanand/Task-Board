@@ -1,4 +1,4 @@
-import { renderPomodoroSettings } from "../core/managers/Pomodoro/Settings.js";
+import { pomodoroAutomationSettings, renderPomodoroSettings } from "../core/managers/Pomodoro/Settings.js";
 import { eventEmitter } from "../services/EventEmitter.js";
 // src/views/TaskBoardSettingTab.ts
 
@@ -1962,46 +1962,8 @@ export class TaskBoardSettingTab extends PluginSettingTab {
 								type: "page",
 								name: t("pomodoro"),
 								items: [
-									{
-										name: t("default-pomodoro-interval"),
-										desc: t(
-											"default-pomodoro-interval-desc",
-										),
-										render: (setting) => {
-											setting
-												.setName(
-													t(
-														"default-pomodoro-interval",
-													),
-												)
-												.setDesc(
-													t(
-														"default-pomodoro-interval-desc",
-													),
-												)
-												.addText((text) => {
-													text.setValue(
-														String(
-															this.globalSettings
-																.pomodoroInitialDuration,
-														),
-													).onChange((value) => {
-														if (
-															this.globalSettings
-														) {
-															const normalized =
-																normalizePath(
-																	value,
-																);
-															this.globalSettings.pomodoroInitialDuration =
-																Number(
-																	normalized,
-																);
-														}
-													});
-												});
-										},
-									},
+									...pomodoroAutomationSettings(this.plugin),
+									{ name: t("default-pomodoro-interval"), render: (setting) => renderPomodoroSettings(setting, this.plugin) },
 								],
 							},
 						],
@@ -2143,11 +2105,7 @@ export class TaskBoardSettingTab extends PluginSettingTab {
 							},
 						],
 					},
-					{
-						type: "group",
-						heading: "Pomodoro",
-						items: [{ name: "Initial Pomodoro duration", render: (setting) => renderPomodoroSettings(setting, this.plugin) }],
-					},
+
 					{
 						type: "group",
 						heading: t("time-estimate"),

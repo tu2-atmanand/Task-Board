@@ -28,6 +28,7 @@ export class PomodoroView extends ItemView {
  private skipButton!: HTMLButtonElement;
  private minus!: HTMLButtonElement;
  private plus!: HTMLButtonElement;
+ private nextTask!: HTMLElement;
  private stats!: HTMLElement;
  private calendarRoot?: Root;
  constructor(leaf: WorkspaceLeaf, private plugin: TaskBoard, private manager: PomodoroManager) { super(leaf); }
@@ -44,11 +45,11 @@ export class PomodoroView extends ItemView {
   const inner = this.circle.createDiv({ cls: "tb-pomodoro-circle-inner" });
   this.timerEl = inner.createDiv({ cls: "tb-pomodoro-time" });
   const adjust = inner.createDiv({ cls: "tb-pomodoro-adjust" });
-  this.minus = adjust.createEl("button", { text: "−", attr: { "aria-label": "Subtract one minute" } });
-  adjust.createSpan({ text: "min" });
-  this.plus = adjust.createEl("button", { text: "+", attr: { "aria-label": "Add one minute" } });
-  this.minus.onclick = () => this.manager.setDuration(this.manager.state.duration / 60 - 1);
-  this.plus.onclick = () => this.manager.setDuration(this.manager.state.duration / 60 + 1);
+  this.minus = adjust.createEl("button", { text: "−", attr: { "aria-label": "Subtract five minutes" } });
+  adjust.createSpan({ text: "5 min" });
+  this.plus = adjust.createEl("button", { text: "+", attr: { "aria-label": "Add five minutes" } });
+  this.minus.onclick = () => void this.manager.adjustDuration(-5);
+  this.plus.onclick = () => void this.manager.adjustDuration(5);
   const task = main.createDiv({ cls: "tb-pomodoro-task" });
   task.createDiv({ cls: "tb-pomodoro-task-label", text: "Focus on a task note" });
   this.taskSelector = task.createSpan({ cls: "tb-pomodoro-task-selector", text: "Choose a task note…", attr: { role: "button", tabindex: "0", "aria-label": "Choose a task note" } });
@@ -76,6 +77,7 @@ export class PomodoroView extends ItemView {
   };
   this.stopButton.onclick = () => { void this.manager.stop(); };
   this.skipButton.onclick = () => this.manager.skipBreak();
+  this.nextTask = main.createDiv({ cls: "tb-pomodoro-stats" });
   this.stats = main.createDiv({ cls: "tb-pomodoro-stats" });
   const details = layout.createEl("details", { cls: "tb-pomodoro-timeline" }); details.open = true;
   details.createEl("summary", { text: "Today’s timeline" });
@@ -106,19 +108,22 @@ export class PomodoroView extends ItemView {
  }
  private update() {
   const state = this.manager.state; const remaining = this.manager.remaining();
-  const seconds = Math.ceil(remaining); this.timerEl.textContent = `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
+  const seconds = Math.ceil(Math.abs(remaining)); this.timerEl.textContent = `${remaining < 0 ? "+" : ""}${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
   this.circle.style.setProperty("--progress", String(Math.max(0, Math.min(100, (1 - remaining / state.duration) * 100))));
   this.statusEl.textContent = `${state.phase === "work" ? "Focus" : state.phase === "short-break" ? "Short break" : "Long break"} · ${state.active ? state.runningSince === undefined ? "Paused" : "In progress" : "Ready"}`;
   const running = state.active && state.runningSince !== undefined;
   this.startButton.textContent = running ? "Pause" : state.active ? "Resume" : state.phase === "work" ? "Start focus" : "Start break";
   this.startButton.classList.toggle("is-running", running);
   this.startButton.disabled = this.stopButton.disabled = this.skipButton.disabled = this.manager.isBusy;
-  this.stopButton.hidden = !state.active; this.skipButton.hidden = state.active || state.phase === "work";
+  this.stopButton.hidden = !state.active; this.skipButton.hidden = this.manager.autoSelect || state.active || state.phase === "work";
+  const next = this.manager.nextTaskMinutes;
+  this.nextTask.hidden = state.active || next === undefined;
+  this.nextTask.textContent = next === undefined ? "" : `Next task in ${next} ${next === 1 ? "min" : "mins"}`;
   const selectionDisabled = this.manager.isBusy || state.active || state.phase !== "work";
   this.taskSelector.setAttribute("aria-disabled", String(selectionDisabled));
   this.taskSelector.tabIndex = selectionDisabled ? -1 : 0;
   this.clearButton.disabled = selectionDisabled;
-  this.minus.disabled = this.plus.disabled = this.manager.isBusy || state.active;
+  this.minus.disabled = this.plus.disabled = this.manager.isBusy;
   const today = new Date(); const day = `${today.getFullYear()}-${today.getMonth() + 1}-${today.getDate()}`;
   this.stats.textContent = `${state.completedDay === day ? state.completed : 0} focus sessions completed today`;
   const signature = state.selectedTaskPath ?? "";

@@ -1,5 +1,6 @@
+import { assignedTimeByDay } from "./AssignedTime.js";
 import { actualTimeByDay } from "./ActualTime.js";
-import { calendarDurationFields, defaultDuration, formatClockTime, getDurationDate, getDurationDateKey, validDuration } from "../../../utils/TimeEstimate.js";
+import { calendarDurationFields, defaultDuration, formatClockTime, getDurationDateKey } from "../../../utils/TimeEstimate.js";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
 	addDays,
@@ -13,7 +14,6 @@ import {
 } from "date-fns";
 import { CalendarDays, ChevronLeft, ChevronRight, X } from "lucide-react";
 import TaskCard, { HALF_HOUR_MINUTES, layoutTimedCards, type CalendarTask } from "./TaskCard.js";
-import { calendarOccurrences } from "../../../core/managers/Recurrence/CalendarOccurrences.js";
 import { handleEditTask } from "../../../utils/UserTaskEvents.js";
 import { Notice } from "obsidian";
 import type TaskBoard from "../../../../main.js";
@@ -31,7 +31,6 @@ import { updateTaskInFile } from "../../../utils/task_line/TaskLineUtils.js";
 import { isTaskNotePresentInTags, updateFrontmatterInMarkdownFile } from "../../../utils/task_note/TaskNoteUtils.js";
 import {
 	DEFAULT_TASK_CACHE_KEYS,
-	PropertyTypeConfig,
 	EditButtonMode,
 } from "../../../interfaces/Enums.js";
 
@@ -74,38 +73,6 @@ const INITIAL_ROW_HEIGHT = 48;
 const MIN_ROW_HEIGHT = 24;
 const MAX_ROW_HEIGHT = 120;
 const TIME_SLOTS = 24 * 2;
-
-const parseClockTime = (value: string): number | null => {
-	const match = value.trim().match(/^(\d{1,2})(?::(\d{2}))?\s*(am|pm)?$/i);
-	if (!match) return null;
-
-	let hours = Number(match[1]);
-	const minutes = Number(match[2] ?? "0");
-	const meridiem = match[3]?.toLowerCase();
-	if (minutes > 59) return null;
-
-	if (meridiem) {
-		if (hours < 1 || hours > 12) return null;
-		hours = (hours % 12) + (meridiem === "pm" ? 12 : 0);
-	} else if (hours === 24 && minutes === 0) {
-		return 24 * 60;
-	} else if (hours > 23) {
-		return null;
-	}
-
-	return hours * 60 + minutes;
-};
-
-const getTaskTimeRange = (value: string): { start: number; end: number } | null => {
-	if (!value.trim()) return null;
-	const range = value.split(/\s*[-–]\s*/);
-	const start = parseClockTime(range[0] ?? "");
-	if (start === null) return null;
-
-	const parsedEnd = range.length > 1 ? parseClockTime(range[1] ?? "") : null;
-	const end = parsedEnd !== null && parsedEnd > start ? parsedEnd : start + HALF_HOUR_MINUTES;
-	return { start, end: Math.min(end, 24 * 60) };
-};
 
 const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat, compactDay = false }) => {
 	const [selectedMode, setMode] = useState<CalendarMode>("week");
@@ -213,59 +180,8 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat, 
 	const today = format(now, "yyyy-MM-dd");
 	const currentMinute = now.getHours() * 60 + now.getMinutes();
 	const currentTimeLabel = `Current time: ${formatClockTime(currentMinute)}`;
-	const tasksByDate = useMemo(() => {
-		const grouped = new Map<string, CalendarTask[]>();
-		const taskDate = (task: taskItem, key: DEFAULT_TASK_CACHE_KEYS) => {
-			const value = task[key];
-			if (typeof value !== "number" || !Number.isFinite(value) ||
-				Number.isNaN(new Date(value).getTime())) return undefined;
-			const property = settings.taskProperties.find((item) => item.key === key);
-			return property?.type === PropertyTypeConfig.date
-				? formatDateStringAsPerSettings(value, "yyyy-MM-dd")
-				: format(value, "yyyy-MM-dd");
-		};
-		const add = (task: taskItem, finished: boolean) => {
-			const scheduled = taskDate(task, DEFAULT_TASK_CACHE_KEYS.ScheduledDate);
-			const dateTime = getDurationDate(settings, task);
-			const date = dateTime !== undefined ? format(dateTime, "yyyy-MM-dd") : taskDate(task, DEFAULT_TASK_CACHE_KEYS.StartDate) ??
-				scheduled ?? taskDate(task, DEFAULT_TASK_CACHE_KEYS.DueDate);
-			if (!date) return;
-			const rule = task[DEFAULT_TASK_CACHE_KEYS.Recurrence];
-			const recurring = rule && isTaskNotePresentInTags(settings.taskNoteIdentifierTag, task.tags ?? []);
-			if (finished && !showCompleted && !(recurring && showOccurrences)) return;
-
-			const start = dateTime === undefined ? undefined :
-				new Date(dateTime).getHours() * 60 + new Date(dateTime).getMinutes();
-			const duration = validDuration(task.duration) ?? defaultDuration(settings);
-			const time = start === undefined ? getTaskTimeRange(task.time ?? "") :
-				{ start, end: Math.min(start + duration, 1440) };
-			const append = (dateKey: string, state?: CalendarTask["state"]) => {
-				if (dateKey < from || dateKey > to) return;
-				const entries = grouped.get(dateKey) ?? [];
-				entries.push({ task, dateKey, state, timeLabel: start === undefined ? task.time : `${formatClockTime(start)} · ${duration} min`, startMinutes: time?.start ?? null, endMinutes: time?.end ?? null });
-				grouped.set(dateKey, entries);
-			};
-			if (recurring && showOccurrences) {
-				const file = plugin.app.vault.getFileByPath(task.filePath);
-				const frontmatter = file && plugin.app.metadataCache.getFileCache(file)?.frontmatter;
-				const occurrences = calendarOccurrences({
-					rule, anchor: task.recurrenceAnchor, current: date, scheduled: scheduled ?? date,
-					finished, from, to, today,
-					completeInstances: frontmatter?.completeInstances,
-					skippedInstances: frontmatter?.skippedInstances,
-				});
-				for (const [day, state] of occurrences) append(day, state);
-			} else {
-				append(date, recurring && finished ? "completed" : undefined);
-			}
-		};
-		tasks.Pending.forEach((task) => add(task, false));
-		tasks.Completed.forEach((task) => add(task, true));
-		for (const entries of grouped.values()) {
-			entries.sort((a, b) => Number(a.state === "projection") - Number(b.state === "projection"));
-		}
-		return grouped;
-	}, [tasks, settings.timeEstimateProperty, settings.universalDate, settings.taskProperties, settings.taskNoteIdentifierTag, showOccurrences, showCompleted, from, to, today, plugin]);
+	const tasksByDate = useMemo(() => assignedTimeByDay(plugin, tasks, from, to, today),
+		[tasks, settings.timeEstimateProperty, settings.universalDate, settings.taskProperties, settings.taskNoteIdentifierTag, showOccurrences, showCompleted, from, to, today, plugin]);
 
 	const sessionsByDate = useMemo(() => showActual
 		? actualTimeByDay(showCompleted ? [...tasks.Pending, ...tasks.Completed] : tasks.Pending, visibleDays, now)
