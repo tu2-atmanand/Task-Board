@@ -11,10 +11,11 @@ export interface CalendarTask {
 	timeLabel?: string;
 	endMinutes: number | null;
 	state?: OccurrenceState;
+	sessionId?: string;
 }
 
 /** Put overlapping timed cards side by side so each can be opened. */
-export function layoutTimedCards(entries: CalendarTask[]) {
+export function layoutTimedCards(entries: CalendarTask[], minimumMinutes = HALF_HOUR_MINUTES) {
 	const sorted = [...entries].sort((a, b) => a.startMinutes! - b.startMinutes!);
 	const result: { entry: CalendarTask; lane: number; lanes: number }[] = [];
 	let ends: number[] = [];
@@ -25,7 +26,7 @@ export function layoutTimedCards(entries: CalendarTask[]) {
 	};
 	for (const entry of sorted) {
 		const start = entry.startMinutes!;
-		const end = Math.max(start + HALF_HOUR_MINUTES, entry.endMinutes ?? start);
+		const end = Math.max(start + minimumMinutes, entry.endMinutes ?? start);
 		if (start >= groupEnd) {
 			finishGroup();
 			groupStart = result.length;
@@ -65,12 +66,12 @@ export default function TaskCard({ entry, variant, rowHeight = 0, lane = 0, lane
 	const kind = variant === "month" ? "Month" : variant === "timed" ? "Timed" : "AllDay";
 
 	return createElement("div", {
-		className: `taskBoardCalendarCard taskBoardCalendar${kind}Task${state ? ` is-${state}` : ""}${onMove ? " is-draggable" : ""}`,
+		className: `taskBoardCalendarCard taskBoardCalendar${kind}Task${state ? ` is-${state}` : ""}${entry.sessionId ? " is-actual" : ""}${onMove ? " is-draggable" : ""}`,
 		style: timed ? {
 			left: `calc(${lane / lanes * 100}% + 3px)`,
 			right: `calc(${(lanes - lane - 1) / lanes * 100}% + 3px)`,
 			top: (start / HALF_HOUR_MINUTES) * rowHeight,
-			height: Math.max(rowHeight, ((end - start) / HALF_HOUR_MINUTES) * rowHeight),
+			height: Math.max(entry.sessionId ? 22 : rowHeight, ((end - start) / HALF_HOUR_MINUTES) * rowHeight),
 		} : undefined,
 		onPointerDown: onMove,
 	},

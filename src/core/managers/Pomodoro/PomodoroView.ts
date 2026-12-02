@@ -7,16 +7,15 @@ import TaskCardParent from "../../../ui/components/task_card/TaskCardParent.js";
 import { openTaskSelector } from "../../../ui/modals/TaskSelectorWithCreateModal.js";
 import { taskNotes } from "./Selection.js";
 import { eventEmitter } from "../../../services/EventEmitter.js";
-import { formatClockTime } from "../../../utils/TimeEstimate.js";
+import { DEFAULT_DATE_FORMAT } from "../../../interfaces/Constants.js";
+import { CalendarDayView } from "../../../ui/task_board_views/CalendarView/CalendarView.js";
 import { PomodoroManager } from "./PomodoroManager.js";
-import { todayItems } from "./Timeline.js";
 
 export const VIEW_TYPE_POMODORO = "task-board-pomodoro";
 export class PomodoroView extends ItemView {
  private unsubscribe?: () => void;
  private cacheUpdated = () => this.queueRefresh();
  private refreshTimer?: number;
- private lastTimelineMinute = "";
  private lastSignature = "";
  private timerEl!: HTMLElement;
  private statusEl!: HTMLElement;
@@ -30,8 +29,7 @@ export class PomodoroView extends ItemView {
  private minus!: HTMLButtonElement;
  private plus!: HTMLButtonElement;
  private stats!: HTMLElement;
- private timeline!: HTMLElement;
- private date!: HTMLElement;
+ private calendarRoot?: Root;
  constructor(leaf: WorkspaceLeaf, private plugin: TaskBoard, private manager: PomodoroManager) { super(leaf); }
  getViewType() { return VIEW_TYPE_POMODORO; }
  getDisplayText() { return "Pomodoro"; }
@@ -81,8 +79,7 @@ export class PomodoroView extends ItemView {
   this.stats = main.createDiv({ cls: "tb-pomodoro-stats" });
   const details = layout.createEl("details", { cls: "tb-pomodoro-timeline" }); details.open = true;
   details.createEl("summary", { text: "Today’s timeline" });
-  this.date = details.createDiv({ cls: "tb-pomodoro-date" });
-  this.timeline = details.createDiv();
+  this.calendarRoot = createRoot(details.createDiv({ cls: "tb-pomodoro-calendar" }));
   this.unsubscribe = this.manager.subscribe(() => this.update());
   eventEmitter.on("TASKS_CACHE_UPDATED", this.cacheUpdated);
   this.registerEvent(this.app.metadataCache.on("changed", () => this.queueRefresh()));
@@ -90,7 +87,7 @@ export class PomodoroView extends ItemView {
   this.registerEvent(this.app.vault.on("delete", () => this.queueRefresh()));
   this.refreshTasks(); this.update();
  }
- async onClose() { eventEmitter.off("TASKS_CACHE_UPDATED", this.cacheUpdated); this.unsubscribe?.(); this.cardRoot?.unmount(); this.cardRoot = undefined; if (this.refreshTimer !== undefined) window.clearTimeout(this.refreshTimer); this.contentEl.empty(); }
+ async onClose() { eventEmitter.off("TASKS_CACHE_UPDATED", this.cacheUpdated); this.unsubscribe?.(); this.cardRoot?.unmount(); this.cardRoot = undefined; this.calendarRoot?.unmount(); this.calendarRoot = undefined; if (this.refreshTimer !== undefined) window.clearTimeout(this.refreshTimer); this.contentEl.empty(); }
  private queueRefresh() { if (this.refreshTimer !== undefined) window.clearTimeout(this.refreshTimer); this.refreshTimer = window.setTimeout(() => this.refreshTasks(), 500); }
  private refreshTasks() {
   this.renderTaskCard();
@@ -124,38 +121,15 @@ export class PomodoroView extends ItemView {
   this.minus.disabled = this.plus.disabled = this.manager.isBusy || state.active;
   const today = new Date(); const day = `${today.getFullYear()}-${today.getMonth() + 1}-${today.getDate()}`;
   this.stats.textContent = `${state.completedDay === day ? state.completed : 0} focus sessions completed today`;
-  const minute = `${day}-${today.getHours()}-${today.getMinutes()}`;
-  if (minute !== this.lastTimelineMinute) { this.lastTimelineMinute = minute; this.renderTimeline(); }
   const signature = state.selectedTaskPath ?? "";
   if (signature !== this.lastSignature) { this.lastSignature = signature; this.renderTaskCard(); }
  }
  private renderTimeline() {
-  if (!this.timeline) return;
-  const now = new Date(); this.date.textContent = now.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
-  const oldScroll = this.timeline.querySelector<HTMLElement>(".tb-pomodoro-scroll")?.scrollTop;
-  this.timeline.empty(); const items = todayItems(this.plugin, now);
-  const allDay = this.timeline.createDiv({ cls: "tb-pomodoro-all-day" });
-  for (const item of items.filter(i => i.start === null)) {
-   const button = allDay.createEl("button", { text: `All day · ${item.task.title}` });
-   button.onclick = () => { void this.app.workspace.openLinkText(item.task.filePath, "", false); };
-  }
-  const scroll = this.timeline.createDiv({ cls: "tb-pomodoro-scroll" }); const grid = scroll.createDiv({ cls: "tb-pomodoro-grid" });
-  for (let hour = 0; hour < 24; hour++) { const label = grid.createDiv({ cls: "tb-pomodoro-hour", text: formatClockTime(hour * 60) }); label.style.top = `${hour * 48}px`; }
-  const timed = items.filter(i => i.start !== null && i.end !== null);
-  // Assign overlapping cards to lanes within each connected group.
-  for (let i = 0; i < timed.length;) {
-   let j = i + 1; let groupEnd = timed[i].end!;
-   while (j < timed.length && timed[j].start! < groupEnd) { groupEnd = Math.max(groupEnd, timed[j].end!); j++; }
-   const lanes: number[] = []; const group = timed.slice(i, j).map(item => { let lane = lanes.findIndex(end => end <= item.start!); if (lane < 0) { lane = lanes.length; lanes.push(0); } lanes[lane] = item.end!; return { item, lane }; });
-   for (const { item, lane } of group) {
-    const button = grid.createEl("button", { cls: "tb-pomodoro-event", text: `${formatClockTime(item.start!)} · ${item.task.title}`, attr: { title: item.task.title } });
-    button.style.top = `${item.start! * .8}px`; button.style.height = `${Math.max(20, (item.end! - item.start!) * .8)}px`;
-    button.style.left = `calc(${lane * 100 / lanes.length}% + 4px)`; button.style.width = `calc(${100 / lanes.length}% - 6px)`;
-    button.onclick = () => { void this.app.workspace.openLinkText(item.task.filePath, "", false); };
-   }
-   i = j;
-  }
-  const line = grid.createDiv({ cls: "tb-pomodoro-now", attr: { "aria-label": "Current time" } }); line.style.top = `${(now.getHours() * 60 + now.getMinutes()) * .8}px`;
-  scroll.scrollTop = oldScroll ?? Math.max(0, (now.getHours() * 60 + now.getMinutes()) * .8 - 100);
+  const { Pending, Completed } = this.plugin.vaultScanner.tasksCache;
+  this.calendarRoot?.render(React.createElement(CalendarDayView, {
+   plugin: this.plugin,
+   tasks: { Pending: Object.values(Pending).flat(), Completed: Object.values(Completed).flat() },
+   dateFormat: this.plugin.settings.data.dateFormat || DEFAULT_DATE_FORMAT,
+  }));
  }
 }

@@ -5,6 +5,16 @@ import { PomodoroView, VIEW_TYPE_POMODORO } from "./PomodoroView.js";
 
 export function registerPomodoro(plugin: TaskBoard) {
  const manager = new PomodoroManager(plugin); manager.initialize();
+ // Backfill existing history for already indexed notes after upgrading.
+ plugin.app.workspace.onLayoutReady(() => {
+  const { Pending, Completed } = plugin.vaultScanner.tasksCache;
+  const files = [...new Set([...Object.keys(Pending), ...Object.keys(Completed)])].flatMap(path => {
+   if ([...(Pending[path] ?? []), ...(Completed[path] ?? [])].some(task => Array.isArray(task.timeEntries))) return [];
+   const file = plugin.app.vault.getFileByPath(path);
+   return file && Array.isArray(plugin.app.metadataCache.getFileCache(file)?.frontmatter?.timeEntries) ? [file] : [];
+  });
+  if (files.length) void plugin.vaultScanner.extractTasksFromFiles(files, false);
+ });
  const refresh = () => manager.refreshWorkDuration();
  eventEmitter.on("POMODORO_SETTINGS_CHANGED", refresh);
  eventEmitter.on("TASKS_CACHE_UPDATED", refresh);

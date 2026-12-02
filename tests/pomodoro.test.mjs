@@ -2,17 +2,17 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { build } from "esbuild";
 process.env.TZ = "America/New_York";
-const result = await build({ stdin: { resolveDir: process.cwd(), contents: `export * from "./src/core/managers/Pomodoro/PomodoroManager.ts"; export * from "./src/core/managers/Pomodoro/Timeline.ts"; export * from "./src/core/managers/Pomodoro/Selection.ts"; export { TFile, notices } from "obsidian";` }, bundle: true, platform: "node", format: "esm", write: false,
+const result = await build({ stdin: { resolveDir: process.cwd(), contents: `export * from "./src/core/managers/Pomodoro/PomodoroManager.ts"; export * from "./src/ui/task_board_views/CalendarView/ActualTime.ts"; export * from "./src/core/managers/Pomodoro/TimeEntries.ts"; export * from "./src/core/managers/Pomodoro/Selection.ts"; export { TFile, notices } from "obsidian";` }, bundle: true, platform: "node", format: "esm", write: false,
  plugins: [{ name: "stubs", setup(builder) {
   builder.onResolve({ filter: /^(obsidian|.*TaskNoteUtils\.js|.*BugReporter\.js)$/ }, ({ path }) => ({ path, namespace: "stub" }));
   builder.onLoad({ filter: /.*/, namespace: "stub" }, ({ path }) => ({ contents: path === "obsidian" ? `export class TFile { constructor(path) { this.path = path; } } export const notices = []; export class Notice { constructor(message) { notices.push(message); } } export const moment = {}; export const Platform = {};` : path.includes("TaskNoteUtils") ? `export function isTaskNotePresentInFrontmatter(tag, fm, key = "tags") { return (fm?.[key] || []).includes(tag); } export function isTaskNotePresentInTags(tag, tags) { return tags.includes(tag); }` : `export const bugReporterManagerInsatance = { addToLogs() {} };` }));
  } }] });
-const { PomodoroManager, todayItems, focusMinutes, taskNotes, TFile, notices } = await import(`data:text/javascript;base64,${Buffer.from(result.outputFiles[0].contents).toString("base64")}`);
+const { PomodoroManager, actualTimeByDay, readTimeEntries, focusMinutes, taskNotes, TFile, notices } = await import(`data:text/javascript;base64,${Buffer.from(result.outputFiles[0].contents).toString("base64")}`);
 globalThis.window = { setInterval: () => 1, clearInterval: () => {} };
 function fixture() {
  const file = new TFile("note.md"); const fm = { tags: ["taskNote"] }; let saved = null;
  const task = { title: "Note", filePath: "note.md", tags: ["taskNote"] };
- const plugin = { settings: { data: { taskNoteIdentifierTag: "taskNote", pomodoroInitialDuration: 25, timeEstimateProperty: "startAndEndTime", taskProperties: [{ key: "tags", id: "tags" }] } }, vaultScanner: { tasksCache: { Pending: { "note.md": [task] }, Completed: {} } },
+ const plugin = { settings: { data: { taskNoteIdentifierTag: "taskNote", pomodoroInitialDuration: 25, timeEstimateProperty: "startAndEndTime", taskProperties: [{ key: "tags", id: "tags" }] } }, vaultScanner: { extractTasksFromFiles: async () => { task.timeEntries = readTimeEntries(fm.timeEntries); return true; }, tasksCache: { Pending: { "note.md": [task] }, Completed: {} } },
   app: { metadataCache: { getFileCache: () => ({ frontmatter: fm }) }, loadLocalStorage: () => saved && structuredClone(saved), saveLocalStorage: (_key, value) => { saved = structuredClone(value); }, vault: { getAbstractFileByPath: path => path === file.path ? file : null, getFileByPath: path => path === file.path ? file : null }, fileManager: { processFrontMatter: async (_file, cb) => cb(fm) } } };
  return { plugin, fm, file, task };
 }
@@ -21,13 +21,14 @@ test("focus entries use UTC instants, exclude pauses and survive a reload", asyn
  const f = fixture(); const original = Date.now; let now = Date.parse("2026-12-01T07:13:42.075Z"); Date.now = () => now;
  try {
   let manager = new PomodoroManager(f.plugin); manager.initialize(); await manager.start("note.md");
-  assert.deepEqual(f.fm.timeEntries, [{ startTime: "2026-12-01T07:13:42.075Z" }]);
+  assert.deepEqual(f.fm.timeEntries, [{ totalTimeSpent: 0 }, { startTime: "2026-12-01T07:13:42.075Z" }]);
   now += 60000; await manager.pause(); assert.equal(manager.state.remaining, 1440);
-  assert.equal(f.fm.timeEntries[0].endTime, "2026-12-01T07:14:42.075Z");
+  assert.equal(f.fm.timeEntries[1].endTime, "2026-12-01T07:14:42.075Z");
   now += 3600000; manager = new PomodoroManager(f.plugin); manager.initialize(); await manager.resume();
-  assert.equal(f.fm.timeEntries[1].startTime, "2026-12-01T08:14:42.075Z");
-  now += 30000; await manager.stop(); assert.equal(f.fm.timeEntries[1].endTime, "2026-12-01T08:15:12.075Z");
+  assert.equal(f.fm.timeEntries[2].startTime, "2026-12-01T08:14:42.075Z");
+  now += 30000; await manager.stop(); assert.equal(f.fm.timeEntries[2].endTime, "2026-12-01T08:15:12.075Z");
   assert.equal(manager.state.active, false);
+  assert.deepEqual(f.task.timeEntries[0], { totalTimeSpent: 90 });
  } finally { Date.now = original; }
 });
 
@@ -36,7 +37,7 @@ test("completion after reload closes at the deadline and prepares a break", asyn
  try {
   const manager = new PomodoroManager(f.plugin); manager.initialize(); manager.setDuration(1); await manager.start("note.md");
   now += 120000; const restored = new PomodoroManager(f.plugin); restored.initialize(); await new Promise(resolve => setImmediate(resolve));
-  assert.equal(f.fm.timeEntries[0].endTime, "2026-12-01T07:01:00.000Z");
+  assert.equal(f.fm.timeEntries[1].endTime, "2026-12-01T07:01:00.000Z");
   assert.equal(restored.state.phase, "short-break"); assert.equal(restored.state.completed, 1);
  } finally { Date.now = original; }
 });
@@ -49,33 +50,19 @@ test("rejects non task notes, existing tracking and malformed entries without lo
  assert.ok(notices.length >= 3);
 });
 
-test("today timeline respects date-only fields, time ranges and date-time duration", () => {
- const date = Date.UTC(2026, 11, 1, 12); const now = new Date(2026, 11, 1, 12);
- const task = (title, extra) => ({ title, filePath: `${title}.md`, tags: [], ...extra });
- const plugin = { settings: { data: { taskProperties: [{ key: "scheduledDate", type: "date" }], taskNoteIdentifierTag: "taskNote", timeEstimateProperty: "duration", universalDate: "scheduledDate" } }, vaultScanner: { tasksCache: { Pending: { a: [task("timed", { scheduledDate: date, time: "9:30 am - 10:45 am" }), task("all day", { scheduledDate: date }), task("tomorrow", { scheduledDate: date + 86400000 })] } } } };
- const items = todayItems(plugin, now); assert.deepEqual(items.map(i => [i.task.title, i.start, i.end]), [["all day", null, null], ["timed", 570, 645]]);
-});
-
 test("rename follows a moved folder and stop preserves earlier entries", async () => {
  const f = fixture(); f.fm.timeEntries = [{startTime: "2026-01-01T00:00:00.000Z", endTime: "2026-01-01T00:30:00.000Z", note: "prior"}];
  f.file.path = "folder/note.md";
  const manager = new PomodoroManager(f.plugin); manager.initialize(); await manager.start("folder/note.md");
  f.file.path = "moved/note.md"; f.task.filePath = "moved/note.md"; manager.rename("folder", "moved"); await manager.stop();
- assert.equal(f.fm.timeEntries.length, 2); assert.equal(f.fm.timeEntries[0].note, "prior"); assert.ok(f.fm.timeEntries[1].endTime);
+ assert.equal(f.fm.timeEntries.length, 3); assert.equal(f.fm.timeEntries[1].note, "prior"); assert.ok(f.fm.timeEntries[2].endTime);
 });
-
-test("date-time timeline entries use the configured duration in local time", () => {
- const dateTime = new Date(2026, 11, 1, 14, 15).getTime();
- const plugin = { settings: { data: { taskProperties: [{key:"scheduledDate",type:"date-time"}], taskNoteIdentifierTag:"taskNote", timeEstimateProperty:"duration", universalDate:"scheduledDate" } }, vaultScanner: { tasksCache: { Pending: { a:[{title:"meeting",filePath:"meeting.md",tags:[],scheduledDate:dateTime,duration:90}] } } } };
- assert.deepEqual(todayItems(plugin, new Date(2026, 11, 1, 12)).map(({start,end}) => [start,end]), [[855,945]]);
-});
-
 
 test("a failed pause preserves the running session for recovery", async () => {
  const f = fixture(); const manager = new PomodoroManager(f.plugin); manager.initialize(); await manager.start("note.md");
- const originalEntry = f.fm.timeEntries[0]; f.fm.timeEntries = []; await manager.pause();
+ const originalEntry = f.fm.timeEntries[1]; f.fm.timeEntries = []; await manager.pause();
  assert.equal(manager.state.active, true); assert.notEqual(manager.state.runningSince, undefined);
- f.fm.timeEntries = [originalEntry]; await manager.pause(); assert.equal(manager.state.runningSince, undefined); assert.ok(f.fm.timeEntries[0].endTime);
+ f.fm.timeEntries = [originalEntry]; await manager.pause(); assert.equal(manager.state.runningSince, undefined); assert.ok(f.fm.timeEntries[1].endTime);
 });
 
 
@@ -134,4 +121,31 @@ test("selection and duration cannot change while a start is being written", asyn
  const starting = manager.start("note.md"); assert.equal(manager.isBusy, true);
  manager.selectTask(); manager.setDuration(50); assert.equal(manager.state.selectedTaskPath, "note.md"); assert.equal(manager.state.duration, 45 * 60);
  release(); await starting; assert.equal(manager.state.taskPath, "note.md"); assert.equal(manager.isBusy, false);
+});
+
+test("legacy timestamps backfill the requested totals without counting an open session", () => {
+ const rows = [
+  { startTime: "2026-12-01T07:41:45.963Z", endTime: "2026-12-01T07:42:09.011Z" },
+  { startTime: new Date("2026-12-01T07:42:19.322Z"), endTime: "2026-12-01T13:31:03.075+05:30" },
+  { startTime: "2026-12-01T08:01:06.338Z" },
+ ];
+ const open = readTimeEntries(rows);
+ assert.deepEqual(open[0], { totalTimeSpent: 1146 });
+ assert.equal(open[2].endTime, "2026-12-01T08:01:03.075Z");
+ rows[2].endTime = "2026-12-01T09:10:03.075Z";
+ const closed = readTimeEntries([{ totalTimeSpent: 123 }, ...rows, { startTime: "bad" }, { startTime: rows[0].endTime, endTime: rows[0].startTime }]);
+ assert.deepEqual(closed[0], { totalTimeSpent: 5282 });
+ assert.equal(closed.length, 4);
+});
+
+test("actual time uses local dates and splits individual sessions at midnight independently of scheduled dates", () => {
+ const task = { id: "note", title: "Unscheduled", timeEntries: readTimeEntries([
+  { startTime: "2026-12-02T04:45:00.000Z", endTime: "2026-12-02T05:15:00.000Z" },
+  { startTime: "2026-12-02T05:20:00.000Z" },
+ ]) };
+ const now = new Date("2026-12-02T05:40:00.000Z");
+ const result = actualTimeByDay([task], [new Date(2026, 11, 1), new Date(2026, 11, 2)], now);
+ const fields = entries => entries.map(e => [e.startMinutes, e.endMinutes, e.timeLabel]);
+ assert.deepEqual(fields(result.get("2026-12-01")), [[1425, 1440, "23:45 – 24:00 · 30m 0s"]]);
+ assert.deepEqual(fields(result.get("2026-12-02")), [[0, 15, "00:00 – 00:15 · 30m 0s"], [20, 40, "00:20 – In progress · 20m 0s"]]);
 });

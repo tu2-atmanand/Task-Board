@@ -1,3 +1,4 @@
+import { entryRecord, entryTimestamp, withTimeSpentSummary } from "./TimeEntries.js";
 import { Notice, TFile } from "obsidian";
 import type TaskBoard from "../../../../main.js";
 import type { customFrontmatterCache } from "../../../interfaces/TaskItem.js";
@@ -60,18 +61,19 @@ export class PomodoroManager {
    }
    if (fm.timeEntries != null && !Array.isArray(fm.timeEntries)) throw new Error("The task's timeEntries property is not a list.");
    const entries: unknown[] = Array.isArray(fm.timeEntries) ? fm.timeEntries : [];
-   const isEntry = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === "object" && !Array.isArray(value);
    if (end) {
-    const found = entries.find(e => isEntry(e) && e.startTime === start);
-    if (!isEntry(found)) throw new Error("The active time entry is missing from the task note.");
-    if (found.endTime && found.endTime !== end) throw new Error("The active time entry was already changed.");
+    const found = entries.map(entryRecord).find(e => entryTimestamp(e?.startTime) === start);
+    if (!found) throw new Error("The active time entry is missing from the task note.");
+    if (found.endTime && entryTimestamp(found.endTime) !== end) throw new Error("The active time entry was already changed.");
     found.endTime = end;
    } else {
-    if (entries.some(e => isEntry(e) && !e.endTime)) throw new Error("This task already has an active time entry.");
+    if (entries.map(entryRecord).some(e => e?.startTime != null && e.endTime == null)) throw new Error("This task already has an active time entry.");
     entries.push({ startTime: start });
    }
-   fm.timeEntries = entries;
+   fm.timeEntries = withTimeSpentSummary(entries);
   });
+  // Refresh the task cache even when the vault uses manual scanning.
+  void this.plugin.vaultScanner.extractTasksFromFiles([file], false);
  }
  async start(taskPath?: string) { await this.exclusive(async () => {
   if (this.state.active) return;

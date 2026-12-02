@@ -628,7 +628,7 @@ export function getTaskPropertyValue(
 	// Value is in ARRAY format.
 	if (Array.isArray(value)) {
 		return {
-			propertyValue: value.length > 0 ? value : undefined,
+			propertyValue: value.length > 0 && value.every((item): item is string => typeof item === "string") ? value : undefined,
 			propertyType: property.type,
 		};
 	}
