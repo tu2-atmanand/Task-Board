@@ -1,3 +1,5 @@
+import { DEFAULT_TASK_CACHE_KEYS } from "./Enums.js";
+
 export const TaskBoardIcon = "brick-wall";
 
 export const RefreshIcon = "rotate-cw";
@@ -55,3 +57,41 @@ export const kofiSVGIcon = `
   </g>
 </svg>
 `;
+
+/**
+ * Default unique lucide icons for each of the default task properties.
+ */
+export const TASK_PROPERTIES_TO_ICON_MAPPING: { [key: string]: string } = {
+	[DEFAULT_TASK_CACHE_KEYS.ID]: "fingerprint-pattern",
+	[DEFAULT_TASK_CACHE_KEYS.Title]: "", // There wont be any icon
+	[DEFAULT_TASK_CACHE_KEYS.Body]: "text-initial",
+	[DEFAULT_TASK_CACHE_KEYS.SubTasks]: "list-todo",
+	[DEFAULT_TASK_CACHE_KEYS.Status]: "info",
+	[DEFAULT_TASK_CACHE_KEYS.Priority]: "flag-triangle-right",
+	[DEFAULT_TASK_CACHE_KEYS.Tags]: "hash",
+	[DEFAULT_TASK_CACHE_KEYS.Time]: "clock",
+	[DEFAULT_TASK_CACHE_KEYS.Reminder]: "bell-ring",
+	[DEFAULT_TASK_CACHE_KEYS.CreatedDate]: "calendar-plus",
+	[DEFAULT_TASK_CACHE_KEYS.StartDate]: "calendar-1",
+	[DEFAULT_TASK_CACHE_KEYS.ScheduledDate]: "calendar-range",
+	[DEFAULT_TASK_CACHE_KEYS.DueDate]: "calendar-clock",
+	[DEFAULT_TASK_CACHE_KEYS.CompletedDate]: "calendar-check",
+	[DEFAULT_TASK_CACHE_KEYS.CancelledDate]: "calendar-x",
+	[DEFAULT_TASK_CACHE_KEYS.Dependencies]: "list-tree",
+	[DEFAULT_TASK_CACHE_KEYS.ParentTasks]: "git-branch",
+	[DEFAULT_TASK_CACHE_KEYS.FilePath]: "file-input",
+	[DEFAULT_TASK_CACHE_KEYS.FrontMatterTags]: "file-spreadsheet",
+	[DEFAULT_TASK_CACHE_KEYS.TaskLocation]: "Task location",
+	[DEFAULT_TASK_CACHE_KEYS.Recurrence]: "calendar-sync",
+	[DEFAULT_TASK_CACHE_KEYS.Duration]: "clock",
+
+	// Below properties are not supported yet but will be implemented soon.
+	[DEFAULT_TASK_CACHE_KEYS.LastModified]: "file-pen",
+	[DEFAULT_TASK_CACHE_KEYS.OnCompletion]: "check-square",
+
+	// Below properties are not user configurable but they are shown
+	// in UI, hence mapping here
+	[DEFAULT_TASK_CACHE_KEYS.ParentFolder]: "folder-open",
+	[DEFAULT_TASK_CACHE_KEYS.FullPath]: "file-symlink",
+};
+

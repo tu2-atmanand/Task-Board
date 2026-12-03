@@ -1,0 +1,202 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { build } from "esbuild";
+
+process.env.TZ = "America/New_York";
+const result = await build({
+  stdin: { resolveDir: process.cwd(), contents: `
+    export * from "./src/core/managers/Recurrence/Rule.ts";
+    export * from "./src/utils/TimeEstimate.ts";
+    export { sanitizeTaskProperty } from "./src/utils/task_line/TaskContentFormatter.ts";
+    export * from "./src/core/managers/Recurrence/TaskNoteRecurrence.ts";
+    export { extractTaskPropertiesOfSingleFormat } from "./src/utils/task_line/PropertiesParsing.ts";
+    export { extractTaskNoteProperties, updateFrontmatterInMarkdownFile } from "./src/utils/task_note/TaskNoteUtils.ts";
+  ` },
+  bundle: true, platform: "node", format: "esm", write: false,
+  plugins: [{ name: "obsidian-note-stubs", setup(builder) {
+    builder.onResolve({ filter: /^(obsidian|.*BugReporter\.js)$/ }, ({ path }) => ({ path, namespace: "stub" }));
+    builder.onLoad({ filter: /.*/, namespace: "stub" }, () => ({ contents: `
+      export const moment = {};
+      export const Notice = class {};
+      export const TFile = class {};
+      export const Platform = {};
+      export const parseYaml = JSON.parse;
+      export const stringifyYaml = JSON.stringify;
+      export const normalizePath = (path) => path;
+      export const bugReporterManagerInsatance = { addToLogs() {} };
+    ` }));
+  } }],
+});
+const { initialOccurrence, completeOccurrence, applyTaskNoteRecurrence, readRecurrenceAnchor, writeRecurrenceAnchor,
+  extractTaskPropertiesOfSingleFormat, extractTaskNoteProperties, updateFrontmatterInMarkdownFile,
+  calendarDurationFields, withTimeEstimate, sanitizeTaskProperty } =
+  await import(`data:text/javascript;base64,${Buffer.from(result.outputFiles[0].contents).toString("base64")}`);
+
+test("weekdays start on the next matching day and retain a fixed DTSTART", () => {
+  const rule = initialOccurrence("FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR", "2026-03-07");
+  assert.equal(rule.date, "2026-03-09");
+  assert.match(rule.recurrence, /^DTSTART:20260307;/);
+  const result = completeOccurrence(rule.recurrence, "scheduled", {
+    scheduled: "2026-03-09", due: "2026-03-11", start: "2026-03-08",
+  }, "2026-03-06", []);
+  assert.deepEqual(result.completeInstances, ["2026-03-09"]);
+  assert.deepEqual(result.next, { scheduled: "2026-03-10", due: "2026-03-12", start: "2026-03-09" });
+});
+
+test("overdue fixed recurrence catches up, respects exclusions, and stops at COUNT", () => {
+  const rule = "DTSTART:20261101;FREQ=DAILY;COUNT=7";
+  const result = completeOccurrence(rule, "scheduled", { scheduled: "2026-11-02" },
+    "2026-11-05", ["2026-11-01"], ["2026-11-05", "2026-11-06"]);
+  assert.equal(result.next.scheduled, "2026-11-07");
+  assert.equal(result.recurrence, rule);
+  assert.equal(completeOccurrence(rule, "scheduled", result.next, "2026-11-07",
+    result.completeInstances).next, undefined);
+});
+
+test("completion anchor resets the interval and consumes one count per completion", () => {
+  const first = completeOccurrence("DTSTART:20261101;FREQ=DAILY;INTERVAL=3;COUNT=2",
+    "completion", { scheduled: "2026-11-01" }, "2026-11-05", []);
+  assert.deepEqual(first.completeInstances, ["2026-11-05"]);
+  assert.equal(first.next.scheduled, "2026-11-08");
+  assert.match(first.recurrence, /^DTSTART:20261105;.*COUNT=1/);
+  const last = completeOccurrence(first.recurrence, "completion", first.next, "2026-11-08", first.completeInstances);
+  assert.deepEqual(last.completeInstances, ["2026-11-05", "2026-11-08"]);
+  assert.equal(last.next, undefined);
+});
+
+test("RFC date-only DTSTART, monthly ordinal and inclusive UNTIL work; Tasks text is rejected", () => {
+  const rule = "DTSTART;VALUE=DATE:20261101\nRRULE:FREQ=MONTHLY;BYDAY=-1FR;UNTIL=20261225";
+  const first = initialOccurrence(rule, "2026-11-05");
+  assert.equal(first.date, "2026-11-27");
+  const next = completeOccurrence(first.recurrence, "scheduled", { scheduled: first.date }, first.date, []);
+  assert.equal(next.next.scheduled, "2026-12-25");
+  assert.equal(completeOccurrence(next.recurrence, "scheduled", next.next, "2026-12-25", []).next, undefined);
+  for (const invalid of ["every week when done", "FREQ=DAILY;INTERVAL=0", "FREQ=DAILY;COUNT=-1"]) {
+    assert.throws(() => initialOccurrence(invalid, "2026-11-05"));
+  }
+});
+
+test("note completion keeps pending status while another occurrence exists and ignores a stale repeat click", () => {
+  const frontmatter = {};
+  const settings = { customStatuses: [{ symbol: " ", type: "TODO" }, { symbol: "x", type: "DONE" }] };
+  const scheduled = new Date(2099, 10, 6).getTime();
+  const recurrence = "DTSTART:20991106;FREQ=DAILY;COUNT=2";
+  const request = { status: "x", recurrence, scheduledDate: scheduled, completedDate: scheduled };
+  const next = applyTaskNoteRecurrence(settings, frontmatter, request, " ", recurrence, scheduled);
+  assert.equal(next.status, " ");
+  assert.equal(next.completedDate, undefined);
+  assert.equal(next.scheduledDate, new Date(2099, 10, 7).getTime());
+  assert.deepEqual(frontmatter.completeInstances, ["2099-11-06"]);
+  assert.equal(applyTaskNoteRecurrence(settings, frontmatter, request, " ", recurrence, next.scheduledDate), null);
+  const last = applyTaskNoteRecurrence(settings, frontmatter,
+    { ...next, status: "x" }, " ", recurrence, next.scheduledDate);
+  assert.equal(last.status, "x");
+  assert.deepEqual(frontmatter.completeInstances, ["2099-11-06", "2099-11-07"]);
+});
+
+test("clearing recurrence only removes its anchor and preserves occurrence history", () => {
+  const frontmatter = { recurrenceAnchor: "completion", completeInstances: ["2026-11-06"] };
+  assert.equal(readRecurrenceAnchor(frontmatter), "completion");
+  writeRecurrenceAnchor(frontmatter, { recurrence: "", recurrenceAnchor: "scheduled" });
+  assert.equal(readRecurrenceAnchor(frontmatter), undefined);
+  assert.deepEqual(frontmatter.completeInstances, ["2026-11-06"]);
+});
+
+test("editing a series does not move its active date backwards", () => {
+  const dates = { scheduledDate: new Date(2099, 10, 12).getTime() };
+  const next = applyTaskNoteRecurrence({ customStatuses: [] }, {}, {
+    ...dates, recurrence: "DTSTART:20991105;FREQ=DAILY;INTERVAL=2",
+  }, " ", "DTSTART:20991105;FREQ=DAILY");
+  assert.equal(next.scheduledDate, new Date(2099, 10, 13).getTime());
+});
+
+test("reads a configured task note field without treating an inline recurrence as a board rule", () => {
+  const properties = [{ key: "recurrence", id: "repeats", type: "text", default: true }];
+  const data = { taskProperties: properties, taskPropertyFormat: "3" };
+  const recurrence = "FREQ=MONTHLY;BYMONTHDAY=3";
+  const note = extractTaskNoteProperties({ repeats: recurrence, recurrenceAnchor: "completion" }, { data });
+  assert.equal(note.recurrence, recurrence);
+  assert.equal(note.recurrenceAnchor, "completion");
+  const inline = extractTaskPropertiesOfSingleFormat(`- [ ] Sample [repeats:: ${recurrence}] 🔁 every week`, data);
+  assert.equal(inline.recurrence, undefined);
+});
+
+test("completion updates mapped note frontmatter while preserving unrelated fields", async () => {
+  const setting = (key, id, type) => ({ key, id, type, default: true });
+  const recurrence = "DTSTART:20991106;FREQ=DAILY;COUNT=2";
+  const tracked = [{ totalTimeSpent: 60 }, { startTime: "2099-11-06T15:00:00Z", endTime: "2099-11-06T15:01:00Z", note: "manual" }];
+  const frontmatter = { state: "Todo", repeats: recurrence, planned: "2099-11-06",
+    labels: ["taskNote"], unrelated: "keep", timeEntries: structuredClone(tracked) };
+  const plugin = {
+    settings: { data: {
+      dateFormat: "yyyy-MM-dd", dateTimeFormat: "yyyy-MM-dd HH:mm", taskNoteIdentifierTag: "taskNote",
+      taskProperties: [setting("status", "state", "text"), setting("scheduledDate", "planned", "date"),
+        setting("recurrence", "repeats", "text"), setting("tags", "labels", "list"), setting("timeEntries", "timeEntries", "list")],
+      customStatuses: [{ name: "Todo", symbol: " ", type: "TODO" }, { name: "Done", symbol: "x", type: "DONE" }],
+    } },
+    app: { vault: { getFileByPath: () => ({}) }, fileManager: {
+      processFrontMatter: async (_file, update) => update(frontmatter),
+    } },
+  };
+  await updateFrontmatterInMarkdownFile(plugin, {
+    ...extractTaskNoteProperties(frontmatter, plugin.settings), status: "x", filePath: "Note.md",
+  });
+  assert.equal(frontmatter.state, "Todo");
+  assert.equal(frontmatter.planned, "2099-11-07");
+  assert.equal(frontmatter.repeats, recurrence);
+  assert.equal(frontmatter.unrelated, "keep");
+  assert.deepEqual(frontmatter.timeEntries, tracked);
+  assert.deepEqual(frontmatter.completeInstances, ["2099-11-06"]);
+});
+
+const estimateSettings = {
+  timeEstimateProperty: "duration", universalDate: "scheduledDate",
+  dateFormat: "yyyy-MM-dd", dateTimeFormat: "yyyy-MM-dd HH:mm",
+  taskProperties: [
+    { key: "scheduledDate", id: "scheduled", type: "date-time", emoji: "⏳", default: true },
+    { key: "duration", id: "estimate", type: "numeric", emoji: "🕐", default: true, defaultValue: 75 },
+  ],
+};
+test("duration defaults only when the selected date-time is actually present", () => {
+  const undated = { time: "09:00 - 10:00" };
+  assert.deepEqual(withTimeEstimate(estimateSettings, undated), undated);
+  const task = { scheduledDate: +new Date(2026, 11, 1, 9) };
+  assert.equal(withTimeEstimate(estimateSettings, task).duration, 75);
+  assert.equal(withTimeEstimate(estimateSettings, { ...task, duration: 25 }).duration, 25);
+  const dateOnly = { ...estimateSettings, taskProperties: [{ ...estimateSettings.taskProperties[0], type: "date" }] };
+  assert.deepEqual(withTimeEstimate(dateOnly, task), task);
+  assert.deepEqual(withTimeEstimate({ ...estimateSettings, timeEstimateProperty: "startAndEndTime" }, task), task);
+});
+test("calendar date and duration round-trip in all inline formats and task note YAML", () => {
+  const task = calendarDurationFields(estimateSettings, new Date(2026, 11, 1), 9 * 60 + 30);
+  assert.deepEqual(task, { scheduledDate: +new Date(2026, 11, 1, 9, 30), duration: 75, time: undefined });
+  for (const taskPropertyFormat of ["1", "2", "3", "4"]) {
+    const settings = { ...estimateSettings, taskPropertyFormat };
+    let line = "- [ ] Test";
+    for (const key of ["scheduledDate", "duration"]) line = sanitizeTaskProperty(settings, line, key, task[key]);
+    const parsed = extractTaskPropertiesOfSingleFormat(line, settings);
+    assert.equal(parsed.scheduledDate, task.scheduledDate);
+    assert.equal(parsed.duration, 75);
+    const updated = sanitizeTaskProperty(settings, line, "scheduledDate", +new Date(2026, 11, 2, 11));
+    assert.equal(extractTaskPropertiesOfSingleFormat(updated, settings).scheduledDate, +new Date(2026, 11, 2, 11));
+    assert.ok(!updated.includes("09:30"), updated);
+  }
+  assert.equal(extractTaskNoteProperties({ scheduled: "2026-12-01 09:30", estimate: 75 }, { data: estimateSettings }).scheduledDate, task.scheduledDate);
+  assert.equal(calendarDurationFields(estimateSettings, new Date(2026, 11, 1), 570, 45).duration, 45);
+});
+test("completing a recurring date-time task retains its wall-clock start", () => {
+  const settings = { ...estimateSettings, customStatuses: [{ symbol: " ", type: "TODO" }, { symbol: "x", type: "DONE" }] };
+  const scheduledDate = +new Date(2099, 10, 6, 9, 30);
+  const recurrence = "DTSTART:20991106;FREQ=DAILY;COUNT=2";
+  const next = applyTaskNoteRecurrence(settings, {}, { recurrence, scheduledDate, duration: 75, status: "x" },
+    " ", recurrence, scheduledDate);
+  assert.equal(next.scheduledDate, +new Date(2099, 10, 7, 9, 30));
+  assert.equal(next.duration, 75);
+});
+
+test("task-note scans expose structured tracked history without a configured custom property", () => {
+ const settings = { data: { taskProperties: [] } };
+ const legacy = { timeEntries: [{ startTime: "2026-12-02T05:13:49.830Z", endTime: "2026-12-02T05:43:54.651Z" }] };
+ assert.deepEqual(extractTaskNoteProperties(legacy, settings).timeEntries, [{ totalTimeSpent: 1804 }, ...legacy.timeEntries]);
+ assert.equal(extractTaskNoteProperties({}, settings).timeEntries, undefined);
+});

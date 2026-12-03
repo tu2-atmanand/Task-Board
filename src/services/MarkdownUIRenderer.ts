@@ -1,7 +1,7 @@
 // /src/services/MarkdownUIRenderer.ts
 
 import { App, Component, MarkdownRenderer } from "obsidian";
-import { bugReporterManagerInsatance } from "../managers/BugReporter.js";
+import { bugReporterManagerInsatance } from "../core/managers/BugReporter.js";
 
 export type TextRenderer = (
 	app: App,
@@ -33,7 +33,7 @@ export function createAndAppendElement<K extends keyof HTMLElementTagNameMap>(
 	//  so had to convert all of these to the equivalent but more elaborate document.createElement() and
 	//  appendChild() calls.
 
-	const el: HTMLElementTagNameMap[K] = activeDocument.createElement(tagName);
+	const el: HTMLElementTagNameMap[K] = activeWindow.createEl(tagName);
 	parentElement.appendChild(el);
 	return el;
 }
@@ -111,7 +111,7 @@ export class MarkdownUIRenderer {
 
 	public static async safeRender(
 		app: App,
-		subtaskText: string,
+		markdownText: string,
 		el: HTMLElement,
 		path: string,
 		taskItemComponent: Component | null,
@@ -128,7 +128,7 @@ export class MarkdownUIRenderer {
 			// Call Obsidian's MarkdownRenderer to render the subtaskText as markdown
 			await MarkdownRenderer.render(
 				app,
-				subtaskText,
+				markdownText,
 				el,
 				path,
 				componentEl,

@@ -36,7 +36,6 @@
 	},
 	"dependencies": {
 		"@popperjs/core": "^2.11.8",
-		"@simonwep/pickr": "^1.9.1",
 		"@xyflow/react": "^12.9.3",
 		"date-fns": "^4.1.0",
 		"i18next": "^25.5.3",
@@ -45,6 +44,7 @@
 		"react": "18.2.0",
 		"react-dom": "18.2.0",
 		"react-icons": "^5.5.0",
+		"rrule": "^2.8.1",
 		"sortablejs": "^1.15.6"
 	}
 }

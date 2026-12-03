@@ -1,4 +1,4 @@
-export const CURRENT_PLUGIN_VERSION = "2.0.0-beta-5";
+export const CURRENT_PLUGIN_VERSION = "2.0.0-beta-6";
 export const CURRENT_REVISION = 4;
 // Plugin view type identifiers
 export const VIEW_TYPE_TASKBOARD = "task-board-view";
@@ -23,5 +23,15 @@ export const DEFAULT_PREDEFINED_NOTE = "Task_board_note.md";
 export const DEFAULT_TASKS_FOLDER = "TaskNotes";
 
 export const DEFAULT_DATE_FORMAT = "yyyy-MM-dd";
-export const DEFAULT_TIME_FORMAT = "HH:mm:ss";
-export const DEFAULT_DATE_TIME_FORMAT = "yyyy-MM-dd'T'HH:mm:ss"; // This project uses `date-fns` library, do not change this format.
+export const DEFAULT_TIME_FORMAT = "HH:mm";
+export const DEFAULT_DATE_TIME_FORMAT = "yyyy-MM-dd'T'HH:mm"; // This project uses `date-fns` library, do not change this format.
+
+export const FRESH_INSTALL_BOARD = {
+	"3103563481": {
+		boardId: "board_3103563481",
+		filePath: "Meta/Task_Board/Boards/My Project Board.taskboard",
+		boardName: "Time Based Workflow",
+		boardDescription:
+			"This board contains dated type columns for managing time critical scheduled tasks.",
+	},
+};

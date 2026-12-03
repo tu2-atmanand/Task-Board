@@ -2,278 +2,85 @@
 
 ## System Information
 
-- **Obsidian version**: 1.12.7
-- **Installer version**: 1.12.7
+- **Obsidian version**: 1.14.5
+- **Installer version**: 1.14.5
 - **Operating system**: Windows 10 Home Single Language 10.0.19045
 - **Use [[Wikilinks]]**: true
 - **Base color scheme**: dark
 - **Community theme**: none
 - **Snippets enabled**: 0
-- **Plugins installed**: 56
+- **Plugins installed**: 57
 - **Plugins enabled**: 
-  - Task Board v2.0.0-beta-5
   - Advanced Debug Mode v1.9.1
   - Plugin Reloader v0.0.3
   - Tasks v7.22.0
+  - Task Board v2.0.0-beta-5
 
 ## Recent Bug Reports
 
-Timestamp : 2026-06-14T11:30:27
-ID : 197
+Timestamp : 2026-11-29T17:22
+ID : 103
 Message : 
-Context : Mapping.ts/getCustomStatusOptionsForDropdown
-Version : 2.0.0-beta-4
+Context : MultiSuggest.ts/getQuickAddPluginChoices
+Version : 2.0.0-beta-6
 
 #### Bug Content
 ```log
-No valid statuses after filtering
+Error: QuickAdd plugin object is undefined.
 ```
 
 -------------
 
-Timestamp : 2026-06-14T11:34:48
-ID : 17
-Message : Following duplicate IDs has been found for tasks with IDs: "2". This may cause unexpected behavior. Please consider changing the IDs of these tasks.
-Context : MapView.tsx/initialNodes
-Version : 2.0.0-beta-4
-
-#### Bug Content
-```log
-ERROR: Same id is present on two tasks
-```
-
--------------
-
-Timestamp : 2026-06-14T11:43:03
-ID : 197
+Timestamp : 2026-11-29T17:57
+ID : 103
 Message : 
-Context : Mapping.ts/getCustomStatusOptionsForDropdown
-Version : 2.0.0-beta-4
+Context : MultiSuggest.ts/getQuickAddPluginChoices
+Version : 2.0.0-beta-6
 
 #### Bug Content
 ```log
-No valid statuses after filtering
+Error: QuickAdd plugin object is undefined.
 ```
 
 -------------
 
-Timestamp : 2026-06-14T22:37:24
-ID : 141
+Timestamp : 2026-11-29T18:02
+ID : 103
 Message : 
-Context : DragDropTasksManager.ts/handleColumnDragOverEvent
-Version : 2.0.0-beta-4
+Context : MultiSuggest.ts/getQuickAddPluginChoices
+Version : 2.0.0-beta-6
 
 #### Bug Content
 ```log
-No source column data available for dragover.
-SourceColumn=null
+Error: QuickAdd plugin object is undefined.
 ```
 
 -------------
 
-Timestamp : 2026-06-14T22:37:25
-ID : 142
+Timestamp : 2026-11-29T22:30
+ID : 103
 Message : 
-Context : DragDropTasksManager.ts/handleDropEvent
-Version : 2.0.0-beta-4
+Context : MultiSuggest.ts/getQuickAddPluginChoices
+Version : 2.0.0-beta-6
 
 #### Bug Content
 ```log
-No current drag data available for drop operation.
-currentDragData=null
+Error: QuickAdd plugin object is undefined.
 ```
 
 -------------
 
-Timestamp : 2026-06-15T00:03:36
-ID : 196
+Timestamp : 2026-11-30T13:19
+ID : 107
 Message : 
-Context : TaskBoardEmbedComponent.tsx/loadFile
-Version : 2.0.0-beta-5
+Context : TaskContentFormatter.ts/sanitizeStatus
+Version : 2.0.0-beta-6
 
 #### Bug Content
 ```log
-Error loading task board for embed: TypeError: Cannot read properties of undefined (reading 'contains')
-```
+YAMLParseError: Nested mappings are not allowed in compact mappings at line 2, column 8:
 
--------------
+title: Pending:
+       ^
 
-Timestamp : 2026-06-15T00:04:23
-ID : 196
-Message : 
-Context : TaskBoardEmbedComponent.tsx/loadFile
-Version : 2.0.0-beta-5
-
-#### Bug Content
-```log
-Error loading task board for embed: TypeError: Cannot read properties of undefined (reading 'contains')
-```
-
--------------
-
-Timestamp : 2026-06-15T00:06:35
-ID : 196
-Message : 
-Context : TaskBoardEmbedComponent.tsx/loadFile
-Version : 2.0.0-beta-5
-
-#### Bug Content
-```log
-Error loading task board for embed: TypeError: Cannot read properties of undefined (reading 'contains')
-```
-
--------------
-
-Timestamp : 2026-06-15T00:08:04
-ID : 196
-Message : 
-Context : TaskBoardEmbedComponent.tsx/loadFile
-Version : 2.0.0-beta-5
-
-#### Bug Content
-```log
-Error loading task board for embed: TypeError: Cannot read properties of undefined (reading 'contains')
-```
-
--------------
-
-Timestamp : 2026-06-15T00:34:29
-ID : 17
-Message : Following duplicate IDs has been found for tasks with IDs: "2". This may cause unexpected behavior. Please consider changing the IDs of these tasks.
-Context : MapView.tsx/initialNodes
-Version : 2.0.0-beta-5
-
-#### Bug Content
-```log
-ERROR: Same id is present on two tasks
-```
-
--------------
-
-Timestamp : 2026-06-15T09:45:16
-ID : 17
-Message : Following duplicate IDs has been found for tasks with IDs: "2". This may cause unexpected behavior. Please consider changing the IDs of these tasks.
-Context : MapView.tsx/initialNodes
-Version : 2.0.0-beta-5
-
-#### Bug Content
-```log
-ERROR: Same id is present on two tasks
-```
-
--------------
-
-Timestamp : 2026-06-15T10:12:58
-ID : 17
-Message : Following duplicate IDs has been found for tasks with IDs: "2". This may cause unexpected behavior. Please consider changing the IDs of these tasks.
-Context : MapView.tsx/initialNodes
-Version : 2.0.0-beta-5
-
-#### Bug Content
-```log
-ERROR: Same id is present on two tasks
-```
-
--------------
-
-Timestamp : 2026-06-15T10:19:59
-ID : 17
-Message : Following duplicate IDs has been found for tasks with IDs: "2". This may cause unexpected behavior. Please consider changing the IDs of these tasks.
-Context : MapView.tsx/initialNodes
-Version : 2.0.0-beta-5
-
-#### Bug Content
-```log
-ERROR: Same id is present on two tasks
-```
-
--------------
-
-Timestamp : 2026-06-15T10:48:42
-ID : 197
-Message : 
-Context : Mapping.ts/getCustomStatusOptionsForDropdown
-Version : 2.0.0-beta-5
-
-#### Bug Content
-```log
-No valid statuses after filtering
-```
-
--------------
-
-Timestamp : 2026-06-15T11:07:44
-ID : 197
-Message : 
-Context : Mapping.ts/getCustomStatusOptionsForDropdown
-Version : 2.0.0-beta-5
-
-#### Bug Content
-```log
-No valid statuses after filtering
-```
-
--------------
-
-Timestamp : 2026-06-15T11:13:28
-ID : 17
-Message : Following duplicate IDs has been found for tasks with IDs: "2". This may cause unexpected behavior. Please consider changing the IDs of these tasks.
-Context : MapView.tsx/initialNodes
-Version : 2.0.0-beta-5
-
-#### Bug Content
-```log
-ERROR: Same id is present on two tasks
-```
-
--------------
-
-Timestamp : 2026-06-15T11:45:49
-ID : 197
-Message : 
-Context : Mapping.ts/getCustomStatusOptionsForDropdown
-Version : 2.0.0-beta-5
-
-#### Bug Content
-```log
-No valid statuses after filtering
-```
-
--------------
-
-Timestamp : 2026-10-01T09:35:26
-ID : 197
-Message : 
-Context : Mapping.ts/getCustomStatusOptionsForDropdown
-Version : 2.0.0-beta-5
-
-#### Bug Content
-```log
-No valid statuses after filtering
-```
-
--------------
-
-Timestamp : 2026-10-01T09:35:46
-ID : 17
-Message : Following duplicate IDs has been found for tasks with IDs: "2". This may cause unexpected behavior. Please consider changing the IDs of these tasks.
-Context : MapView.tsx/initialNodes
-Version : 2.0.0-beta-5
-
-#### Bug Content
-```log
-ERROR: Same id is present on two tasks
-```
-
--------------
-
-Timestamp : 2026-10-18T23:00:33
-ID : 197
-Message : 
-Context : Mapping.ts/getCustomStatusOptionsForDropdown
-Version : 2.0.0-beta-5
-
-#### Bug Content
-```log
-No valid statuses after filtering
 ```

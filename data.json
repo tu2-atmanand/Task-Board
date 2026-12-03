@@ -1,145 +1,170 @@
 {
-  "version": "2.0.0-beta-5",
+  "version": "2.0.0-beta-6",
   "data": {
     "lang": "en",
     "openOnStartup": false,
     "scanFilters": {
       "files": {
         "polarity": 3,
-        "values": [
-          "A new file added.md",
-          "Task_board_note.md"
-        ]
+        "values": []
       },
       "folders": {
         "polarity": 3,
-        "values": [
-          "Daily_Notes"
-        ]
+        "values": []
       },
       "frontmatter": {
         "polarity": 3,
-        "values": [
-          "[\"publish\": true]"
-        ]
+        "values": []
       },
       "tags": {
         "polarity": 3,
-        "values": [
-          "#placeholder"
-        ]
+        "values": []
       }
     },
     "firstDayOfWeek": "1",
     "showTaskWithoutMetadata": true,
     "ignoreFileNameDates": false,
     "taskPropertyFormat": "2",
-    "dateFormat": "yyyy-MM-dd",
-    "dateTimeFormat": "yyyy-MM-dd'T'HH:mm:ss",
     "dailyNotesPluginComp": false,
+    "dateFormat": "yyyy-MM-dd",
+    "dateTimeFormat": "yyyy-MM-dd'T'HH:mm",
     "defaultStartTime": "",
-    "taskCompletionInLocalTime": true,
-    "taskCompletionShowUtcOffset": false,
-    "autoAddUniversalDate": true,
-    "autoAddCreatedDate": true,
-    "autoAddCompletedDate": true,
+    "taskcompletedInLocalTime": true,
+    "taskcompletedShowUtcOffset": false,
+    "autoAddCompletedDate": false,
     "autoAddCancelledDate": false,
     "showModifiedFilesNotice": true,
     "scanMode": "automatic",
-    "columnWidth": "340px",
-    "visiblePropertiesList": [
-      "checkbox",
-      "id",
-      "title",
-      "status",
-      "priority",
-      "filePath",
-      "tags",
-      "dependsOn"
-    ],
-    "taskCardStyle": "bases",
-    "showVerticalScroll": true,
-    "dragAutoScrollEdgePercent": 15,
+    "columnWidth": "320px",
+    "taskCardStyle": "icons",
+    "showVerticalScroll": false,
+    "dragAutoScrollEdgePercent": 20,
     "tagColors": [
       {
         "name": "bug",
-        "color": "rgba(167, 6, 6, 0.71)",
+        "color": "rgb(219, 39, 39)",
         "priority": 1
       },
       {
         "name": "important",
-        "color": "rgba(161, 167, 9, 0.79)",
+        "color": "rgb(211, 216, 43)",
         "priority": 2
       },
       {
         "name": "wip",
-        "color": "rgba(8, 149, 8, 0.78)",
-        "priority": 2
-      },
-      {
-        "name": "review",
-        "color": "rgba(22, 22, 181, 0.84)",
+        "color": "rgba(50, 231, 50, 0.89)",
         "priority": 3
       },
       {
-        "name": "feat",
-        "color": "rgba(69, 15, 183, 1)",
-        "priority": 5
+        "name": "review",
+        "color": "rgba(88, 88, 219, 0.89)",
+        "priority": 4
       }
     ],
     "editButtonAction": "popUp",
-    "doubleClickCardToEdit": "noteInTab",
-    "universalDate": "due",
-    "tagColorsType": "tagBg",
+    "cardDoubleClickAction": "none",
+    "universalDate": "dueDate",
+    "tagColorsType": "text",
     "customStatuses": [
       {
         "symbol": " ",
         "name": "Todo",
         "nextStatusSymbol": "x",
         "availableAsCommand": false,
-        "type": "TODO"
+        "type": "TODO",
+        "lucideIcon": "square",
+        "color": "rgb(160, 75, 237)",
+        "desc": ""
       },
       {
         "symbol": "<",
         "name": "Ready to start",
         "nextStatusSymbol": "x",
         "availableAsCommand": false,
-        "type": "TODO"
+        "type": "TODO",
+        "lucideIcon": ""
       },
       {
         "symbol": "?",
         "name": "In Review",
         "nextStatusSymbol": "x",
         "availableAsCommand": false,
-        "type": "TODO"
+        "type": "TODO",
+        "lucideIcon": ""
       },
       {
         "symbol": "/",
         "name": "In Progress",
         "nextStatusSymbol": "x",
         "availableAsCommand": true,
-        "type": "IN_PROGRESS"
+        "type": "IN_PROGRESS",
+        "lucideIcon": ""
       },
       {
         "symbol": "x",
         "name": "Done",
         "nextStatusSymbol": " ",
         "availableAsCommand": true,
-        "type": "DONE"
+        "type": "DONE",
+        "lucideIcon": ""
       },
       {
         "symbol": "X",
         "name": "Completed",
         "nextStatusSymbol": " ",
         "availableAsCommand": true,
-        "type": "DONE"
+        "type": "DONE",
+        "lucideIcon": ""
       },
       {
         "symbol": "-",
         "name": "Cancelled",
         "nextStatusSymbol": "x",
         "availableAsCommand": true,
-        "type": "CANCELLED"
+        "type": "CANCELLED",
+        "lucideIcon": ""
+      }
+    ],
+    "customPriorities": [
+      {
+        "rank": 1,
+        "name": "Highest",
+        "emoji": "🔺",
+        "lucideIcon": "",
+        "color": "rgb(220,38,38)",
+        "desc": "This is the highest priority. Tasks with this priority should be complete before all other tasks."
+      },
+      {
+        "rank": 2,
+        "name": "High",
+        "emoji": "⏫",
+        "lucideIcon": "",
+        "color": "rgb(213, 31, 174)",
+        "desc": "A high priority, but not the highest."
+      },
+      {
+        "rank": 3,
+        "name": "Medium",
+        "emoji": "🔼",
+        "lucideIcon": "",
+        "color": "rgb(220, 217, 43)",
+        "desc": "A medium priority for tasks which needs an attention."
+      },
+      {
+        "rank": 4,
+        "name": "Low",
+        "emoji": "🔽",
+        "lucideIcon": "",
+        "color": "rgb(12, 161, 187)",
+        "desc": "Tasks with this priority can be completed the last."
+      },
+      {
+        "rank": 5,
+        "name": "Lowest",
+        "emoji": "⏬",
+        "lucideIcon": "",
+        "color": "rgb(22, 88, 187)",
+        "desc": "Tasks with this priority are least important tasks."
       }
     ],
     "compatiblePlugins": {
@@ -155,89 +180,12 @@
     "taskNoteDefaultLocation": "Meta/Task_Board/Task_Notes",
     "archivedTBNotesFolderPath": "Meta/Task_Board/Archived_Task_Notes",
     "quickAddPluginDefaultChoice": "",
-    "frontmatterFormatting": [
-      {
-        "index": 1,
-        "property": "ID",
-        "key": "id",
-        "taskItemKey": "id"
-      },
-      {
-        "index": 2,
-        "property": "Title",
-        "key": "title",
-        "taskItemKey": "title"
-      },
-      {
-        "index": 3,
-        "property": "Status",
-        "key": "status",
-        "taskItemKey": "status"
-      },
-      {
-        "index": 4,
-        "property": "Priority",
-        "key": "priority",
-        "taskItemKey": "priority"
-      },
-      {
-        "index": 5,
-        "property": "Tags",
-        "key": "tags",
-        "taskItemKey": "tags"
-      },
-      {
-        "index": 6,
-        "property": "Time",
-        "key": "time",
-        "taskItemKey": "time"
-      },
-      {
-        "index": 7,
-        "property": "Reminder",
-        "key": "reminder",
-        "taskItemKey": "reminder"
-      },
-      {
-        "index": 8,
-        "property": "Created date",
-        "key": "created-date",
-        "taskItemKey": "createdDate"
-      },
-      {
-        "index": 9,
-        "property": "Start date",
-        "key": "start-date",
-        "taskItemKey": "startDate"
-      },
-      {
-        "index": 10,
-        "property": "Scheduled date",
-        "key": "scheduled-date",
-        "taskItemKey": "scheduledDate"
-      },
-      {
-        "index": 11,
-        "property": "Due date",
-        "key": "due-date",
-        "taskItemKey": "due"
-      },
-      {
-        "index": 12,
-        "property": "Depends on",
-        "key": "depends-on",
-        "taskItemKey": "dependsOn"
-      },
-      {
-        "index": 13,
-        "property": "Completed date",
-        "key": "cancelled-date",
-        "taskItemKey": "cancelledDate"
-      }
-    ],
     "showFrontmatterTagsOnCards": false,
     "tasksCacheFilePath": "",
     "notificationService": "none",
+    "reminderDelivery": true,
+    "showSystemNotification": true,
+    "keepSystemNotificationOnScreen": false,
     "actions": [
       {
         "enabled": true,
@@ -246,197 +194,341 @@
         "targetColumn": "Completed"
       }
     ],
-    "hiddenTaskProperties": [],
-    "autoAddUniqueID": true,
-    "uniqueIdCounter": 2296,
+    "autoAddUniqueID": false,
+    "uniqueIdCounter": 2324,
     "experimentalFeatures": false,
     "safeGuardFeature": true,
     "lastViewHistory": {
-      "viewedType": "kanban",
-      "boardIndex": 1,
-      "settingTab": 1,
-      "taskId": "",
-      "boardFilePath": "Meta/Task_Board/Boards/Time Based Workflow.taskboard"
+      "boardFilePath": "Meta/Task_Board/Boards/My Project Board.taskboard",
+      "settingTab": 0,
+      "taskId": ""
     },
-    "boundTaskCompletionToChildTasks": true,
+    "boundTaskCompletionToChildTasks": false,
     "mapView": {
       "background": "none",
       "mapOrientation": "hor",
-      "optimizedRender": false,
       "arrowDirection": "c2p",
       "animatedEdges": false,
-      "scrollAction": "pan",
-      "showMinimap": true,
+      "scrollAction": "zoom",
+      "showMinimap": false,
       "renderVisibleNodes": false,
       "edgeType": "default"
     },
-    "searchQuery": "",
     "taskBoardFilesRegistry": {
-      "board_329394": {
-        "boardId": "board_329394",
-        "filePath": "My Project.taskboard",
-        "boardName": "My Project",
-        "boardDescription": "This is my personal project. This is a default board created by Task Board for you to kick start your journey with Task Board. Feel free to edit or create new boards."
-      },
-      "board_2553700948": {
-        "boardId": "board_2553700948",
-        "filePath": "Meta/Task_Board/Backup Boards/TaskBoard-Template-1774097758616.taskboard",
-        "boardName": "My Project",
-        "boardDescription": "This is my personal project. This is a default board created by Task Board for you to kick start your journey with Task Board. Feel free to edit or create new boards."
-      },
-      "board_762849833": {
-        "boardId": "board_762849833",
-        "filePath": "Meta/Task_Board/Backup Boards/TaskBoard-Template-1778856605183.taskboard",
-        "boardName": "My Project",
-        "boardDescription": "This is my personal project. This is a default board created by Task Board for you to kick start your journey with Task Board. Feel free to edit or create new boards."
-      },
-      "board_1039059216": {
-        "boardId": "board_1039059216",
-        "filePath": "TaskBoard/A Test Board (copy).taskboard",
-        "boardName": "A Test Board (copy)",
-        "boardDescription": "This is my personal project. This is a default board created by Task Board for you to kick start your journey with Task Board. Feel free to edit or create new boards."
-      },
-      "board_3907751366": {
-        "boardId": "board_3907751366",
-        "filePath": "TaskBoard/A Test Board.taskboard",
-        "boardName": "A Test Board",
+      "board_241148547": {
+        "boardId": "board_241148547",
+        "filePath": "Meta/Task_Board/Boards/Testing Project.taskboard",
+        "boardName": "Testing Project Board",
         "boardDescription": "This is my personal project. This is a default board created by Task Board for you to kick start your journey with Task Board. Feel free to edit or create new boards."
       }
     },
+    "enableDragnDropTouch": false,
     "filtersWarehouse": [
       {
-        "id": "filter_1780231276075_3763997378",
-        "status": true,
-        "name": "All tasks which are scheduled for June 2026 OR with tag \"#exam\"",
-        "rootCondition": "any",
-        "filterGroups": [
-          {
-            "id": "filter_1780231376283_4023786723",
-            "groupCondition": "all",
-            "filters": [
-              {
-                "id": "filter_1780231376285_2284389149",
-                "property": "scheduledDate",
-                "condition": "onOrAfter",
-                "value": "2026-06-01"
-              },
-              {
-                "id": "filter_1780231395923_372442592",
-                "property": "scheduledDate",
-                "condition": "onOrBefore",
-                "value": "2026-06-30"
-              }
-            ]
-          },
-          {
-            "id": "filter_1780231412787_3757740130",
-            "groupCondition": "all",
-            "filters": [
-              {
-                "id": "filter_1780231412787_3192844088",
-                "property": "tags",
-                "condition": "contains",
-                "value": "#exam"
-              }
-            ]
-          }
-        ],
-        "description": "All these tasks will be related to the upcoming semester exam."
-      },
-      {
-        "id": "filter_1780231530571_991496113",
-        "status": true,
-        "name": "All bugs",
+        "id": "filter_1795675292902_3499587176",
+        "status": false,
+        "name": "Task Notes",
         "rootCondition": "all",
         "filterGroups": [
           {
-            "id": "filter_1780231555819_1683267699",
+            "id": "filter_1795848527417_4044613243",
             "groupCondition": "all",
             "filters": [
               {
-                "id": "filter_1780231555820_3912249243",
-                "property": "tags",
-                "condition": "contains",
-                "value": "bug"
+                "id": "filter_1795848527423_3796045431",
+                "property": "status",
+                "condition": "is",
+                "value": "/"
               },
               {
-                "id": "filter_1780231562595_2824401141",
-                "property": "tags",
-                "condition": "contains",
-                "value": "vulnerability"
-              }
-            ]
-          }
-        ],
-        "description": "Task with the tag \"#bug\" or \"#vulnerability\""
-      },
-      {
-        "id": "filter_1780231583083_3304968090",
-        "status": true,
-        "name": "All feature requests for next three months",
-        "rootCondition": "all",
-        "filterGroups": [
-          {
-            "id": "filter_1780231607403_1025520177",
-            "groupCondition": "any",
-            "filters": [
-              {
-                "id": "filter_1780231607404_1444374694",
-                "property": "tags",
-                "condition": "contains",
-                "value": "feature"
-              },
-              {
-                "id": "filter_1780231616731_1371082266",
-                "property": "tags",
-                "condition": "contains",
-                "value": "feat"
-              }
-            ]
-          },
-          {
-            "id": "filter_1780231629523_1177040614",
-            "groupCondition": "all",
-            "filters": [
-              {
-                "id": "filter_1780231629524_3575847735",
-                "property": "scheduledDate",
-                "condition": "onOrAfter",
-                "value": "2026-05-31"
+                "id": "filter_1795947733531_1909185998",
+                "property": "status",
+                "condition": "is",
+                "value": "<"
               }
             ]
           }
         ]
-      },
-      {
-        "id": "filter_1780231678539_1044622487",
-        "status": true,
-        "name": "All tasks with the tag \"#learn\" OR \"#topic\"",
-        "rootCondition": "all",
-        "filterGroups": [
-          {
-            "id": "filter_1780231731139_691616165",
-            "groupCondition": "any",
-            "filters": [
-              {
-                "id": "filter_1780231731140_3855211575",
-                "property": "tags",
-                "condition": "contains",
-                "value": "topic"
-              },
-              {
-                "id": "filter_1780231740531_3523041867",
-                "property": "tags",
-                "condition": "contains",
-                "value": "learn"
-              }
-            ]
-          }
-        ],
-        "description": "These are the tasks I created when I found a new topic which I want to learn."
       }
     ],
-    "enableDragnDropTouch": false,
-    "ribbonIconAction": "lastBoard"
+    "ribbonIconAction": "menu",
+    "taskProperties": [
+      {
+        "default": true,
+        "key": "id",
+        "id": "id",
+        "name": "ID",
+        "desc": "An incremental numeric id to uniquely identify a task across the vault.",
+        "type": "numeric",
+        "emoji": "🆔",
+        "icon": "fingerprint-pattern",
+        "hidePropertyInNotesForInlineTasks": false,
+        "defaultValue": "",
+        "rank": 1
+      },
+      {
+        "default": true,
+        "key": "title",
+        "id": "title",
+        "name": "Title",
+        "desc": "A short summary about the task.",
+        "type": "text",
+        "emoji": "",
+        "icon": "",
+        "hidePropertyInNotesForInlineTasks": false,
+        "defaultValue": "",
+        "rank": 2
+      },
+      {
+        "default": true,
+        "key": "status",
+        "id": "status",
+        "name": "Status",
+        "desc": "The current state of the task, whether is pending, in-progress or completed.",
+        "type": "text",
+        "emoji": "",
+        "icon": "info",
+        "hidePropertyInNotesForInlineTasks": false,
+        "defaultValue": "",
+        "rank": 3
+      },
+      {
+        "default": true,
+        "key": "priority",
+        "id": "priority",
+        "name": "Priority",
+        "desc": "To rank different tasks in your queue based on their urgency.",
+        "type": "text",
+        "emoji": "🔼",
+        "icon": "flag-triangle-right",
+        "hidePropertyInNotesForInlineTasks": false,
+        "defaultValue": 3,
+        "rank": 4
+      },
+      {
+        "default": true,
+        "key": "tags",
+        "id": "tags",
+        "name": "Tags",
+        "desc": "To add context to the tasks, add multiple tags as list.",
+        "type": "list",
+        "emoji": "",
+        "icon": "hash",
+        "hidePropertyInNotesForInlineTasks": false,
+        "defaultValue": [
+          "#test"
+        ],
+        "rank": 5
+      },
+      {
+        "default": true,
+        "key": "time",
+        "id": "time",
+        "name": "Time",
+        "desc": "Add a start and end time seperated by hyphen(-).",
+        "type": "time",
+        "emoji": "⏰",
+        "icon": "clock",
+        "hidePropertyInNotesForInlineTasks": false,
+        "defaultValue": "{{time}} - {{time + 1h}}",
+        "rank": 6
+      },
+      {
+        "default": true,
+        "key": "duration",
+        "id": "duration",
+        "name": "Duration",
+        "desc": "While using the start-date-time and duration format to provide time estimate value for the task, use this property to add time estimate for the task in minutes.",
+        "type": "numeric",
+        "emoji": "🕐",
+        "icon": "clock",
+        "hidePropertyInNotesForInlineTasks": false,
+        "defaultValue": "",
+        "rank": 39
+      },
+      {
+        "default": true,
+        "key": "reminder",
+        "id": "reminder",
+        "name": "Reminder",
+        "desc": "A date-time value when a reminder notification should be sent.",
+        "type": "date-time",
+        "emoji": "🔔",
+        "icon": "bell-ring",
+        "hidePropertyInNotesForInlineTasks": false,
+        "defaultValue": "",
+        "rank": 7
+      },
+      {
+        "default": true,
+        "key": "createdDate",
+        "id": "createdDate",
+        "name": "Created date",
+        "desc": "A date-time value when the task was created.",
+        "type": "date",
+        "emoji": "➕",
+        "icon": "calendar-plus",
+        "hidePropertyInNotesForInlineTasks": false,
+        "defaultValue": "",
+        "rank": 8
+      },
+      {
+        "default": true,
+        "key": "startDate",
+        "id": "start",
+        "name": "Start date",
+        "desc": "A date-time value from when user should or can start working on the task.",
+        "type": "date",
+        "emoji": "🛫",
+        "icon": "calendar-1",
+        "hidePropertyInNotesForInlineTasks": false,
+        "defaultValue": "",
+        "rank": 9
+      },
+      {
+        "default": true,
+        "key": "scheduledDate",
+        "id": "scheduled",
+        "name": "Scheduled date",
+        "desc": "A date-time value when this task should be actually worked on.",
+        "type": "date",
+        "emoji": "⏳",
+        "icon": "calendar-range",
+        "hidePropertyInNotesForInlineTasks": false,
+        "defaultValue": "",
+        "rank": 10,
+        "color": "rgb(8, 145, 178)"
+      },
+      {
+        "default": true,
+        "key": "dueDate",
+        "id": "dueDate",
+        "name": "Due date",
+        "desc": "A date-time value which is the last date/time for this task to be completed.",
+        "type": "date",
+        "emoji": "📅",
+        "icon": "calendar-clock",
+        "hidePropertyInNotesForInlineTasks": false,
+        "defaultValue": "",
+        "rank": 11,
+        "color": "rgb(141, 24, 24)"
+      },
+      {
+        "default": true,
+        "key": "completedDate",
+        "id": "completedDate",
+        "name": "Completed date",
+        "desc": "A date-time value when the task will be marked as finished/completed.",
+        "type": "date-time",
+        "emoji": "✅",
+        "icon": "calendar-check",
+        "hidePropertyInNotesForInlineTasks": false,
+        "defaultValue": "",
+        "rank": 12,
+        "color": "rgb(22, 163, 74)"
+      },
+      {
+        "default": true,
+        "key": "cancelledDate",
+        "id": "cancelledDate",
+        "name": "Cancelled date",
+        "desc": "A date-time value when the task will be marked as cancelled.",
+        "type": "date-time",
+        "emoji": "❌",
+        "icon": "calendar-x",
+        "hidePropertyInNotesForInlineTasks": false,
+        "defaultValue": "",
+        "rank": 13,
+        "color": "rgb(87, 86, 83)"
+      },
+      {
+        "default": true,
+        "key": "dependsOn",
+        "id": "dependsOn",
+        "name": "Depends on",
+        "desc": "A list of all the task ids on which the current task is dependent on. The current task is blocked-by these child-tasks.",
+        "type": "list",
+        "emoji": "⛔",
+        "icon": "list-tree",
+        "hidePropertyInNotesForInlineTasks": false,
+        "defaultValue": "",
+        "rank": 14
+      },
+      {
+        "default": true,
+        "key": "filePath",
+        "id": "filePath",
+        "name": "Source file",
+        "desc": "Incase of inline-task, this will be the filepath from where the task-note was created. Only applicable for inline-task to task-note conversion.",
+        "type": "text",
+        "emoji": "",
+        "icon": "file-input",
+        "hidePropertyInNotesForInlineTasks": false,
+        "defaultValue": "",
+        "rank": 15
+      },
+      {
+        "default": true,
+        "key": "recurrence",
+        "id": "recurrence",
+        "name": "Recurrence",
+        "desc": "A repeat rule for task notes.",
+        "type": "text",
+        "emoji": "",
+        "icon": "calendar-sync",
+        "hidePropertyInNotesForInlineTasks": false,
+        "defaultValue": "",
+        "rank": 32
+      },
+      {
+        "default": false,
+        "key": "assignee",
+        "id": "assignee",
+        "name": "Assignee",
+        "desc": "Who will work on this task.",
+        "type": "text",
+        "emoji": "🧑",
+        "icon": "user-round",
+        "hidePropertyInNotesForInlineTasks": false,
+        "defaultValue": "",
+        "rank": 16,
+        "color": "rgb(202, 138, 4)"
+      }
+    ],
+    "dateHumanReadable": false,
+    "scanForAllFormat": true,
+    "usePipeToSeparateProperties": true,
+    "calendarShowRecurringOccurrences": true,
+    "calendarShowCompletedTasks": true,
+    "calendarShowAllDayRow": false,
+    "calendarTimeDisplay": "both",
+    "taskEditorVisibleProperties": [
+      "status",
+      "assignee",
+      "priority",
+      "time",
+      "reminder",
+      "startDate",
+      "scheduledDate",
+      "dueDate",
+      "tags",
+      "recurrence"
+    ],
+    "timeEstimateProperty": "startAndEndTime",
+    "taskEditorDefaultTaskType": "inlineTask",
+    "pomodoroInitialDuration": 60,
+    "pomodoroAutoSelectNextTask": true,
+    "pomodoroAutoStopTaskOnDurationComplete": false,
+    "pomodoroAutoStopTaskOnEndTime": false,
+    "pomodoroAutoClearTaskOnStop": false,
+    "pomodoroNotifyOnTaskStart": false,
+    "pomodoroNotifyOnDurationComplete": false,
+    "pomodoroTimerStyle": "rectangle",
+    "pomodoroTaskVisibleProperties": [],
+    "autoAddCreatedDate": false,
+    "taskCompletionInLocalTime": true,
+    "taskCompletionShowUtcOffset": false,
+    "autoAddUniversalDate": true,
+    "searchQuery": ""
   }
 }

@@ -13,12 +13,15 @@ import {
 	CURRENT_REVISION,
 	NODE_POSITIONS_STORAGE_KEY,
 } from "../../interfaces/Constants.js";
-import { viewTypeNames } from "../../interfaces/Enums.js";
+import {
+	getAllUIVisibleTaskProperties,
+	viewTypeNames,
+} from "../../interfaces/Enums.js";
 import {
 	DEFAULT_SETTINGS,
 	PluginDataJson,
 } from "../../interfaces/GlobalSettings.js";
-import { bugReporterManagerInsatance } from "../../managers/BugReporter.js";
+import { bugReporterManagerInsatance } from "../../core/managers/BugReporter.js";
 import { createFolderRecursively } from "../../services/FileSystem.js";
 import { getCurrentLocalDateTimeString } from "../../utils/DateTimeCalculations.js";
 import { generateRandomStringId } from "../../utils/TaskItemUtils.js";
@@ -392,6 +395,10 @@ export async function createBoardFiles(
 								pending: 0,
 								completed: 0,
 							},
+							propertiesVisibleInUI:
+								getAllUIVisibleTaskProperties(
+									plugin.settings.data.taskProperties,
+								),
 							kanbanView: {
 								columns: board.columns,
 								hideEmptyColumns: board.hideEmptyColumns,
@@ -590,6 +597,10 @@ export async function migrateMapViewData(
 							viewIndex: viewsLength,
 							viewName: "Map View",
 							viewType: viewTypeNames.map,
+							propertiesVisibleInUI:
+								getAllUIVisibleTaskProperties(
+									plugin.settings.data.taskProperties,
+								),
 							mapView: newMapViewData,
 							showFilteredTags: true,
 							viewFilters: {
@@ -776,7 +787,32 @@ export async function migrateVersion1_to_Version2(
 		onStepStart?.(4, 4, "Finalizing migration...");
 		const modifiedOldPluginSettings: PluginDataJson = {
 			version: oldPluginSettings.version,
-			data: oldPluginSettings.data.globalSettings,
+			data: {
+				...oldPluginSettings.data.globalSettings,
+				reminderDelivery: DEFAULT_SETTINGS.data.reminderDelivery,
+				showSystemNotification: DEFAULT_SETTINGS.data.showSystemNotification,
+				keepSystemNotificationOnScreen: DEFAULT_SETTINGS.data.keepSystemNotificationOnScreen,
+				taskProperties: [],
+				calendarShowRecurringOccurrences: DEFAULT_SETTINGS.data.calendarShowRecurringOccurrences,
+				calendarShowCompletedTasks: DEFAULT_SETTINGS.data.calendarShowCompletedTasks,
+				timeEstimateProperty: DEFAULT_SETTINGS.data.timeEstimateProperty,
+				taskEditorDefaultTaskType: DEFAULT_SETTINGS.data.taskEditorDefaultTaskType,
+				calendarShowAllDayRow: DEFAULT_SETTINGS.data.calendarShowAllDayRow,
+				calendarTimeDisplay: DEFAULT_SETTINGS.data.calendarTimeDisplay,
+				pomodoroInitialDuration: DEFAULT_SETTINGS.data.pomodoroInitialDuration,
+				pomodoroAutoSelectNextTask: DEFAULT_SETTINGS.data.pomodoroAutoSelectNextTask,
+				pomodoroAutoStopTaskOnDurationComplete: DEFAULT_SETTINGS.data.pomodoroAutoStopTaskOnDurationComplete,
+				pomodoroAutoStopTaskOnEndTime: DEFAULT_SETTINGS.data.pomodoroAutoStopTaskOnEndTime,
+				pomodoroAutoClearTaskOnStop: DEFAULT_SETTINGS.data.pomodoroAutoClearTaskOnStop,
+				pomodoroNotifyOnTaskStart: DEFAULT_SETTINGS.data.pomodoroNotifyOnTaskStart,
+				pomodoroNotifyOnDurationComplete: DEFAULT_SETTINGS.data.pomodoroNotifyOnDurationComplete,
+				pomodoroTimerStyle: DEFAULT_SETTINGS.data.pomodoroTimerStyle,
+				pomodoroTaskVisibleProperties: DEFAULT_SETTINGS.data.pomodoroTaskVisibleProperties,
+				taskEditorVisibleProperties:
+					DEFAULT_SETTINGS.data.taskEditorVisibleProperties,
+				customPriorities: [],
+				usePipeToSeparateProperties: false,
+			},
 		};
 		const registryResult = await updateRegistryAndSettings(
 			plugin,

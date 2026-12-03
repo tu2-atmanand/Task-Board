@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-deprecated */
 import {
 	ColumnData,
 	Filter,
@@ -9,7 +8,7 @@ import {
 import {
 	EditButtonMode,
 	TagColorType,
-	taskPropertiesNames,
+	DEFAULT_TASK_CACHE_KEYS,
 	mapViewArrowDirection,
 	mapViewScrollAction,
 	mapViewEdgeType,
@@ -23,7 +22,7 @@ import {
 	UniversalDateOptions,
 } from "../../interfaces/Enums.js";
 import {
-	ScanFilters,
+	VaultScannnerFilters,
 	TagColor,
 	CustomStatus,
 	FrontmatterFormattingInterface,
@@ -56,7 +55,7 @@ export type BoardConfigsLegacy = BoardLegacy[];
 export interface globalSettingsDataLegacy {
 	openOnStartup: boolean;
 	lang: string;
-	scanFilters: ScanFilters;
+	scanFilters: VaultScannnerFilters;
 	firstDayOfWeek?: string;
 	ignoreFileNameDates: boolean;
 	taskPropertyFormat: taskPropertyFormatOptions;
@@ -64,8 +63,8 @@ export interface globalSettingsDataLegacy {
 	dateTimeFormat: string;
 	dailyNotesPluginComp: boolean;
 	defaultStartTime: string;
-	taskCompletionInLocalTime: boolean;
-	taskCompletionShowUtcOffset: boolean;
+	taskcompletedInLocalTime: boolean;
+	taskcompletedShowUtcOffset: boolean;
 	autoAddUniversalDate: boolean;
 	autoAddCreatedDate: boolean;
 	autoAddCompletedDate: boolean;
@@ -74,13 +73,13 @@ export interface globalSettingsDataLegacy {
 	showModifiedFilesNotice: boolean;
 	scanMode: scanModeOptions;
 	columnWidth: string;
-	visiblePropertiesList: string[];
+	propertiesVisibleInUI: DEFAULT_TASK_CACHE_KEYS[];
 	taskCardStyle: taskCardStyleNames;
 	showVerticalScroll: boolean;
 	dragAutoScrollEdgePercent: number;
 	tagColors: TagColor[];
 	editButtonAction: EditButtonMode;
-	doubleClickCardToEdit: EditButtonMode;
+	cardDoubleClickAction: EditButtonMode;
 	universalDate: UniversalDateOptions;
 	customStatuses: CustomStatus[];
 	showTaskWithoutMetadata: boolean;
@@ -104,7 +103,7 @@ export interface globalSettingsDataLegacy {
 	notificationService: NotificationService;
 	actions: TaskBoardAction[];
 	searchQuery?: string;
-	hiddenTaskProperties: taskPropertiesNames[];
+	propertiesHiddenInNotes: DEFAULT_TASK_CACHE_KEYS[];
 	autoAddUniqueID: boolean;
 	uniqueIdCounter: number; // Counter to generate unique IDs for tasks. This will keep track of the last used ID.
 	experimentalFeatures: boolean;
@@ -135,6 +134,8 @@ export interface globalSettingsDataLegacy {
 	enableDragnDropTouch: boolean;
 	filtersWarehouse: Filter[];
 	ribbonIconAction: RibbonIconActions;
+	dateHumanReadable: boolean;
+	scanForAllFormat: boolean;
 }
 
 export interface PluginDataJsonLegacy {

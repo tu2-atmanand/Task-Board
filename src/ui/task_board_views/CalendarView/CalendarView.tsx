@@ -1,0 +1,778 @@
+import { assignedTimeByDay } from "./AssignedTime.js";
+import { actualTimeByDay } from "./ActualTime.js";
+import { calendarDurationFields, defaultDuration, formatClockTime, getDurationDateKey } from "../../../utils/TimeEstimate.js";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import {
+	addDays,
+	addMonths,
+	addWeeks,
+	format,
+	isSameDay,
+	isSameMonth,
+	startOfMonth,
+	startOfWeek,
+} from "date-fns";
+import { CalendarDays, ChevronLeft, ChevronRight, X } from "lucide-react";
+import TaskCard, { HALF_HOUR_MINUTES, layoutTimedCards, type CalendarTask } from "./TaskCard.js";
+import { handleEditTask } from "../../../utils/UserTaskEvents.js";
+import { Notice } from "obsidian";
+import type TaskBoard from "../../../../main.js";
+import { bugReporterManagerInsatance } from "../../../core/managers/BugReporter.js";
+import { EMPTY_TASK_ITEM } from "../../../interfaces/Mapping.js";
+import { taskJsonMerged, taskItem } from "../../../interfaces/TaskItem.js";
+import { eventEmitter } from "../../../services/EventEmitter.js";
+import { openAddNewTaskModal } from "../../modals/OpenModals.js";
+import {
+	formatDateStringAsPerSettings,
+	getDateOnlyEpochFromLocalDate,
+} from "../../../utils/DateTimeCalculations.js";
+import { sanitizeStartDate, sanitizeTaskProperty, sanitizeTime } from "../../../utils/task_line/TaskContentFormatter.js";
+import { updateTaskInFile } from "../../../utils/task_line/TaskLineUtils.js";
+import { isTaskNotePresentInTags, updateFrontmatterInMarkdownFile } from "../../../utils/task_note/TaskNoteUtils.js";
+import {
+	DEFAULT_TASK_CACHE_KEYS,
+	EditButtonMode,
+} from "../../../interfaces/Enums.js";
+
+
+type CalendarMode = "day" | "week" | "month";
+
+interface CalendarViewProps {
+	plugin: TaskBoard;
+	tasks: taskJsonMerged;
+	dateFormat: string;
+	compactDay?: boolean;
+}
+
+type CalendarInteractionKind = "select" | "move" | "resize";
+
+interface CalendarInteraction {
+	kind: CalendarInteractionKind;
+	pointerId: number;
+	startX: number;
+	startY: number;
+	dayIndex: number;
+	anchorSlot: number;
+	startSlot: number;
+	endSlot: number;
+	active: boolean;
+	task?: taskItem;
+	moveDuration?: number;
+	moveStart?: number;
+	grabOffset?: number;
+	resizeStart?: number;
+}
+
+interface CalendarInteractionPreview {
+	dayIndex: number;
+	startSlot: number;
+	endSlot: number;
+}
+
+const INITIAL_ROW_HEIGHT = 48;
+const MIN_ROW_HEIGHT = 24;
+const MAX_ROW_HEIGHT = 120;
+const TIME_SLOTS = 24 * 2;
+
+const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat, compactDay = false }) => {
+	const [selectedMode, setMode] = useState<CalendarMode>("week");
+	const mode = compactDay ? "day" : selectedMode;
+	const [selectedDate, setActiveDate] = useState<Date | null>(() => compactDay ? null : new Date());
+	const [rowHeight, setRowHeight] = useState(INITIAL_ROW_HEIGHT);
+	const [now, setNow] = useState(() => new Date());
+	const todayYear = now.getFullYear();
+	const todayMonth = now.getMonth();
+	const todayDate = now.getDate();
+	const activeDate = useMemo(() => selectedDate ?? new Date(todayYear, todayMonth, todayDate),
+		[selectedDate, todayYear, todayMonth, todayDate]);
+	const calendarRef = useRef<HTMLDivElement>(null);
+	const scrollRef = useRef<HTMLDivElement>(null);
+	const [todayScrollRequest, setTodayScrollRequest] = useState(0);
+	useEffect(() => {
+		const scroll = scrollRef.current;
+		const marker = scroll?.querySelector(".taskBoardCalendarCurrentTimeLine");
+		if (mode === "month" || !scroll || !marker) return;
+		const offset = marker.getBoundingClientRect().top - scroll.getBoundingClientRect().top;
+		scroll.scrollTop += offset - scroll.clientHeight / 2;
+	}, [mode, todayScrollRequest]);
+	const dayColumnsRef = useRef<HTMLDivElement>(null);
+	const interactionRef = useRef<CalendarInteraction | null>(null);
+	const [interactionPreview, setInteractionPreview] = useState<CalendarInteractionPreview | null>(null);
+
+	// Align updates to the minute and refresh on return from a suspended window.
+	useEffect(() => {
+		const doc = calendarRef.current?.ownerDocument;
+		const host = doc?.defaultView;
+		if (!doc || !host) return;
+		let timer: number;
+		const update = () => {
+			host.clearTimeout(timer);
+			const current = new Date();
+			setNow(current);
+			timer = host.setTimeout(update, 60_000 - (current.getSeconds() * 1000 + current.getMilliseconds()));
+		};
+		const onVisibilityChange = () => {
+			if (!doc.hidden) update();
+		};
+		update();
+		host.addEventListener("focus", update);
+		doc.addEventListener("visibilitychange", onVisibilityChange);
+		return () => {
+			host.clearTimeout(timer);
+			host.removeEventListener("focus", update);
+			doc.removeEventListener("visibilitychange", onVisibilityChange);
+		};
+	}, []);
+
+	const [expandedDays, setExpandedDays] = useState<Set<string>>(() => new Set());
+	const suppressClick = useRef(false);
+	const [drawerDay, setDrawerDay] = useState<string | null>(null);
+	const drawerOpener = useRef<HTMLButtonElement | null>(null);
+	const drawerClose = useRef<HTMLButtonElement>(null);
+	const closeDrawer = () => {
+		setDrawerDay(null);
+		drawerOpener.current?.focus();
+	};
+	useEffect(() => {
+		if (drawerDay) drawerClose.current?.focus({ preventScroll: true });
+	}, [drawerDay]);
+	const [, refreshDisplayOptions] = useState(0);
+	const settings = plugin.settings.data;
+	const showOccurrences = settings.calendarShowRecurringOccurrences ?? false;
+	const showCompleted = settings.calendarShowCompletedTasks ?? true;
+	const timeDisplay = settings.calendarTimeDisplay ?? "assigned";
+	const showActual = mode !== "month" && (timeDisplay === "both" || timeDisplay === "actual");
+	const showAssigned = !showActual || timeDisplay === "both";
+	const splitTime = showAssigned && showActual;
+	const showAllDayRow = showAssigned && (settings.calendarShowAllDayRow ?? true);
+	useEffect(() => {
+		const refresh = () => refreshDisplayOptions((revision) => revision + 1);
+		eventEmitter.on("CALENDAR_DISPLAY_CHANGED", refresh);
+		return () => { eventEmitter.off("CALENDAR_DISPLAY_CHANGED", refresh); };
+	}, []);
+	const setTimeDisplay = (value: string) => {
+		if (value !== "assigned" && value !== "actual" && value !== "both") return;
+		settings.calendarTimeDisplay = value;
+		eventEmitter.emit("CALENDAR_DISPLAY_CHANGED");
+		void plugin.saveSettings();
+	};
+	const setDisplayOption = (key: "calendarShowRecurringOccurrences" | "calendarShowCompletedTasks" | "calendarShowAllDayRow", value: boolean) => {
+		settings[key] = value;
+		eventEmitter.emit("CALENDAR_DISPLAY_CHANGED");
+		void plugin.saveSettings();
+		eventEmitter.emit("SOFT_REFRESH");
+	};
+	const openTask = (task: taskItem, event: React.MouseEvent) => {
+		if (!suppressClick.current || event.detail === 0) handleEditTask(plugin, task, EditButtonMode.Modal);
+		suppressClick.current = false;
+	};
+
+	const visibleDays = useMemo(() => mode === "day"
+		? [activeDate]
+		: Array.from({ length: 7 }, (_, index) =>
+			addDays(startOfWeek(activeDate, { weekStartsOn: 0 }), index),
+		), [mode, activeDate]);
+
+	const monthDays = Array.from({ length: 42 }, (_, index) =>
+		addDays(startOfWeek(startOfMonth(activeDate), { weekStartsOn: 0 }), index),
+	);
+
+	const range = mode === "month" ? monthDays : visibleDays;
+	const from = format(range[0], "yyyy-MM-dd");
+	const to = format(range[range.length - 1], "yyyy-MM-dd");
+	const today = format(now, "yyyy-MM-dd");
+	const currentMinute = now.getHours() * 60 + now.getMinutes();
+	const currentTimeLabel = `Current time: ${formatClockTime(currentMinute)}`;
+	const tasksByDate = useMemo(() => assignedTimeByDay(plugin, tasks, from, to, today),
+		[tasks, settings.timeEstimateProperty, settings.universalDate, settings.taskProperties, settings.taskNoteIdentifierTag, showOccurrences, showCompleted, from, to, today, plugin]);
+
+	const sessionsByDate = useMemo(() => showActual
+		? actualTimeByDay(showCompleted ? [...tasks.Pending, ...tasks.Completed] : tasks.Pending, visibleDays, now)
+		: new Map<string, CalendarTask[]>(), [showActual, showCompleted, tasks, visibleDays, now]);
+
+	const allDayByDate = (key: string) => (tasksByDate.get(key) ?? []).filter((entry) => entry.startMinutes === null);
+	const drawerVisible = showAssigned && drawerDay !== null && visibleDays.some((day) => format(day, "yyyy-MM-dd") === drawerDay);
+	const openDrawer = (event: React.MouseEvent<HTMLButtonElement>, key: string) => {
+		drawerOpener.current = event.currentTarget;
+		setDrawerDay(key);
+	};
+
+	const navigate = (direction: -1 | 1) => {
+		setDrawerDay(null);
+		setActiveDate((current) => {
+			const date = current ?? now;
+			if (mode === "day") return addDays(date, direction);
+			if (mode === "week") return addWeeks(date, direction);
+			return addMonths(date, direction);
+		});
+	};
+
+	const headerDate = mode === "day"
+		? format(activeDate, "EEEE, MMMM d, yyyy")
+		: mode === "week"
+			? `${format(startOfWeek(activeDate, { weekStartsOn: 0 }), "MMM d")} – ${format(addDays(startOfWeek(activeDate, { weekStartsOn: 0 }), 6), "MMM d, yyyy")}`
+			: format(activeDate, "MMMM yyyy");
+
+	const handleCalendarWheel = (event: React.WheelEvent<HTMLDivElement>) => {
+		if (!event.ctrlKey || mode === "month") return;
+		event.preventDefault();
+		setRowHeight((height) => Math.min(
+			MAX_ROW_HEIGHT,
+			Math.max(MIN_ROW_HEIGHT, height + (event.deltaY < 0 ? 4 : -4)),
+		));
+	};
+
+
+	const getGridPosition = (clientX: number, clientY: number) => {
+		const grid = dayColumnsRef.current;
+		if (!grid) return null;
+		const bounds = grid.getBoundingClientRect();
+		const target = grid.ownerDocument.elementFromPoint(clientX, clientY);
+		if (clientX < bounds.left || clientX >= bounds.right || clientY < bounds.top || clientY >= bounds.bottom ||
+			!grid.contains(target) || !target?.closest(".taskBoardCalendarAssignedLane")) {
+			return null;
+		}
+
+		const dayIndex = Math.min(
+			visibleDays.length - 1,
+			Math.floor(((clientX - bounds.left) / bounds.width) * visibleDays.length),
+		);
+		const startSlot = Math.min(
+			TIME_SLOTS - 1,
+			Math.max(0, Math.floor((clientY - bounds.top) / rowHeight)),
+		);
+		return { dayIndex, startSlot };
+	};
+
+	const startInteraction = (
+		event: React.PointerEvent,
+		interaction: Omit<CalendarInteraction, "pointerId" | "startX" | "startY" | "anchorSlot" | "active">,
+	) => {
+		if (event.button !== 0 || mode === "month") return;
+		event.preventDefault();
+		event.stopPropagation();
+		interactionRef.current = {
+			...interaction,
+			pointerId: event.pointerId,
+			startX: event.clientX,
+			startY: event.clientY,
+			anchorSlot: interaction.startSlot,
+			active: interaction.kind === "select",
+		};
+		if (interaction.kind === "select") {
+			setInteractionPreview({
+				dayIndex: interaction.dayIndex,
+				startSlot: interaction.startSlot,
+				endSlot: interaction.startSlot + 1,
+			});
+		}
+	};
+
+	const canReschedule = (entry: CalendarTask) => entry.state !== "projection" && entry.state !== "completed";
+	const beginMove = (event: React.PointerEvent, entry: CalendarTask, dayIndex: number) => {
+		const start = entry.startMinutes;
+		const grid = dayColumnsRef.current;
+		const pointerMinutes = grid ? (event.clientY - grid.getBoundingClientRect().top) / rowHeight * HALF_HOUR_MINUTES : 0;
+		startInteraction(event, {
+			kind: "move", dayIndex, startSlot: 0, endSlot: 1, task: entry.task,
+			moveDuration: getDurationDateKey(settings) ? Math.min(defaultDuration(settings), 1440) : start === null ? HALF_HOUR_MINUTES : (entry.endMinutes ?? start + HALF_HOUR_MINUTES) - start,
+			moveStart: start ?? undefined,
+			grabOffset: start === null ? 0 : pointerMinutes - start,
+		});
+	};
+	const renderAllDayCard = (entry: CalendarTask, index: number, dayIndex: number) => (
+		<TaskCard key={`${entry.task.id}-${index}`} entry={entry} variant="allDay"
+			onOpen={(event) => openTask(entry.task, event)}
+			onMove={canReschedule(entry) ? (event) => beginMove(event, entry, dayIndex) : undefined}
+		/>
+	);
+
+	const persistCalendarTaskTime = async (
+		task: taskItem,
+		day: Date,
+		startMinutes: number,
+		endMinutes: number,
+		resizing: boolean,
+	) => {
+		const startDate = getDateOnlyEpochFromLocalDate(day);
+		const dateValue = formatDateStringAsPerSettings(startDate, dateFormat);
+		const timeValue = `${formatClockTime(startMinutes)} - ${formatClockTime(endMinutes)}`;
+		const durationFields = calendarDurationFields(settings, day, startMinutes, resizing ? endMinutes - startMinutes : undefined);
+		const updatedTask = { ...task, ...(durationFields ?? { startDate, time: timeValue }) };
+
+		eventEmitter.emit("UPDATE_TASK", { taskID: task[DEFAULT_TASK_CACHE_KEYS.ID], state: true });
+		if (isTaskNotePresentInTags(plugin.settings.data.taskNoteIdentifierTag, task[DEFAULT_TASK_CACHE_KEYS.Tags] ?? [])) {
+			await updateFrontmatterInMarkdownFile(plugin, updatedTask);
+			try {
+				await plugin.realTimeScanner.processAllUpdatedFiles(task[DEFAULT_TASK_CACHE_KEYS.FilePath], task[DEFAULT_TASK_CACHE_KEYS.ID]);
+			} catch (error) {
+				bugReporterManagerInsatance.addToLogs(
+					217,
+					String(error),
+					"CalendarView.tsx/persistCalendarTaskTime",
+				);
+				new Notice("The calendar change was saved, but the task could not be rescanned.");
+			}
+			return;
+		}
+
+		if (durationFields) {
+			for (const [key, value] of Object.entries(durationFields)) {
+				updatedTask.title = key === DEFAULT_TASK_CACHE_KEYS.Time
+					? sanitizeTime(settings, updatedTask.title, "")
+					: sanitizeTaskProperty(settings, updatedTask.title, key, value);
+			}
+		} else {
+			updatedTask.title = sanitizeStartDate(settings, updatedTask.title, dateValue);
+			updatedTask.title = sanitizeTime(settings, updatedTask.title, timeValue);
+		}
+		await updateTaskInFile(plugin, updatedTask, task);
+		try {
+			await plugin.realTimeScanner.processAllUpdatedFiles(task[DEFAULT_TASK_CACHE_KEYS.FilePath], task[DEFAULT_TASK_CACHE_KEYS.ID]);
+		} catch (error) {
+			bugReporterManagerInsatance.addToLogs(
+				217,
+				String(error),
+				"CalendarView.tsx/persistCalendarTaskTime",
+			);
+			new Notice("The calendar change was saved, but the task could not be rescanned.");
+		}
+	};
+
+	useEffect(() => {
+		const host = scrollRef.current?.ownerDocument.defaultView;
+		if (!host) return;
+		let frame = 0;
+		let dragPoint: { clientX: number; clientY: number } | null = null;
+		const getMoveRange = (interaction: CalendarInteraction, clientY: number) => {
+			const top = dayColumnsRef.current?.getBoundingClientRect().top ?? 0;
+			const duration = interaction.moveDuration ?? HALF_HOUR_MINUTES;
+			const pointerMinutes = (clientY - top) / rowHeight * HALF_HOUR_MINUTES;
+			const originalStart = interaction.moveStart;
+			const snapped = originalStart === undefined
+				? Math.floor(pointerMinutes / HALF_HOUR_MINUTES) * HALF_HOUR_MINUTES
+				: originalStart + Math.round((pointerMinutes - (interaction.grabOffset ?? 0) -
+					originalStart) / HALF_HOUR_MINUTES) * HALF_HOUR_MINUTES;
+			const start = Math.max(0, Math.min(TIME_SLOTS * HALF_HOUR_MINUTES - duration, snapped));
+			return { start, end: start + duration };
+		};
+		const previewMove = (interaction: CalendarInteraction, clientX: number, clientY: number) => {
+			const position = getGridPosition(clientX, clientY);
+			if (!position) {
+				setInteractionPreview(null);
+				return;
+			}
+			const { start, end } = getMoveRange(interaction, clientY);
+			setInteractionPreview({
+				dayIndex: position.dayIndex, startSlot: start / HALF_HOUR_MINUTES, endSlot: end / HALF_HOUR_MINUTES,
+			});
+		};
+		const scrollWhileDragging = () => {
+			frame = 0;
+			const scroll = scrollRef.current;
+			const interaction = interactionRef.current;
+			if (!scroll || !dragPoint || interaction?.kind !== "move" || !interaction.active) return;
+			const { clientX, clientY } = dragPoint;
+			const bounds = scroll.getBoundingClientRect();
+			if (clientX < bounds.left || clientX >= bounds.right || clientY < bounds.top || clientY >= bounds.bottom) return;
+			const speed = (position: number, start: number, end: number) =>
+				position < start + 36 ? -12 : position > end - 36 ? 12 : 0;
+			const x = speed(clientX, bounds.left, bounds.right);
+			const y = speed(clientY, bounds.top, bounds.bottom);
+			const { scrollLeft, scrollTop } = scroll;
+			scroll.scrollBy({ left: x, top: y, behavior: "instant" });
+			if (scrollLeft !== scroll.scrollLeft || scrollTop !== scroll.scrollTop) {
+				previewMove(interaction, clientX, clientY);
+				frame = host.requestAnimationFrame(scrollWhileDragging);
+			}
+		};
+		const handlePointerMove = (event: PointerEvent) => {
+			const interaction = interactionRef.current;
+			if (!interaction || interaction.pointerId !== event.pointerId) return;
+			const position = getGridPosition(event.clientX, event.clientY);
+
+			if (interaction.kind === "resize") {
+				if (!position) return;
+				interaction.active ||= Math.abs(event.clientY - interaction.startY) > 3;
+				const endSlot = Math.max(interaction.startSlot + 1, position.startSlot + 1);
+				interaction.endSlot = Math.min(TIME_SLOTS, endSlot);
+				setInteractionPreview({
+					dayIndex: interaction.dayIndex,
+					startSlot: (interaction.resizeStart ?? interaction.startSlot * HALF_HOUR_MINUTES) / HALF_HOUR_MINUTES,
+					endSlot: interaction.endSlot,
+				});
+				return;
+			}
+
+			if (interaction.kind === "move") {
+				interaction.active ||= Math.hypot(
+					event.clientX - interaction.startX,
+					event.clientY - interaction.startY,
+				) > 5;
+				if (!interaction.active) return;
+				dragPoint = event;
+				previewMove(interaction, event.clientX, event.clientY);
+				if (!frame) frame = host.requestAnimationFrame(scrollWhileDragging);
+				return;
+			}
+
+			if (!position) return;
+			interaction.active ||= Math.hypot(
+				event.clientX - interaction.startX,
+				event.clientY - interaction.startY,
+			) > 3;
+			interaction.dayIndex = position.dayIndex;
+			interaction.startSlot = Math.min(interaction.anchorSlot, position.startSlot);
+			interaction.endSlot = Math.min(
+				TIME_SLOTS,
+				Math.max(interaction.anchorSlot, position.startSlot) + 1,
+			);
+			setInteractionPreview({
+				dayIndex: interaction.dayIndex,
+				startSlot: interaction.startSlot,
+				endSlot: interaction.endSlot,
+			});
+		};
+
+		const handlePointerUp = (event: PointerEvent) => {
+			const interaction = interactionRef.current;
+			if (!interaction || interaction.pointerId !== event.pointerId) return;
+			const position = getGridPosition(event.clientX, event.clientY);
+			interactionRef.current = null;
+			setInteractionPreview(null);
+
+			if (interaction.kind === "select") {
+				if (!interaction.active || !position) return;
+				const selectedDay = visibleDays[interaction.dayIndex];
+				const startMinutes = interaction.startSlot * HALF_HOUR_MINUTES;
+				const endMinutes = Math.max(interaction.startSlot + 1, interaction.endSlot) * HALF_HOUR_MINUTES;
+				const initialTask: taskItem = {
+					...EMPTY_TASK_ITEM,
+					body: [],
+					tags: [],
+					frontmatterTags: [],
+					...(calendarDurationFields(settings, selectedDay, startMinutes) ?? {
+						startDate: getDateOnlyEpochFromLocalDate(selectedDay),
+						time: `${formatClockTime(startMinutes)} - ${formatClockTime(endMinutes)}`,
+					}),
+				};
+				openAddNewTaskModal(plugin, undefined, initialTask);
+				return;
+			}
+
+			if (interaction.active) suppressClick.current = true;
+			if (!interaction.task || !position || !interaction.active) return;
+			const selectedDay = visibleDays[interaction.kind === "resize" ? interaction.dayIndex : position.dayIndex];
+			const { start, end } = interaction.kind === "move"
+				? getMoveRange(interaction, event.clientY)
+				: {
+					start: interaction.resizeStart ?? interaction.startSlot * HALF_HOUR_MINUTES,
+					end: Math.max(interaction.startSlot + 1, position.startSlot + 1) * HALF_HOUR_MINUTES,
+				};
+			void persistCalendarTaskTime(interaction.task, selectedDay, start, end, interaction.kind === "resize"
+			).catch((error: unknown) => {
+				bugReporterManagerInsatance.addToLogs(
+					217,
+					String(error),
+					"CalendarView.tsx/handlePointerUp",
+				);
+				new Notice("Unable to save the calendar task change.");
+			});
+		};
+
+		const handlePointerCancel = (event: PointerEvent) => {
+			if (interactionRef.current?.pointerId !== event.pointerId) return;
+			interactionRef.current = null;
+			setInteractionPreview(null);
+		};
+
+		host.addEventListener("pointermove", handlePointerMove);
+		host.addEventListener("pointerup", handlePointerUp);
+		host.addEventListener("pointercancel", handlePointerCancel);
+		return () => {
+			host.removeEventListener("pointermove", handlePointerMove);
+			host.removeEventListener("pointerup", handlePointerUp);
+			host.removeEventListener("pointercancel", handlePointerCancel);
+			if (frame) host.cancelAnimationFrame(frame);
+		};
+	}, [visibleDays, rowHeight, mode, plugin, dateFormat, settings, settings.timeEstimateProperty, settings.universalDate, showAssigned, splitTime]);
+
+	return (
+		<div className={`taskBoardCalendar${compactDay ? " is-compact-day" : ""}`} ref={calendarRef} onPointerDownCapture={() => { suppressClick.current = false; }}>
+			<header className="taskBoardCalendarHeader">
+				<div className="taskBoardCalendarHeading">
+					<CalendarDays size={20} aria-hidden="true" />
+					<div>
+						<h2>{headerDate}</h2>
+						<span>{mode[0].toUpperCase() + mode.slice(1)} view</span>
+					</div>
+				</div>
+				<div className="taskBoardCalendarControls">
+					<button
+						type="button"
+						className="taskBoardCalendarIconButton"
+						onClick={() => navigate(-1)}
+						aria-label={`Previous ${mode}`}
+					>
+						<ChevronLeft size={18} />
+					</button>
+					<button
+						type="button"
+						className="taskBoardCalendarTodayButton"
+						onClick={() => { setDrawerDay(null); const current = new Date(); setNow(current); setActiveDate(compactDay ? null : current); setTodayScrollRequest(request => request + 1); }}
+					>
+						Today
+					</button>
+					<button
+						type="button"
+						className="taskBoardCalendarIconButton"
+						onClick={() => navigate(1)}
+						aria-label={`Next ${mode}`}
+					>
+						<ChevronRight size={18} />
+					</button>
+					{!compactDay && <div className="taskBoardCalendarModeSwitch" role="group" aria-label="Calendar view mode">
+						{(["day", "week", "month"] as const).map((calendarMode) => (
+							<button
+								key={calendarMode}
+								type="button"
+								className={mode === calendarMode ? "is-active" : ""}
+								onClick={() => { if (calendarMode === "month") setDrawerDay(null); setMode(calendarMode); }}
+								aria-pressed={mode === calendarMode}
+							>
+								{calendarMode[0].toUpperCase() + calendarMode.slice(1)}
+							</button>
+						))}
+					</div>}
+				</div>
+			</header>
+			<div className="taskBoardCalendarDisplayOptions" role="group" aria-label="Calendar display options">
+				<label>
+					<input type="checkbox" checked={showOccurrences}
+						onChange={(event) => setDisplayOption("calendarShowRecurringOccurrences", event.target.checked)} />
+					Show recurring occurrences
+				</label>
+				<label>
+					<input type="checkbox" checked={showCompleted}
+						onChange={(event) => setDisplayOption("calendarShowCompletedTasks", event.target.checked)} />
+					Show completed tasks
+				</label>
+				{mode !== "month" && showAssigned && <label>
+					<input type="checkbox" checked={showAllDayRow}
+						onChange={(event) => setDisplayOption("calendarShowAllDayRow", event.target.checked)} />
+					Show all-day row
+				</label>}
+				{mode !== "month" && <label>
+					Time display
+					<select value={timeDisplay} onChange={(event) => setTimeDisplay(event.target.value)}>
+						<option value="assigned">Assigned interval</option>
+						<option value="actual">Actual time spent</option>
+						<option value="both">Both</option>
+					</select>
+				</label>}
+			</div>
+
+			{mode === "month" ? (
+				<div className="taskBoardCalendarMonth" role="grid" aria-label={headerDate}>
+					<div className="taskBoardCalendarWeekdays" role="row">
+						{Array.from({ length: 7 }, (_, index) => (
+							<div key={index} role="columnheader">
+								{format(addDays(startOfWeek(activeDate, { weekStartsOn: 0 }), index), "EEE")}
+							</div>
+						))}
+					</div>
+					<div className="taskBoardCalendarMonthGrid">
+						{monthDays.map((day) => {
+							const dayTasks = tasksByDate.get(format(day, "yyyy-MM-dd")) ?? [];
+							return (
+								<div
+									key={format(day, "yyyy-MM-dd")}
+									className={`taskBoardCalendarMonthDay${isSameMonth(day, activeDate) ? "" : " is-outside-month"}${isSameDay(day, now) ? " is-today" : ""}`}
+									role="gridcell"
+									aria-label={format(day, "EEEE, MMMM d, yyyy")}
+								>
+									<div className="taskBoardCalendarMonthDayNumber">{format(day, "d")}</div>
+									{isSameDay(day, now) && (
+										<div className="taskBoardCalendarMonthTimeTrack" role="img" aria-label={currentTimeLabel}>
+											<div className="taskBoardCalendarMonthTimeLine" style={{ width: `${currentMinute / 1440 * 100}%` }} />
+										</div>
+									)}
+									<div className="taskBoardCalendarMonthTasks">
+										{(expandedDays.has(format(day, "yyyy-MM-dd")) ? dayTasks : dayTasks.slice(0, 3)).map((entry, index) => (
+											<TaskCard key={`${entry.task.id}-${index}`} entry={entry} variant="month" onOpen={(event) => openTask(entry.task, event)} />
+										))}
+										{dayTasks.length > 3 && (
+											<button type="button" className="taskBoardCalendarMoreTasks"
+												aria-expanded={expandedDays.has(format(day, "yyyy-MM-dd"))}
+												onClick={() => {
+													const key = format(day, "yyyy-MM-dd");
+													setExpandedDays((previous) => {
+														const next = new Set(previous);
+														if (next.has(key)) next.delete(key);
+														else next.add(key);
+														return next;
+													});
+												}}>
+												{expandedDays.has(format(day, "yyyy-MM-dd")) ? "Show less" : `+${dayTasks.length - 3} more`}
+											</button>
+										)}
+									</div>
+								</div>
+							);
+						})}
+					</div>
+				</div>
+			) : (
+				<div
+					className="taskBoardCalendarTimeScroll"
+					onWheel={handleCalendarWheel}
+				>
+					<div className={`taskBoardCalendarDrawerAnchor${drawerVisible ? " is-open" : ""}`}>
+						<aside className="taskBoardCalendarDrawer" aria-label="All-day tasks"
+							ref={(element) => { if (element) element.inert = !drawerVisible; }}
+							onKeyDown={(event) => { if (event.key === "Escape") { event.stopPropagation(); closeDrawer(); } }}>
+							<header>
+								<div><strong>All-day tasks</strong>{drawerDay && <div>{format(new Date(`${drawerDay}T12:00:00`), "EEE, MMM d")}</div>}</div>
+								<button type="button" ref={drawerClose} className="taskBoardCalendarIconButton"
+									aria-label="Close all-day tasks" onClick={closeDrawer}><X size={16} /></button>
+							</header>
+							{drawerDay && (allDayByDate(drawerDay).length
+								? allDayByDate(drawerDay).map((entry, index) => renderAllDayCard(entry, index,
+									visibleDays.findIndex((day) => format(day, "yyyy-MM-dd") === drawerDay)))
+								: <p>No all-day tasks</p>)}
+						</aside>
+					</div>
+					<div className="taskBoardCalendarTimeGridScroll" ref={scrollRef}
+						aria-label="Hold Ctrl and scroll to zoom the time grid">
+						<div className="taskBoardCalendarTimeView" style={{ minWidth: mode === "week" ? 7 * (splitTime ? 240 : 170) + 56 : compactDay ? 0 : 420 }}>
+							<div
+								className="taskBoardCalendarDayHeaders"
+								style={{ gridTemplateColumns: `56px repeat(${visibleDays.length}, minmax(0, 1fr))` }}
+							>
+								<div className="taskBoardCalendarTimeGutter" />
+								{visibleDays.map((day) => (
+									<div
+										key={format(day, "yyyy-MM-dd")}
+										className={`taskBoardCalendarDayHeader${isSameDay(day, now) ? " is-today" : ""}${mode === "week" && isSameDay(day, now) ? " is-current-week-day" : ""}`}
+									>
+										<div className="taskBoardCalendarDayHeaderDate">
+											<span>{format(day, "EEE")}</span>
+											<strong>{format(day, "d")}</strong>
+											{showAssigned && !showAllDayRow && allDayByDate(format(day, "yyyy-MM-dd")).length > 0 && (
+												<button type="button" className="taskBoardCalendarAllDayCount"
+													aria-label={`Show ${allDayByDate(format(day, "yyyy-MM-dd")).length} all-day tasks for ${format(day, "MMMM d")}`}
+													onClick={(event) => openDrawer(event, format(day, "yyyy-MM-dd"))}>
+													{allDayByDate(format(day, "yyyy-MM-dd")).length} all-day
+												</button>
+											)}
+										</div>
+										{splitTime && <div className="taskBoardCalendarLaneLabels">
+											<span>Assigned interval</span><span>Actual time spent</span>
+										</div>}
+									</div>
+								))}
+							</div>
+							{showAllDayRow && <div
+								className="taskBoardCalendarAllDayRow"
+								style={{ gridTemplateColumns: `56px repeat(${visibleDays.length}, minmax(0, 1fr))` }}
+							>
+								<div className="taskBoardCalendarAllDayLabel">All day</div>
+								{visibleDays.map((day, dayIndex) => {
+									const key = format(day, "yyyy-MM-dd");
+									const allDayTasks = allDayByDate(key);
+									return (
+										<div className={`taskBoardCalendarAllDayCell${mode === "week" && isSameDay(day, now) ? " is-current-week-day" : ""}`} key={key}>
+											{allDayTasks.slice(0, 2).map((entry, index) => renderAllDayCard(entry, index, dayIndex))}
+											{allDayTasks.length > 2 && <button type="button"
+												className="taskBoardCalendarAllDayCount" onClick={(event) => openDrawer(event, key)}>Show all</button>}
+										</div>
+									);
+								})}
+							</div>}
+							<div className="taskBoardCalendarTimeGrid">
+								<div className="taskBoardCalendarTimeLabels">
+									{Array.from({ length: TIME_SLOTS }, (_, slot) => (
+										<div
+											key={slot}
+											className="taskBoardCalendarTimeLabel"
+											style={{ height: rowHeight }}
+										>
+											{slot % 2 === 0 ? `${String(slot / 2).padStart(2, "0")}:00` : ""}
+										</div>
+									))}
+								</div>
+								<div
+									className="taskBoardCalendarDayColumns"
+									ref={dayColumnsRef}
+									style={{ gridTemplateColumns: `repeat(${visibleDays.length}, minmax(0, 1fr))` }}
+									onPointerDown={(event) => {
+										if ((event.target as HTMLElement).closest(".taskBoardCalendarTimedTask")) return;
+										const position = getGridPosition(event.clientX, event.clientY);
+										if (!position) return;
+										startInteraction(event, {
+											kind: "select",
+											dayIndex: position.dayIndex,
+											startSlot: position.startSlot,
+											endSlot: position.startSlot + 1,
+										});
+									}}
+								>
+									{visibleDays.map((day, dayIndex) => {
+										const dayKey = format(day, "yyyy-MM-dd");
+										const dateTasks = tasksByDate.get(dayKey) ?? [];
+										const timedTasks = dateTasks.filter(
+											(calendarTask) => calendarTask.startMinutes !== null,
+										);
+										return (
+											<div className={`taskBoardCalendarDayColumn${mode === "week" && isSameDay(day, now) ? " is-current-week-day" : ""}`} key={dayKey}>
+												<div className="taskBoardCalendarHourLines"
+													style={{ height: rowHeight * TIME_SLOTS, backgroundSize: `100% ${rowHeight}px` }}>
+													{showAssigned && <div className="taskBoardCalendarAssignedLane" aria-label="Assigned interval">
+														{layoutTimedCards(timedTasks).map(({ entry, lane, lanes }, index) => (
+															<TaskCard key={`${entry.task.id}-${index}`} entry={entry} variant="timed" rowHeight={rowHeight} lane={lane} lanes={lanes}
+																onOpen={(event) => openTask(entry.task, event)}
+																onMove={canReschedule(entry) ? (event) => beginMove(event, entry, dayIndex) : undefined}
+																onResize={!canReschedule(entry) ? undefined : (event, startSlot, endSlot) =>
+																	startInteraction(event, {
+																		kind: "resize", dayIndex, startSlot, endSlot,
+																		resizeStart: entry.startMinutes ?? undefined, task: entry.task,
+																	})}
+															/>
+														))}
+														{interactionPreview?.dayIndex === dayIndex && <div
+															className="taskBoardCalendarInteractionPreview"
+															style={{
+																top: interactionPreview.startSlot * rowHeight,
+																height: Math.max(1, interactionPreview.endSlot - interactionPreview.startSlot) * rowHeight,
+															}}
+														/>}
+													</div>}
+													{showActual && <div className="taskBoardCalendarActualLane" aria-label="Actual time spent">
+														{layoutTimedCards(sessionsByDate.get(dayKey) ?? [], 22 / rowHeight * HALF_HOUR_MINUTES).map(({ entry, lane, lanes }) => (
+															<TaskCard key={`${entry.task.id}-${entry.sessionId}`} entry={entry} variant="timed" rowHeight={rowHeight} lane={lane} lanes={lanes}
+																onOpen={(event) => openTask(entry.task, event)} />
+														))}
+													</div>}
+												</div>
+												{isSameDay(day, now) && (
+													<div className="taskBoardCalendarCurrentTimeLine" role="img" aria-label={currentTimeLabel}
+														style={{ top: currentMinute / HALF_HOUR_MINUTES * rowHeight }} />
+												)}
+											</div>
+										);
+									})}
+								</div>
+							</div>
+						</div>
+					</div>
+				</div>
+			)}
+		</div>
+	);
+};
+
+export function CalendarDayView(props: Omit<CalendarViewProps, "compactDay">) {
+	return <CalendarView {...props} compactDay />;
+}
+
+export default CalendarView;

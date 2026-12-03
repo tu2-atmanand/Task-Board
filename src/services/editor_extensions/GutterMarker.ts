@@ -14,9 +14,10 @@ import {
 } from "obsidian";
 import { syntaxTree, tokenClassNodeProp } from "@codemirror/language";
 import TaskBoard from "../../../main.js";
-import { TaskEditorModal } from "../../modals/TaskEditorModal.js";
+import { TaskEditorModal } from "../../ui/modals/TaskEditorModal.js";
 import { isTaskLine } from "../../utils/CheckBoxUtils.js";
 import { t } from "i18next";
+import { taskItem } from "../../interfaces/TaskItem.js";
 
 const frontmatterInfoByDoc = new WeakMap<Text, FrontMatterInfo>();
 
@@ -31,10 +32,7 @@ function isLineInCodeBlockOrFrontmatter(
 		frontmatterInfoByDoc.set(doc, frontmatterInfo);
 	}
 
-	if (
-		frontmatterInfo.exists &&
-		lineFrom < frontmatterInfo.contentStart
-	) {
+	if (frontmatterInfo.exists && lineFrom < frontmatterInfo.contentStart) {
 		return true;
 	}
 
@@ -85,15 +83,14 @@ class TaskGutterMarker extends GutterMarker {
 				if (!file || !isTaskLine(lineText)) return false;
 
 				const line = this.view.state.doc.line(this.lineNum);
-				if (
-					isLineInCodeBlockOrFrontmatter(this.view, line.from)
-				) {
+				if (isLineInCodeBlockOrFrontmatter(this.view, line.from)) {
 					return false;
 				}
 
 				// Create a save callback for the modal
 				const saveTask = async (
-					updatedTask: unknown,
+					oldTask: taskItem,
+					updatedTask: taskItem,
 					quickAddPluginChoice: string,
 				) => {
 					// This will be handled by the existing task saving logic
