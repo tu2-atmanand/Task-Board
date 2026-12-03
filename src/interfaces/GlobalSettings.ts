@@ -1,5 +1,5 @@
 import { TASKS_PLUGIN_DEFAULT_SYMBOLS } from "../utils/regular_expressions/TasksPluginRegularExpr.js";
-import { Filter } from "./BoardConfigs.js";
+import { ESSENTIAL_VISIBLE_TASK_PROPERTIES, Filter } from "./BoardConfigs.js";
 import {
 	DEFAULT_DATE_FORMAT,
 	DEFAULT_DATE_TIME_FORMAT,
@@ -179,6 +179,7 @@ export interface globalSettingsData {
 	pomodoroAutoStopTaskOnDurationComplete: boolean;
 	pomodoroAutoClearTaskOnStop: boolean;
 	pomodoroTimerStyle: "circle" | "rectangle";
+	pomodoroTaskVisibleProperties: string[];
 
 	// Inline Tasks Tab
 	taskPropertyFormat: taskPropertyFormatOptions;
@@ -933,6 +934,7 @@ export const DEFAULT_SETTINGS: PluginDataJson = {
 		pomodoroAutoStopTaskOnEndTime: false,
 		pomodoroAutoClearTaskOnStop: false,
 		pomodoroTimerStyle: "circle",
+		pomodoroTaskVisibleProperties: ESSENTIAL_VISIBLE_TASK_PROPERTIES,
 	},
 };
 
