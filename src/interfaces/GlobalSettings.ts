@@ -730,6 +730,7 @@ export const langCodes: { [key: string]: string } = {
 	sq: "Shqip",
 	tr: "Türkçe",
 	uk: "Українська",
+	vi: "Tiếng Việt",
 	"pt-BR": "Portugues do Brasil",
 	zh: "简体中文",
 	"zh-TW": "繁體中文",
