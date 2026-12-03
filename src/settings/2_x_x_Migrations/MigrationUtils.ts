@@ -805,6 +805,7 @@ export async function migrateVersion1_to_Version2(
 				pomodoroAutoStopTaskOnEndTime: DEFAULT_SETTINGS.data.pomodoroAutoStopTaskOnEndTime,
 				pomodoroAutoClearTaskOnStop: DEFAULT_SETTINGS.data.pomodoroAutoClearTaskOnStop,
 				pomodoroTimerStyle: DEFAULT_SETTINGS.data.pomodoroTimerStyle,
+				pomodoroTaskVisibleProperties: DEFAULT_SETTINGS.data.pomodoroTaskVisibleProperties,
 				taskEditorVisibleProperties:
 					DEFAULT_SETTINGS.data.taskEditorVisibleProperties,
 				customPriorities: [],

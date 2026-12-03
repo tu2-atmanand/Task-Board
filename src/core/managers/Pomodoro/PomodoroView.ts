@@ -1,10 +1,11 @@
-import { ItemView, type WorkspaceLeaf } from "obsidian";
+import { ItemView, setIcon, type WorkspaceLeaf } from "obsidian";
 import type TaskBoard from "../../../../main.js";
 import React from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { getAllUIVisibleTaskProperties, viewTypeNames } from "../../../interfaces/Enums.js";
+import { viewTypeNames } from "../../../interfaces/Enums.js";
 import TaskCardParent from "../../../ui/components/task_card/TaskCardParent.js";
 import { openTaskSelector } from "../../../ui/modals/TaskSelectorWithCreateModal.js";
+import { POMODORO_PROPERTIES_CHANGED, showPomodoroOptions, visiblePomodoroProperties } from "./Options.js";
 import { taskNotes } from "./Selection.js";
 import { eventEmitter } from "../../../services/EventEmitter.js";
 import { DEFAULT_DATE_FORMAT } from "../../../interfaces/Constants.js";
@@ -14,6 +15,10 @@ import { PomodoroManager } from "./PomodoroManager.js";
 export const VIEW_TYPE_POMODORO = "task-board-pomodoro";
 export class PomodoroView extends ItemView {
  private unsubscribe?: () => void;
+ private propertiesUpdated = () => this.renderTaskCard();
+ private resizeObserver?: ResizeObserver;
+ private wideTimeline = false;
+ private narrowTimelineOpen = true;
  private cacheUpdated = () => this.queueRefresh();
  private refreshTimer?: number;
  private lastSignature = "";
@@ -37,6 +42,10 @@ export class PomodoroView extends ItemView {
  async onOpen() {
   this.contentEl.empty();
   const root = this.contentEl.createDiv({ cls: "tb-pomodoro" });
+  const toolbar = root.createDiv({ cls: "tb-pomodoro-toolbar" });
+  const options = toolbar.createEl("button", { cls: "tb-pomodoro-options", attr: { "aria-label": "Pomodoro options", title: "Pomodoro options" } });
+  setIcon(options, "more-vertical");
+  options.onclick = () => showPomodoroOptions(this.plugin, options);
   const layout = root.createDiv({ cls: "tb-pomodoro-layout" });
   const main = layout.createDiv({ cls: "tb-pomodoro-main" });
   this.statusEl = main.createDiv({ cls: "tb-pomodoro-kicker" });
@@ -61,13 +70,13 @@ export class PomodoroView extends ItemView {
   };
   this.taskSelector.onclick = choose;
   this.taskSelector.onkeydown = event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); choose(); } };
-  this.clearButton = task.createEl("button", { text: "Clear task", cls: "tb-pomodoro-clear" });
-  this.clearButton.onclick = () => this.manager.selectTask();
   const card = task.createDiv({ cls: "tb-pomodoro-card" });
   this.cardRoot = createRoot(card);
   const controls = main.createDiv({ cls: "tb-pomodoro-controls" });
   this.startButton = controls.createEl("button", { cls: "tb-pomodoro-start" });
   this.stopButton = controls.createEl("button", { text: "Stop" });
+  this.clearButton = controls.createEl("button", { text: "Clear task", cls: "tb-pomodoro-clear" });
+  this.clearButton.onclick = () => this.manager.selectTask();
   this.startButton.onclick = () => {
    const state = this.manager.state;
    if (!state.active) void this.manager.start(state.selectedTaskPath);
@@ -78,15 +87,27 @@ export class PomodoroView extends ItemView {
   this.stats = main.createDiv({ cls: "tb-pomodoro-stats" });
   const details = layout.createEl("details", { cls: "tb-pomodoro-timeline" }); details.open = true;
   details.createEl("summary", { text: "Today’s timeline" });
+  details.addEventListener("toggle", () => { if (!this.wideTimeline) this.narrowTimelineOpen = details.open; });
+  const updateTimelineLayout = (width: number) => {
+   const wide = width > 650;
+   if (wide === this.wideTimeline) return;
+   if (wide) this.narrowTimelineOpen = details.open;
+   this.wideTimeline = wide;
+   details.open = wide || this.narrowTimelineOpen;
+  };
+  updateTimelineLayout(root.clientWidth);
+  this.resizeObserver = new ResizeObserver(entries => { if (entries[0]) updateTimelineLayout(entries[0].contentRect.width); });
+  this.resizeObserver.observe(root);
   this.calendarRoot = createRoot(details.createDiv({ cls: "tb-pomodoro-calendar" }));
   this.unsubscribe = this.manager.subscribe(() => this.update());
   eventEmitter.on("TASKS_CACHE_UPDATED", this.cacheUpdated);
+  eventEmitter.on(POMODORO_PROPERTIES_CHANGED, this.propertiesUpdated);
   this.registerEvent(this.app.metadataCache.on("changed", () => this.queueRefresh()));
   this.registerEvent(this.app.vault.on("rename", () => this.queueRefresh()));
   this.registerEvent(this.app.vault.on("delete", () => this.queueRefresh()));
   this.refreshTasks(); this.update();
  }
- async onClose() { eventEmitter.off("TASKS_CACHE_UPDATED", this.cacheUpdated); this.unsubscribe?.(); this.cardRoot?.unmount(); this.cardRoot = undefined; this.calendarRoot?.unmount(); this.calendarRoot = undefined; if (this.refreshTimer !== undefined) window.clearTimeout(this.refreshTimer); this.contentEl.empty(); }
+ async onClose() { eventEmitter.off("TASKS_CACHE_UPDATED", this.cacheUpdated); eventEmitter.off(POMODORO_PROPERTIES_CHANGED, this.propertiesUpdated); this.resizeObserver?.disconnect(); this.resizeObserver = undefined; this.unsubscribe?.(); this.cardRoot?.unmount(); this.cardRoot = undefined; this.calendarRoot?.unmount(); this.calendarRoot = undefined; if (this.refreshTimer !== undefined) window.clearTimeout(this.refreshTimer); this.contentEl.empty(); }
  private queueRefresh() { if (this.refreshTimer !== undefined) window.clearTimeout(this.refreshTimer); this.refreshTimer = window.setTimeout(() => this.refreshTasks(), 500); }
  private refreshTasks() {
   this.renderTaskCard();
@@ -94,13 +115,12 @@ export class PomodoroView extends ItemView {
  }
  private renderTaskCard() {
   const task = this.manager.selectedTask();
-  this.taskSelector.textContent = task ? "Change task…" : this.manager.state.selectedTaskPath ? "Task unavailable · choose another…" : "Choose a task note…";
-  this.clearButton.hidden = !this.manager.state.selectedTaskPath;
+  this.taskSelector.textContent = "Choose a task note…";
   this.cardRoot?.render(task ? React.createElement(TaskCardParent, {
    key: task.filePath, plugin: this.plugin, task, parentComponent: this,
    dataAttributeIndex: 0, activeBoardID: "", activeViewIndex: 0,
    activeViewType: viewTypeNames.list,
-   propertiesVisibleInUI: getAllUIVisibleTaskProperties(this.plugin.settings.data.taskProperties),
+   propertiesVisibleInUI: visiblePomodoroProperties(this.plugin),
   }) : null);
  }
  private update() {
@@ -118,8 +138,10 @@ export class PomodoroView extends ItemView {
   this.nextTask.hidden = state.active || next === undefined || Boolean(state.selectedTaskPath && !state.stopped);
   this.nextTask.textContent = next === undefined ? "" : `Next task in ${next} ${next === 1 ? "min" : "mins"}`;
   const selectionDisabled = this.manager.isBusy || state.active;
+  this.taskSelector.hidden = Boolean(state.selectedTaskPath);
   this.taskSelector.setAttribute("aria-disabled", String(selectionDisabled));
   this.taskSelector.tabIndex = selectionDisabled ? -1 : 0;
+  this.clearButton.hidden = !state.selectedTaskPath || state.active;
   this.clearButton.disabled = selectionDisabled;
   this.minus.disabled = this.plus.disabled = this.manager.isBusy;
   const today = new Date(); const day = `${today.getFullYear()}-${today.getMonth() + 1}-${today.getDate()}`;
