@@ -10361,116 +10361,491 @@ li[data-task=b]>p>input:checked {
 /* -------------------------------------- */
 
 .taskBoardTableView {
+	--tb-table-border: var(--background-modifier-border, #dfe3e8);
+	--tb-table-surface: var(--background-primary, #fff);
+	--tb-table-muted-surface: var(--background-secondary, #f5f6f9);
+	--tb-table-muted: var(--text-muted, #596475);
+	--tb-table-accent: var(--interactive-accent, #6d54cb);
+	--tb-table-accent-text: var(--text-accent, #6448c1);
+	--tb-table-cell-padding: 7px 10px;
+	background: var(--tb-table-surface);
+	border: 1px solid var(--tb-table-border);
+	border-radius: 9px;
+	box-sizing: border-box;
+	color: var(--text-normal, #222936);
 	display: flex;
 	flex: 1;
+	flex-direction: column;
+	font-size: var(--font-ui-small, 13px);
 	height: 100%;
 	min-height: 0;
+	min-width: 0;
 	width: 100%;
 }
 
-.taskBoardTableResizing {
-	cursor: col-resize;
-	user-select: none;
+.taskBoardTableView--compact { --tb-table-cell-padding: 3px 8px; }
+
+.taskBoardTableToolbar,
+.taskBoardTableFooter {
+	align-items: center;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	padding: 8px 10px;
 }
 
-.taskBoardTableViewScrollContainer {
-	flex: 1;
-	min-height: 0;
+.taskBoardTableToolbar {
+	border-bottom: 1px solid var(--tb-table-border);
+	position: relative;
+	z-index: 5;
+}
+
+.taskBoardTableHeading,
+.taskBoardTableSearch,
+.taskBoardTableControls,
+.taskBoardTablePanelRow,
+.taskBoardTableEditorActions {
+	align-items: center;
+	display: flex;
+	gap: 6px;
+}
+
+.taskBoardTableHeading svg,
+.taskBoardTableSearch svg { color: var(--tb-table-muted); flex: none; }
+
+.taskBoardTableHeading {
+	max-width: 100%;
+	padding: 2px 6px 2px 2px;
+}
+
+.taskBoardTableHeading strong {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.taskBoardTableSearch {
+	background: var(--tb-table-muted-surface);
+	border: 1px solid var(--tb-table-border);
+	border-radius: 6px;
+	flex: 1 1 160px;
+	max-width: 300px;
+	min-width: 100px;
+	padding-inline: 8px;
+}
+
+.taskBoardTableSearch input[type="search"] {
+	background: transparent;
+	border: 0;
+	box-shadow: none;
+	color: inherit;
+	padding: 4px 0;
+	width: 100%;
+}
+
+.taskBoardTableSearch:focus-within { border-color: var(--tb-table-accent); }
+
+.taskBoardTableControls {
+	flex-wrap: wrap;
+	margin-inline-start: auto;
+}
+
+.taskBoardTableView button {
+	align-items: center;
+	background: transparent;
+	border: 0;
+	border-radius: 5px;
+	box-shadow: none;
+	color: inherit;
+	cursor: pointer;
+	display: inline-flex;
+	font-size: inherit;
+	gap: 5px;
+	height: auto;
+	padding: 4px 7px;
+}
+
+.taskBoardTableView button[hidden] { display: none; }
+
+.taskBoardTableView button svg { flex: none; }
+
+.taskBoardTableView button:hover:not(:disabled),
+.taskBoardTableView button[aria-expanded="true"]:not(.taskBoardTableGroup button) {
+	background: var(--background-modifier-hover, #e9ebf0);
+}
+
+.taskBoardTableView button.is-active {
+	background: color-mix(in srgb, var(--tb-table-accent) 12%, var(--tb-table-surface));
+	color: var(--tb-table-accent-text);
+}
+
+.taskBoardTableView button:disabled { cursor: default; opacity: 0.45; }
+
+.taskBoardTableView :is(button, input, select, textarea, [tabindex]):focus-visible {
+	outline: 2px solid var(--tb-table-accent);
+	outline-offset: -2px;
+}
+
+.taskBoardTablePanel {
+	background: var(--tb-table-surface);
+	border: 1px solid var(--tb-table-border);
+	border-radius: 8px;
+	box-shadow: 0 10px 30px #0002;
+	box-sizing: border-box;
+	display: grid;
+	gap: 10px;
+	max-height: min(54vh, 440px);
+	max-width: min(324px, calc(100% - 16px));
+	overflow: auto;
+	padding: 12px;
+	position: absolute;
+	right: 8px;
+	top: calc(100% + 4px);
+	width: 324px;
+}
+
+.taskBoardTablePanel h3 {
+	align-items: baseline;
+	display: flex;
+	font-size: inherit;
+	justify-content: space-between;
+	margin: 0 0 2px;
+}
+
+.taskBoardTablePanel label {
+	align-items: center;
+	display: flex;
+	gap: 7px;
+	justify-content: space-between;
+	min-width: 0;
+}
+
+.taskBoardTablePanel :is(select, input[type="text"]) {
+	box-sizing: border-box;
+	font-size: inherit;
+	max-width: 60%;
+	min-width: 0;
+}
+
+.taskBoardTablePanel label input[type="checkbox"] {
+	flex: none;
+	margin: 0;
+}
+
+.taskBoardTablePanel label:has(input[type="checkbox"]) { justify-content: flex-start; }
+
+.taskBoardTablePanelRow :is(label, select) { flex: 1; }
+
+.taskBoardTablePanelRow select { max-width: none; }
+
+.taskBoardTablePanelDivider,
+.taskBoardTablePanel small {
+	color: var(--tb-table-muted);
+	font-size: 0.9em;
+}
+
+.taskBoardTablePanelDivider {
+	border-top: 1px solid var(--tb-table-border);
+	padding-top: 7px;
+}
+
+.taskBoardTableColumnList {
+	display: grid;
+	gap: 3px;
+	max-height: min(190px, 26vh);
 	overflow: auto;
 }
+
+.taskBoardTablePanel > button { justify-content: flex-start; }
+
+.taskBoardTableResizing { cursor: col-resize; user-select: none; }
+
+.taskBoardTableViewScrollContainer { flex: 1; min-height: 0; overflow: auto; }
 
 .taskBoardTable {
 	border-collapse: separate;
 	border-spacing: 0;
 	min-width: 100%;
 	table-layout: fixed;
-	width: max-content;
 }
 
 .taskBoardTable th,
 .taskBoardTable td {
-	border-bottom: 1px solid var(--background-modifier-border);
-	border-right: 1px solid var(--background-modifier-border);
-	max-width: 0;
+	border-bottom: 1px solid var(--tb-table-border);
+	border-right: 1px solid var(--tb-table-border);
 	overflow-wrap: anywhere;
-	padding: 8px 10px;
+	padding: var(--tb-table-cell-padding);
 	text-align: left;
-	vertical-align: top;
+	vertical-align: middle;
 	white-space: pre-wrap;
 }
 
+.taskBoardTable :is(th, td):last-child { border-right: 0; }
+
 .taskBoardTable th {
-	background: var(--background-secondary);
+	background: var(--tb-table-muted-surface);
+	color: var(--tb-table-muted);
+	font-size: 0.93em;
+	font-weight: 600;
 	position: sticky;
 	top: 0;
-	z-index: 1;
+	z-index: 2;
 }
 
-.taskBoardTableDragHandle {
-	color: var(--text-muted);
-	cursor: grab;
-	flex: 0 0 auto;
-	margin-right: 4px;
-	vertical-align: middle;
+.taskBoardTableHeaderCell {
+	align-items: center;
+	display: flex;
+	gap: 2px;
+	height: 22px;
 }
 
-.taskBoardTableDragHandle:active {
-	cursor: grabbing;
+.taskBoardTableHeaderCell[data-align="center"] .taskBoardTableSortButton { justify-content: center; }
+.taskBoardTableHeaderCell[data-align="right"] .taskBoardTableSortButton { justify-content: flex-end; }
+
+.taskBoardTableDragHandle { cursor: grab; flex: none; opacity: 0.65; }
+.taskBoardTableDragHandle:active { cursor: grabbing; }
+
+.taskBoardTableView .taskBoardTableSortButton {
+	flex: 1;
+	min-width: 0;
+	padding: 2px 3px;
+	text-align: inherit;
 }
 
-.taskBoardTableSortButton {
-	background: transparent;
-	border: 0;
-	color: var(--text-normal);
-	cursor: pointer;
-	font-weight: 600;
-	padding: 0 16px 0 0;
-	text-align: left;
-	width: auto;
-}
-
-.taskBoardTableView--noWrap .taskBoardTable td {
+.taskBoardTableSortButton > span,
+.taskBoardTableSource > span {
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
 
-.taskBoardEditableCellInput,
-.taskBoardEditableCellSelect {
-	box-sizing: border-box;
-	min-width: 0;
-	width: 100%;
-}
-
-.taskBoardEditableCellInput {
-	white-space: pre-wrap;
-}
-
-.taskBoardTableEditableCell {
-	cursor: text;
-}
+.taskBoardTableSortButton small { color: var(--tb-table-accent-text); }
 
 .taskBoardTableResizeHandle {
 	bottom: 0;
 	cursor: col-resize;
 	position: absolute;
-	right: -3px;
+	right: 0;
 	top: 0;
 	touch-action: none;
-	width: 8px;
+	width: 7px;
 	z-index: 2;
 }
 
-.taskBoardTableResizeHandle:hover {
-	background: var(--interactive-accent);
-	opacity: 0.35;
+.taskBoardTableResizeHandle:hover,
+.taskBoardTableResizeHandle:focus-visible { background: color-mix(in srgb, var(--tb-table-accent) 32%, transparent); }
+
+.taskBoardTableTaskRow {
+	--tb-table-row: var(--tb-table-surface);
+	background: var(--tb-table-row);
 }
 
-.taskBoardTableLoadingMore,
+.taskBoardTableView--striped .taskBoardTableTaskRow:nth-child(even) {
+	--tb-table-row: color-mix(in srgb, var(--tb-table-muted-surface) 65%, var(--tb-table-surface));
+}
+
+.taskBoardTableTaskRow:hover,
+.taskBoardTableTaskRow:focus-within {
+	--tb-table-row: color-mix(in srgb, var(--tb-table-accent) 7%, var(--tb-table-surface));
+}
+
+.taskBoardTable [data-table-pin] {
+	box-shadow: 1px 0 var(--tb-table-border);
+	left: 0;
+	position: sticky;
+	z-index: 1;
+}
+
+.taskBoardTable th[data-table-pin] { z-index: 3; }
+
+.taskBoardTableTaskRow td[data-table-pin] { background: var(--tb-table-row); }
+
+.taskBoardTableView [data-tone="blue"] { --tb-table-tone: var(--color-blue, #327bc6); }
+.taskBoardTableView [data-tone="green"] { --tb-table-tone: var(--color-green, #21875d); }
+.taskBoardTableView [data-tone="orange"] { --tb-table-tone: var(--color-orange, #c25d24); }
+.taskBoardTableView [data-tone="purple"] { --tb-table-tone: var(--color-purple, #855ac2); }
+
+.taskBoardTable :is(th, td)[data-tone] {
+	background: color-mix(in srgb, var(--tb-table-tone, transparent) 9%, var(--tb-table-row, var(--tb-table-muted-surface)));
+}
+
+.taskBoardTableView--noWrap .taskBoardTableTaskRow td,
+.taskBoardTableView--noWrap .taskBoardTableCellButton {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.taskBoardTableView .taskBoardTableCellButton {
+	display: block;
+	min-height: 22px;
+	padding: 2px 4px;
+	text-align: inherit;
+	white-space: inherit;
+	width: 100%;
+}
+
+.taskBoardTableView .taskBoardTableCellButton[hidden] { display: none; }
+
+.taskBoardTableCellButton.is-title { font-weight: 600; }
+
+.taskBoardTablePlaceholder { color: var(--tb-table-muted); opacity: 0.7; }
+
+.taskBoardTableChip {
+	align-items: center;
+	background: color-mix(in srgb, var(--tb-table-tone, var(--tb-table-muted)) 14%, var(--tb-table-surface));
+	border-radius: 999px;
+	color: var(--tb-table-tone, var(--tb-table-muted));
+	display: inline-flex;
+	font-size: 0.91em;
+	gap: 4px;
+	max-width: 100%;
+	padding: 1px 7px;
+	vertical-align: middle;
+}
+
+.taskBoardTableChips { display: inline; }
+
+.taskBoardTableChips .taskBoardTableChip { margin: 1px 3px 1px 0; }
+
+.taskBoardTableDate {
+	align-items: center;
+	display: inline-flex;
+	gap: 5px;
+}
+
+.taskBoardTableDate svg { color: var(--tb-table-muted); flex: none; }
+
+.taskBoardTableDate.is-overdue,
+.taskBoardTableDate.is-overdue svg { color: var(--text-error, #b93444); }
+
+.taskBoardTableView :is(.taskBoardTableSource, .taskBoardTableRowAction button) { color: var(--tb-table-muted); }
+
+.taskBoardTableView .taskBoardTableSource { max-width: 100%; }
+
+.taskBoardTableView .taskBoardTableRowAction { padding-inline: 3px; text-align: center; }
+
+.taskBoardTableEditor { display: grid; gap: 4px; }
+
+.taskBoardEditableCellInput,
+.taskBoardEditableCellSelect {
+	box-sizing: border-box;
+	font-size: inherit;
+	min-width: 0;
+	width: 100%;
+}
+
+.taskBoardEditableCellInput { white-space: pre-wrap; }
+
+.taskBoardTableEditorActions { justify-content: flex-end; }
+
+.taskBoardTableEditorActions button[type="submit"] { color: var(--tb-table-accent-text); }
+
+.taskBoardTableGroup td {
+	background: var(--tb-table-muted-surface);
+	padding: 3px 7px;
+}
+
+.taskBoardTableView .taskBoardTableGroup button {
+	max-width: min(400px, calc(100vw - 50px));
+	position: sticky;
+	left: 7px;
+}
+
+.taskBoardTableGroup button[data-depth="1"] { margin-inline-start: 16px; }
+
+.taskBoardTableGroupCount {
+	background: var(--tb-table-surface);
+	border: 1px solid var(--tb-table-border);
+	border-radius: 999px;
+	color: var(--tb-table-muted);
+	font-size: 0.88em;
+	padding: 0 6px;
+}
+
+.taskBoardTableSummary td {
+	background: var(--tb-table-muted-surface);
+	color: var(--tb-table-muted);
+	font-size: 0.9em;
+	font-weight: 600;
+}
+
+.taskBoardTableSummaryValue {
+	color: var(--text-normal, #222936);
+	display: inline-block;
+	margin-inline-start: 3px;
+}
+
+.taskBoardTable .taskBoardTableTimelineHeader { padding-block: 4px; }
+
+.taskBoardTableTimelineScale {
+	font-size: 0.84em;
+	font-weight: 400;
+	height: 16px;
+	margin-top: 3px;
+	position: relative;
+}
+
+.taskBoardTableTimelineScale span {
+	position: absolute;
+	transform: translateX(-50%);
+	white-space: nowrap;
+}
+
+.taskBoardTableTimelineScale span:first-child { transform: none; }
+
+.taskBoardTableTimelineTrack {
+	height: 21px;
+	position: relative;
+}
+
+.taskBoardTableTimelineTick {
+	border-left: 1px solid var(--tb-table-border);
+	inset-block: 0;
+	position: absolute;
+}
+
+.taskBoardTableTimelineBar {
+	background: var(--tb-table-accent);
+	border-radius: 4px;
+	height: 9px;
+	position: absolute;
+	top: 6px;
+}
+
+.taskBoardTableTimelineBar.is-completed { background: var(--color-green, #21875d); }
+.taskBoardTableTimelineBar.is-milestone { border-radius: 2px; transform: translateX(-50%) rotate(45deg); width: 9px; }
+
+.taskBoardTableTimelineToday {
+	border-left: 1px dashed var(--tb-table-accent);
+	inset-block: 0;
+	position: absolute;
+}
+
 .taskBoardTableEmpty {
-	color: var(--text-muted);
-	padding: 12px;
+	align-items: center;
+	color: var(--tb-table-muted);
+	display: flex;
+	flex-direction: column;
+	gap: 7px;
+	padding: 35px 12px;
 	text-align: center;
+}
+
+.taskBoardTableFooter {
+	border-top: 1px solid var(--tb-table-border);
+	color: var(--tb-table-muted);
+	font-size: 0.91em;
+	justify-content: space-between;
+	min-height: 22px;
+}
+
+.taskBoardTableFooter button { color: var(--tb-table-accent-text); }
+.taskBoardTableLoadSentinel { height: 1px; }
+
+@media (max-width: 520px) {
+	.taskBoardTableControls { margin-inline-start: 0; }
+	.taskBoardTableFooterHint { display: none; }
 }
 
 /* -------------------------------------- */

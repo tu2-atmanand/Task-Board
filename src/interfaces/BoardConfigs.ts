@@ -156,12 +156,27 @@ export interface MapView {
 	nodesData: nodeDataType;
 }
 
+export type TableSortRule = { column: string; direction: "asc" | "desc" };
+export type TableSummary = "count" | "sum" | "average" | "min" | "max";
+
 export interface TableView {
 	columnWidths?: Record<string, number>;
 	columnOrder?: string[];
+	columnVisibility?: Record<string, boolean>;
+	columnStyles?: Record<string, { label?: string; align?: "left" | "center" | "right"; color?: string }>;
 	sortColumn?: string;
 	sortDirection?: "asc" | "desc";
+	sortRules?: TableSortRule[];
+	groupBy?: string[];
+	summaries?: Record<string, TableSummary>;
+	showTotals?: boolean;
 	wrapText?: boolean;
+	compact?: boolean;
+	striped?: boolean;
+	pinFirstColumn?: boolean;
+	searchScope?: "visible" | "all";
+	taskState?: "all" | "pending" | "completed";
+	showTimeline?: boolean;
 }
 
 export interface KanbanView {

@@ -5,7 +5,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { debounce, Platform, Menu, WorkspaceLeaf, Notice, Component } from "obsidian";
 import { t } from 'i18next';
 import TaskBoard from '../../../main.js';
-import { AdvancedFilter, Board, TaskBoardViewType } from '../../interfaces/BoardConfigs.js';
+import { AdvancedFilter, Board, TableView as TableViewConfig, TaskBoardViewType } from '../../interfaces/BoardConfigs.js';
 import { DEFAULT_DATE_FORMAT } from '../../interfaces/Constants.js';
 import { DEFAULT_TASK_CACHE_KEYS, getAllUIVisibleTaskProperties, viewTypeNames, viewsPanelPropertiesToShow } from '../../interfaces/Enums.js';
 import { funnelIcon, ScanVaultIcon, TASK_PROPERTIES_TO_ICON_MAPPING } from '../../interfaces/Icons.js';
@@ -759,25 +759,33 @@ const TaskBoardViewContainer: React.FC<{ plugin: TaskBoard, currentBoardData: Bo
 		if (index !== currentViewIndex) {
 			// Update the board's lastViewId to persist view selection
 			if (boardData?.views && index >= 0 && index < boardData.views.length) {
-				let updatedBoard = { ...boardData };
-				// updatedBoard.lastViewId = boardData.views[index].viewId;
-				updatedBoard.lastViewIndex = index;
+				const updatedBoard = { ...boardData, lastViewIndex: index };
+				setCurrentBoardData(updatedBoard);
 				setCurrentViewIndex(index);
 				setSearchQuery("");
 				plugin.settings.data.searchQuery = "";
 				// eventEmitter.emit("SOFT_REFRESH");
 				setSoftRefreshCount((prev) => prev + 1);
 
-				window.setTimeout(() => {
-					// eventEmitter.emit("REFRESH_BOARD");
-					// void plugin.saveSettings();
-					void plugin.taskBoardFileManager.saveBoard(updatedBoard);
-				}, 500);
+				plugin.taskBoardFileManager.debouncedSaveBoard(updatedBoard, undefined, 500);
 			}
 
 		}
 		// closeBoardSidebar(); // Close sidebar after selection
 	}
+
+	const handleTableConfigChange = useCallback((tableView: TableViewConfig) => {
+		const viewId = currentView?.viewId;
+		if (!boardData?.views.some((view) => view.viewId === viewId)) return;
+		const updatedBoard = {
+			...boardData,
+			views: boardData.views.map((view) => view.viewId === viewId ? { ...view, tableView } : view),
+		};
+		setCurrentBoardData(updatedBoard);
+		void plugin.taskBoardFileManager.forceSaveBoard(updatedBoard).then((saved) => {
+			if (!saved) new Notice("Could not save table settings.");
+		});
+	}, [boardData, currentView?.viewId, plugin]);
 
 	function toggleBoardSidebar() {
 		if (boardDrawerVisible) {
@@ -823,13 +831,15 @@ const TaskBoardViewContainer: React.FC<{ plugin: TaskBoard, currentBoardData: Bo
 				void refreshBoardButton();
 			});
 		});
-		sortMenu.addItem((item) => {
-			item.setTitle(t("show-hide-properties"));
-			item.setIcon("list");
-			item.onClick(() => {
-				handlePropertiesBtnClick(event);
+		if (currentView?.viewType !== viewTypeNames.table) {
+			sortMenu.addItem((item) => {
+				item.setTitle(t("show-hide-properties"));
+				item.setIcon("list");
+				item.onClick(() => {
+					handlePropertiesBtnClick(event);
+				});
 			});
-		});
+		}
 		sortMenu.addItem((item) => {
 			item.setTitle(t("open-board-filters-modal"));
 			item.setIcon(funnelIcon);
@@ -1346,13 +1356,15 @@ const TaskBoardViewContainer: React.FC<{ plugin: TaskBoard, currentBoardData: Bo
 									<CirclePlus size={18} />
 								</button>
 
-								<button
-									className={`filterTaskBtn ${(isSmallWidthScreen || Platform.isMobile) ? "taskBoardViewHeaderHideElements" : ""}`}
-									aria-label={t("show-hide-properties")}
-									onClick={handlePropertiesBtnClick}
-								>
-									<List size={18} />
-								</button>
+								{currentView?.viewType !== viewTypeNames.table && (
+									<button
+										className={`filterTaskBtn ${(isSmallWidthScreen || Platform.isMobile) ? "taskBoardViewHeaderHideElements" : ""}`}
+										aria-label={t("show-hide-properties")}
+										onClick={handlePropertiesBtnClick}
+									>
+										<List size={18} />
+									</button>
+								)}
 
 								<button
 									className={`filterTaskBtn ${(isSmallWidthScreen || Platform.isMobile) ? "taskBoardViewHeaderHideElements" : ""}`}
@@ -1448,11 +1460,12 @@ const TaskBoardViewContainer: React.FC<{ plugin: TaskBoard, currentBoardData: Bo
 								/>
 							) : currentView.viewType === viewTypeNames.table ? (
 								<TableView
+									key={`${boardData.id}:${currentView.viewId}`}
 									plugin={plugin}
-									currentBoardData={boardData}
 									currentView={currentView}
-									currentViewIndex={currentViewIndex}
 									filteredAndSearchedTasks={filteredAndSearchedTasks}
+									onConfigChange={handleTableConfigChange}
+									onAdvancedFilter={handleFilterButtonClick}
 								/>
 							) : currentView.viewType === viewTypeNames.inbox ? (
 								<InboxView
