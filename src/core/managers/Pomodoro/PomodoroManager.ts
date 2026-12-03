@@ -1,11 +1,11 @@
 import { scheduledTasks } from "./Schedule.js";
-import { formatClockTime } from "../../../utils/TimeEstimate.js";
+import type { PomodoroNotify } from "./Notifications.js";
 import { entryRecord, entryTimestamp, withTimeSpentSummary } from "./TimeEntries.js";
 import { Notice, TFile } from "obsidian";
 import type TaskBoard from "../../../../main.js";
 import type { customFrontmatterCache } from "../../../interfaces/TaskItem.js";
 import { DEFAULT_TASK_CACHE_KEYS as Key } from "../../../interfaces/Enums.js";
-import { focusEstimate, focusMinutes, taskNotes } from "./Selection.js";
+import { focusMinutes, taskNotes } from "./Selection.js";
 import { isTaskNotePresentInFrontmatter } from "../../../utils/task_note/TaskNoteUtils.js";
 
 export interface PomodoroState {
@@ -18,6 +18,7 @@ export interface PomodoroState {
  selectedTaskPath?: string;
  entryStart?: string;
  scheduledEnd?: number;
+ completionNotified?: boolean;
  lastAutoSlot?: string;
  completed: number;
  completedDay: string;
@@ -37,7 +38,9 @@ export class PomodoroManager {
  nextTaskMinutes?: number;
  private completionFailed = false;
  private lastWorkEstimate?: number;
- constructor(private plugin: TaskBoard) {}
+ private notifiedStarts = new Set<string>();
+ private notificationDay?: string;
+ constructor(private plugin: TaskBoard, private notify?: PomodoroNotify) {}
  initialize() {
   const saved = this.plugin.app.loadLocalStorage("task-board-pomodoro-state") as (PomodoroState & { phase?: string }) | null;
   if (saved && Number.isFinite(saved.duration) && saved.duration > 0 && Number.isFinite(saved.remaining) && typeof saved.active === "boolean" && (saved.runningSince === undefined || Number.isFinite(saved.runningSince))) {
@@ -127,7 +130,7 @@ export class PomodoroManager {
   const scheduledEnd = task && scheduledTasks(this.plugin, now, task)[0]?.assignedEnd;
   if (this.plugin.settings.data.pomodoroAutoStopTaskOnEndTime && scheduledEnd !== undefined && scheduledEnd <= now) throw new Error("The scheduled interval has already ended.");
   if (taskPath) await this.entry(taskPath, start);
-  this.state = { ...this.state, active: true, runningSince: now, scheduledEnd, taskPath, entryStart: taskPath ? start : undefined, stopped: false, autoClearAt: undefined };
+  this.state = { ...this.state, active: true, runningSince: now, scheduledEnd, completionNotified: false, taskPath, entryStart: taskPath ? start : undefined, stopped: false, autoClearAt: undefined };
   this.save();
  }); }
  async pause() { await this.exclusive(async () => {
@@ -155,35 +158,7 @@ export class PomodoroManager {
  async adjustDuration(delta: 5 | -5) { await this.exclusive(async () => {
   const now = Date.now();
   if (await this.finishIfDue(now)) return;
-  const path = this.state.active ? this.state.taskPath : this.state.selectedTaskPath;
-  const task = path ? taskNotes(this.plugin).find(item => item.filePath === path) : undefined;
-  const settings = this.plugin.settings.data;
-  let seconds = delta * 60;
-  if (task) {
-   const file = this.plugin.app.vault.getFileByPath(task.filePath);
-   if (!file) throw new Error("Task note not found.");
-   const property = (key: Key) => settings.taskProperties.find(item => item.key === String(key))?.id || key;
-   const timeKey = property(Key.Time);
-   const durationKey = property(Key.Duration);
-   let wroteEstimate = false;
-   await this.plugin.app.fileManager.processFrontMatter(file, (fm: customFrontmatterCache) => {
-    if (!isTaskNotePresentInFrontmatter(settings.taskNoteIdentifierTag, fm, property(Key.Tags))) throw new Error("Only task notes can be tracked.");
-    const current = { ...task, time: typeof fm[timeKey] === "string" ? fm[timeKey] : undefined, duration: Number(fm[durationKey]) };
-    const estimate = focusEstimate(current, settings.timeEstimateProperty);
-    if (!estimate) return;
-    const minutes = estimate.minutes + delta;
-    if (minutes < 1 || (estimate.key === Key.Time && estimate.start + minutes > 1440)) throw new Error("The adjusted estimate must fit inside the scheduled day.");
-    if (estimate.key === Key.Time) fm[timeKey] = `${formatClockTime(estimate.start)} - ${formatClockTime(estimate.start + minutes)}`;
-    else fm[durationKey] = minutes;
-    wroteEstimate = true;
-   });
-   if (wroteEstimate) {
-    if (this.state.scheduledEnd !== undefined) this.state.scheduledEnd += seconds * 1000;
-    await this.plugin.vaultScanner.extractTasksFromFiles([file], false);
-    this.lastWorkEstimate = this.workMinutes();
-   }
-  }
-  seconds = Math.max(60 - this.state.duration, seconds);
+  const seconds = Math.max(60 - this.state.duration, delta * 60);
   this.state.duration += seconds;
   this.state.remaining += seconds;
   this.save();
@@ -256,10 +231,58 @@ export class PomodoroManager {
    }
   }
  }
+ private checkNotifications(now: number, autoStopping: boolean) {
+  const settings = this.plugin.settings.data;
+  if (!this.notify || !settings.reminderDelivery) return;
+
+  if (settings.pomodoroNotifyOnTaskStart) {
+   const day = localDay(new Date(now));
+   const storageKey = "task-board-pomodoro-start-notifications";
+   if (this.notificationDay !== day) {
+    this.notificationDay = day;
+    const saved = this.plugin.app.loadLocalStorage(storageKey) as { day?: string; keys?: string[] } | null;
+    this.notifiedStarts = new Set(saved?.day === day && Array.isArray(saved.keys) ? saved.keys : []);
+   }
+   for (const slot of scheduledTasks(this.plugin, now)) {
+    if (now < slot.start || now >= slot.end || this.notifiedStarts.has(slot.key)) continue;
+    this.notifiedStarts.add(slot.key);
+    this.plugin.app.saveLocalStorage(storageKey, { day, keys: [...this.notifiedStarts] });
+    if (this.state.active && this.state.taskPath === slot.task.filePath) continue;
+    this.notify(slot.task, slot.key, "start", async () => {
+     const at = Date.now();
+     if (!scheduledTasks(this.plugin, at).some(current => current.key === slot.key && current.start <= at && at < current.end)) return true;
+     if (this.state.active || this.busy) {
+      new Notice("Stop the current Pomodoro before starting another task.");
+      return false;
+     }
+     if (this.state.selectedTaskPath !== slot.task.filePath) this.selectTask(slot.task.filePath);
+     await this.start(slot.task.filePath);
+     return this.state.active && this.state.taskPath === slot.task.filePath;
+    });
+   }
+  }
+
+  const session = this.state;
+  if (!settings.pomodoroNotifyOnDurationComplete || !session.active || !session.taskPath || session.completionNotified) return;
+  const task = taskNotes(this.plugin).find(item => item.filePath === session.taskPath);
+  if (!task) return;
+  const assignedMinutes = Number(task[Key.Duration]);
+  const durationReached = Number.isFinite(assignedMinutes) && assignedMinutes > 0 &&
+   session.duration - this.remaining(now) >= assignedMinutes * 60;
+  if (!durationReached && (session.scheduledEnd === undefined || session.scheduledEnd > now)) return;
+  session.completionNotified = true;
+  this.save();
+  this.notify(task, "pomodoro-completion", "complete", autoStopping ? undefined : async () => {
+   if (this.state !== session || !session.active) return true;
+   await this.stop();
+   return this.state !== session || !session.active;
+  });
+ }
  private async tick() {
   if (this.busy || this.destroyed) return;
   const now = Date.now();
   const deadline = this.stopDeadline();
+  this.checkNotifications(now, deadline !== undefined && deadline <= now && !this.completionFailed);
   if (deadline !== undefined && now >= deadline && !this.completionFailed) {
    const ok = await this.exclusive(async () => { await this.finishIfDue(now); });
    if (!ok) this.completionFailed = true;

@@ -87,11 +87,14 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat, 
 		[selectedDate, todayYear, todayMonth, todayDate]);
 	const calendarRef = useRef<HTMLDivElement>(null);
 	const scrollRef = useRef<HTMLDivElement>(null);
+	const [todayScrollRequest, setTodayScrollRequest] = useState(0);
 	useEffect(() => {
-		if (!compactDay || !scrollRef.current) return;
-		const current = new Date();
-		scrollRef.current.scrollTop = Math.max(0, (current.getHours() * 60 + current.getMinutes()) / HALF_HOUR_MINUTES * INITIAL_ROW_HEIGHT - 140);
-	}, [compactDay]);
+		const scroll = scrollRef.current;
+		const marker = scroll?.querySelector(".taskBoardCalendarCurrentTimeLine");
+		if (mode === "month" || !scroll || !marker) return;
+		const offset = marker.getBoundingClientRect().top - scroll.getBoundingClientRect().top;
+		scroll.scrollTop += offset - scroll.clientHeight / 2;
+	}, [mode, todayScrollRequest]);
 	const dayColumnsRef = useRef<HTMLDivElement>(null);
 	const interactionRef = useRef<CalendarInteraction | null>(null);
 	const [interactionPreview, setInteractionPreview] = useState<CalendarInteractionPreview | null>(null);
@@ -516,7 +519,7 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat, 
 					<button
 						type="button"
 						className="taskBoardCalendarTodayButton"
-						onClick={() => { setDrawerDay(null); const current = new Date(); setNow(current); setActiveDate(compactDay ? null : current); }}
+						onClick={() => { setDrawerDay(null); const current = new Date(); setNow(current); setActiveDate(compactDay ? null : current); setTodayScrollRequest(request => request + 1); }}
 					>
 						Today
 					</button>

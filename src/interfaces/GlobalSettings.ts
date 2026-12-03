@@ -178,6 +178,8 @@ export interface globalSettingsData {
 	pomodoroAutoStopTaskOnEndTime: boolean;
 	pomodoroAutoStopTaskOnDurationComplete: boolean;
 	pomodoroAutoClearTaskOnStop: boolean;
+	pomodoroNotifyOnTaskStart: boolean;
+	pomodoroNotifyOnDurationComplete: boolean;
 	pomodoroTimerStyle: "circle" | "rectangle";
 	pomodoroTaskVisibleProperties: string[];
 
@@ -933,6 +935,8 @@ export const DEFAULT_SETTINGS: PluginDataJson = {
 		pomodoroAutoStopTaskOnDurationComplete: false,
 		pomodoroAutoStopTaskOnEndTime: false,
 		pomodoroAutoClearTaskOnStop: false,
+		pomodoroNotifyOnTaskStart: false,
+		pomodoroNotifyOnDurationComplete: false,
 		pomodoroTimerStyle: "circle",
 		pomodoroTaskVisibleProperties: ESSENTIAL_VISIBLE_TASK_PROPERTIES,
 	},

@@ -1,10 +1,12 @@
 import { eventEmitter } from "../../../services/EventEmitter.js";
 import type TaskBoard from "../../../../main.js";
+import { pomodoroNotifications } from "./Notifications.js";
 import { PomodoroManager } from "./PomodoroManager.js";
 import { PomodoroView, VIEW_TYPE_POMODORO } from "./PomodoroView.js";
 
 export function registerPomodoro(plugin: TaskBoard) {
- const manager = new PomodoroManager(plugin); manager.initialize();
+ const notifications = pomodoroNotifications(plugin);
+ const manager = new PomodoroManager(plugin, notifications.notify); manager.initialize();
  // Backfill existing history for already indexed notes after upgrading.
  plugin.app.workspace.onLayoutReady(() => {
   const { Pending, Completed } = plugin.vaultScanner.tasksCache;
@@ -18,7 +20,9 @@ export function registerPomodoro(plugin: TaskBoard) {
  const refresh = () => manager.refreshSchedule();
  eventEmitter.on("POMODORO_SETTINGS_CHANGED", refresh);
  eventEmitter.on("TASKS_CACHE_UPDATED", refresh);
- plugin.register(() => { manager.destroy(); eventEmitter.off("POMODORO_SETTINGS_CHANGED", refresh); eventEmitter.off("TASKS_CACHE_UPDATED", refresh); });
+ eventEmitter.on("REMINDER_DELIVERY_CHANGED", refresh);
+ window.addEventListener("focus", refresh);
+ plugin.register(() => { notifications.destroy(); window.removeEventListener("focus", refresh); eventEmitter.off("REMINDER_DELIVERY_CHANGED", refresh); manager.destroy(); eventEmitter.off("POMODORO_SETTINGS_CHANGED", refresh); eventEmitter.off("TASKS_CACHE_UPDATED", refresh); });
  plugin.registerEvent(plugin.app.vault.on("rename", (file, oldPath) => manager.rename(oldPath, file.path)));
  plugin.registerView(VIEW_TYPE_POMODORO, leaf => new PomodoroView(leaf, plugin, manager));
  const open = async () => {

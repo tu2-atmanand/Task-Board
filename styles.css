@@ -12529,10 +12529,10 @@ body .task-board-color-picker-panel button.task-board-color-picker-copy:disabled
 
 /* Pomodoro sidebar */
 
-.tb-pomodoro { container-type: inline-size; height: 100%; overflow: auto; }
-.tb-pomodoro-toolbar { display: flex; flex-direction: row; justify-content: flex-end; padding: 4px 8px; }
+.tb-pomodoro { container-type: inline-size; display: flex; flex-direction: column; height: 100%; min-height: 0; overflow: hidden; }
+.tb-pomodoro-toolbar { flex: none; display: flex; flex-direction: row; justify-content: flex-end; padding: 4px 8px; }
 .tb-pomodoro-toolbar .tb-pomodoro-options { display: inline-flex; align-items: center; justify-content: center; padding: 4px; }
-.tb-pomodoro-layout { display: flex; flex-direction: column; min-height: 100%; }
+.tb-pomodoro-layout { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow: hidden; }
 .tb-pomodoro-main { box-sizing: border-box; padding: 0px 0px 20px; min-width: 0; text-align: center; max-height: 100%;}
 .tb-pomodoro-kicker { text-transform: uppercase; letter-spacing: .12em; color: var(--text-muted); font-size: var(--font-smallest); font-weight: 600; width: 100%; }
 .tb-pomodoro-circle { width: min(210px, 80%); aspect-ratio: 1; margin: 22px auto; border-radius: 50%; display: grid; place-items: center; background: conic-gradient(var(--interactive-accent) calc(var(--progress) * 1%), var(--background-modifier-border) 0); padding: 7px; }
@@ -12565,7 +12565,10 @@ body .task-board-color-picker-panel button.task-board-color-picker-copy:disabled
 .tb-pomodoro-controls .tb-pomodoro-start { border: 2px solid var(--interactive-accent); }
 .tb-pomodoro-controls .tb-pomodoro-start.is-running { border-color: var(--color-yellow); }
 .tb-pomodoro-stats { margin: 24px 0 0; color: var(--text-muted); font-size: var(--font-small); }
-.tb-pomodoro-timeline { box-sizing: border-box; border-top: 1px solid var(--background-modifier-border); min-width: 0; max-height: 100%;}
+.tb-pomodoro-timeline { box-sizing: border-box; border-top: 1px solid var(--background-modifier-border); min-width: 0; min-height: 0; }
+.tb-pomodoro-timeline[open] { display: flex; flex-direction: column; flex: 1; }
+.tb-pomodoro-timeline::details-content { flex: 1; min-height: 0; }
+.tb-pomodoro-calendar { height: 100%; min-height: 0; overflow: auto; }
 .tb-pomodoro-timeline summary { cursor: pointer; font-weight: 600; padding: 15px 18px; }
 .taskBoardCalendar.is-compact-day .taskBoardCalendarHeader { padding: 8px; gap: 6px; }
 .taskBoardCalendar.is-compact-day .taskBoardCalendarHeading > svg { display: none; }

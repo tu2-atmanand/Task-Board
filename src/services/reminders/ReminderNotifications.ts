@@ -29,7 +29,7 @@ type ElectronNotification = {
 	};
 };
 
-function showSystemReminder(
+export function showSystemReminder(
 	taskTitle: string,
 	body: string,
 	keepOnScreen: boolean,

@@ -28,6 +28,8 @@ export function renderPomodoroSettings(setting: Setting, plugin: TaskBoard): voi
 
 export function pomodoroAutomationSettings(plugin: TaskBoard) {
  const options = [
+  ["pomodoroNotifyOnTaskStart", "Notify when a scheduled task starts", "Offer to start the task’s Pomodoro when its Calendar interval begins. Uses Reminders and notifications delivery settings."],
+  ["pomodoroNotifyOnDurationComplete", "Notify when the task’s time is up", "Notify at the scheduled end or after the assigned duration of focus. Uses Reminders and notifications delivery settings."],
   ["pomodoroAutoSelectNextTask", "Automatically select the next task", "Select scheduled task notes when their Calendar interval starts."],
   ["pomodoroAutoStopTaskOnDurationComplete", "Stop when the assigned duration is complete", "Stop tracking when focus time reaches the task estimate, excluding pauses."],
   ["pomodoroAutoStopTaskOnEndTime", "Stop at the scheduled end time", "Stop tracking at the Calendar interval’s end, even if you started late."],
