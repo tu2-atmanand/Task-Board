@@ -177,6 +177,8 @@ export interface globalSettingsData {
 	pomodoroAutoSelectNextTask: boolean;
 	pomodoroAutoStopTaskOnEndTime: boolean;
 	pomodoroAutoStopTaskOnDurationComplete: boolean;
+	pomodoroAutoClearTaskOnStop: boolean;
+	pomodoroTimerStyle: "circle" | "rectangle";
 
 	// Inline Tasks Tab
 	taskPropertyFormat: taskPropertyFormatOptions;
@@ -929,6 +931,8 @@ export const DEFAULT_SETTINGS: PluginDataJson = {
 		pomodoroAutoSelectNextTask: true,
 		pomodoroAutoStopTaskOnDurationComplete: false,
 		pomodoroAutoStopTaskOnEndTime: false,
+		pomodoroAutoClearTaskOnStop: false,
+		pomodoroTimerStyle: "circle",
 	},
 };
 

@@ -38,7 +38,7 @@ test("completion after reload closes at the deadline and returns to focus", asyn
   const manager = new PomodoroManager(f.plugin); manager.initialize(); manager.setDuration(1); await manager.start("note.md");
   now += 120000; const restored = new PomodoroManager(f.plugin); restored.initialize(); await new Promise(resolve => setImmediate(resolve));
   assert.equal(f.fm.timeEntries[1].endTime, "2026-12-01T07:01:00.000Z");
-  assert.equal(restored.state.phase, "work"); assert.equal(restored.state.completed, 1);
+  assert.equal(restored.state.active, false); assert.equal(restored.state.completed, 1);
  } finally { Date.now = original; }
 });
 
@@ -101,7 +101,7 @@ test("selection and estimate survive reopening and session completion", async ()
  try {
   let manager = new PomodoroManager(f.plugin); manager.initialize(); manager.selectTask("note.md");
   manager = new PomodoroManager(f.plugin); manager.initialize(); assert.equal(manager.state.selectedTaskPath, "note.md"); assert.equal(manager.state.remaining, 80 * 60);
-  await manager.start("note.md"); now += 80 * 60000; await manager.tick(); assert.equal(manager.state.phase, "work");
+  await manager.start("note.md"); now += 80 * 60000; await manager.tick(); assert.equal(manager.state.active, false);
   assert.equal(manager.state.selectedTaskPath, "note.md"); assert.equal(manager.state.remaining, 80 * 60);
  } finally { Date.now = original; }
 });
@@ -239,5 +239,70 @@ test("new vault defaults select scheduled tasks, keep tracking after the estimat
   await manager.start("note.md"); now += 41 * 60000; await manager.tick();
   assert.equal(manager.state.active, true); assert.equal(manager.remaining(), -60);
   await manager.stop(); assert.equal(f.fm.timeEntries[0].totalTimeSpent, 41 * 60);
+ } finally { Date.now = original; }
+});
+
+test("an automatic duration stop keeps the card for ten seconds and clears it even across a reload", async () => {
+ const f = fixture();
+ Object.assign(f.plugin.settings.data, {pomodoroAutoSelectNextTask: true, pomodoroAutoStopTaskOnDurationComplete: true, pomodoroAutoClearTaskOnStop: true});
+ f.plugin.settings.data.taskProperties.push({key:"scheduledDate",type:"date"});
+ f.task.scheduledDate = Date.UTC(2026, 11, 2, 12); f.task.time = "12:50 - 13:30";
+ const original = Date.now; let now = +new Date(2026, 11, 2, 12, 50); Date.now = () => now;
+ try {
+  let manager = new PomodoroManager(f.plugin); manager.initialize(); manager.setDuration(1);
+  await manager.start("note.md"); now += 60_000; await manager.tick();
+  assert.equal(manager.state.active, false); assert.equal(manager.state.stopped, true);
+  assert.equal(manager.state.selectedTaskPath, "note.md");
+  manager.destroy();
+  now += 9_999; manager = new PomodoroManager(f.plugin); manager.initialize();
+  assert.equal(manager.state.selectedTaskPath, "note.md");
+  now += 1; await manager.tick(); assert.equal(manager.state.selectedTaskPath, undefined);
+  await manager.tick(); assert.equal(manager.state.selectedTaskPath, undefined);
+  assert.equal(f.fm.timeEntries[0].totalTimeSpent, 60);
+ } finally { Date.now = original; }
+});
+
+test("an automatic scheduled stop clears after ten seconds, but a manual stop retains the task", async () => {
+ for (const manual of [false, true]) {
+  const f = fixture();
+  Object.assign(f.plugin.settings.data, {pomodoroAutoStopTaskOnEndTime: true, pomodoroAutoStopTaskOnDurationComplete: false, pomodoroAutoClearTaskOnStop: true});
+  f.plugin.settings.data.taskProperties.push({key:"scheduledDate",type:"date"});
+  f.task.scheduledDate = Date.UTC(2026, 11, 2, 12); f.task.time = "12:00 - 13:00";
+  const original = Date.now; let now = +new Date(2026, 11, 2, 12, 59); Date.now = () => now;
+  try {
+   const manager = new PomodoroManager(f.plugin); manager.initialize(); manager.selectTask("note.md");
+   await manager.start("note.md");
+   now += 60_000;
+   if (manual) await manager.stop(); else await manager.tick();
+   assert.equal(manager.state.active, false); assert.equal(manager.state.selectedTaskPath, "note.md");
+   now += 10_000; await manager.tick();
+   assert.equal(manager.state.selectedTaskPath, manual ? "note.md" : undefined);
+   assert.equal(f.fm.timeEntries[0].totalTimeSpent, 60);
+  } finally { Date.now = original; }
+ }
+});
+
+test("restarting the selected task cancels its pending auto-clear", async () => {
+ const f = fixture(); f.plugin.settings.data.pomodoroAutoClearTaskOnStop = true;
+ const original = Date.now; let now = +new Date(2026, 11, 2, 12); Date.now = () => now;
+ try {
+  const manager = new PomodoroManager(f.plugin); manager.initialize(); manager.selectTask("note.md");
+  manager.setDuration(1); await manager.start("note.md"); now += 60_000; await manager.tick();
+  now += 5_000; await manager.start("note.md"); now += 5_000; await manager.tick();
+  assert.equal(manager.state.active, true); assert.equal(manager.state.selectedTaskPath, "note.md");
+  await manager.stop(); now += 10_000; await manager.tick();
+  assert.equal(manager.state.selectedTaskPath, "note.md");
+ } finally { Date.now = original; }
+});
+
+test("a restored legacy break and a completed standalone timer both return to idle focus", async () => {
+ const f = fixture();
+ f.plugin.app.saveLocalStorage("task-board-pomodoro-state", {phase:"short-break", duration:300, remaining:300, active:true, runningSince:Date.now(), completed:2, completedDay:"2026-12-2"});
+ const original = Date.now; let now = +new Date(2026, 11, 2, 12); Date.now = () => now;
+ try {
+  const manager = new PomodoroManager(f.plugin); manager.initialize();
+  assert.equal(manager.state.active, false); assert.equal(manager.state.completed, 2); assert.equal(manager.remaining(), 25 * 60);
+  manager.setDuration(1); await manager.start(); now += 60_000; await manager.tick();
+  assert.equal(manager.state.active, false); assert.equal(manager.state.completed, 3); assert.equal(manager.remaining(), 25 * 60);
  } finally { Date.now = original; }
 });

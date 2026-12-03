@@ -12535,6 +12535,17 @@ body .task-board-color-picker-panel button.task-board-color-picker-copy:disabled
 .tb-pomodoro-kicker { text-transform: uppercase; letter-spacing: .12em; color: var(--text-muted); font-size: var(--font-smallest); font-weight: 600; }
 .tb-pomodoro-circle { width: min(210px, 80%); aspect-ratio: 1; margin: 22px auto; border-radius: 50%; display: grid; place-items: center; background: conic-gradient(var(--interactive-accent) calc(var(--progress) * 1%), var(--background-modifier-border) 0); padding: 7px; }
 .tb-pomodoro-circle-inner { width: 100%; height: 100%; border-radius: 50%; background: var(--background-primary); display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.tb-pomodoro-circle.is-rectangle {
+	width: 100%;
+	max-width: 420px;
+	aspect-ratio: auto;
+	padding: 0;
+	border: 1px solid var(--background-modifier-border);
+	border-radius: 12px;
+	background: linear-gradient(to right, color-mix(in srgb, var(--interactive-accent) 24%, var(--background-secondary)) calc(var(--progress) * 1%), var(--background-secondary) 0);
+}
+.tb-pomodoro-circle.is-rectangle .tb-pomodoro-circle-inner { padding: 10px; border-radius: inherit; background: transparent; }
+.tb-pomodoro-next-task { margin-top: 6px; color: var(--text-muted); font-size: var(--font-small); }
 .tb-pomodoro-time { font-size: clamp(32px, 10cqw, 46px); font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -.04em; }
 .tb-pomodoro-adjust { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
 .tb-pomodoro-adjust button { padding: 2px 8px; height: auto; }

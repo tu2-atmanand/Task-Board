@@ -28,9 +28,10 @@ export function renderPomodoroSettings(setting: Setting, plugin: TaskBoard): voi
 
 export function pomodoroAutomationSettings(plugin: TaskBoard) {
  const options = [
-  ["pomodoroAutoSelectNextTask", "Automatically select the next task", "Select scheduled task notes when their Calendar interval starts. Replaces breaks with the time until the next task."],
+  ["pomodoroAutoSelectNextTask", "Automatically select the next task", "Select scheduled task notes when their Calendar interval starts."],
   ["pomodoroAutoStopTaskOnDurationComplete", "Stop when the assigned duration is complete", "Stop tracking when focus time reaches the task estimate, excluding pauses."],
   ["pomodoroAutoStopTaskOnEndTime", "Stop at the scheduled end time", "Stop tracking at the Calendar interval’s end, even if you started late."],
+  ["pomodoroAutoClearTaskOnStop", "Clear task after an automatic stop", "Clear the selected task ten seconds after the timer stops automatically."],
  ] as const;
  return options.map(([key, name, desc]) => ({
   name, desc,
@@ -44,4 +45,18 @@ export function pomodoroAutomationSettings(plugin: TaskBoard) {
     }));
   },
  }));
+}
+
+export function renderPomodoroTimerStyle(setting: Setting, plugin: TaskBoard): void {
+ setting.setName("Timer style").setDesc("Choose a circular timer or a compact rectangular progress bar.")
+  .addDropdown(dropdown => dropdown
+   .addOption("circle", "Circle")
+   .addOption("rectangle", "Rectangle")
+   .setValue(plugin.settings.data.pomodoroTimerStyle)
+   .onChange(async value => {
+    if (value !== "circle" && value !== "rectangle") return;
+    plugin.settings.data.pomodoroTimerStyle = value;
+    eventEmitter.emit("POMODORO_SETTINGS_CHANGED");
+    await plugin.saveSettings();
+   }));
 }

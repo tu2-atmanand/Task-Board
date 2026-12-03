@@ -1,4 +1,4 @@
-import { pomodoroAutomationSettings, renderPomodoroSettings } from "../core/managers/Pomodoro/Settings.js";
+import { pomodoroAutomationSettings, renderPomodoroSettings, renderPomodoroTimerStyle } from "../core/managers/Pomodoro/Settings.js";
 import { eventEmitter } from "../services/EventEmitter.js";
 // src/views/TaskBoardSettingTab.ts
 
@@ -1963,6 +1963,7 @@ export class TaskBoardSettingTab extends PluginSettingTab {
 								name: t("pomodoro"),
 								items: [
 									...pomodoroAutomationSettings(this.plugin),
+									{ name: "Timer style", render: (setting) => renderPomodoroTimerStyle(setting, this.plugin) },
 									{ name: t("default-pomodoro-interval"), render: (setting) => renderPomodoroSettings(setting, this.plugin) },
 								],
 							},

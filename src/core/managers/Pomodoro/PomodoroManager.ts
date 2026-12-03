@@ -8,9 +8,9 @@ import { DEFAULT_TASK_CACHE_KEYS as Key } from "../../../interfaces/Enums.js";
 import { focusEstimate, focusMinutes, taskNotes } from "./Selection.js";
 import { isTaskNotePresentInFrontmatter } from "../../../utils/task_note/TaskNoteUtils.js";
 
-export type Phase = "work" | "short-break" | "long-break";
 export interface PomodoroState {
- phase: Phase;
+ stopped?: boolean;
+ autoClearAt?: number;
  duration: number;
  remaining: number;
  runningSince?: number;
@@ -23,12 +23,13 @@ export interface PomodoroState {
  completedDay: string;
  active: boolean;
 }
-const durations: Record<Phase, number> = { work: 25 * 60, "short-break": 5 * 60, "long-break": 15 * 60 };
+const DEFAULT_FOCUS_SECONDS = 25 * 60;
+const AUTO_CLEAR_DELAY = 10_000;
 const localDay = (now: Date) => `${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}`;
 
 /** Owns the timer independently of the view. All countdowns use elapsed wall time. */
 export class PomodoroManager {
- state: PomodoroState = { phase: "work", duration: durations.work, remaining: durations.work, completed: 0, completedDay: localDay(new Date()), active: false };
+ state: PomodoroState = { duration: DEFAULT_FOCUS_SECONDS, remaining: DEFAULT_FOCUS_SECONDS, completed: 0, completedDay: localDay(new Date()), active: false };
  private listeners = new Set<() => void>();
  private timer?: number;
  private destroyed = false;
@@ -38,16 +39,19 @@ export class PomodoroManager {
  private lastWorkEstimate?: number;
  constructor(private plugin: TaskBoard) {}
  initialize() {
-  const saved = this.plugin.app.loadLocalStorage("task-board-pomodoro-state") as PomodoroState | null;
-  if (saved && ["work", "short-break", "long-break"].includes(saved.phase) && Number.isFinite(saved.duration) && saved.duration > 0 && Number.isFinite(saved.remaining) && typeof saved.active === "boolean" && (saved.runningSince === undefined || Number.isFinite(saved.runningSince))) this.state = saved;
+  const saved = this.plugin.app.loadLocalStorage("task-board-pomodoro-state") as (PomodoroState & { phase?: string }) | null;
+  if (saved && Number.isFinite(saved.duration) && saved.duration > 0 && Number.isFinite(saved.remaining) && typeof saved.active === "boolean" && (saved.runningSince === undefined || Number.isFinite(saved.runningSince))) {
+   const { phase, ...state } = saved;
+   this.state = state;
+   if (phase === "short-break" || phase === "long-break") this.prepare();
+  }
   if (!this.state.selectedTaskPath && this.state.taskPath) this.state.selectedTaskPath = this.state.taskPath;
-  if (!this.state.active && this.state.phase === "work") this.refreshWorkDuration(true);
+  if (!this.state.active) this.refreshWorkDuration(true);
   void this.tick();
  }
  destroy() { this.destroyed = true; if (this.timer !== undefined) window.clearTimeout(this.timer); }
  get autoSelect() { return this.plugin.settings.data.pomodoroAutoSelectNextTask; }
  refreshSchedule() {
-  if (!this.busy && this.autoSelect && !this.state.active && this.state.phase !== "work") this.prepare("work");
   this.refreshWorkDuration();
   void this.tick();
  }
@@ -56,8 +60,11 @@ export class PomodoroManager {
   if (this.destroyed) return;
   const now = Date.now();
   const cadence = this.state.runningSince !== undefined ? 1000 : 60_000;
-  const deadline = this.stopDeadline();
-  const delay = deadline !== undefined && !this.completionFailed ? Math.min(cadence - now % cadence, Math.max(1, deadline - now)) : cadence - now % cadence;
+  const deadline = Math.min(
+   this.completionFailed ? Infinity : this.stopDeadline() ?? Infinity,
+   this.state.autoClearAt ?? Infinity,
+  );
+  const delay = Math.min(cadence - now % cadence, Math.max(1, deadline - now));
   this.timer = window.setTimeout(() => { void this.tick(); }, delay);
  }
  get isBusy() { return this.busy; }
@@ -77,10 +84,10 @@ export class PomodoroManager {
   const deadline = Math.min(durationLimit, endLimit);
   return Number.isFinite(deadline) ? deadline : undefined;
  }
- private async finishIfDue(now: number) {
+ private async finishIfDue(now: number, allowAutoClear = true) {
   const deadline = this.stopDeadline();
   if (deadline === undefined || deadline > now) return false;
-  await this.finish(Math.max(this.state.runningSince ?? deadline, deadline));
+  await this.finish(Math.max(this.state.runningSince ?? deadline, deadline), allowAutoClear);
   return true;
  }
  private async exclusive(action: () => Promise<void>): Promise<boolean> {
@@ -116,11 +123,11 @@ export class PomodoroManager {
  async start(taskPath?: string) { await this.exclusive(async () => {
   if (this.state.active) return;
   const now = Date.now(); const start = new Date(now).toISOString();
-  const task = taskPath && this.state.phase === "work" ? taskNotes(this.plugin).find(task => task.filePath === taskPath) : undefined;
+  const task = taskPath ? taskNotes(this.plugin).find(task => task.filePath === taskPath) : undefined;
   const scheduledEnd = task && scheduledTasks(this.plugin, now, task)[0]?.assignedEnd;
   if (this.plugin.settings.data.pomodoroAutoStopTaskOnEndTime && scheduledEnd !== undefined && scheduledEnd <= now) throw new Error("The scheduled interval has already ended.");
-  if (this.state.phase === "work" && taskPath) await this.entry(taskPath, start);
-  this.state = { ...this.state, active: true, runningSince: now, scheduledEnd, taskPath: this.state.phase === "work" ? taskPath : undefined, entryStart: this.state.phase === "work" && taskPath ? start : undefined };
+  if (taskPath) await this.entry(taskPath, start);
+  this.state = { ...this.state, active: true, runningSince: now, scheduledEnd, taskPath, entryStart: taskPath ? start : undefined, stopped: false, autoClearAt: undefined };
   this.save();
  }); }
  async pause() { await this.exclusive(async () => {
@@ -139,17 +146,17 @@ export class PomodoroManager {
  }); }
  async stop() { await this.exclusive(async () => {
   const now = Date.now();
-  if (await this.finishIfDue(now)) return;
+  if (!this.state.active || await this.finishIfDue(now, false)) return;
   if (this.state.runningSince !== undefined && this.state.taskPath && this.state.entryStart) await this.entry(this.state.taskPath, this.state.entryStart, new Date(now).toISOString());
-  this.prepare("work");
+  this.prepare(true);
+  this.updateSchedule(now, false);
  }); }
- skipBreak() { if (!this.state.active && this.state.phase !== "work") this.prepare("work"); }
  setDuration(minutes: number) { if (!this.busy && !this.state.active && Number.isSafeInteger(minutes) && minutes >= 1 && minutes <= Math.floor(Number.MAX_SAFE_INTEGER / 60000)) { this.state.duration = minutes * 60; this.state.remaining = minutes * 60; this.save(); } }
  async adjustDuration(delta: 5 | -5) { await this.exclusive(async () => {
   const now = Date.now();
   if (await this.finishIfDue(now)) return;
   const path = this.state.active ? this.state.taskPath : this.state.selectedTaskPath;
-  const task = path && this.state.phase === "work" ? taskNotes(this.plugin).find(item => item.filePath === path) : undefined;
+  const task = path ? taskNotes(this.plugin).find(item => item.filePath === path) : undefined;
   const settings = this.plugin.settings.data;
   let seconds = delta * 60;
   if (task) {
@@ -185,13 +192,16 @@ export class PomodoroManager {
  selectedTask() { return this.state.selectedTaskPath ? taskNotes(this.plugin).find(task => task.filePath === this.state.selectedTaskPath) : undefined; }
  private workMinutes() { return focusMinutes(this.selectedTask(), this.plugin.settings.data.pomodoroInitialDuration, this.plugin.settings.data.timeEstimateProperty); }
  selectTask(path?: string) {
-  if (this.busy || this.state.active || this.state.phase !== "work") return;
+  if (this.busy || this.state.active) return;
   if (path && !taskNotes(this.plugin).some(task => task.filePath === path)) return;
   this.state.selectedTaskPath = path;
+  this.state.stopped = false;
+  this.state.autoClearAt = undefined;
   this.refreshWorkDuration(true);
+  this.scheduleTick();
  }
  refreshWorkDuration(force = false) {
-  if (this.busy || this.state.active || this.state.phase !== "work") return;
+  if (this.busy || this.state.active) return;
   const minutes = this.workMinutes();
   if (force || minutes !== this.lastWorkEstimate) {
    this.lastWorkEstimate = minutes;
@@ -199,33 +209,52 @@ export class PomodoroManager {
    this.save();
   }
  }
- private prepare(phase: Phase) {
+ private prepare(stopped = false, autoClearAt?: number) {
   this.completionFailed = false;
-  const duration = phase === "work" ? this.workMinutes() * 60 : durations[phase];
-  if (phase === "work") this.lastWorkEstimate = duration / 60;
-  this.state = { ...this.state, phase, duration, remaining: duration, active: false, runningSince: undefined, taskPath: undefined, entryStart: undefined, scheduledEnd: undefined }; this.save();
+  const minutes = this.workMinutes();
+  this.lastWorkEstimate = minutes;
+  this.state = { ...this.state, duration: minutes * 60, remaining: minutes * 60, active: false, runningSince: undefined, taskPath: undefined, entryStart: undefined, scheduledEnd: undefined, stopped, autoClearAt };
+  this.save();
  }
- private async finish(at: number) {
-  if (this.state.taskPath && this.state.entryStart) await this.entry(this.state.taskPath, this.state.entryStart, new Date(at).toISOString());
-  const work = this.state.phase === "work";
+ private async finish(at: number, allowAutoClear: boolean) {
+  const { taskPath, entryStart, selectedTaskPath } = this.state;
+  if (taskPath && entryStart) await this.entry(taskPath, entryStart, new Date(at).toISOString());
   const day = localDay(new Date(at));
-  if (work) { this.state.completed = (this.state.completedDay === day ? this.state.completed : 0) + 1; this.state.completedDay = day; }
-  const breaks = work && !this.autoSelect && !this.state.taskPath;
-  this.prepare(breaks ? (this.state.completed % 4 === 0 ? "long-break" : "short-break") : "work");
-  new Notice(work ? breaks ? "Focus session completed. Time for a break!" : "Focus session completed." : "Break completed. Ready to focus?");
+  this.state.completed = (this.state.completedDay === day ? this.state.completed : 0) + 1;
+  this.state.completedDay = day;
+  const clear = allowAutoClear && taskPath && taskPath === selectedTaskPath && this.plugin.settings.data.pomodoroAutoClearTaskOnStop;
+  this.prepare(true, clear ? Date.now() + AUTO_CLEAR_DELAY : undefined);
+  this.updateSchedule(Date.now(), false);
+  new Notice("Focus session completed.");
  }
- private updateSchedule(now: number) {
+ private updateSchedule(now: number, select = true) {
   this.nextTaskMinutes = undefined;
-  if (!this.autoSelect || this.state.active) return;
-  if (this.state.phase !== "work") this.prepare("work");
-  const slots = scheduledTasks(this.plugin, now);
+  if (this.state.active) return;
+  const slots = this.autoSelect ? scheduledTasks(this.plugin, now) : [];
   const current = slots.filter(slot => slot.start <= now).at(-1);
-  if (current && current.end > now && this.state.lastAutoSlot !== current.key) {
-   this.state.lastAutoSlot = current.key;
-   this.selectTask(current.task.filePath);
-  }
   const next = slots.find(slot => slot.start > now);
   if (next) this.nextTaskMinutes = Math.ceil((next.start - now) / 60_000);
+
+  if (this.state.autoClearAt !== undefined) {
+   if (!this.plugin.settings.data.pomodoroAutoClearTaskOnStop) {
+    this.state.autoClearAt = undefined;
+    this.save();
+   } else if (select && now >= this.state.autoClearAt) {
+    if (current && current.task.filePath === this.state.selectedTaskPath) this.state.lastAutoSlot = current.key;
+    this.selectTask();
+    return;
+   } else return; // Keep the stopped task visible throughout the grace period.
+  }
+
+  if (current && current.end > now && this.state.lastAutoSlot !== current.key) {
+   if (current.task.filePath === this.state.selectedTaskPath) {
+    this.state.lastAutoSlot = current.key;
+    this.save();
+   } else if (select) {
+    this.state.lastAutoSlot = current.key;
+    this.selectTask(current.task.filePath);
+   }
+  }
  }
  private async tick() {
   if (this.busy || this.destroyed) return;
