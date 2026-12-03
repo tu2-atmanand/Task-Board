@@ -53,6 +53,7 @@ export enum DEFAULT_TASK_CACHE_KEYS {
 	Tags = "tags",
 	FrontMatterTags = "frontmatterTags", // This value is not user configurable, they will be stored for internal purposes.
 	Time = "time",
+	TimeEntries = "timeEntries",
 	CreatedDate = "createdDate",
 	StartDate = "startDate",
 	ScheduledDate = "scheduledDate",

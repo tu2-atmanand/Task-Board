@@ -124,13 +124,14 @@ test("reads a configured task note field without treating an inline recurrence a
 test("completion updates mapped note frontmatter while preserving unrelated fields", async () => {
   const setting = (key, id, type) => ({ key, id, type, default: true });
   const recurrence = "DTSTART:20991106;FREQ=DAILY;COUNT=2";
+  const tracked = [{ totalTimeSpent: 60 }, { startTime: "2099-11-06T15:00:00Z", endTime: "2099-11-06T15:01:00Z", note: "manual" }];
   const frontmatter = { state: "Todo", repeats: recurrence, planned: "2099-11-06",
-    labels: ["taskNote"], unrelated: "keep" };
+    labels: ["taskNote"], unrelated: "keep", timeEntries: structuredClone(tracked) };
   const plugin = {
     settings: { data: {
       dateFormat: "yyyy-MM-dd", dateTimeFormat: "yyyy-MM-dd HH:mm", taskNoteIdentifierTag: "taskNote",
       taskProperties: [setting("status", "state", "text"), setting("scheduledDate", "planned", "date"),
-        setting("recurrence", "repeats", "text"), setting("tags", "labels", "list")],
+        setting("recurrence", "repeats", "text"), setting("tags", "labels", "list"), setting("timeEntries", "timeEntries", "list")],
       customStatuses: [{ name: "Todo", symbol: " ", type: "TODO" }, { name: "Done", symbol: "x", type: "DONE" }],
     } },
     app: { vault: { getFileByPath: () => ({}) }, fileManager: {
@@ -144,6 +145,7 @@ test("completion updates mapped note frontmatter while preserving unrelated fiel
   assert.equal(frontmatter.planned, "2099-11-07");
   assert.equal(frontmatter.repeats, recurrence);
   assert.equal(frontmatter.unrelated, "keep");
+  assert.deepEqual(frontmatter.timeEntries, tracked);
   assert.deepEqual(frontmatter.completeInstances, ["2099-11-06"]);
 });
 
@@ -190,4 +192,11 @@ test("completing a recurring date-time task retains its wall-clock start", () =>
     " ", recurrence, scheduledDate);
   assert.equal(next.scheduledDate, +new Date(2099, 10, 7, 9, 30));
   assert.equal(next.duration, 75);
+});
+
+test("task-note scans expose structured tracked history without a configured custom property", () => {
+ const settings = { data: { taskProperties: [] } };
+ const legacy = { timeEntries: [{ startTime: "2026-12-02T05:13:49.830Z", endTime: "2026-12-02T05:43:54.651Z" }] };
+ assert.deepEqual(extractTaskNoteProperties(legacy, settings).timeEntries, [{ totalTimeSpent: 1804 }, ...legacy.timeEntries]);
+ assert.equal(extractTaskNoteProperties({}, settings).timeEntries, undefined);
 });

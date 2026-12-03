@@ -1,5 +1,5 @@
 import { TASKS_PLUGIN_DEFAULT_SYMBOLS } from "../utils/regular_expressions/TasksPluginRegularExpr.js";
-import { Filter } from "./BoardConfigs.js";
+import { ESSENTIAL_VISIBLE_TASK_PROPERTIES, Filter } from "./BoardConfigs.js";
 import {
 	DEFAULT_DATE_FORMAT,
 	DEFAULT_DATE_TIME_FORMAT,
@@ -141,6 +141,7 @@ export interface globalSettingsData {
 	calendarShowRecurringOccurrences: boolean;
 	calendarShowCompletedTasks: boolean;
 	calendarShowAllDayRow: boolean;
+	calendarTimeDisplay: "assigned" | "actual" | "both";
 	taskCardStyle: taskCardStyleNames;
 	showTaskWithoutMetadata: boolean;
 	usePipeToSeparateProperties: boolean;
@@ -170,6 +171,17 @@ export interface globalSettingsData {
 		animatedEdges: boolean;
 		showMinimap: boolean;
 	};
+
+	// Pomodoro
+	pomodoroInitialDuration: number;
+	pomodoroAutoSelectNextTask: boolean;
+	pomodoroAutoStopTaskOnEndTime: boolean;
+	pomodoroAutoStopTaskOnDurationComplete: boolean;
+	pomodoroAutoClearTaskOnStop: boolean;
+	pomodoroNotifyOnTaskStart: boolean;
+	pomodoroNotifyOnDurationComplete: boolean;
+	pomodoroTimerStyle: "circle" | "rectangle";
+	pomodoroTaskVisibleProperties: string[];
 
 	// Inline Tasks Tab
 	taskPropertyFormat: taskPropertyFormatOptions;
@@ -904,6 +916,7 @@ export const DEFAULT_SETTINGS: PluginDataJson = {
 		calendarShowRecurringOccurrences: false,
 		calendarShowCompletedTasks: true,
 		calendarShowAllDayRow: true,
+		calendarTimeDisplay: "assigned",
 		taskEditorVisibleProperties: [
 			DEFAULT_TASK_CACHE_KEYS.Status,
 			DEFAULT_TASK_CACHE_KEYS.Priority,
@@ -917,6 +930,15 @@ export const DEFAULT_SETTINGS: PluginDataJson = {
 		],
 		timeEstimateProperty: TimeEstimatePropertyTypes.StartAndEndTime,
 		taskEditorDefaultTaskType: TaskTypes.InlineTask,
+		pomodoroInitialDuration: 60,
+		pomodoroAutoSelectNextTask: true,
+		pomodoroAutoStopTaskOnDurationComplete: false,
+		pomodoroAutoStopTaskOnEndTime: false,
+		pomodoroAutoClearTaskOnStop: false,
+		pomodoroNotifyOnTaskStart: false,
+		pomodoroNotifyOnDurationComplete: false,
+		pomodoroTimerStyle: "circle",
+		pomodoroTaskVisibleProperties: ESSENTIAL_VISIBLE_TASK_PROPERTIES,
 	},
 };
 

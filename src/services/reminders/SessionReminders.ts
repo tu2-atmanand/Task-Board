@@ -28,6 +28,11 @@ import {
 } from "../../utils/task_note/TaskNoteUtils.js";
 import { reminderKey } from "./ReminderScheduler.js";
 
+export interface ReminderToastContent {
+	message: string;
+	action?: { label: string; run: () => Promise<boolean> };
+}
+
 interface ReminderEntry {
 	task: taskItem;
 	toast?: HTMLElement;
@@ -55,11 +60,11 @@ export class SessionReminders {
 		};
 	}
 
-	show(task: taskItem, key: string, showToast = true): void {
+	show(task: taskItem, key: string, showToast = true, content?: ReminderToastContent): void {
 		this.remove(key);
 		const entry: ReminderEntry = { task };
 		this.entries.set(key, entry);
-		if (showToast) this.showToast(task, key, entry);
+		if (showToast) this.showToast(task, key, entry, content);
 		this.changed();
 	}
 
@@ -68,7 +73,7 @@ export class SessionReminders {
 		if (entry) entry.closeNotification = close;
 	}
 
-	private showToast(task: taskItem, key: string, entry: ReminderEntry): void {
+	private showToast(task: taskItem, key: string, entry: ReminderEntry, content?: ReminderToastContent): void {
 		this.container ??= document.body.createDiv({
 			cls: "task-board-reminder-toasts",
 			attr: {
@@ -99,8 +104,29 @@ export class SessionReminders {
 			attr: { type: "button", "aria-label": t("reminder-toast-close") },
 		});
 		setIcon(close, "x");
-		close.addEventListener("click", () => this.hideToast(entry));
-		this.appendActions(el, key);
+		close.addEventListener("click", () => content ? this.remove(key) : this.hideToast(entry));
+		if (!content) {
+			this.appendActions(el, key);
+			return;
+		}
+		el.createDiv({ text: content.message });
+		const action = content.action;
+		if (!action) return;
+		const button = el.createDiv("task-board-reminder-toast-actions").createEl("button", {
+			text: action.label,
+			cls: "mod-cta",
+		});
+		button.addEventListener("click", async () => {
+			if (button.disabled || this.entries.get(key) !== entry) return;
+			button.disabled = true;
+			try {
+				if (await action.run()) this.remove(key);
+			} catch {
+				new Notice(t("reminder-toast-update-failed"));
+			} finally {
+				button.disabled = false;
+			}
+		});
 	}
 
 	appendActions(el: HTMLElement, key: string): void {
