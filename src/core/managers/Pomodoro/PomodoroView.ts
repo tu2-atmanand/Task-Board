@@ -42,13 +42,13 @@ export class PomodoroView extends ItemView {
  async onOpen() {
   this.contentEl.empty();
   const root = this.contentEl.createDiv({ cls: "tb-pomodoro" });
-  const toolbar = root.createDiv({ cls: "tb-pomodoro-toolbar" });
-  const options = toolbar.createEl("button", { cls: "tb-pomodoro-options", attr: { "aria-label": "Pomodoro options", title: "Pomodoro options" } });
-  setIcon(options, "more-vertical");
-  options.onclick = () => showPomodoroOptions(this.plugin, options);
   const layout = root.createDiv({ cls: "tb-pomodoro-layout" });
   const main = layout.createDiv({ cls: "tb-pomodoro-main" });
-  this.statusEl = main.createDiv({ cls: "tb-pomodoro-kicker" });
+  const toolbar = main.createDiv({ cls: "tb-pomodoro-toolbar" });
+  this.statusEl = toolbar.createDiv({ cls: "tb-pomodoro-kicker" });
+  const options = toolbar.createEl("button", { cls: "tb-pomodoro-options", attr: { "aria-label": "Pomodoro options", title: "Pomodoro options" } });
+  options.onclick = () => showPomodoroOptions(this.plugin, options);
+  setIcon(options, "more-vertical");
   this.nextTask = main.createDiv({ cls: "tb-pomodoro-next-task" });
   this.circle = main.createDiv({ cls: "tb-pomodoro-circle" });
   const inner = this.circle.createDiv({ cls: "tb-pomodoro-circle-inner" });
@@ -60,7 +60,6 @@ export class PomodoroView extends ItemView {
   this.minus.onclick = () => void this.manager.adjustDuration(-5);
   this.plus.onclick = () => void this.manager.adjustDuration(5);
   const task = main.createDiv({ cls: "tb-pomodoro-task" });
-  task.createDiv({ cls: "tb-pomodoro-task-label", text: "Focus on a task note" });
   this.taskSelector = task.createSpan({ cls: "tb-pomodoro-task-selector", text: "Choose a task note…", attr: { role: "button", tabindex: "0", "aria-label": "Choose a task note" } });
   const choose = () => {
    if (this.manager.isBusy || this.manager.state.active) return;
