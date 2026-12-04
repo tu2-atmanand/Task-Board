@@ -56,6 +56,7 @@ export enum DEFAULT_TASK_CACHE_KEYS {
 	TimeEntries = "timeEntries",
 	CreatedDate = "createdDate",
 	StartDate = "startDate",
+	EndDate = "endDate",
 	ScheduledDate = "scheduledDate",
 	DueDate = "dueDate",
 	CompletedDate = "completedDate",

@@ -1551,8 +1551,7 @@ const TaskBoardViewContainer: React.FC<{ plugin: TaskBoard, currentBoardData: Bo
 								/>
 							) : (
 								<div className="emptyBoardMessage">
-									{/* Placeholder for other view types */}
-									{currentView.viewType === viewTypeNames.gantt && "Gantt chart view coming soon."}
+									Unknown view. Select or create a new view to get started.
 								</div>
 							)
 						) : (
