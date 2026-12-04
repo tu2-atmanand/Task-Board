@@ -181,6 +181,8 @@ export interface TableView {
 	searchScope?: "visible" | "all";
 	showTimeline?: boolean;
 	showGantt?: boolean;
+	/** Gantt pane width as a percentage of the split view. */
+	ganttWidthPercent?: number;
 }
 
 export interface KanbanView {

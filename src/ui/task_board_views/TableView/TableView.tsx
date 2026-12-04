@@ -1,4 +1,4 @@
-import React, { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import React, { memo, useCallback, useDeferredValue, useEffect, useId, useMemo, useRef, useState } from "react";
 import { TFile, Notice } from "obsidian";
 import Sortable from "sortablejs";
 import { ArrowDown, ArrowUp, CalendarDays, Check, ChevronDown, ChevronRight, Circle, ExternalLink, FileText, GripVertical, Pencil, SearchX, Tag, Type, X } from "lucide-react";
@@ -27,6 +27,7 @@ import { openEditTaskModal, openEditTaskNoteModal } from "../../modals/OpenModal
 import { buildTableEntries, formatTableExport, formatTrackedTime, getTableSortRules, orderTableColumns, sortTableRows, summarizeTableColumn, TableValue } from "./TableModel.js";
 import { TableToolbar, summaryLabels } from "./TableToolbar.js";
 import { calendarDay, localToday, resolveGanttDateProperties, writeGanttDay } from "../../../utils/GanttDates.js";
+import { clampGanttWidth, GanttDivider } from "./GanttDivider.js";
 import { TableGantt, type GanttRow } from "./TableGantt.js";
 import type { GanttRange } from "./TableGanttModel.js";
 import { getTableColumns, getVisibleTableColumns, setTableColumnVisible } from "./TableColumns.js";
@@ -83,6 +84,8 @@ const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndS
 	const settings = plugin.settings.data;
 	const today = localToday();
 	const [tableViewData, setTableViewData] = useState(currentView.tableView ?? EMPTY_CONFIG);
+	const ganttPaneId = useId();
+	const [ganttWidthDraft, setGanttWidthDraft] = useState<number | null>(null);
 	const [rowLimit, setRowLimit] = useState(INITIAL_ROW_COUNT);
 	const [query, setQuery] = useState("");
 	const deferredQuery = useDeferredValue(query);
@@ -217,6 +220,7 @@ const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndS
 	const entries = useMemo(() => buildTableEntries(sortedTasks, groups, getCellValue, getDisplayValue, collapsed, hasSummaries), [sortedTasks, groups, getCellValue, getDisplayValue, collapsed, hasSummaries]);
 	const visibleEntries = useMemo(() => entries.slice(0, rowLimit), [entries, rowLimit]);
 	const showGantt = tableViewData.showGantt ?? tableViewData.showTimeline ?? false;
+	const ganttWidth = ganttWidthDraft ?? clampGanttWidth(tableViewData.ganttWidthPercent);
 	const ganttFields = resolveGanttDateProperties(settings);
 	const ganttRows = useMemo<GanttRow[]>(() => showGantt ? visibleEntries.map((entry) => entry.kind === "task" ? {
 		key: taskRowKey(entry.row), task: entry.row, kind: "task", label: getDisplayValue(entry.row, "title"), completed: finished.has(entry.row),
@@ -672,9 +676,8 @@ const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndS
 			<TableToolbar name={currentView.viewName} columns={columns} config={tableViewData}
 				rules={sortRules} groups={groups} query={query} onQuery={setQuery}
 				onConfig={updateTableViewData} canExport={query === deferredQuery && sortedTasks.length > 0} onExport={(format) => void exportTable(format)} />
-			<div className={`taskBoardTableSplit${showGantt ? " has-gantt" : ""}`}>
-				{showGantt && <TableGantt rows={ganttRows} tableRef={tableContainerRef} fields={ganttFields}
-					today={today} disabled={!!savingTask} onSchedule={(task, range) => void saveGanttRange(task, range)} onOpenEditor={openEditor} />}
+			<div className={`taskBoardTableSplit${showGantt ? " has-gantt" : ""}`}
+				style={{ "--tb-gantt-pane-width": `${ganttWidth}%` } as React.CSSProperties}>
 				<div className="taskBoardTableViewScrollContainer" ref={tableContainerRef}>
 					<table className="taskBoardTable" data-pinned={pinOffsets.size ? "" : undefined} aria-label={currentView.viewName || "Tasks"} style={{ width: dataWidth + 42 }}>
 						<colgroup>
@@ -761,6 +764,12 @@ const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndS
 						{(query) && <button type="button" onClick={() => setQuery("")}>Clear search</button>}
 					</div>}
 				</div>
+				{showGantt && <>
+					<GanttDivider width={ganttWidth} paneId={ganttPaneId} onPreview={setGanttWidthDraft}
+						onCommit={(ganttWidthPercent) => updateTableViewData({ ganttWidthPercent })} />
+					<TableGantt rows={ganttRows} paneId={ganttPaneId} tableRef={tableContainerRef} fields={ganttFields}
+						today={today} disabled={!!savingTask} onSchedule={(task, range) => void saveGanttRange(task, range)} onOpenEditor={openEditor} />
+				</>}
 			</div>
 			<div className="taskBoardTableFooter">
 				<span aria-live="polite">{sortedTasks.length} {sortedTasks.length === 1 ? "task" : "tasks"} <span aria-hidden="true">·</span> {completedCount} completed</span>

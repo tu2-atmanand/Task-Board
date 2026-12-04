@@ -1,6 +1,6 @@
 import React, { useLayoutEffect, useRef, useState } from "react";
 import type { taskItem } from "../../../interfaces/TaskItem.js";
-import { GANTT_DAY_MS, readGanttDay, type resolveGanttDateProperties } from "../../../utils/GanttDates.js";
+import { GANTT_DAY_MS, resolveGanttTaskRange, type resolveGanttDateProperties } from "../../../utils/GanttDates.js";
 import { extendDayWindow, ganttDragRange, GANTT_DAY_WIDTH, initialDayWindow, zoomDayWidth, type GanttDragMode, type GanttRange } from "./TableGanttModel.js";
 
 type Fields = ReturnType<typeof resolveGanttDateProperties>;
@@ -9,6 +9,7 @@ export type GanttRow = { key: string; kind: "group" | "summary"; label: string }
 
 interface Props {
 	rows: GanttRow[];
+	paneId: string;
 	tableRef: React.RefObject<HTMLDivElement>;
 	fields: Fields;
 	today: number;
@@ -31,16 +32,7 @@ const monthLabel = new Intl.DateTimeFormat(undefined, { ...utc, month: "long", y
 const dateLabel = new Intl.DateTimeFormat(undefined, { ...utc, dateStyle: "medium" });
 const formatDay = (day: number) => dateLabel.format(day * GANTT_DAY_MS);
 
-function taskRange(task: taskItem, { start, end }: Fields): GanttRange | undefined {
-	const from = start && readGanttDay(task[start.key], start.type);
-	const to = end && readGanttDay(task[end.key], end.type);
-	if (from === undefined && to === undefined) return undefined;
-	const first = from ?? to!;
-	const last = to ?? first;
-	return [Math.min(first, last), Math.max(first, last)];
-}
-
-export function TableGantt({ rows, tableRef, fields, today, disabled, onSchedule, onOpenEditor }: Props) {
+export function TableGantt({ rows, paneId, tableRef, fields, today, disabled, onSchedule, onOpenEditor }: Props) {
 	const [days, setDays] = useState(() => initialDayWindow(today));
 	const [width, setWidth] = useState(GANTT_DAY_WIDTH);
 	const [size, setSize] = useState({ header: 48, total: 0, rows: [] as number[] });
@@ -197,7 +189,7 @@ export function TableGantt({ rows, tableRef, fields, today, disabled, onSchedule
 		"--tb-gantt-week-offset": `${-weekOffset * width}px`,
 	} as React.CSSProperties;
 
-	return <section className="taskBoardGanttPane" aria-label="Gantt chart">
+	return <section className="taskBoardGanttPane" id={paneId} aria-label="Gantt chart">
 		<div className="taskBoardGanttScroller" ref={scrollRef} tabIndex={0}
 			aria-label="Schedule. Ctrl and mouse wheel to zoom, Home for today."
 			onKeyDown={(event) => {
@@ -229,7 +221,7 @@ export function TableGantt({ rows, tableRef, fields, today, disabled, onSchedule
 				{rows.map((row, index) => {
 					const height = size.rows[index] ?? 32;
 					if (row.kind !== "task") return <div key={row.key} className={`taskBoardGanttRow is-${row.kind}`} style={{ height }} aria-hidden="true" />;
-					const saved = taskRange(row.task, fields);
+					const saved = resolveGanttTaskRange(row.task, fields);
 					const active = preview?.key === row.key;
 					const range = active ? preview.range : saved;
 					const left = range ? Math.max(range[0], days.start) : 0;

@@ -32,7 +32,7 @@ const result = await build({
 const { initialOccurrence, completeOccurrence, applyTaskNoteRecurrence, readRecurrenceAnchor, writeRecurrenceAnchor,
   extractTaskPropertiesOfSingleFormat, extractTaskNoteProperties, updateFrontmatterInMarkdownFile,
   calendarDurationFields, withTimeEstimate, sanitizeTaskProperty, DEFAULT_SETTINGS,
-  migrateLegacyPropertySettings, resolveGanttDateProperties, readGanttDay, writeGanttDay } =
+  migrateLegacyPropertySettings, resolveGanttDateProperties, resolveGanttTaskRange, readGanttDay, writeGanttDay } =
   await import(`data:text/javascript;base64,${Buffer.from(result.outputFiles[0].contents).toString("base64")}`);
 
 test("weekdays start on the next matching day and retain a fixed DTSTART", () => {
@@ -243,4 +243,22 @@ test("Gantt dates round-trip for migrated boards, custom fields, and task-note f
   const scanned = extractTaskNoteProperties(frontmatter, plugin.settings);
   for (const [key, value] of Object.entries(range)) assert.equal(scanned[key], value);
   assert.equal(frontmatter.unrelated, "keep");
+});
+
+test("Gantt shows the configured universal date only until there is an explicit range", () => {
+  const settings = { ...DEFAULT_SETTINGS.data, universalDate: "scheduledDate" };
+  const fields = resolveGanttDateProperties(settings);
+  const scheduledDate = Date.UTC(2026, 11, 5, 12);
+  const day = readGanttDay(scheduledDate, "date");
+  const task = { scheduledDate, dueDate: Date.UTC(2026, 11, 11, 12) };
+  assert.deepEqual(resolveGanttTaskRange(task, fields), [day, day]);
+  assert.deepEqual(resolveGanttTaskRange({ ...task, startDate: scheduledDate, endDate: scheduledDate + 2 * 86400000 }, fields), [day, day + 2]);
+  assert.equal(resolveGanttTaskRange({ dueDate: task.dueDate }, fields), undefined);
+
+  const customFields = resolveGanttDateProperties({
+    ...settings, universalDate: "review",
+    taskProperties: [...settings.taskProperties, { key: "review", type: "date-time" }],
+  });
+  const localEvening = +new Date(2026, 11, 5, 22);
+  assert.deepEqual(resolveGanttTaskRange({ review: localEvening }, customFields), [day, day]);
 });

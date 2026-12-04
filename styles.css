@@ -10783,9 +10783,35 @@ li[data-task=b]>p>input:checked {
 .taskBoardTableSplit.has-gantt .taskBoardTable thead tr { height: 48px; }
 
 .taskBoardGanttPane {
-	border-inline-end: 1px solid var(--tb-table-border);
-	flex: 0 0 44%;
+	flex: 0 0 var(--tb-gantt-pane-width, 44%);
 	min-width: 0;
+}
+
+.taskBoardGanttDivider {
+	background: var(--tb-table-muted-surface);
+	border-inline: 1px solid var(--tb-table-border);
+	cursor: col-resize;
+	flex: 0 0 9px;
+	position: relative;
+	touch-action: none;
+}
+
+.taskBoardGanttDivider::after {
+	background: var(--tb-table-border);
+	border-radius: 4px;
+	content: "";
+	height: 30px;
+	inset-block-start: 50%;
+	inset-inline-start: 50%;
+	position: absolute;
+	transform: translate(-50%, -50%);
+	width: 3px;
+}
+
+.taskBoardGanttDivider:hover::after,
+.taskBoardGanttDivider:focus-visible::after,
+.taskBoardGanttDivider:active::after {
+	background: var(--tb-table-accent);
 }
 
 .taskBoardGanttScroller {
