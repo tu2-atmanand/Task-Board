@@ -503,7 +503,7 @@ const en: Lang = {
 	"search-for-task": "Search for task",
 	"cancelled-date": "Cancelled date",
 	"reminder": "Reminder",
-	"dependencies": "Dependencies",
+	"blockedByTasks": "Blocked by tasks",
 	"has-tag": "has tag",
 	"does-not-have-tag": "doesn't have tag",
 	"contains-string": "contains string",

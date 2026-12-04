@@ -79,8 +79,8 @@ export function normalizeTaskItem(
 			task[DEFAULT_TASK_CACHE_KEYS.ScheduledDate],
 		[DEFAULT_TASK_CACHE_KEYS.DueDate]:
 			task[DEFAULT_TASK_CACHE_KEYS.DueDate],
-		[DEFAULT_TASK_CACHE_KEYS.Dependencies]:
-			task[DEFAULT_TASK_CACHE_KEYS.Dependencies] ??
+		[DEFAULT_TASK_CACHE_KEYS.BlockedByTasks]:
+			task[DEFAULT_TASK_CACHE_KEYS.BlockedByTasks] ??
 			EMPTY_TASK_STRING_ARRAY,
 		[DEFAULT_TASK_CACHE_KEYS.Reminder]:
 			task[DEFAULT_TASK_CACHE_KEYS.Reminder],

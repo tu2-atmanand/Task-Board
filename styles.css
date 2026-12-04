@@ -8934,14 +8934,14 @@ Date picker modal styles
 }
 
 /* Hide task dependencies property */
-.task-board-view-container.hide-task-dependsOn .task-dependsOn {
+.task-board-view-container.hide-task-blockedByTasks .task-blockedByTasks {
 	opacity: 0;
 	transform: scaleX(0);
 	/* Smooth transition for both properties */
 	transition: opacity 0.2s ease-in, transform 0.2s ease-in;
 }
 
-.task-board-view-container.hide-task-dependsOn span:hover .task-dependsOn {
+.task-board-view-container.hide-task-blockedByTasks span:hover .task-blockedByTasks {
 	opacity: 1;
 	transform: scaleX(1);
 	/* Wait 0.5s before starting the fade/scale in */

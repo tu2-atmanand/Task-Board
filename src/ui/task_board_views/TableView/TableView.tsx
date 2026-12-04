@@ -65,7 +65,7 @@ const editableColumns = new Set<TableColumnKey>([
 	DEFAULT_TASK_CACHE_KEYS.StartDate,
 	DEFAULT_TASK_CACHE_KEYS.ScheduledDate,
 	DEFAULT_TASK_CACHE_KEYS.DueDate,
-	DEFAULT_TASK_CACHE_KEYS.Dependencies,
+	DEFAULT_TASK_CACHE_KEYS.BlockedByTasks,
 	DEFAULT_TASK_CACHE_KEYS.CompletedDate,
 	DEFAULT_TASK_CACHE_KEYS.CancelledDate,
 ]);
@@ -457,8 +457,8 @@ const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndS
 				case "time":
 					updatedTask[DEFAULT_TASK_CACHE_KEYS.Time] = value;
 					break;
-				case "dependsOn":
-					updatedTask[DEFAULT_TASK_CACHE_KEYS.Dependencies] = value.split(",").map((id) => id.trim()).filter(Boolean);
+				case "blockedByTasks":
+					updatedTask[DEFAULT_TASK_CACHE_KEYS.BlockedByTasks] = value.split(",").map((id) => id.trim()).filter(Boolean);
 					break;
 				default:
 					throw new Error(`Editing ${column} is not supported.`);
@@ -478,8 +478,8 @@ const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndS
 					updatedTask[DEFAULT_TASK_CACHE_KEYS.Title] = sanitizePriority(plugin.settings.data, task[DEFAULT_TASK_CACHE_KEYS.Title], Number(value));
 				} else if (column === "time") {
 					updatedTask[DEFAULT_TASK_CACHE_KEYS.Title] = sanitizeTime(plugin.settings.data, task[DEFAULT_TASK_CACHE_KEYS.Title], value);
-				} else if (column === "dependsOn") {
-					updatedTask[DEFAULT_TASK_CACHE_KEYS.Title] = sanitizeDependsOn(plugin.settings.data, task[DEFAULT_TASK_CACHE_KEYS.Title], updatedTask[DEFAULT_TASK_CACHE_KEYS.Dependencies] ?? []);
+				} else if (column === "blockedByTasks") {
+					updatedTask[DEFAULT_TASK_CACHE_KEYS.Title] = sanitizeDependsOn(plugin.settings.data, task[DEFAULT_TASK_CACHE_KEYS.Title], updatedTask[DEFAULT_TASK_CACHE_KEYS.BlockedByTasks] ?? []);
 				}
 			}
 

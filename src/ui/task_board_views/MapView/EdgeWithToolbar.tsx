@@ -57,10 +57,10 @@ export function EdgeWithToolbar(props: EdgeProps) {
 		// if (!edge) return;
 
 		// // Extract source and target IDs from edge
-		// const sourceId = edge.source; // This is the parent task (dependsOn)
+		// const sourceId = edge.source; // This is the parent task (blockedByTasks)
 		// const targetId = edge.target; // This is the child task that depends on parent
 
-		// // Find the target task (the one that has dependsOn property)
+		// // Find the target task (the one that has blockedByTasks property)
 		// const targetTask = allTasks.find(
 		// 	(t) => t.legacyId === targetId || String(t.id) === targetId
 		// );
@@ -77,8 +77,8 @@ export function EdgeWithToolbar(props: EdgeProps) {
 		// // Create updated task with the dependency removed
 		// const updatedTargetTask = {
 		// 	...targetTask,
-		// 	dependsOn: Array.isArray(targetTask.dependsOn)
-		// 		? targetTask.dependsOn.filter((depId) => depId !== sourceId)
+		// 	blockedByTasks: Array.isArray(targetTask.blockedByTasks)
+		// 		? targetTask.blockedByTasks.filter((depId) => depId !== sourceId)
 		// 		: [],
 		// };
 
@@ -86,7 +86,7 @@ export function EdgeWithToolbar(props: EdgeProps) {
 		// const updatedTaskTitle = sanitizeDependsOn(
 		// 	plugin.settings.data,
 		// 	updatedTargetTask.title,
-		// 	updatedTargetTask.dependsOn
+		// 	updatedTargetTask.blockedByTasks
 		// );
 		// updatedTargetTask.title = updatedTaskTitle;
 

@@ -477,7 +477,7 @@ const MapView: React.FC<MapViewProps> = ({
 	// 	}
 	// }, [viewport]);
 
-	// Calculate edges from dependsOn property
+	// Calculate edges from blockedByTasks property
 	// TODO : Might be efficient to make use of the addEdge api of reactflow.
 	function getEdgesFromTasks(): Edge[] {
 		// console.log("getEdgesFromTasks : How many times is this running and when...");
@@ -510,8 +510,8 @@ const MapView: React.FC<MapViewProps> = ({
 
 		tasks.forEach(task => {
 			const sourceId = task[DEFAULT_TASK_CACHE_KEYS.LegacyID] ? task[DEFAULT_TASK_CACHE_KEYS.LegacyID] : String(task[DEFAULT_TASK_CACHE_KEYS.ID]);
-			if (Array.isArray(task[DEFAULT_TASK_CACHE_KEYS.Dependencies])) {
-				task[DEFAULT_TASK_CACHE_KEYS.Dependencies].forEach(depId => {
+			if (Array.isArray(task[DEFAULT_TASK_CACHE_KEYS.BlockedByTasks])) {
+				task[DEFAULT_TASK_CACHE_KEYS.BlockedByTasks].forEach(depId => {
 					if (idToTask.has(depId)) {
 						const childTask = idToTask.get(depId);
 						if (childTask) {
@@ -629,20 +629,20 @@ const MapView: React.FC<MapViewProps> = ({
 
 		const updatedTargetTask = {
 			...targetTask,
-			dependsOn: Array.isArray(targetTask[DEFAULT_TASK_CACHE_KEYS.Dependencies]) ? [...targetTask[DEFAULT_TASK_CACHE_KEYS.Dependencies]] : []
+			blockedByTasks: Array.isArray(targetTask[DEFAULT_TASK_CACHE_KEYS.BlockedByTasks]) ? [...targetTask[DEFAULT_TASK_CACHE_KEYS.BlockedByTasks]] : []
 		};
 
 		const sourceLegacyId = sourceTask[DEFAULT_TASK_CACHE_KEYS.LegacyID] ? sourceTask[DEFAULT_TASK_CACHE_KEYS.LegacyID] : String(sourceTask[DEFAULT_TASK_CACHE_KEYS.ID]);
 		// console.log('Adding dependency on targetLegacyId:', targetLegacyId);
-		if (!updatedTargetTask.dependsOn.includes(sourceLegacyId)) {
-			updatedTargetTask.dependsOn.push(sourceLegacyId);
+		if (!updatedTargetTask.blockedByTasks.includes(sourceLegacyId)) {
+			updatedTargetTask.blockedByTasks.push(sourceLegacyId);
 			let eventData: UpdateTaskEventData = {
 				taskID: updatedTargetTask[DEFAULT_TASK_CACHE_KEYS.ID],
 				state: true,
 			};
 			eventEmitter.emit("UPDATE_TASK", eventData);
 			if (!isTaskNotePresentInTags(taskNoteIdentifierTag, updatedTargetTask[DEFAULT_TASK_CACHE_KEYS.Tags] ?? [])) {
-				const updatedTargetTaskTitle = sanitizeDependsOn(plugin.settings.data, updatedTargetTask[DEFAULT_TASK_CACHE_KEYS.Title], updatedTargetTask.dependsOn);
+				const updatedTargetTaskTitle = sanitizeDependsOn(plugin.settings.data, updatedTargetTask[DEFAULT_TASK_CACHE_KEYS.Title], updatedTargetTask.blockedByTasks);
 				updatedTargetTask[DEFAULT_TASK_CACHE_KEYS.Title] = updatedTargetTaskTitle;
 
 				// console.log('Updated source task :', updatedSourceTask, "\nOld source task:", sourceTask);
@@ -873,15 +873,15 @@ const MapView: React.FC<MapViewProps> = ({
 			return;
 		}
 
-		if (!Array.isArray(targetTask[DEFAULT_TASK_CACHE_KEYS.Dependencies])) {
+		if (!Array.isArray(targetTask[DEFAULT_TASK_CACHE_KEYS.BlockedByTasks])) {
 			bugReporterManagerInsatance.showNotice(19, "The parent task contains no such dependency. There is some descripancy in the cache or the cache might have been corrupted.", `TaskCardParent task id : ${targetId}\nChild task id : ${sourceId}\nParent task cache : ${JSON.stringify(targetTask)}`, "MapView.tsx/handleEdgeClick");
 			return;
 		}
 
-		const updatedDependsOn = targetTask[DEFAULT_TASK_CACHE_KEYS.Dependencies].filter((dep: string) => dep !== sourceId);
+		const updatedDependsOn = targetTask[DEFAULT_TASK_CACHE_KEYS.BlockedByTasks].filter((dep: string) => dep !== sourceId);
 		const updatedTargetTask = {
 			...targetTask,
-			dependsOn: updatedDependsOn
+			blockedByTasks: updatedDependsOn
 		};
 
 		let eventData: UpdateTaskEventData = {
@@ -892,7 +892,7 @@ const MapView: React.FC<MapViewProps> = ({
 
 		try {
 			if (!isTaskNotePresentInTags(taskNoteIdentifierTag, updatedTargetTask[DEFAULT_TASK_CACHE_KEYS.Tags] ?? [])) {
-				const updatedTargetTaskTitle = sanitizeDependsOn(plugin.settings.data, updatedTargetTask[DEFAULT_TASK_CACHE_KEYS.Title], updatedTargetTask.dependsOn);
+				const updatedTargetTaskTitle = sanitizeDependsOn(plugin.settings.data, updatedTargetTask[DEFAULT_TASK_CACHE_KEYS.Title], updatedTargetTask.blockedByTasks);
 				updatedTargetTask[DEFAULT_TASK_CACHE_KEYS.Title] = updatedTargetTaskTitle;
 
 				await updateTaskInFile(plugin, updatedTargetTask, targetTask);

@@ -487,14 +487,14 @@ const DEFAULT_TASK_PROPERTIES_PRESENTATION: SupportedPropertiesConfig[] = [
 	},
 	{
 		default: true,
-		key: DEFAULT_TASK_CACHE_KEYS.Dependencies,
-		id: DEFAULT_TASK_CACHE_KEYS.Dependencies,
-		name: taskItemKeyToNameMapping[DEFAULT_TASK_CACHE_KEYS.Dependencies],
+		key: DEFAULT_TASK_CACHE_KEYS.BlockedByTasks,
+		id: DEFAULT_TASK_CACHE_KEYS.BlockedByTasks,
+		name: taskItemKeyToNameMapping[DEFAULT_TASK_CACHE_KEYS.BlockedByTasks],
 		desc: "A list of all the task ids on which the current task is dependent on. The current task is blocked-by these child-tasks.",
 		type: PropertyTypeConfig.list,
 		emoji: TASKS_PLUGIN_DEFAULT_SYMBOLS.dependsOnSymbol,
 		icon: TASK_PROPERTIES_TO_ICON_MAPPING[
-			DEFAULT_TASK_CACHE_KEYS.Dependencies
+			DEFAULT_TASK_CACHE_KEYS.BlockedByTasks
 		],
 		hidePropertyInNotesForInlineTasks: false,
 		defaultValue: "",
@@ -1037,9 +1037,9 @@ const DEFAULT_FRONTMATTER_FORMATTING: FrontmatterFormattingInterface[] = [
 	},
 	{
 		index: 11,
-		property: taskItemKeyToNameMapping.dependsOn,
-		key: DEFAULT_TASK_NOTE_FRONTMATTER_KEYS.dependsOn,
-		taskItemKey: "dependsOn",
+		property: taskItemKeyToNameMapping.blockedByTasks,
+		key: DEFAULT_TASK_NOTE_FRONTMATTER_KEYS.blockedByTasks,
+		taskItemKey: "blockedByTasks",
 	},
 	{
 		index: 12,

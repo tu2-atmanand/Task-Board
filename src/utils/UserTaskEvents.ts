@@ -788,8 +788,8 @@ export const updateTaskItemProperty = async (
 		case "time":
 			updatedTask[DEFAULT_TASK_CACHE_KEYS.Time] = newValue as string;
 			break;
-		case "dependsOn":
-			updatedTask[DEFAULT_TASK_CACHE_KEYS.Dependencies] =
+		case "blockedByTasks":
+			updatedTask[DEFAULT_TASK_CACHE_KEYS.BlockedByTasks] =
 				newValue as string[];
 			break;
 		case "filePath":

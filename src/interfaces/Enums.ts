@@ -61,7 +61,7 @@ export enum DEFAULT_TASK_CACHE_KEYS {
 	DueDate = "dueDate",
 	CompletedDate = "completedDate",
 	CancelledDate = "cancelledDate",
-	Dependencies = "dependsOn", // TODO : rename this to "childTasks"
+	BlockedByTasks = "blockedByTasks",
 	Reminder = "reminder",
 	FilePath = "filePath",
 	TaskLocation = "taskLocation", // This value is not user configurable, they will be stored for internal purposes.
@@ -76,7 +76,7 @@ export enum DEFAULT_TASK_CACHE_KEYS {
 	Content = "content",
 	SubTasks = "subTasks",
 	Description = "description",
-	ParentTasks = "parentTasks",
+	BlockingTasks = "blockingTasks",
 	Checkbox = "checkbox",
 	CheckboxIcon = "checkboxIcon",
 	SubTasksMinimized = "subTasksMinimized",
@@ -112,7 +112,7 @@ export enum DEFAULT_TASK_NOTE_FRONTMATTER_KEYS {
 	startDate = "start-date",
 	scheduledDate = "scheduled-date",
 	due = "due-date",
-	dependsOn = "depends-on",
+	blockedByTasks = "depends-on",
 	cancelledDate = "cancelled-date",
 	completedDate = "completed-date",
 	dateModified = "last-modified",

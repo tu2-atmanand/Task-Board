@@ -283,7 +283,7 @@ export class TaskBoardSettingTab extends PluginSettingTab {
 	private renderTaskEditorPopertiesConfiguration(): SettingDefinitionList {
 		const notAllowedPropertiesInSidebar: string[] = [
 			DEFAULT_TASK_CACHE_KEYS.Title,
-			DEFAULT_TASK_CACHE_KEYS.Dependencies,
+			DEFAULT_TASK_CACHE_KEYS.BlockedByTasks,
 			DEFAULT_TASK_CACHE_KEYS.FilePath,
 			DEFAULT_TASK_CACHE_KEYS.ID,
 		];

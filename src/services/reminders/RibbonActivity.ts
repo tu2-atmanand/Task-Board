@@ -48,7 +48,7 @@ function taskWindow(task: taskItem, getDateType: (key: Key) => PropertyTypeConfi
 	};
 }
 
-interface Dependencies {
+interface BlockedByTasks {
 	getPendingTasks(): taskItem[];
 	getDateType(key: Key): PropertyTypeConfig | undefined;
 	loadShown(): unknown;
@@ -65,7 +65,7 @@ export class RibbonActivity {
 	private timer: number | undefined;
 	private stopped = true;
 
-	constructor(private readonly deps: Dependencies) {
+	constructor(private readonly deps: BlockedByTasks) {
 		const stored = deps.loadShown();
 		if (stored && typeof stored === "object" && !Array.isArray(stored)) {
 			for (const [key, value] of Object.entries(stored)) {

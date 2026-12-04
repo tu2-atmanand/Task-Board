@@ -351,7 +351,7 @@ export function scanFilterForTags(
 }
 
 /**
- * Verifies that all sub-tasks in the task body and all child-tasks (dependsOn)
+ * Verifies that all sub-tasks in the task body and all child-tasks (blockedByTasks)
  * are completed.
  * @param plugin - The TaskBoard plugin instance
  * @param task - The task item to verify
@@ -375,9 +375,9 @@ export async function verifySubtasksAndChildtasksAreComplete(
 		if (!allSubTasksCompleted) flag = false;
 	}
 
-	// Check if all child-tasks (dependsOn) are completed
-	if (task?.[DEFAULT_TASK_CACHE_KEYS.Dependencies] && (task?.[DEFAULT_TASK_CACHE_KEYS.Dependencies]?.length ?? 0) > 0) {
-		for (const childId of task?.[DEFAULT_TASK_CACHE_KEYS.Dependencies] ?? []) {
+	// Check if all child-tasks (blockedByTasks) are completed
+	if (task?.[DEFAULT_TASK_CACHE_KEYS.BlockedByTasks] && (task?.[DEFAULT_TASK_CACHE_KEYS.BlockedByTasks]?.length ?? 0) > 0) {
+		for (const childId of task?.[DEFAULT_TASK_CACHE_KEYS.BlockedByTasks] ?? []) {
 			const childTask = await plugin.vaultScanner.getTaskFromID(childId);
 			if (
 				!childTask ||

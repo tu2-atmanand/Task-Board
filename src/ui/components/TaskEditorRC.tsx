@@ -63,7 +63,7 @@ const SPECIAL_DEFAULT_TASK_PROPERTIES = new Set([
 	String(DEFAULT_TASK_CACHE_KEYS.Title),
 	String(DEFAULT_TASK_CACHE_KEYS.Body),
 	String(DEFAULT_TASK_CACHE_KEYS.FrontMatterTags),
-	String(DEFAULT_TASK_CACHE_KEYS.Dependencies),
+	String(DEFAULT_TASK_CACHE_KEYS.BlockedByTasks),
 	String(DEFAULT_TASK_CACHE_KEYS.FilePath),
 	String(DEFAULT_TASK_CACHE_KEYS.TaskLocation)
 ]);
@@ -229,7 +229,7 @@ export const TaskEditorRC: React.FC<{
 	const [bodyContent, setBodyContent] = useState(isTaskNote ? noteContent : task[DEFAULT_TASK_CACHE_KEYS.Body]?.join('\n') || '');
 	const [priority, setPriority] = useState(task[DEFAULT_TASK_CACHE_KEYS.Priority] || 0);
 	const [status, setStatus] = useState(task[DEFAULT_TASK_CACHE_KEYS.Status] || ' ');
-	const [dependsOn, setDependsOn] = useState<string[]>(task?.[DEFAULT_TASK_CACHE_KEYS.Dependencies] || []);
+	const [blockedByTasks, setDependsOn] = useState<string[]>(task?.[DEFAULT_TASK_CACHE_KEYS.BlockedByTasks] || []);
 	const [startTime, setStartTime] = useState(task[DEFAULT_TASK_CACHE_KEYS.Time] ? task?.[DEFAULT_TASK_CACHE_KEYS.Time]?.split('-')[0]?.trim() || '' : "");
 	const [endTime, setEndTime] = useState(task[DEFAULT_TASK_CACHE_KEYS.Time] ? task?.[DEFAULT_TASK_CACHE_KEYS.Time]?.split('-')[1]?.trim() || '' : "");
 	const [newTime, setNewTime] = useState(task[DEFAULT_TASK_CACHE_KEYS.Time] || '');
@@ -291,7 +291,7 @@ export const TaskEditorRC: React.FC<{
 	};
 
 	const [childTasks, setChildTasks] = useState<taskItem[]>([]);
-	const [parentTasks, setParentTasks] = useState<taskItem[]>([]);
+	const [blockingTasks, setParentTasks] = useState<taskItem[]>([]);
 	const [childTasksLoading, setChildTasksLoading] = useState(true);
 	const [parentTasksLoading, setParentTasksLoading] = useState(true);
 	const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
@@ -806,7 +806,7 @@ export const TaskEditorRC: React.FC<{
 			[DEFAULT_TASK_CACHE_KEYS.FilePath]: taskNoteFilePath,
 			[DEFAULT_TASK_CACHE_KEYS.TaskLocation]: modifiedTask[DEFAULT_TASK_CACHE_KEYS.TaskLocation],
 			[DEFAULT_TASK_CACHE_KEYS.Status]: modifiedTask[DEFAULT_TASK_CACHE_KEYS.Status],
-			[DEFAULT_TASK_CACHE_KEYS.Dependencies]: dependsOn,
+			[DEFAULT_TASK_CACHE_KEYS.BlockedByTasks]: blockedByTasks,
 		};
 
 		const newFormattedNoteContent = formatTaskNoteContent(plugin, taskNoteItem, formattedTaskContent, {
@@ -830,7 +830,7 @@ export const TaskEditorRC: React.FC<{
 		[DEFAULT_TASK_CACHE_KEYS.FilePath]: newFilePath,
 		[DEFAULT_TASK_CACHE_KEYS.Status]: status,
 		[DEFAULT_TASK_CACHE_KEYS.TaskLocation]: task?.[DEFAULT_TASK_CACHE_KEYS.TaskLocation] || EMPTY_TASK_ITEM[DEFAULT_TASK_CACHE_KEYS.TaskLocation],
-		[DEFAULT_TASK_CACHE_KEYS.Dependencies]: dependsOn,
+		[DEFAULT_TASK_CACHE_KEYS.BlockedByTasks]: blockedByTasks,
 		...getGenericPropertyValuesByKey(),
 		...(isTaskNote ? { recurrenceAnchor } : {}),
 		[DEFAULT_TASK_CACHE_KEYS.CompletedDate]: task[DEFAULT_TASK_CACHE_KEYS.CompletedDate],
@@ -1244,7 +1244,7 @@ export const TaskEditorRC: React.FC<{
 	/**
 	 * Persist a dependency change on a task other than the one open in this editor.
 	 * Used by the parent section because parents store the current task in their
-	 * own `dependsOn` list.
+	 * own `blockedByTasks` list.
 	 */
 	const persistTaskDependencies = async (
 		targetTask: taskItem,
@@ -1252,7 +1252,7 @@ export const TaskEditorRC: React.FC<{
 	): Promise<taskItem> => {
 		const updatedTask: taskItem = {
 			...targetTask,
-			[DEFAULT_TASK_CACHE_KEYS.Dependencies]: updatedDependencies,
+			[DEFAULT_TASK_CACHE_KEYS.BlockedByTasks]: updatedDependencies,
 		};
 
 		eventEmitter.emit("UPDATE_TASK", {
@@ -1314,7 +1314,7 @@ export const TaskEditorRC: React.FC<{
 				}
 			}
 
-			const existingParentIds = new Set(parentTasks.map(getTaskIdentifier));
+			const existingParentIds = new Set(blockingTasks.map(getTaskIdentifier));
 			const selectableTasks = getCachedTasks().filter((candidate) => {
 				const id = getTaskIdentifier(candidate);
 				return Boolean(id) && !currentIds.includes(id) && !existingParentIds.has(id);
@@ -1332,8 +1332,8 @@ export const TaskEditorRC: React.FC<{
 					selectedWithId[DEFAULT_TASK_CACHE_KEYS.ID] = appliedId;
 				}
 
-				const dependencies = Array.isArray(selectedWithId[DEFAULT_TASK_CACHE_KEYS.Dependencies])
-					? [...(selectedWithId[DEFAULT_TASK_CACHE_KEYS.Dependencies] as string[])]
+				const dependencies = Array.isArray(selectedWithId[DEFAULT_TASK_CACHE_KEYS.BlockedByTasks])
+					? [...(selectedWithId[DEFAULT_TASK_CACHE_KEYS.BlockedByTasks] as string[])]
 					: [];
 				if (dependencies.some((id) => currentIds.includes(String(id)))) {
 					return;
@@ -1365,15 +1365,15 @@ export const TaskEditorRC: React.FC<{
 
 	const handleRemoveParentTask = async (parentId: string): Promise<void> => {
 		try {
-			const parentTask = parentTasks.find((candidate) =>
+			const parentTask = blockingTasks.find((candidate) =>
 				getTaskIdentifier(candidate) === parentId ||
 				String(candidate[DEFAULT_TASK_CACHE_KEYS.ID] ?? "") === parentId,
 			);
 			if (!parentTask) return;
 
 			const currentIds = new Set(getCurrentTaskIdentifiers());
-			const dependencies = Array.isArray(parentTask[DEFAULT_TASK_CACHE_KEYS.Dependencies])
-				? [...(parentTask[DEFAULT_TASK_CACHE_KEYS.Dependencies] as string[])]
+			const dependencies = Array.isArray(parentTask[DEFAULT_TASK_CACHE_KEYS.BlockedByTasks])
+				? [...(parentTask[DEFAULT_TASK_CACHE_KEYS.BlockedByTasks] as string[])]
 				: [];
 			await persistTaskDependencies(
 				parentTask,
@@ -1435,7 +1435,7 @@ export const TaskEditorRC: React.FC<{
 				(candidate) => getTaskIdentifier(candidate) !== currentTaskId,
 			);
 			pendingTaskItems = pendingTaskItems.filter(
-				(candidate) => !dependsOn.some((id) => id === getTaskIdentifier(candidate) || id === String(candidate[DEFAULT_TASK_CACHE_KEYS.ID] ?? "")),
+				(candidate) => !blockedByTasks.some((id) => id === getTaskIdentifier(candidate) || id === String(candidate[DEFAULT_TASK_CACHE_KEYS.ID] ?? "")),
 			);
 			openTaskSelector(plugin, pendingTaskItems, (selected) => {
 				void handleOnChooseTask(selected);
@@ -1453,20 +1453,20 @@ export const TaskEditorRC: React.FC<{
 	};
 
 	// Both relation panels are loaded only after the task editor itself is ready.
-	// Child tasks can be resolved quickly from dependsOn; parent tasks require a
+	// Child tasks can be resolved quickly from blockedByTasks; parent tasks require a
 	// full cache scan, so they are scheduled separately and may finish later.
 	useEffect(() => {
 		if (!markdownEditor) return;
 		let cancelled = false;
 		setChildTasksLoading(true);
 
-		if (dependsOn.length === 0) {
+		if (blockedByTasks.length === 0) {
 			setChildTasks([]);
 			setChildTasksLoading(false);
 			return;
 		}
 
-		void Promise.all(dependsOn.map((id) => plugin.vaultScanner.getTaskFromID(id)))
+		void Promise.all(blockedByTasks.map((id) => plugin.vaultScanner.getTaskFromID(id)))
 			.then((tasks) => {
 				if (!cancelled) setChildTasks(tasks.filter(Boolean) as taskItem[]);
 			})
@@ -1492,7 +1492,7 @@ export const TaskEditorRC: React.FC<{
 		const timer = window.setTimeout(() => {
 			const currentIds = new Set(getCurrentTaskIdentifiers());
 			const parents = currentIds.size === 0 ? [] : getCachedTasks().filter((candidate) => {
-				const dependencies = candidate[DEFAULT_TASK_CACHE_KEYS.Dependencies];
+				const dependencies = candidate[DEFAULT_TASK_CACHE_KEYS.BlockedByTasks];
 				return Array.isArray(dependencies) && dependencies.some((id) => currentIds.has(String(id)));
 			});
 			if (!cancelled) {
@@ -1580,7 +1580,7 @@ export const TaskEditorRC: React.FC<{
 		}
 		idsToRemove.delete("");
 
-		const newDependsOn = dependsOn.filter(id => !idsToRemove.has(String(id)));
+		const newDependsOn = blockedByTasks.filter(id => !idsToRemove.has(String(id)));
 		setDependsOn(newDependsOn);
 		setChildTasks((previous) => previous.filter((candidate) =>
 			!idsToRemove.has(getTaskIdentifier(candidate)) &&
@@ -1618,13 +1618,13 @@ export const TaskEditorRC: React.FC<{
 					updatedChildTasks.splice(evt.newIndex, 0, movedTask);
 					setChildTasks(updatedChildTasks);
 
-					const updatedDependsOn = [...dependsOn];
+					const updatedDependsOn = [...blockedByTasks];
 					const [movedItem] = updatedDependsOn.splice(evt.oldIndex, 1);
 					updatedDependsOn.splice(evt.newIndex, 0, movedItem);
 
 					setDependsOn(updatedDependsOn);
 
-					// Update the title with the new dependsOn order if not a task note
+					// Update the title with the new blockedByTasks order if not a task note
 					if (!isTaskNote) {
 						const newTitle = sanitizeDependsOn(plugin.settings.data, title, updatedDependsOn, cursorLocationRef.current ?? undefined);
 						setTitle(newTitle);
@@ -1641,7 +1641,7 @@ export const TaskEditorRC: React.FC<{
 		return () => {
 			sortable.destroy();
 		};
-	}, [childTasks, childTasksLoading, dependsOn, title, isTaskNote, plugin]);
+	}, [childTasks, childTasksLoading, blockedByTasks, title, isTaskNote, plugin]);
 
 	/**
 	 * Date/date-time properties are shown as a clickable value instead of an
@@ -2101,11 +2101,11 @@ export const TaskEditorRC: React.FC<{
 											<span className="EditTaskModalDependencyLoadingSpinner" aria-hidden="true" />
 											<span>{t("loading-tasks")}</span>
 										</div>
-									) : parentTasks.length === 0 ? (
+									) : blockingTasks.length === 0 ? (
 										<div className="EditTaskModalDependencyEmpty">{t("no-tasks-available")}</div>
 									) : (
 										<div className="EditTaskModalDependencyCards">
-											{parentTasks.map((parentTask, index) => renderDependencyCard(parentTask, "parent", index))}
+											{blockingTasks.map((parentTask, index) => renderDependencyCard(parentTask, "parent", index))}
 										</div>
 									)}
 								</section>

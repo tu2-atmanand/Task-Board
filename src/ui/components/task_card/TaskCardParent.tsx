@@ -1310,10 +1310,10 @@ const TaskCardParent: React.FC<TaskCardProps> = (props) => {
 
 	// Effect to load child tasks asynchronously
 	useEffect(() => {
-		if (task?.[DEFAULT_TASK_CACHE_KEYS.Dependencies] && task[DEFAULT_TASK_CACHE_KEYS.Dependencies].length > 0) {
+		if (task?.[DEFAULT_TASK_CACHE_KEYS.BlockedByTasks] && task[DEFAULT_TASK_CACHE_KEYS.BlockedByTasks].length > 0) {
 			const loadChildTasks = () => {
 				const childTasksMap: Record<string, taskItem | undefined> = {};
-				void Promise.all((task?.[DEFAULT_TASK_CACHE_KEYS.Dependencies] ?? []).map(async (dependsOnId) => {
+				void Promise.all((task?.[DEFAULT_TASK_CACHE_KEYS.BlockedByTasks] ?? []).map(async (dependsOnId) => {
 					const childTask = await plugin.vaultScanner.getTaskFromID(dependsOnId);
 					childTasksMap[dependsOnId] = childTask;
 				}));
@@ -1323,17 +1323,17 @@ const TaskCardParent: React.FC<TaskCardProps> = (props) => {
 		} else {
 			setChildTasksData({});
 		}
-	}, [task[DEFAULT_TASK_CACHE_KEYS.Dependencies]]);
+	}, [task[DEFAULT_TASK_CACHE_KEYS.BlockedByTasks]]);
 
 	const renderChildTasks = () => {
 		try {
 			// Render only if the last viewed history is Kanban and there are child tasks
-			if (activeViewType === viewTypeNames.kanban && task?.[DEFAULT_TASK_CACHE_KEYS.Dependencies] && task[DEFAULT_TASK_CACHE_KEYS.Dependencies].length > 0) {
+			if (activeViewType === viewTypeNames.kanban && task?.[DEFAULT_TASK_CACHE_KEYS.BlockedByTasks] && task[DEFAULT_TASK_CACHE_KEYS.BlockedByTasks].length > 0) {
 				return (
 					<div className="taskItemChildTasksSection">
 						{/* Placeholder for future child tasks rendering */}
 						<div className="taskItemChildTasks">
-							{task?.[DEFAULT_TASK_CACHE_KEYS.Dependencies] && task?.[DEFAULT_TASK_CACHE_KEYS.Dependencies].map((dependsOnId) => {
+							{task?.[DEFAULT_TASK_CACHE_KEYS.BlockedByTasks] && task?.[DEFAULT_TASK_CACHE_KEYS.BlockedByTasks].map((dependsOnId) => {
 								const childTask = childTasksData[dependsOnId];
 								if (!childTask) return null; // Skip if child task not found in cache
 
@@ -1374,7 +1374,7 @@ const TaskCardParent: React.FC<TaskCardProps> = (props) => {
 	// Memoize the render functions to prevent unnecessary re-renders
 	const memoizedRenderHeader = useMemo(() => renderHeader(), [propertiesVisibleInUIsafe, task, globalSettings.taskCardStyle, globalSettings.taskProperties, globalSettings.tagColors, globalSettings.tagColorsType, activeViewType, kanbanViewData, columnData]);
 	const memoizedRenderSubTasks = useMemo(() => renderSubTasks(), [propertiesVisibleInUIsafe, task[DEFAULT_TASK_CACHE_KEYS.Body], showSubtasks]);
-	const memoizedRenderChildTasks = useMemo(() => renderChildTasks(), [task[DEFAULT_TASK_CACHE_KEYS.Dependencies], childTasksData]);
+	const memoizedRenderChildTasks = useMemo(() => renderChildTasks(), [task[DEFAULT_TASK_CACHE_KEYS.BlockedByTasks], childTasksData]);
 	// const memoizedRenderFooter = useMemo(() => renderFooter(), [plugin.settings.data.showFooter, task.completed, universalDate, task.time]);
 
 	const isCardDraggable = (Platform.isDesktopApp || dragDropTasksManagerInsatance.shouldEnableTouchDrag()) && activeViewType === viewTypeNames.kanban;
@@ -1491,7 +1491,7 @@ const TaskCardParent: React.FC<TaskCardProps> = (props) => {
 							</div>
 						)}
 
-						{propertiesVisibleInUIsafe.includes(DEFAULT_TASK_CACHE_KEYS.Dependencies) && (
+						{propertiesVisibleInUIsafe.includes(DEFAULT_TASK_CACHE_KEYS.BlockedByTasks) && (
 							<>
 								{memoizedRenderChildTasks}
 							</>

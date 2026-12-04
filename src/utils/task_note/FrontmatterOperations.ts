@@ -318,7 +318,7 @@ export function createFrontmatterFromTask(
 					frontmatterObj[property.id] =
 						property.type === PropertyTypeConfig.list &&
 						String(property.key) ===
-							String(DEFAULT_TASK_CACHE_KEYS.Dependencies) &&
+							String(DEFAULT_TASK_CACHE_KEYS.BlockedByTasks) &&
 						Array.isArray(value)
 							? value
 							: getTaskPropertyMarkdownValue(

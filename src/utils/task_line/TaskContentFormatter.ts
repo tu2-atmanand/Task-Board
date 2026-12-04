@@ -222,7 +222,7 @@ export const cleanTaskTitleSelectively = (
 
 	// Remove reminder if it's in the hidden properties list
 	if (
-		hiddenProperties.includes(DEFAULT_TASK_CACHE_KEYS.Dependencies) ||
+		hiddenProperties.includes(DEFAULT_TASK_CACHE_KEYS.BlockedByTasks) ||
 		globalSetting.showTaskWithoutMetadata
 	) {
 		const reminderRegex =
@@ -1527,12 +1527,12 @@ export const sanitizeReminder = (
 };
 
 /**
- * @deprecated Use {@link sanitizeTaskProperty} with the Dependencies property key.
+ * @deprecated Use {@link sanitizeTaskProperty} with the BlockedByTasks property key.
  * @param globalSettings - The global settings data.
  * @param title - The title of the task.
  * @param dependesOnIds - The IDs of the tasks that this task depends on.
- * @param cursorLocation - (Optional) The cursor location to insert the dependsOn at a specific position.
- * @returns The sanitized title string with the updated "dependsOn" section.
+ * @param cursorLocation - (Optional) The cursor location to insert the blockedByTasks at a specific position.
+ * @returns The sanitized title string with the updated "blockedByTasks" section.
  */
 export const sanitizeDependsOn = (
 	globalSettings: globalSettingsData,
@@ -1543,7 +1543,7 @@ export const sanitizeDependsOn = (
 	return sanitizeTaskProperty(
 		globalSettings,
 		title,
-		DEFAULT_TASK_CACHE_KEYS.Dependencies,
+		DEFAULT_TASK_CACHE_KEYS.BlockedByTasks,
 		dependesOnIds,
 		cursorLocation,
 	);

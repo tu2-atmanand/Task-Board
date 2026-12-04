@@ -790,13 +790,13 @@ export function extractReminder(
 }
 
 /**
- * Extract the dependsOn value from the task title.
+ * Extract the blockedByTasks value from the task title.
  * It will first try to match the regex defined in the Tasks plugin.
- * If not found, it will try to match the [dependsOn:: ...] format.
- * If not found, it will try to match the @dependsOn ... format.
+ * If not found, it will try to match the [blockedByTasks:: ...] format.
+ * If not found, it will try to match the @blockedByTasks ... format.
  * If none of the above are found, it will return null.
- * @param {string} text - The task title from which to extract the dependsOn value.
- * @returns {RegExpMatchArray | null} - The extracted dependsOn value, or null if not found.
+ * @param {string} text - The task title from which to extract the blockedByTasks value.
+ * @returns {RegExpMatchArray | null} - The extracted blockedByTasks value, or null if not found.
  */
 export function extractDependsOn(
 	text: string,
@@ -805,7 +805,7 @@ export function extractDependsOn(
 ): RegExpMatchArray | null {
 	const property = getTaskProperty(
 		taskProperties,
-		DEFAULT_TASK_CACHE_KEYS.Dependencies,
+		DEFAULT_TASK_CACHE_KEYS.BlockedByTasks,
 	);
 	if (property) return matchTaskProperty(text, property, format);
 	return (
@@ -813,8 +813,8 @@ export function extractDependsOn(
 			TASKS_PLUGIN_DEFAULT_SYMBOLS.TaskFormatRegularExpressions
 				.dependsOnRegex,
 		) ??
-		text.match(/\[dependsOn::\s*(.*?)\]/) ??
-		text.match(/@dependsOn\(\s*(.*?)\s*\)/)
+		text.match(/\[blockedByTasks::\s*(.*?)\]/) ??
+		text.match(/@blockedByTasks\(\s*(.*?)\s*\)/)
 	);
 }
 
