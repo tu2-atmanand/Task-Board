@@ -953,6 +953,15 @@ export const sanitizeTime = (
 	// Match all three formats
 
 	// Match both the time formats
+	// A cleared picker should remove the field instead of writing an empty time marker.
+	if (!newTime.trim()) {
+		const withoutLeadingRange = title.replace(
+			/^(\s*[-*+]\s+\[[^\n]\]\s*)\d{2}:\d{2}\s*-\s*\d{2}:\d{2}(?=\s|$)[ \t]*/,
+			"$1",
+		);
+		return removeTimeProperty(withoutLeadingRange, globalSettings.taskProperties).trimEnd();
+	}
+
 	const timeAtStartMatch = title.match(timeAtStartRegex);
 	// const timeFormatMatch = title.match(timeFormatsRegex);
 

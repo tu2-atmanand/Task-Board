@@ -5,10 +5,10 @@ import { ArrowDown, ArrowUp, CalendarDays, Check, ChevronDown, ChevronRight, Cir
 import type TaskBoard from "../../../../main.js";
 import type { TaskBoardViewType, TableSortRule, TableView as TableViewConfig } from "../../../interfaces/BoardConfigs.js";
 import { DEFAULT_TASK_CACHE_KEYS, PropertyTypeConfig, statusTypeNames } from "../../../interfaces/Enums.js";
-import { priorityNames, taskItemKeyToNameMapping } from "../../../interfaces/Mapping.js";
+import { priorityNames } from "../../../interfaces/Mapping.js";
 import { coerceCustomTaskPropertyValue, taskJsonMerged, taskItem } from "../../../interfaces/TaskItem.js";
 import { bugReporterManagerInsatance } from "../../../core/managers/BugReporter.js";
-import { sanitizeTags, sanitizeStatus, sanitizePriority, sanitizeTime, sanitizeCreatedDate, sanitizeStartDate, sanitizeScheduledDate, sanitizeDueDate, sanitizeReminder, sanitizeCompletionDate, sanitizeCancelledDate, sanitizeDependsOn, cleanTaskTitleLegacy } from "../../../utils/task_line/TaskContentFormatter.js";
+import { sanitizeTags, sanitizeStatus, sanitizePriority, sanitizeTime, sanitizeTaskProperty, sanitizeReminder, sanitizeDependsOn, cleanTaskTitleLegacy } from "../../../utils/task_line/TaskContentFormatter.js";
 import { updateTaskInFile } from "../../../utils/task_line/TaskLineUtils.js";
 import { handleTaskNoteBodyChange } from "../../../utils/task_note/TaskNoteEventHandlers.js";
 import { isTaskNotePresentInTags, updateFrontmatterInMarkdownFile } from "../../../utils/task_note/TaskNoteUtils.js";
@@ -16,8 +16,13 @@ import { getPriorityOptionsForDropdown } from "../../../utils/TaskItemUtils.js";
 import {
 	formatDateStringAsPerSettings,
 	formatDateTimeAsPerSettings,
+	isDateOnlyEpoch,
 } from "../../../utils/DateTimeCalculations.js";
 
+import { DatePickerModal } from "../../modals/date_picker/DatePickerModal.js";
+import { DateTimePickerModal } from "../../modals/date_time_picker/DateTimePickerModal.js";
+import { is12HourTimeFormat, TimePickerModal } from "../../modals/time_picker/index.js";
+import { TagPickerModal } from "../../modals/tag_picker/TagPickerModal.js";
 import { openEditTaskModal, openEditTaskNoteModal } from "../../modals/OpenModals.js";
 import { buildTableEntries, formatTableExport, formatTrackedTime, getTableSortRules, orderTableColumns, sortTableRows, summarizeTableColumn, TableValue } from "./TableModel.js";
 import { TableToolbar, summaryLabels } from "./TableToolbar.js";
@@ -305,15 +310,43 @@ const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndS
 		}
 	};
 
+	const dateTypeFor = (column: string) => {
+		const type = properties.get(column)?.type;
+		return type === PropertyTypeConfig.date || type === PropertyTypeConfig.dateTime ? type : undefined;
+	};
+
 	const beginCellEdit = (task: taskItem, column: TableColumnKey, trigger: HTMLButtonElement) => {
-		if (savingTask || !editableColumns.has(column)) return;
+		const dateType = dateTypeFor(column);
+		if (savingTask || (!editableColumns.has(column) && !dateType)) return;
 		editTriggerRef.current = trigger;
+		setEditingCell(null);
 		const raw = getCellValue(task, column);
-		const isDate = properties.get(column)?.type === PropertyTypeConfig.date;
 		const value = column === "title" ? task.title : column === "priority" || column === "status" ? String(raw)
-			: isDate && typeof raw === "number" ? formatDateStringAsPerSettings(raw, "yyyy-MM-dd")
-				: getDisplayValue(task, column);
-		setEditingCell({ task, column, value, original: value });
+			: getDisplayValue(task, column);
+		const commit = (next: string) => void saveCellEdit({ task, column, value: next, original: value });
+		const label = columnLabel(column);
+		if (column === "time") {
+			const modal = new TimePickerModal(plugin, label, value, !is12HourTimeFormat(settings.dateTimeFormat), "range");
+			modal.onTimeSelected = commit;
+			modal.open();
+		} else if (column === "tags") {
+			const tags = task.tags ?? [];
+			const locked = tags.filter((tag) => isTaskNotePresentInTags(settings.taskNoteIdentifierTag, [tag]));
+			new TagPickerModal(plugin, tags, locked, (next) => commit(next.join(", "))).open();
+		} else if (dateType === PropertyTypeConfig.date) {
+			const modal = new DatePickerModal(plugin, label, value);
+			modal.onDateSelected = commit;
+			modal.open();
+		} else if (dateType === PropertyTypeConfig.dateTime) {
+			const initial = typeof raw !== "number" ? "" : isDateOnlyEpoch(raw)
+				? formatDateStringAsPerSettings(raw, settings.dateFormat)
+				: formatDateTimeAsPerSettings(raw, `${settings.dateFormat}'T'HH:mm`);
+			const modal = new DateTimePickerModal(plugin, label, initial);
+			modal.onDateTimeSelected = commit;
+			modal.open();
+		} else {
+			setEditingCell({ task, column, value, original: value });
+		}
 	};
 
 	const endCellEdit = () => {
@@ -324,10 +357,10 @@ const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndS
 		});
 	};
 
-	const saveCellEdit = async () => {
-		if (!editingCell || savingTask) return;
-		const { task, column, value: input, original } = editingCell;
-		if (input === original) {
+	const saveCellEdit = async (draft = editingCell) => {
+		if (!draft || savingTask) return;
+		const { task, column, value, original } = draft;
+		if (value === original && !dateTypeFor(column)) {
 			endCellEdit();
 			return;
 		}
@@ -335,27 +368,31 @@ const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndS
 
 		try {
 			const isTaskNote = isTaskNoteFor(task);
-			const dateOnly = properties.get(column)?.type === PropertyTypeConfig.date;
-			const epoch = dateOnly && input ? coerceCustomTaskPropertyValue(input, PropertyTypeConfig.date, "yyyy-MM-dd") : undefined;
-			if (dateOnly && input && typeof epoch !== "number") throw new Error("Enter a valid date.");
-			const value = typeof epoch === "number" ? formatDateStringAsPerSettings(epoch, settings.dateFormat) : input;
 			const updatedTask: taskItem = { ...task };
-			const coerceDateValue = (propertyKey: DEFAULT_TASK_CACHE_KEYS) => {
-				const property = properties.get(propertyKey);
-				if (!property) return undefined;
-				const convertedValue = coerceCustomTaskPropertyValue(
-					value,
-					property.type,
-					property.type === PropertyTypeConfig.date
-						? plugin.settings.data.dateFormat
-						: plugin.settings.data.dateTimeFormat,
-					plugin.settings.data.dateFormat,
-				);
-				if (value.trim() && typeof convertedValue !== "number") throw new Error("Enter a valid date.");
-				return typeof convertedValue === "number" ? convertedValue : undefined;
-			};
-
-			switch (column) {
+			const dateType = dateTypeFor(column);
+			if (dateType) {
+				// DateTimePicker combines a date in the user's format with a 24-hour clock time.
+				const separator = dateType === PropertyTypeConfig.dateTime ? value.search(/T\d{2}:\d{2}$/) : -1;
+				const datePart = separator > 0 ? value.slice(0, separator) : value;
+				const day = coerceCustomTaskPropertyValue(datePart, PropertyTypeConfig.date, settings.dateFormat);
+				const dateInput = typeof day === "number" && separator > 0
+					? formatDateStringAsPerSettings(day, "yyyy-MM-dd") + value.slice(separator) : value;
+				const epoch = coerceCustomTaskPropertyValue(dateInput, dateType,
+					dateType === PropertyTypeConfig.date ? settings.dateFormat : settings.dateTimeFormat, settings.dateFormat);
+				if (value && typeof epoch !== "number") throw new Error("Enter a valid date.");
+				if (task[column] === epoch) {
+					endCellEdit();
+					return;
+				}
+				updatedTask[column] = epoch;
+				if (!isTaskNote) {
+					// Keep any legacy reminder integration in sync while writing the configured property.
+					const title = column === "reminder"
+						? sanitizeReminder(settings, task.title, typeof epoch === "number" ? epoch : "")
+						: task.title;
+					updatedTask.title = sanitizeTaskProperty(settings, title, column, epoch);
+				}
+			} else switch (column) {
 				case "title":
 					updatedTask[DEFAULT_TASK_CACHE_KEYS.Title] = value;
 					break;
@@ -375,35 +412,14 @@ const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndS
 				case "time":
 					updatedTask[DEFAULT_TASK_CACHE_KEYS.Time] = value;
 					break;
-				case "reminder":
-					updatedTask[DEFAULT_TASK_CACHE_KEYS.Reminder] = coerceDateValue(DEFAULT_TASK_CACHE_KEYS.Reminder);
-					break;
-				case "createdDate":
-					updatedTask[DEFAULT_TASK_CACHE_KEYS.CreatedDate] = coerceDateValue(DEFAULT_TASK_CACHE_KEYS.CreatedDate);
-					break;
-				case "startDate":
-					updatedTask[DEFAULT_TASK_CACHE_KEYS.StartDate] = coerceDateValue(DEFAULT_TASK_CACHE_KEYS.StartDate);
-					break;
-				case "scheduledDate":
-					updatedTask[DEFAULT_TASK_CACHE_KEYS.ScheduledDate] = coerceDateValue(DEFAULT_TASK_CACHE_KEYS.ScheduledDate);
-					break;
-				case "dueDate":
-					updatedTask[DEFAULT_TASK_CACHE_KEYS.DueDate] = coerceDateValue(DEFAULT_TASK_CACHE_KEYS.DueDate);
-					break;
 				case "dependsOn":
 					updatedTask[DEFAULT_TASK_CACHE_KEYS.Dependencies] = value.split(",").map((id) => id.trim()).filter(Boolean);
-					break;
-				case "completedDate":
-					updatedTask[DEFAULT_TASK_CACHE_KEYS.CompletedDate] = coerceDateValue(DEFAULT_TASK_CACHE_KEYS.CompletedDate);
-					break;
-				case "cancelledDate":
-					updatedTask[DEFAULT_TASK_CACHE_KEYS.CancelledDate] = coerceDateValue(DEFAULT_TASK_CACHE_KEYS.CancelledDate);
 					break;
 				default:
 					throw new Error(`Editing ${column} is not supported.`);
 			}
 
-			if (!isTaskNote) {
+			if (!isTaskNote && !dateType) {
 				if (column === "tags") {
 					updatedTask[DEFAULT_TASK_CACHE_KEYS.Title] = sanitizeTags(task[DEFAULT_TASK_CACHE_KEYS.Title], updatedTask[DEFAULT_TASK_CACHE_KEYS.Tags] ?? []);
 				} else if (column === "status") {
@@ -417,20 +433,6 @@ const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndS
 					updatedTask[DEFAULT_TASK_CACHE_KEYS.Title] = sanitizePriority(plugin.settings.data, task[DEFAULT_TASK_CACHE_KEYS.Title], Number(value));
 				} else if (column === "time") {
 					updatedTask[DEFAULT_TASK_CACHE_KEYS.Title] = sanitizeTime(plugin.settings.data, task[DEFAULT_TASK_CACHE_KEYS.Title], value);
-				} else if (column === "createdDate") {
-					updatedTask[DEFAULT_TASK_CACHE_KEYS.Title] = sanitizeCreatedDate(plugin.settings.data, task[DEFAULT_TASK_CACHE_KEYS.Title], value);
-				} else if (column === "startDate") {
-					updatedTask[DEFAULT_TASK_CACHE_KEYS.Title] = sanitizeStartDate(plugin.settings.data, task[DEFAULT_TASK_CACHE_KEYS.Title], value);
-				} else if (column === "scheduledDate") {
-					updatedTask[DEFAULT_TASK_CACHE_KEYS.Title] = sanitizeScheduledDate(plugin.settings.data, task[DEFAULT_TASK_CACHE_KEYS.Title], value);
-				} else if (column === "dueDate") {
-					updatedTask[DEFAULT_TASK_CACHE_KEYS.Title] = sanitizeDueDate(plugin.settings.data, task[DEFAULT_TASK_CACHE_KEYS.Title], value);
-				} else if (column === "reminder") {
-					updatedTask[DEFAULT_TASK_CACHE_KEYS.Title] = sanitizeReminder(plugin.settings.data, task[DEFAULT_TASK_CACHE_KEYS.Title], value);
-				} else if (column === "completedDate") {
-					updatedTask[DEFAULT_TASK_CACHE_KEYS.Title] = sanitizeCompletionDate(plugin.settings.data, task[DEFAULT_TASK_CACHE_KEYS.Title], value);
-				} else if (column === "cancelledDate") {
-					updatedTask[DEFAULT_TASK_CACHE_KEYS.Title] = sanitizeCancelledDate(plugin.settings.data, task[DEFAULT_TASK_CACHE_KEYS.Title], value);
 				} else if (column === "dependsOn") {
 					updatedTask[DEFAULT_TASK_CACHE_KEYS.Title] = sanitizeDependsOn(plugin.settings.data, task[DEFAULT_TASK_CACHE_KEYS.Title], updatedTask[DEFAULT_TASK_CACHE_KEYS.Dependencies] ?? []);
 				}
@@ -450,7 +452,7 @@ const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndS
 			}
 			endCellEdit();
 		} catch (error) {
-			new Notice(`Could not update ${taskItemKeyToNameMapping[column]}: ${String(error)}`);
+			new Notice(`Could not update ${columnLabel(column)}: ${String(error)}`);
 			bugReporterManagerInsatance.addToLogs(
 				240,
 				String(error),
@@ -546,7 +548,6 @@ const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndS
 		};
 		const label = `Edit ${columnLabel(column)} for ${getDisplayValue(task, "title")}`;
 		const common = { "aria-label": label, autoFocus: true, value, onChange: updateValue, readOnly: !!savingTask };
-		const type = properties.get(column)?.type;
 		return <form className="taskBoardTableEditor" onSubmit={(event) => { event.preventDefault(); void saveCellEdit(); }} onKeyDown={(event) => {
 			if (event.key === "Escape" && !savingTask) {
 				event.stopPropagation();
@@ -565,8 +566,7 @@ const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndS
 				{!settings.customStatuses.some(({ symbol }) => symbol === value) && <option value={value}>{value}</option>}
 				{settings.customStatuses.map(({ symbol, name }) => <option key={symbol} value={symbol}>{name}</option>)}
 			</select> : column === "body" ? <textarea {...common} className="taskBoardEditableCellInput" rows={3} /> :
-				<input {...common} className="taskBoardEditableCellInput" type={type === PropertyTypeConfig.date ? "date" : "text"}
-					placeholder={type === PropertyTypeConfig.dateTime ? settings.dateTimeFormat : undefined} />}
+				<input {...common} className="taskBoardEditableCellInput" type="text" />}
 			<div className="taskBoardTableEditorActions">
 				<button type="submit" aria-label="Save cell edit" title="Save cell edit" disabled={!!savingTask}><Check size={14} /></button>
 				<button type="button" aria-label="Cancel cell edit" title="Cancel cell edit" disabled={!!savingTask} onClick={endCellEdit}><X size={14} /></button>
@@ -706,7 +706,7 @@ const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndS
 								{visibleColumns.map((column, index) => {
 									const value = getDisplayValue(task, column);
 									const editing = editingCell?.task.id === task.id && editingCell.task.filePath === task.filePath && editingCell.column === column;
-									const editable = editableColumns.has(column);
+									const editable = editableColumns.has(column) || !!dateTypeFor(column);
 									return <React.Fragment key={column}><td data-tone={tableViewData.columnStyles?.[column]?.color}
 										data-table-pin={pinOffsets.has(column) ? "" : undefined} style={columnStyle(column)}>
 										{column === "filePath" ? <button type="button" className="taskBoardTableSource" title={task.filePath} aria-label={`Open source for ${getDisplayValue(task, "title")}`}
