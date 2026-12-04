@@ -8,7 +8,7 @@ import { DEFAULT_TASK_CACHE_KEYS, getAllUIVisibleTaskProperties, PropertyTypeCon
 import { priorityNames, taskItemKeyToNameMapping } from "../../../interfaces/Mapping.js";
 import { coerceCustomTaskPropertyValue, taskJsonMerged, taskItem } from "../../../interfaces/TaskItem.js";
 import { bugReporterManagerInsatance } from "../../../core/managers/BugReporter.js";
-import { sanitizeTags, sanitizeStatus, sanitizePriority, sanitizeTime, sanitizeCreatedDate, sanitizeStartDate, sanitizeScheduledDate, sanitizeDueDate, sanitizeReminder, sanitizeCompletionDate, sanitizeCancelledDate, sanitizeDependsOn } from "../../../utils/task_line/TaskContentFormatter.js";
+import { sanitizeTags, sanitizeStatus, sanitizePriority, sanitizeTime, sanitizeCreatedDate, sanitizeStartDate, sanitizeScheduledDate, sanitizeDueDate, sanitizeReminder, sanitizeCompletionDate, sanitizeCancelledDate, sanitizeDependsOn, cleanTaskTitleLegacy } from "../../../utils/task_line/TaskContentFormatter.js";
 import { updateTaskInFile } from "../../../utils/task_line/TaskLineUtils.js";
 import { handleTaskNoteBodyChange } from "../../../utils/task_note/TaskNoteEventHandlers.js";
 import { isTaskNotePresentInTags, updateFrontmatterInMarkdownFile } from "../../../utils/task_note/TaskNoteUtils.js";
@@ -22,6 +22,7 @@ import { openEditTaskModal, openEditTaskNoteModal } from "../../modals/OpenModal
 import { buildTableEntries, formatTableExport, formatTrackedTime, getTableSortRules, orderTableColumns, sortTableRows, summarizeTableColumn, TableValue } from "./TableModel.js";
 import { TableColumn, TableToolbar, summaryLabels } from "./TableToolbar.js";
 import { buildTableTimeline, calendarDay, localToday, TimelineCell, TimelineScale } from "./TableTimeline.js";
+import { extractDescription } from "../../../utils/task_line/PropertiesParsing.js";
 
 interface TableViewProps {
 	plugin: TaskBoard;
@@ -554,11 +555,17 @@ const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndS
 
 	const renderCellContent = (task: taskItem, column: string, value: string) => {
 		if (value === "") return <span className="taskBoardTablePlaceholder">—</span>;
-		if (column === "status") {
+		if (value === DEFAULT_TASK_CACHE_KEYS.Title) {
+			return <span>{cleanTaskTitleLegacy(task, true, plugin.settings.data)}</span>
+		}
+		if (value === DEFAULT_TASK_CACHE_KEYS.Description) {
+			return <span>{extractDescription(task.body ?? [])}</span>
+		}
+		if (column === DEFAULT_TASK_CACHE_KEYS.Status) {
 			const status = settings.customStatuses.find(({ symbol }) => symbol === task.status);
 			return <span className="taskBoardTableChip" data-tone={status ? chipColors[status.type] : undefined}><Circle size={8} fill="currentColor" /> {value}</span>;
 		}
-		if (column === "priority" && task.priority !== 0) {
+		if (column === DEFAULT_TASK_CACHE_KEYS.Priority && task.priority !== 0) {
 			const priority = settings.customPriorities.find(({ rank }) => rank === task.priority);
 			return <span className="taskBoardTableChip" data-tone={task.priority === 1 ? "orange" : "purple"}>{priority?.emoji && <span aria-hidden="true">{priority.emoji}</span>}{value}</span>;
 		}
@@ -633,7 +640,7 @@ const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndS
 									aria-valuemin={MIN_COLUMN_WIDTH} aria-valuemax={MAX_COLUMN_WIDTH} aria-valuenow={columnWidth(column)} tabIndex={0}
 									onPointerDown={(event) => handleResizeStart(column, event)} onKeyDown={(event) => handleResizeKeyDown(column, event)} />
 							</th>
-							{index === timelineIndex && <th scope="col" className="taskBoardTableTimelineHeader"><span>Timeline</span><TimelineScale timeline={timeline} /></th>}
+								{index === timelineIndex && <th scope="col" className="taskBoardTableTimelineHeader"><span>Timeline</span><TimelineScale timeline={timeline} /></th>}
 							</React.Fragment>;
 						})}
 						<th scope="col" aria-label="Task actions" />
@@ -673,7 +680,7 @@ const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndS
 												{editing && renderCellEditor(task, column)}
 											</> : <span title={value}>{renderCellContent(task, column, value)}</span>}
 									</td>
-									{index === timelineIndex && <td><TimelineCell timeline={timeline} task={task} completed={finished.has(task)} /></td>}
+										{index === timelineIndex && <td><TimelineCell timeline={timeline} task={task} completed={finished.has(task)} /></td>}
 									</React.Fragment>;
 								})}
 								<td className="taskBoardTableRowAction"><button type="button" title="Open task editor" aria-label={`Open task editor for ${task.title}`} onClick={() => openEditor(task)}><Pencil size={14} /></button></td>

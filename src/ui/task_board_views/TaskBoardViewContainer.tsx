@@ -712,6 +712,20 @@ const TaskBoardViewContainer: React.FC<{ plugin: TaskBoard, currentBoardData: Bo
 				});
 			});
 
+		// Few extra properties specific to Calendar view
+		if (currentView?.viewType === viewTypeNames.calendar) {
+			propertyMenu.addItem((item) => {
+				item.setTitle(t("sub-task-progress"));
+				item.setIcon('progress');
+				item.onClick(() => {
+					togglePropertyNameInSettings(DEFAULT_TASK_CACHE_KEYS.SubTasksProgress);
+
+				})
+				item.setChecked(getVisibleProperties().includes(DEFAULT_TASK_CACHE_KEYS.SubTasksProgress))
+			});
+		}
+
+
 		propertyMenu.addSeparator();
 		propertyMenu.addItem((item) => {
 			item.setTitle(t("extras"));

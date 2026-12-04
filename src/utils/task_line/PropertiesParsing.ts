@@ -15,7 +15,7 @@ import {
 	coerceCustomTaskPropertyValue,
 	taskItemWithCustomProperties,
 } from "../../interfaces/TaskItem.js";
-import { extractCheckboxSymbol } from "../CheckBoxUtils.js";
+import { extractCheckboxSymbol, isTaskLine } from "../CheckBoxUtils.js";
 import { DATAVIEW_PLUGIN_DEFAULT_SYMBOLS } from "../regular_expressions/DataviewPluginRegularExpr.js";
 import {
 	TASKS_PLUGIN_DEFAULT_SYMBOLS,
@@ -137,8 +137,11 @@ function extractConfiguredTaskProperties(
 	}
 
 	for (const property of settings.taskProperties) {
-		if (!property.id || property.key === DEFAULT_TASK_CACHE_KEYS.Recurrence ||
-			SPECIAL_TASK_PROPERTY_KEYS.has(property.key)) {
+		if (
+			!property.id ||
+			property.key === DEFAULT_TASK_CACHE_KEYS.Recurrence ||
+			SPECIAL_TASK_PROPERTY_KEYS.has(property.key)
+		) {
 			continue;
 		}
 		try {
@@ -226,12 +229,14 @@ function matchTaskProperty(
 				break;
 			default:
 				if (property.emoji) {
-					const usesTimeEstimate = property.key === DEFAULT_TASK_CACHE_KEYS.Duration ||
+					const usesTimeEstimate =
+						property.key === DEFAULT_TASK_CACHE_KEYS.Duration ||
 						property.type === PropertyTypeConfig.dateTime;
 					const separator = usesTimeEstimate ? "[ \t]?" : " ";
-					const clock = property.type === PropertyTypeConfig.dateTime
-						? "(?:[ \t]+\\d{1,2}:\\d{2}(?::\\d{2})?(?:[ \t]*[aApP][mM])?)?"
-						: "";
+					const clock =
+						property.type === PropertyTypeConfig.dateTime
+							? "(?:[ \t]+\\d{1,2}:\\d{2}(?::\\d{2})?(?:[ \t]*[aApP][mM])?)?"
+							: "";
 					expression = RegExp(
 						`(?<=^|\\s)${escapeRegExp(property.emoji)}${separator}([^\\s]+${clock})`,
 						"u",
@@ -426,6 +431,14 @@ export function extractBody(
 	// Ignore an all-blank body, but keep leading blank lines so that the number
 	// of body lines stays in sync with the physical lines of the file.
 	return bodyLines.some((line) => line.trim() !== "") ? bodyLines : [];
+}
+
+export function extractDescription(body: string[]): string[] {
+	return body.filter((line) => !isTaskLine(line.trim()));
+}
+
+export function extractSubTasks(body: string[]): string[] {
+	return body.filter((line) => isTaskLine(line.trim()));
 }
 
 /**
