@@ -1,10 +1,10 @@
 import React, { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { TFile, Notice } from "obsidian";
 import Sortable from "sortablejs";
-import { ArrowDown, ArrowUp, CalendarDays, Check, ChevronDown, ChevronRight, Circle, ExternalLink, FileText, GripVertical, Pencil, SearchX, X } from "lucide-react";
+import { ArrowDown, ArrowUp, CalendarDays, Check, ChevronDown, ChevronRight, Circle, ExternalLink, FileText, GripVertical, Pencil, SearchX, Tag, Type, X } from "lucide-react";
 import type TaskBoard from "../../../../main.js";
 import type { TaskBoardViewType, TableSortRule, TableView as TableViewConfig } from "../../../interfaces/BoardConfigs.js";
-import { DEFAULT_TASK_CACHE_KEYS, getAllUIVisibleTaskProperties, PropertyTypeConfig, statusTypeNames } from "../../../interfaces/Enums.js";
+import { DEFAULT_TASK_CACHE_KEYS, PropertyTypeConfig, statusTypeNames } from "../../../interfaces/Enums.js";
 import { priorityNames, taskItemKeyToNameMapping } from "../../../interfaces/Mapping.js";
 import { coerceCustomTaskPropertyValue, taskJsonMerged, taskItem } from "../../../interfaces/TaskItem.js";
 import { bugReporterManagerInsatance } from "../../../core/managers/BugReporter.js";
@@ -20,16 +20,17 @@ import {
 
 import { openEditTaskModal, openEditTaskNoteModal } from "../../modals/OpenModals.js";
 import { buildTableEntries, formatTableExport, formatTrackedTime, getTableSortRules, orderTableColumns, sortTableRows, summarizeTableColumn, TableValue } from "./TableModel.js";
-import { TableColumn, TableToolbar, summaryLabels } from "./TableToolbar.js";
+import { TableToolbar, summaryLabels } from "./TableToolbar.js";
 import { buildTableTimeline, calendarDay, localToday, TimelineCell, TimelineScale } from "./TableTimeline.js";
+import { getTableColumns, getVisibleTableColumns, setTableColumnVisible } from "./TableColumns.js";
+import { buildTableHeaderMenu } from "./TableHeaderMenu.js";
 import { extractDescription } from "../../../utils/task_line/PropertiesParsing.js";
 
 interface TableViewProps {
 	plugin: TaskBoard;
 	currentView: TaskBoardViewType;
 	filteredAndSearchedTasks: taskJsonMerged;
-	onConfigChange: (config: TableViewConfig) => void;
-	onAdvancedFilter?: (event: React.MouseEvent<HTMLButtonElement>) => void;
+	onConfigChange: (config: TableViewConfig, visibleProperties?: string[]) => void;
 }
 
 type TableColumnKey = string;
@@ -38,33 +39,10 @@ const INITIAL_ROW_COUNT = 50;
 const ROWS_PER_BATCH = 50;
 const MIN_COLUMN_WIDTH = 80;
 const MAX_COLUMN_WIDTH = 900;
-const tableColumns = Object.keys(taskItemKeyToNameMapping).filter((key) => !["lastModified", "onCompletion", "subTasks"].includes(key));
-const derivedColumns = { dateModified: "Last modified", dueCountdown: "Due countdown", trackedTime: "Tracked time" };
-tableColumns.push(...Object.keys(derivedColumns));
 const dateColumns = new Set(["createdDate", "startDate", "scheduledDate", "dueDate", "completedDate", "cancelledDate", "reminder"]);
 const chipColors: Partial<Record<statusTypeNames, string>> = {
 	[statusTypeNames.DONE]: "green", [statusTypeNames.IN_PROGRESS]: "blue",
 	[statusTypeNames.ON_HOLD]: "orange", [statusTypeNames.CANCELLED]: "purple",
-};
-
-const columnVisibilityProperty: Partial<Record<TableColumnKey, DEFAULT_TASK_CACHE_KEYS[]>> = {
-	id: [DEFAULT_TASK_CACHE_KEYS.ID],
-	title: [DEFAULT_TASK_CACHE_KEYS.Title],
-	body: [DEFAULT_TASK_CACHE_KEYS.SubTasks, DEFAULT_TASK_CACHE_KEYS.SubTasksMinimized],
-	status: [DEFAULT_TASK_CACHE_KEYS.Status],
-	priority: [DEFAULT_TASK_CACHE_KEYS.Priority],
-	tags: [DEFAULT_TASK_CACHE_KEYS.Tags],
-	frontmatterTags: [DEFAULT_TASK_CACHE_KEYS.Tags],
-	time: [DEFAULT_TASK_CACHE_KEYS.Time],
-	reminder: [DEFAULT_TASK_CACHE_KEYS.Reminder],
-	createdDate: [DEFAULT_TASK_CACHE_KEYS.CreatedDate],
-	startDate: [DEFAULT_TASK_CACHE_KEYS.StartDate],
-	scheduledDate: [DEFAULT_TASK_CACHE_KEYS.ScheduledDate],
-	dueDate: [DEFAULT_TASK_CACHE_KEYS.DueDate],
-	dependsOn: [DEFAULT_TASK_CACHE_KEYS.Dependencies],
-	completedDate: [DEFAULT_TASK_CACHE_KEYS.CompletedDate],
-	cancelledDate: [DEFAULT_TASK_CACHE_KEYS.CancelledDate],
-	filePath: [DEFAULT_TASK_CACHE_KEYS.FilePath],
 };
 
 const editableColumns = new Set<TableColumnKey>([
@@ -92,14 +70,13 @@ const defaultColumnWidth = (column: TableColumnKey): number => {
 	return 150;
 };
 
-const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndSearchedTasks, onConfigChange, onAdvancedFilter }) => {
+const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndSearchedTasks, onConfigChange }) => {
 	const settings = plugin.settings.data;
 	const today = localToday();
 	const [tableViewData, setTableViewData] = useState(currentView.tableView ?? EMPTY_CONFIG);
 	const [rowLimit, setRowLimit] = useState(INITIAL_ROW_COUNT);
 	const [query, setQuery] = useState("");
 	const deferredQuery = useDeferredValue(query);
-	const quickFilter = tableViewData.taskState ?? "all";
 	const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
 	const [editingCell, setEditingCell] = useState<{ task: taskItem; column: TableColumnKey; value: string; original: string } | null>(null);
 	const [savingTask, setSavingTask] = useState<taskItem | null>(null);
@@ -110,22 +87,17 @@ const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndS
 	const tableViewDataRef = useRef(tableViewData);
 	const resizeCleanupRef = useRef<(() => void) | null>(null);
 	const properties = useMemo(() => new Map(settings.taskProperties.map((property) => [property.key, property])), [settings.taskProperties]);
-	const columnKeys = useMemo(() => [...new Set([...tableColumns, ...settings.taskProperties.filter((property) => !property.default).map(({ key }) => key)])], [settings.taskProperties]);
+	const catalog = useMemo(() => getTableColumns(settings.taskProperties), [settings.taskProperties]);
+	const columnKeys = useMemo(() => catalog.map(({ key }) => key), [catalog]);
 	const orderedColumns = useMemo(() => orderTableColumns(columnKeys, tableViewData.columnOrder), [columnKeys, tableViewData.columnOrder]);
-	const columns = useMemo<TableColumn[]>(() => orderedColumns.map((key) => ({
-		key,
-		label: properties.get(key)?.name || taskItemKeyToNameMapping[key] || derivedColumns[key as keyof typeof derivedColumns] || key,
-		numeric: key === "trackedTime" || (key !== "id" && properties.get(key)?.type === PropertyTypeConfig.numeric),
-	})), [orderedColumns, properties]);
-	const visibleColumns = useMemo(() => {
-		const visible = new Set(currentView.propertiesVisibleInUI ?? getAllUIVisibleTaskProperties(settings.taskProperties));
-		const keys = orderedColumns.filter((key) => tableViewData.columnVisibility?.[key] ??
-			(columnVisibilityProperty[key] ?? [key]).some((property) => visible.has(property)));
-		return keys.length ? keys : ["title"];
-	}, [currentView.propertiesVisibleInUI, orderedColumns, settings.taskProperties, tableViewData.columnVisibility]);
+	const columns = useMemo(() => orderedColumns.map((key) => catalog.find((column) => column.key === key)!), [catalog, orderedColumns]);
+	const visibleKeys = useMemo(() => getVisibleTableColumns(currentView, settings.taskProperties, orderedColumns),
+		[currentView, settings.taskProperties, orderedColumns]);
+	const pinnedKeys = useMemo(() => new Set(tableViewData.pinnedColumns ?? (tableViewData.pinFirstColumn ? visibleKeys.slice(0, 1) : [])),
+		[tableViewData.pinnedColumns, tableViewData.pinFirstColumn, visibleKeys]);
+	const visibleColumns = useMemo(() => [...visibleKeys.filter((key) => pinnedKeys.has(key)), ...visibleKeys.filter((key) => !pinnedKeys.has(key))], [visibleKeys, pinnedKeys]);
 	const finished = useMemo(() => new Set(filteredAndSearchedTasks.Completed), [filteredAndSearchedTasks.Completed]);
-	const allTasks = useMemo(() => quickFilter === "pending" ? filteredAndSearchedTasks.Pending : quickFilter === "completed" ? filteredAndSearchedTasks.Completed :
-		[...filteredAndSearchedTasks.Pending, ...filteredAndSearchedTasks.Completed], [filteredAndSearchedTasks, quickFilter]);
+	const allTasks = useMemo(() => [...filteredAndSearchedTasks.Pending, ...filteredAndSearchedTasks.Completed], [filteredAndSearchedTasks]);
 	const sortRules = useMemo(() => getTableSortRules(tableViewData, columnKeys), [tableViewData.sortRules, tableViewData.sortColumn, tableViewData.sortDirection, columnKeys]);
 	const groups = useMemo(() => [...new Set(tableViewData.groupBy ?? [])].filter((key) => columnKeys.includes(key)).slice(0, 2), [tableViewData.groupBy, columnKeys]);
 
@@ -162,13 +134,14 @@ const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndS
 			onChoose: () => { originalChildren = Array.from(headerRow.children); },
 			onEnd: () => {
 				const order = Array.from(headerRow.querySelectorAll<HTMLTableCellElement>("th[data-column-key]"), (header) => header.dataset.columnKey!);
+				order.sort((a, b) => Number(pinnedKeys.has(b)) - Number(pinnedKeys.has(a)));
 				// Sortable moves DOM nodes outside React. Restore the rendered order first.
 				headerRow.append(...originalChildren);
 				if (!order.every((key, index) => key === visibleColumns[index])) reorderVisible(order);
 			},
 		});
 		return () => sortable.destroy();
-	}, [visibleColumns, reorderVisible]);
+	}, [visibleColumns, reorderVisible, pinnedKeys]);
 
 	const getCellValue = useCallback((task: taskItem, column: TableColumnKey): TableValue => {
 		if (column === "dateModified") {
@@ -177,16 +150,21 @@ const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndS
 		}
 
 		if (column === "dueCountdown") {
-			const due = task.dueDate;
-			if (finished.has(task) || typeof due !== "number") return "";
-			const days = calendarDay(due, properties.get("dueDate")?.type === PropertyTypeConfig.date) - today;
-			return Number.isFinite(days) ? days : "";
+			const target = tableViewData.countdownTarget ?? "due";
+			const dates = (target === "earlier" ? ["scheduledDate", "dueDate"] : [target === "due" ? "dueDate" : "scheduledDate"])
+				.flatMap((key) => {
+					const value = task[key];
+					return typeof value === "number" ? [calendarDay(value, properties.get(key)?.type === PropertyTypeConfig.date)] : [];
+				}).filter(Number.isFinite);
+			return finished.has(task) || !dates.length ? "" : Math.min(...dates) - today;
 		}
 		if (column === "trackedTime") {
 			const total = task.timeEntries?.[0]?.totalTimeSpent;
 			return typeof total === "number" && Number.isFinite(total) ? total : "";
 		}
 
+		if (column === "title") return cleanTaskTitleLegacy(task, true, settings);
+		if (column === "description") return extractDescription(task.body ?? []).join("\n");
 		const value = task[column];
 		if (value === undefined || value === null) return "";
 		if (Array.isArray(value)) return value.map((item) => typeof item === "string" ? item : JSON.stringify(item)).join(column === "body" ? "\n" : ", ");
@@ -197,7 +175,7 @@ const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndS
 			return JSON.stringify(value);
 		}
 		return typeof value === "number" && !Number.isFinite(value) ? "" : value;
-	}, [plugin, finished, properties, today]);
+	}, [plugin, finished, properties, today, settings, tableViewData.countdownTarget]);
 
 	const getDisplayValue = useCallback((task: taskItem, column: TableColumnKey): string => {
 		const value = getCellValue(task, column);
@@ -332,7 +310,7 @@ const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndS
 		editTriggerRef.current = trigger;
 		const raw = getCellValue(task, column);
 		const isDate = properties.get(column)?.type === PropertyTypeConfig.date;
-		const value = column === "priority" || column === "status" ? String(raw)
+		const value = column === "title" ? task.title : column === "priority" || column === "status" ? String(raw)
 			: isDate && typeof raw === "number" ? formatDateStringAsPerSettings(raw, "yyyy-MM-dd")
 				: getDisplayValue(task, column);
 		setEditingCell({ task, column, value, original: value });
@@ -488,7 +466,50 @@ const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndS
 		const width = tableViewData.columnWidths?.[key];
 		return typeof width === "number" && Number.isFinite(width) ? clampWidth(width) : defaultColumnWidth(key);
 	};
-	const columnStyle = (key: string): React.CSSProperties => ({ textAlign: tableViewData.columnStyles?.[key]?.align });
+	const pinOffsets = new Map<string, number>();
+	let pinnedWidth = 0;
+	for (const key of visibleColumns) {
+		if (!pinnedKeys.has(key)) continue;
+		pinOffsets.set(key, pinnedWidth);
+		pinnedWidth += columnWidth(key);
+	}
+	const columnStyle = (key: string): React.CSSProperties => ({
+		textAlign: tableViewData.columnStyles?.[key]?.align,
+		left: pinOffsets.get(key),
+	});
+	const showHeaderMenu = (anchor: HTMLElement, key: string, event?: MouseEvent) => {
+		const column = columns.find((entry) => entry.key === key);
+		if (!column) return;
+		const changeVisibility = (target: string, visible: boolean, patch?: Partial<TableViewConfig>) => {
+			const next = setTableColumnVisible({ ...currentView, tableView: tableViewDataRef.current }, settings.taskProperties, target, visible);
+			const config = { ...next.tableView, ...patch };
+			updateTableViewData(config, false);
+			onConfigChange(config, next.propertiesVisibleInUI);
+		};
+		const menu = buildTableHeaderMenu({
+			column, config: tableViewData, hidden: columns.filter((entry) => !visibleColumns.includes(entry.key)),
+			pinned: pinnedKeys.has(key), canHide: visibleColumns.length > 1, update: updateTableViewData,
+			setPinned: () => {
+				const next = new Set(pinnedKeys);
+				if (!next.delete(key)) next.add(key);
+				updateTableViewData({ pinnedColumns: [...next], pinFirstColumn: undefined });
+			},
+			add: (target, side) => {
+				const order = orderedColumns.filter((entry) => entry !== target);
+				order.splice(order.indexOf(key) + Number(side === "right"), 0, target);
+				const next = new Set(pinnedKeys);
+				if (pinnedKeys.has(key)) next.add(target);
+				else next.delete(target);
+				changeVisibility(target, true, { columnOrder: order, pinnedColumns: [...next], pinFirstColumn: undefined });
+			},
+			hide: () => changeVisibility(key, false),
+		});
+		if (event && (event.clientX || event.clientY)) menu.showAtMouseEvent(event);
+		else {
+			const rect = anchor.getBoundingClientRect();
+			menu.showAtPosition({ x: rect.left, y: rect.bottom }, anchor.ownerDocument);
+		}
+	};
 	const exportTable = async (format: "csv" | "markdown") => {
 		const owner = tableContainerRef.current?.ownerDocument;
 		if (!owner?.defaultView) return;
@@ -523,7 +544,7 @@ const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndS
 			const next = event.target.value;
 			setEditingCell((current) => current ? { ...current, value: next } : current);
 		};
-		const label = `Edit ${columnLabel(column)} for ${task.title}`;
+		const label = `Edit ${columnLabel(column)} for ${getDisplayValue(task, "title")}`;
 		const common = { "aria-label": label, autoFocus: true, value, onChange: updateValue, readOnly: !!savingTask };
 		const type = properties.get(column)?.type;
 		return <form className="taskBoardTableEditor" onSubmit={(event) => { event.preventDefault(); void saveCellEdit(); }} onKeyDown={(event) => {
@@ -555,40 +576,56 @@ const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndS
 
 	const renderCellContent = (task: taskItem, column: string, value: string) => {
 		if (value === "") return <span className="taskBoardTablePlaceholder">—</span>;
-		if (value === DEFAULT_TASK_CACHE_KEYS.Title) {
-			return <span>{cleanTaskTitleLegacy(task, true, plugin.settings.data)}</span>
+		const style = tableViewData.columnStyles?.[column];
+		const mode = style?.colorMode ?? (column === "status" || column === "priority" ? column : "none");
+		const status = settings.customStatuses.find(({ symbol }) => symbol === task.status);
+		const priority = settings.customPriorities.find(({ rank }) => rank === task.priority);
+		const tones = ["blue", "green", "orange", "purple"];
+		const tone = mode === "status" ? (status ? chipColors[status.type] : undefined)
+			: mode === "priority" ? (task.priority ? task.priority === 1 ? "orange" : "purple" : undefined)
+				: mode === "value" ? tones[Math.abs(Array.from(value).reduce((hash, char) => (hash * 31 + char.charCodeAt(0)) | 0, 0)) % tones.length] : undefined;
+		if (style?.display === "compact") {
+			const Icon = column === "status" ? Circle : column === "priority" ? ArrowUp
+				: dateColumns.has(column) || column === "dueCountdown" ? CalendarDays : column === "tags" ? Tag : Type;
+			return <span className="taskBoardTableChip" data-tone={tone} title={value} aria-label={value}><Icon size={14} aria-hidden="true" /></span>;
 		}
-		if (value === DEFAULT_TASK_CACHE_KEYS.Description) {
-			return <span>{extractDescription(task.body ?? [])}</span>
+		if (column === "trackedTime" && tableViewData.trackedTimeDisplay === "sessions") {
+			const sessions = task.timeEntries?.slice(1).flatMap((entry) => {
+				if (!("startTime" in entry) || !entry.endTime) return [];
+				const seconds = (Date.parse(entry.endTime) - Date.parse(entry.startTime)) / 1000;
+				return Number.isFinite(seconds) && seconds >= 0 ? [formatTrackedTime(seconds)] : [];
+			}) ?? [];
+			if (sessions.length) return <span className="taskBoardTableChips">{sessions.map((duration, index) =>
+				<span className="taskBoardTableChip" key={index}>{duration}</span>)}</span>;
 		}
-		if (column === DEFAULT_TASK_CACHE_KEYS.Status) {
-			const status = settings.customStatuses.find(({ symbol }) => symbol === task.status);
-			return <span className="taskBoardTableChip" data-tone={status ? chipColors[status.type] : undefined}><Circle size={8} fill="currentColor" /> {value}</span>;
+		if (column === "status") {
+			return <span className="taskBoardTableChip" data-tone={tone}><Circle size={8} fill="currentColor" /> {value}</span>;
 		}
-		if (column === DEFAULT_TASK_CACHE_KEYS.Priority && task.priority !== 0) {
-			const priority = settings.customPriorities.find(({ rank }) => rank === task.priority);
-			return <span className="taskBoardTableChip" data-tone={task.priority === 1 ? "orange" : "purple"}>{priority?.emoji && <span aria-hidden="true">{priority.emoji}</span>}{value}</span>;
+		if (column === "priority" && task.priority !== 0) {
+			return <span className="taskBoardTableChip" data-tone={tone}>{priority?.emoji && <span aria-hidden="true">{priority.emoji}</span>}{value}</span>;
 		}
 		const values = task[column];
 		if ((properties.get(column)?.type === PropertyTypeConfig.list || column === "frontmatterTags") && Array.isArray(values)) {
-			return <span className="taskBoardTableChips">{values.filter((item) => typeof item === "string").map((item, index) => <span className="taskBoardTableChip" key={index}>{item}</span>)}</span>;
+			return <span className="taskBoardTableChips">{values.filter((item) => typeof item === "string").map((item, index) => <span className="taskBoardTableChip" data-tone={tone} key={index}>{item}</span>)}</span>;
 		}
 		if (dateColumns.has(column) || column === "dateModified" || column === "dueCountdown"
 			|| properties.get(column)?.type === PropertyTypeConfig.date || properties.get(column)?.type === PropertyTypeConfig.dateTime) {
-			const countdown = column === "dueCountdown" || column === "dueDate" ? getCellValue(task, "dueCountdown") : "";
+			const countdown = column === "dueCountdown" ? getCellValue(task, column)
+				: column === "dueDate" && !finished.has(task) && typeof task.dueDate === "number"
+					? calendarDay(task.dueDate, properties.get(column)?.type === PropertyTypeConfig.date) - today : "";
 			const overdue = typeof countdown === "number" && countdown < 0;
-			return <span className={`taskBoardTableDate${overdue ? " is-overdue" : ""}`} title={overdue ? "Overdue" : undefined}><CalendarDays size={13} /> {value}</span>;
+			return <span className={`taskBoardTableDate${overdue ? " is-overdue" : ""}`} title={overdue ? "Overdue" : undefined}><CalendarDays size={13} /> {tone ? <span className="taskBoardTableChip" data-tone={tone}>{value}</span> : value}</span>;
 		}
-		return <span>{value}</span>;
+		return tone ? <span className="taskBoardTableChip" data-tone={tone}>{value}</span> : <span>{value}</span>;
 	};
 
-	const timelineIndex = tableViewData.showTimeline ? Math.max(0, visibleColumns.indexOf("title")) : -1;
+	const timelineIndex = tableViewData.showTimeline ? Math.max(0, visibleColumns.indexOf("title"), pinOffsets.size - 1) : -1;
 	const renderSummary = (tasks: readonly taskItem[], label: string, key: string) => (
 		<tr className="taskBoardTableSummary" key={key}>
 			{visibleColumns.map((column, index) => {
 				const mode = summaryModes?.[column];
 				const result = mode ? summarizeTableColumn(tasks, (task) => getCellValue(task, column), mode) : null;
-				return <React.Fragment key={column}><td data-table-pin={index === 0 && tableViewData.pinFirstColumn ? "" : undefined} style={columnStyle(column)}>
+				return <React.Fragment key={column}><td data-table-pin={pinOffsets.has(column) ? "" : undefined} style={columnStyle(column)}>
 					{index === 0 && <span>{label}</span>}
 					{result !== null && mode && <span className="taskBoardTableSummaryValue" title={`${summaryLabels[mode]} of ${columnLabel(column)}`}>{summaryLabels[mode]} · {column === "trackedTime" && mode !== "count" ? formatTrackedTime(result) : result.toLocaleString(undefined, { maximumFractionDigits: 2 })}</span>}
 				</td>{index === timelineIndex && <td />}</React.Fragment>;
@@ -602,17 +639,11 @@ const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndS
 	const displayedCount = visibleEntries.filter((entry) => entry.kind === "task").length;
 	return (
 		<div className={`taskBoardTableView${tableViewData.wrapText === false ? " taskBoardTableView--noWrap" : ""}${tableViewData.compact ? " taskBoardTableView--compact" : ""}${tableViewData.striped ? " taskBoardTableView--striped" : ""}`}>
-			<TableToolbar name={currentView.viewName} columns={columns} visible={visibleColumns} config={tableViewData}
-				rules={sortRules} groups={groups} query={query} onQuery={setQuery} quickFilter={quickFilter} onQuickFilter={(taskState) => updateTableViewData({ taskState })}
-				onAdvancedFilter={onAdvancedFilter} onConfig={updateTableViewData} canExport={query === deferredQuery && sortedTasks.length > 0} onExport={(format) => void exportTable(format)}
-				onMoveColumn={(key, offset) => {
-					const order = [...visibleColumns];
-					const index = order.indexOf(key);
-					[order[index], order[index + offset]] = [order[index + offset], order[index]];
-					reorderVisible(order);
-				}} />
+			<TableToolbar name={currentView.viewName} columns={columns} config={tableViewData}
+				rules={sortRules} groups={groups} query={query} onQuery={setQuery}
+				onConfig={updateTableViewData} canExport={query === deferredQuery && sortedTasks.length > 0} onExport={(format) => void exportTable(format)} />
 			<div className="taskBoardTableViewScrollContainer" ref={tableContainerRef}>
-				<table className="taskBoardTable" aria-label={currentView.viewName || "Tasks"} style={{ width: dataWidth + (tableViewData.showTimeline ? 360 : 0) + 42 }}>
+				<table className="taskBoardTable" data-pinned={pinOffsets.size ? "" : undefined} aria-label={currentView.viewName || "Tasks"} style={{ width: dataWidth + (tableViewData.showTimeline ? 360 : 0) + 42 }}>
 					<colgroup>
 						{visibleColumns.flatMap((column, index) => [
 							<col key={column} style={{ width: columnWidth(column) }} />,
@@ -624,12 +655,19 @@ const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndS
 						{visibleColumns.map((column, index) => {
 							const sortIndex = sortRules.findIndex((rule) => rule.column === column);
 							const direction = sortRules[sortIndex]?.direction;
-							return <React.Fragment key={column}><th scope="col" data-column-key={column} data-tone={tableViewData.columnStyles?.[column]?.color}
-								data-table-pin={index === 0 && tableViewData.pinFirstColumn ? "" : undefined}
+							return <React.Fragment key={column}><th scope="col" data-column-key={column} style={columnStyle(column)}
+								onContextMenu={(event) => { event.preventDefault(); event.stopPropagation(); showHeaderMenu(event.currentTarget, column, event.nativeEvent); }}
+								onKeyDown={(event) => {
+									if (event.key !== "ContextMenu" && !(event.shiftKey && event.key === "F10")) return;
+									event.preventDefault();
+									showHeaderMenu(event.currentTarget, column);
+								}}
+								data-tone={tableViewData.columnStyles?.[column]?.color}
+								data-table-pin={pinOffsets.has(column) ? "" : undefined}
 								aria-sort={sortIndex === 0 ? direction === "desc" ? "descending" : "ascending" : undefined}>
 								<div className="taskBoardTableHeaderCell" data-align={tableViewData.columnStyles?.[column]?.align}>
 									<GripVertical className="taskBoardTableDragHandle" size={14} aria-hidden="true" />
-									<button type="button" className="taskBoardTableSortButton" onClick={(event) => handleSort(column, event.shiftKey)}
+									<button type="button" className="taskBoardTableSortButton" aria-keyshortcuts="Shift+F10" onClick={(event) => handleSort(column, event.shiftKey)}
 										title={`Sort by ${columnLabel(column)} (Shift-click to add a sort rule)`}>
 										<span>{columnLabel(column)}</span>
 										{direction && (direction === "asc" ? <ArrowUp size={13} /> : <ArrowDown size={13} />)}
@@ -670,12 +708,12 @@ const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndS
 									const editing = editingCell?.task.id === task.id && editingCell.task.filePath === task.filePath && editingCell.column === column;
 									const editable = editableColumns.has(column);
 									return <React.Fragment key={column}><td data-tone={tableViewData.columnStyles?.[column]?.color}
-										data-table-pin={index === 0 && tableViewData.pinFirstColumn ? "" : undefined} style={columnStyle(column)}>
-										{column === "filePath" ? <button type="button" className="taskBoardTableSource" title={task.filePath} aria-label={`Open source for ${task.title}`}
+										data-table-pin={pinOffsets.has(column) ? "" : undefined} style={columnStyle(column)}>
+										{column === "filePath" ? <button type="button" className="taskBoardTableSource" title={task.filePath} aria-label={`Open source for ${getDisplayValue(task, "title")}`}
 											onClick={(event) => void openSource(task, event.ctrlKey || event.metaKey)}><FileText size={14} /><span>{task.filePath.split("/").pop()?.replace(/\.md$/i, "") || "Open source"}</span><ExternalLink size={12} /></button>
 											: editable ? <>
 												<button type="button" className={`taskBoardTableCellButton${column === "title" ? " is-title" : ""}`} hidden={editing} title={value}
-													aria-label={`Edit ${columnLabel(column)} for ${task.title}${value && column !== "title" ? `: ${value}` : ""}`}
+													aria-label={`Edit ${columnLabel(column)} for ${getDisplayValue(task, "title")}${value && column !== "title" ? `: ${value}` : ""}`}
 													onClick={(event) => beginCellEdit(task, column, event.currentTarget)}>{renderCellContent(task, column, value)}</button>
 												{editing && renderCellEditor(task, column)}
 											</> : <span title={value}>{renderCellContent(task, column, value)}</span>}
@@ -683,7 +721,7 @@ const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndS
 										{index === timelineIndex && <td><TimelineCell timeline={timeline} task={task} completed={finished.has(task)} /></td>}
 									</React.Fragment>;
 								})}
-								<td className="taskBoardTableRowAction"><button type="button" title="Open task editor" aria-label={`Open task editor for ${task.title}`} onClick={() => openEditor(task)}><Pencil size={14} /></button></td>
+								<td className="taskBoardTableRowAction"><button type="button" title="Open task editor" aria-label={`Open task editor for ${getDisplayValue(task, "title")}`} onClick={() => openEditor(task)}><Pencil size={14} /></button></td>
 							</tr>;
 						})}
 					</tbody>
@@ -691,8 +729,8 @@ const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndS
 				</table>
 				{entries.length > rowLimit && <div ref={loadMoreRef} className="taskBoardTableLoadSentinel" aria-hidden="true" />}
 				{!sortedTasks.length && <div className="taskBoardTableEmpty">
-					<SearchX size={25} /><strong>{query || quickFilter !== "all" ? "No matching tasks" : "No tasks to display"}</strong>
-					{(query || quickFilter !== "all") && <button type="button" onClick={() => { setQuery(""); if (quickFilter !== "all") updateTableViewData({ taskState: "all" }); }}>Clear table filters</button>}
+					<SearchX size={25} /><strong>{query ? "No matching tasks" : "No tasks to display"}</strong>
+					{(query) && <button type="button" onClick={() => setQuery("")}>Clear search</button>}
 				</div>}
 			</div>
 			<div className="taskBoardTableFooter">

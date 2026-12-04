@@ -10549,13 +10549,6 @@ li[data-task=b]>p>input:checked {
 	padding-top: 7px;
 }
 
-.taskBoardTableColumnList {
-	display: grid;
-	gap: 3px;
-	max-height: min(190px, 26vh);
-	overflow: auto;
-}
-
 .taskBoardTablePanel > button { justify-content: flex-start; }
 
 .taskBoardTableResizing { cursor: col-resize; user-select: none; }
@@ -10603,7 +10596,8 @@ li[data-task=b]>p>input:checked {
 .taskBoardTableHeaderCell[data-align="center"] .taskBoardTableSortButton { justify-content: center; }
 .taskBoardTableHeaderCell[data-align="right"] .taskBoardTableSortButton { justify-content: flex-end; }
 
-.taskBoardTableDragHandle { cursor: grab; flex: none; opacity: 0.65; }
+.taskBoardTableDragHandle { cursor: grab; flex: none; opacity: 0; }
+.taskBoardTable th:hover .taskBoardTableDragHandle { opacity: 0.65; }
 .taskBoardTableDragHandle:active { cursor: grabbing; }
 
 .taskBoardTableView .taskBoardTableSortButton {
@@ -10649,6 +10643,8 @@ li[data-task=b]>p>input:checked {
 .taskBoardTableTaskRow:focus-within {
 	--tb-table-row: color-mix(in srgb, var(--tb-table-accent) 7%, var(--tb-table-surface));
 }
+
+.taskBoardTable[data-pinned] { min-width: 0; }
 
 .taskBoardTable [data-table-pin] {
 	box-shadow: 1px 0 var(--tb-table-border);

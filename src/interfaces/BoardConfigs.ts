@@ -162,8 +162,9 @@ export type TableSummary = "count" | "sum" | "average" | "min" | "max";
 export interface TableView {
 	columnWidths?: Record<string, number>;
 	columnOrder?: string[];
-	columnVisibility?: Record<string, boolean>;
-	columnStyles?: Record<string, { label?: string; align?: "left" | "center" | "right"; color?: string }>;
+	columnVisibility?: Record<string, boolean>; // Legacy column overrides
+	explicitColumnVisibility?: boolean;
+	columnStyles?: Record<string, { label?: string; align?: "left" | "center" | "right"; color?: string; display?: "compact" | "details"; colorMode?: "none" | "status" | "priority" | "value" }>;
 	sortColumn?: string;
 	sortDirection?: "asc" | "desc";
 	sortRules?: TableSortRule[];
@@ -174,8 +175,10 @@ export interface TableView {
 	compact?: boolean;
 	striped?: boolean;
 	pinFirstColumn?: boolean;
+	pinnedColumns?: string[];
+	trackedTimeDisplay?: "total" | "sessions";
+	countdownTarget?: "earlier" | "scheduled" | "due";
 	searchScope?: "visible" | "all";
-	taskState?: "all" | "pending" | "completed";
 	showTimeline?: boolean;
 }
 
