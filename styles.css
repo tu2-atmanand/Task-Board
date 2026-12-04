@@ -10560,13 +10560,14 @@ li[data-task=b]>p>input:checked {
 
 .taskBoardTableResizing { cursor: col-resize; user-select: none; }
 
-.taskBoardTableViewScrollContainer { flex: 1; min-height: 0; overflow: auto; }
+.taskBoardTableViewScrollContainer { flex: 1; min-height: 0; overflow: auto; font-size: var(--font-preferred-size);}
 
 .taskBoardTable {
 	border-collapse: separate;
 	border-spacing: 0;
 	min-width: 100%;
 	table-layout: fixed;
+	font-size: var(--font-preferred-size);
 }
 
 .taskBoardTable th,
@@ -10686,8 +10687,6 @@ li[data-task=b]>p>input:checked {
 }
 
 .taskBoardTableView .taskBoardTableCellButton[hidden] { display: none; }
-
-.taskBoardTableCellButton.is-title { font-weight: 600; }
 
 .taskBoardTablePlaceholder { color: var(--tb-table-muted); opacity: 0.7; }
 
