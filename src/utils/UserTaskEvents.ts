@@ -24,7 +24,7 @@ import {
 	openEditTaskView,
 } from "../ui/modals/OpenModals.js";
 import { openTasksPluginEditModal } from "../services/tasks_plugin/helpers.js";
-import { verifySubtasksAndChildtasksAreComplete } from "../core/algorithms/ScanningFilterer.js";
+import { verifySubtasksAndBlockedByTasksAreComplete } from "../core/algorithms/ScanningFilterer.js";
 import {
 	sanitizeStatus,
 	sanitizePriority,
@@ -254,14 +254,14 @@ export const updateTaskItemStatus = async (
 	const statusType = statusConfig ? statusConfig.type : statusTypeNames.TODO;
 
 	if (statusType === statusTypeNames.DONE) {
-		const allowed = await verifySubtasksAndChildtasksAreComplete(
+		const allowed = await verifySubtasksAndBlockedByTasksAreComplete(
 			plugin,
 			taskUpdated,
 		);
 
 		if (!allowed) {
 			new Notice(
-				t("verifySubtasksAndChildtasksAreComplete-false-message"),
+				t("blocked-by-tasks-and-subtasks-incomplete"),
 			);
 			return;
 		}
@@ -788,7 +788,7 @@ export const updateTaskItemProperty = async (
 		case "time":
 			updatedTask[DEFAULT_TASK_CACHE_KEYS.Time] = newValue as string;
 			break;
-		case "blockedByTasks":
+		case String(DEFAULT_TASK_CACHE_KEYS.BlockedByTasks):
 			updatedTask[DEFAULT_TASK_CACHE_KEYS.BlockedByTasks] =
 				newValue as string[];
 			break;

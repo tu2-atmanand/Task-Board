@@ -8,6 +8,7 @@ const result = await build({
     export * from "./src/core/managers/Recurrence/Rule.ts";
     export * from "./src/utils/TimeEstimate.ts";
     export * from "./src/utils/GanttDates.ts";
+    export { DEFAULT_TASK_CACHE_KEYS } from "./src/interfaces/Enums.ts";
     export { DEFAULT_SETTINGS, migrateLegacyPropertySettings } from "./src/interfaces/GlobalSettings.ts";
     export { sanitizeTaskProperty } from "./src/utils/task_line/TaskContentFormatter.ts";
     export * from "./src/core/managers/Recurrence/TaskNoteRecurrence.ts";
@@ -31,7 +32,7 @@ const result = await build({
 });
 const { initialOccurrence, completeOccurrence, applyTaskNoteRecurrence, readRecurrenceAnchor, writeRecurrenceAnchor,
   extractTaskPropertiesOfSingleFormat, extractTaskNoteProperties, updateFrontmatterInMarkdownFile,
-  calendarDurationFields, withTimeEstimate, sanitizeTaskProperty, DEFAULT_SETTINGS,
+  calendarDurationFields, withTimeEstimate, sanitizeTaskProperty, DEFAULT_TASK_CACHE_KEYS, DEFAULT_SETTINGS,
   migrateLegacyPropertySettings, resolveGanttDateProperties, resolveGanttTaskRange, readGanttDay, writeGanttDay } =
   await import(`data:text/javascript;base64,${Buffer.from(result.outputFiles[0].contents).toString("base64")}`);
 
@@ -261,4 +262,47 @@ test("Gantt shows the configured universal date only until there is an explicit 
   });
   const localEvening = +new Date(2026, 11, 5, 22);
   assert.deepEqual(resolveGanttTaskRange({ review: localEvening }, customFields), [day, day]);
+});
+
+
+test("blocked by task IDs retain their existing keys in inline tasks and task notes", async () => {
+  const settings = structuredClone(DEFAULT_SETTINGS.data);
+  assert.equal(DEFAULT_TASK_CACHE_KEYS.BlockedByTasks, "dependsOn");
+  assert.equal(DEFAULT_TASK_CACHE_KEYS.BlockingTasks, "parentTasks");
+  const field = settings.taskProperties.find((property) => property.key === "dependsOn");
+  assert.equal(field.name, "Blocked by tasks");
+  const ids = ["468", "267"];
+  for (const format of ["1", "2", "3", "4"]) {
+    const current = { ...settings, taskPropertyFormat: format };
+    const line = sanitizeTaskProperty(current, "- [ ] Third task", "dependsOn", ids);
+    assert.deepEqual(extractTaskPropertiesOfSingleFormat(line, current).dependsOn, ids, line);
+  }
+  const example = "- [ ] Third task 🆔 343 🔺 ⛔ 468, 267 📅 2026-12-10";
+  const emojiSettings = { ...settings, taskPropertyFormat: "2" };
+  assert.deepEqual(extractTaskPropertiesOfSingleFormat(example, emojiSettings).dependsOn, ids);
+  const edited = sanitizeTaskProperty(emojiSettings, example, "dependsOn", ["267"]);
+  assert.deepEqual(extractTaskPropertiesOfSingleFormat(edited, emojiSettings).dependsOn, ["267"]);
+  assert.ok(edited.includes("📅 2026-12-10"));
+  assert.ok(!edited.includes("468"));
+  const original = { ...field, name: "Depends on", id: "predecessors" };
+  migrateLegacyPropertySettings(settings, { taskProperties: [original] });
+  const migrated = settings.taskProperties.find((property) => property.key === "dependsOn");
+  assert.equal(migrated.name, "Blocked by tasks");
+  assert.equal(migrated.id, "predecessors");
+  migrateLegacyPropertySettings(settings, { taskProperties: [{ ...original, name: "Prerequisites" }] });
+  assert.equal(settings.taskProperties.find((property) => property.key === "dependsOn").name, "Prerequisites");
+  const renamed = { ...original, key: "blockedByTasks", id: "blockedByTasks" };
+  migrateLegacyPropertySettings(settings, { taskProperties: [renamed] });
+  const migratedNew = settings.taskProperties.filter((property) => property.key === "dependsOn");
+  assert.equal(migratedNew.length, 1);
+  assert.equal(migratedNew[0].id, "blockedByTasks");
+  const frontmatter = { blockedByTasks: ids, unrelated: "keep" };
+  const plugin = { settings: { data: settings }, app: { vault: { getFileByPath: () => ({}) }, fileManager: {
+    processFrontMatter: async (_file, update) => update(frontmatter),
+  } } };
+  const task = extractTaskNoteProperties(frontmatter, plugin.settings);
+  assert.deepEqual(task.dependsOn, ids);
+  await updateFrontmatterInMarkdownFile(plugin, { ...task, title: "Third", status: " ", filePath: "Third.md", dependsOn: ["468"] });
+  assert.deepEqual(frontmatter.blockedByTasks, ["468"]);
+  assert.equal(frontmatter.unrelated, "keep");
 });

@@ -18,7 +18,7 @@ import { eventEmitter } from '../../../services/EventEmitter.js';
 import { hookMarkdownLinkMouseEventHandlers, markdownButtonHoverPreviewEvent } from '../../../services/MarkdownHoverPreview.js';
 import { MarkdownUIRenderer } from '../../../services/MarkdownUIRenderer.js';
 import { openDateInputModal } from '../../modals/OpenModals.js';
-import { compareTwoTags, matchTagsWithWildcards, verifySubtasksAndChildtasksAreComplete } from '../../../core/algorithms/ScanningFilterer.js';
+import { compareTwoTags, matchTagsWithWildcards, verifySubtasksAndBlockedByTasksAreComplete } from '../../../core/algorithms/ScanningFilterer.js';
 import { isTaskCompleted, isTaskLine, extractCheckboxSymbol, checkboxStateSwitcher, getObsidianIndentationSetting } from '../../../utils/CheckBoxUtils.js';
 import { formatDateStringAsPerSettings, formatDateTimeAsPerSettings, getLocalDateFromDateOnlyEpoch, getUniversalDateFromTask } from '../../../utils/DateTimeCalculations.js';
 import { getAllTaskTags, getCustomStatusOptionsForDropdown, getPriorityOptionsForDropdown, getStatusNameFromStatusSymbol, normalizeTaskItem } from '../../../utils/TaskItemUtils.js';
@@ -561,7 +561,7 @@ const TaskCardParent: React.FC<TaskCardProps> = (props) => {
 		// const eventData: UpdateTaskEventData = { taskID: taskIdKey, state: true };
 		// eventEmitter.emit("UPDATE_TASK", eventData); // Trigger animation
 
-		const condition = await verifySubtasksAndChildtasksAreComplete(plugin, task);
+		const condition = await verifySubtasksAndBlockedByTasksAreComplete(plugin, task);
 		if (condition || isThistaskCompleted) {
 			// if (isTaskNotePresentInTags(taskNoteIdentifierTag, task.tags)) {
 			// 	handleTaskNoteStatusChange(plugin, task);
@@ -601,7 +601,7 @@ const TaskCardParent: React.FC<TaskCardProps> = (props) => {
 			}, 2000);
 
 		} else {
-			new Notice(t("complete-all-child-tasks-before-completing-task"), 5000);
+			new Notice(t("complete-blocked-by-tasks-and-subtasks-first"), 5000);
 			// Reset loading state immediately because we didn't proceed
 			setCardLoadingAnimation(false);
 			// const isTaskCompletedNow = isTaskNote
@@ -681,25 +681,25 @@ const TaskCardParent: React.FC<TaskCardProps> = (props) => {
 		}
 	}
 
-	const handleOpenChildTaskModal = async (event: React.MouseEvent, childTaskId: string) => {
+	const handleOpenBlockedByTaskModal = async (event: React.MouseEvent, blockedByTaskId: string) => {
 		event.stopPropagation();
 		try {
-			const childTask = await plugin.vaultScanner.getTaskFromID(childTaskId);
-			if (!childTask) {
-				bugReporterManagerInsatance.showNotice(5, `Task with ID ${childTaskId} not found in the cache. Please try to search for the task in its source note and try scanning that single note again using the file menu option. If issue still persists after refreshing the board, kindly report this bug to the developer.`, "ERROR : Child task not found in the cache", "TaskCardParent.tsx/handleOpenChildTaskModal");
+			const blockedByTask = await plugin.vaultScanner.getTaskFromID(blockedByTaskId);
+			if (!blockedByTask) {
+				bugReporterManagerInsatance.showNotice(5, `Task with ID ${blockedByTaskId} not found in the cache. Please try to search for the task in its source note and try scanning that single note again using the file menu option. If issue still persists after refreshing the board, kindly report this bug to the developer.`, "ERROR : Blocked by task not found in the cache", "TaskCardParent.tsx/handleOpenBlockedByTaskModal");
 				return;
 			}
 
 			const settingOption = plugin.settings.data.editButtonAction;
 			if (settingOption !== EditButtonMode.NoteInHover) {
-				handleEditTask(plugin, childTask, settingOption);
+				handleEditTask(plugin, blockedByTask, settingOption);
 			} else {
 				event.ctrlKey = true;
-				markdownButtonHoverPreviewEvent(plugin.app, event, childTask[DEFAULT_TASK_CACHE_KEYS.FilePath]);
+				markdownButtonHoverPreviewEvent(plugin.app, event, blockedByTask[DEFAULT_TASK_CACHE_KEYS.FilePath]);
 				event.ctrlKey = false;
 			}
 		} catch (error) {
-			bugReporterManagerInsatance.showNotice(6, "Error opening child task modal", String(error), "TaskCardParent.tsx/handleOpenChildTaskModal");
+			bugReporterManagerInsatance.showNotice(6, "Error opening blocked by task", String(error), "TaskCardParent.tsx/handleOpenBlockedByTaskModal");
 		}
 	}
 
@@ -1305,54 +1305,54 @@ const TaskCardParent: React.FC<TaskCardProps> = (props) => {
 		}
 	};
 
-	// State to hold child tasks data
-	const [childTasksData, setChildTasksData] = useState<Record<string, taskItem | undefined>>({});
+	// State to hold blocked by tasks data
+	const [blockedByTasksData, setBlockedByTasksData] = useState<Record<string, taskItem | undefined>>({});
 
-	// Effect to load child tasks asynchronously
+	// Effect to load blocked by tasks asynchronously
 	useEffect(() => {
 		if (task?.[DEFAULT_TASK_CACHE_KEYS.BlockedByTasks] && task[DEFAULT_TASK_CACHE_KEYS.BlockedByTasks].length > 0) {
-			const loadChildTasks = () => {
-				const childTasksMap: Record<string, taskItem | undefined> = {};
+			const loadBlockedByTasks = () => {
+				const blockedByTasksMap: Record<string, taskItem | undefined> = {};
 				void Promise.all((task?.[DEFAULT_TASK_CACHE_KEYS.BlockedByTasks] ?? []).map(async (dependsOnId) => {
-					const childTask = await plugin.vaultScanner.getTaskFromID(dependsOnId);
-					childTasksMap[dependsOnId] = childTask;
+					const blockedByTask = await plugin.vaultScanner.getTaskFromID(dependsOnId);
+					blockedByTasksMap[dependsOnId] = blockedByTask;
 				}));
-				setChildTasksData(childTasksMap);
+				setBlockedByTasksData(blockedByTasksMap);
 			};
-			void loadChildTasks();
+			void loadBlockedByTasks();
 		} else {
-			setChildTasksData({});
+			setBlockedByTasksData({});
 		}
 	}, [task[DEFAULT_TASK_CACHE_KEYS.BlockedByTasks]]);
 
-	const renderChildTasks = () => {
+	const renderBlockedByTasks = () => {
 		try {
-			// Render only if the last viewed history is Kanban and there are child tasks
+			// Render only if the last viewed history is Kanban and there are blocked by tasks
 			if (activeViewType === viewTypeNames.kanban && task?.[DEFAULT_TASK_CACHE_KEYS.BlockedByTasks] && task[DEFAULT_TASK_CACHE_KEYS.BlockedByTasks].length > 0) {
 				return (
 					<div className="taskItemChildTasksSection">
-						{/* Placeholder for future child tasks rendering */}
+						{/* Placeholder for future blocked by tasks rendering */}
 						<div className="taskItemChildTasks">
 							{task?.[DEFAULT_TASK_CACHE_KEYS.BlockedByTasks] && task?.[DEFAULT_TASK_CACHE_KEYS.BlockedByTasks].map((dependsOnId) => {
-								const childTask = childTasksData[dependsOnId];
-								if (!childTask) return null; // Skip if child task not found in cache
+								const blockedByTask = blockedByTasksData[dependsOnId];
+								if (!blockedByTask) return null; // Skip if blocked by task not found in cache
 
 								const isThisATaskNote = isTaskNotePresentInTags(taskNoteIdentifierTag, task[DEFAULT_TASK_CACHE_KEYS.Tags]);
-								// Render each child task with a link to open it in the modal
-								const isChildTaskCompleted = isThisATaskNote ? isTaskCompleted(childTask[DEFAULT_TASK_CACHE_KEYS.Status], true, plugin.settings) : isTaskCompleted(childTask[DEFAULT_TASK_CACHE_KEYS.Status], false, plugin.settings);
-								const depTaskTitle = childTask[DEFAULT_TASK_CACHE_KEYS.Title] || `There was an error fetching the task with ID: ${dependsOnId}`;
+								// Render each blocked by task with a link to open it in the modal
+								const isBlockedByTaskCompleted = isThisATaskNote ? isTaskCompleted(blockedByTask[DEFAULT_TASK_CACHE_KEYS.Status], true, plugin.settings) : isTaskCompleted(blockedByTask[DEFAULT_TASK_CACHE_KEYS.Status], false, plugin.settings);
+								const depTaskTitle = blockedByTask[DEFAULT_TASK_CACHE_KEYS.Title] || `There was an error fetching the task with ID: ${dependsOnId}`;
 
 								// Simple version just showing the ID and a symbol
 								return (
 									<div key={`${task[DEFAULT_TASK_CACHE_KEYS.ID]}-dep-${dependsOnId}`} className="taskItemChildTask">
-										<div className='taskItemChildTaskContent' onClick={(event) => void handleOpenChildTaskModal(event, dependsOnId)}>
-											<span className='taskItemChildTaskSymbol' role="img" aria-label={t("child-task")}>{isChildTaskCompleted ? TASKS_PLUGIN_DEFAULT_SYMBOLS.dependsOnCompletedSymbol : TASKS_PLUGIN_DEFAULT_SYMBOLS.dependsOnSymbol}</span>
+										<div className='taskItemChildTaskContent' onClick={(event) => void handleOpenBlockedByTaskModal(event, dependsOnId)}>
+											<span className='taskItemChildTaskSymbol' role="img" aria-label={t("blocked-by-task")}>{isBlockedByTaskCompleted ? TASKS_PLUGIN_DEFAULT_SYMBOLS.dependsOnCompletedSymbol : TASKS_PLUGIN_DEFAULT_SYMBOLS.dependsOnSymbol}</span>
 											<span
-												className={`taskItemChildTaskTitleText${isChildTaskCompleted ? '-completed' : ''}`}
+												className={`taskItemChildTaskTitleText${isBlockedByTaskCompleted ? '-completed' : ''}`}
 												aria-label={depTaskTitle.slice(6)}
 											>
 												{cleanTaskTitleLegacy(
-													childTask,
+													blockedByTask,
 													globalSettings.usePipeToSeparateProperties,
 													globalSettings,
 												)}
@@ -1366,7 +1366,7 @@ const TaskCardParent: React.FC<TaskCardProps> = (props) => {
 				return null;
 			}
 		} catch (error) {
-			bugReporterManagerInsatance.addToLogs(10, error as string, "TaskCardParent.tsx/renderChildTasks");
+			bugReporterManagerInsatance.addToLogs(10, error as string, "TaskCardParent.tsx/renderBlockedByTasks");
 			return null;
 		}
 	};
@@ -1374,7 +1374,7 @@ const TaskCardParent: React.FC<TaskCardProps> = (props) => {
 	// Memoize the render functions to prevent unnecessary re-renders
 	const memoizedRenderHeader = useMemo(() => renderHeader(), [propertiesVisibleInUIsafe, task, globalSettings.taskCardStyle, globalSettings.taskProperties, globalSettings.tagColors, globalSettings.tagColorsType, activeViewType, kanbanViewData, columnData]);
 	const memoizedRenderSubTasks = useMemo(() => renderSubTasks(), [propertiesVisibleInUIsafe, task[DEFAULT_TASK_CACHE_KEYS.Body], showSubtasks]);
-	const memoizedRenderChildTasks = useMemo(() => renderChildTasks(), [task[DEFAULT_TASK_CACHE_KEYS.BlockedByTasks], childTasksData]);
+	const memoizedRenderBlockedByTasks = useMemo(() => renderBlockedByTasks(), [task[DEFAULT_TASK_CACHE_KEYS.BlockedByTasks], blockedByTasksData]);
 	// const memoizedRenderFooter = useMemo(() => renderFooter(), [plugin.settings.data.showFooter, task.completed, universalDate, task.time]);
 
 	const isCardDraggable = (Platform.isDesktopApp || dragDropTasksManagerInsatance.shouldEnableTouchDrag()) && activeViewType === viewTypeNames.kanban;
@@ -1493,7 +1493,7 @@ const TaskCardParent: React.FC<TaskCardProps> = (props) => {
 
 						{propertiesVisibleInUIsafe.includes(DEFAULT_TASK_CACHE_KEYS.BlockedByTasks) && (
 							<>
-								{memoizedRenderChildTasks}
+								{memoizedRenderBlockedByTasks}
 							</>
 						)}
 					</div>

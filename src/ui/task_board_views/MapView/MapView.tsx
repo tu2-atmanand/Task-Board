@@ -513,19 +513,19 @@ const MapView: React.FC<MapViewProps> = ({
 			if (Array.isArray(task[DEFAULT_TASK_CACHE_KEYS.BlockedByTasks])) {
 				task[DEFAULT_TASK_CACHE_KEYS.BlockedByTasks].forEach(depId => {
 					if (idToTask.has(depId)) {
-						const childTask = idToTask.get(depId);
-						if (childTask) {
-							const isChildTaskCompleted = isTaskNotePresentInTags(taskNoteIdentifierTag, childTask[DEFAULT_TASK_CACHE_KEYS.Tags] ?? []) ?
-								isTaskCompleted(childTask[DEFAULT_TASK_CACHE_KEYS.Status], true, plugin.settings)
-								: isTaskCompleted(childTask[DEFAULT_TASK_CACHE_KEYS.Title], false, plugin.settings);
+						const blockedByTask = idToTask.get(depId);
+						if (blockedByTask) {
+							const isBlockedByTaskCompleted = isTaskNotePresentInTags(taskNoteIdentifierTag, blockedByTask[DEFAULT_TASK_CACHE_KEYS.Tags] ?? []) ?
+								isTaskCompleted(blockedByTask[DEFAULT_TASK_CACHE_KEYS.Status], true, plugin.settings)
+								: isTaskCompleted(blockedByTask[DEFAULT_TASK_CACHE_KEYS.Title], false, plugin.settings);
 							edges.push({
 								id: `${sourceId}->${depId}`,
 								source: depId,
 								target: sourceId,
 								type: mapViewSettings.edgeType,
-								animated: isChildTaskCompleted ? false : mapViewSettings.animatedEdges,
+								animated: isBlockedByTaskCompleted ? false : mapViewSettings.animatedEdges,
 								style: {
-									opacity: isChildTaskCompleted ? '50%' : "100%",
+									opacity: isBlockedByTaskCompleted ? '50%' : "100%",
 								},
 								markerStart: {
 									type: MarkerType.ArrowClosed, // required property
@@ -629,20 +629,20 @@ const MapView: React.FC<MapViewProps> = ({
 
 		const updatedTargetTask = {
 			...targetTask,
-			blockedByTasks: Array.isArray(targetTask[DEFAULT_TASK_CACHE_KEYS.BlockedByTasks]) ? [...targetTask[DEFAULT_TASK_CACHE_KEYS.BlockedByTasks]] : []
+			[DEFAULT_TASK_CACHE_KEYS.BlockedByTasks]: Array.isArray(targetTask[DEFAULT_TASK_CACHE_KEYS.BlockedByTasks]) ? [...targetTask[DEFAULT_TASK_CACHE_KEYS.BlockedByTasks]] : []
 		};
 
 		const sourceLegacyId = sourceTask[DEFAULT_TASK_CACHE_KEYS.LegacyID] ? sourceTask[DEFAULT_TASK_CACHE_KEYS.LegacyID] : String(sourceTask[DEFAULT_TASK_CACHE_KEYS.ID]);
 		// console.log('Adding dependency on targetLegacyId:', targetLegacyId);
-		if (!updatedTargetTask.blockedByTasks.includes(sourceLegacyId)) {
-			updatedTargetTask.blockedByTasks.push(sourceLegacyId);
+		if (!updatedTargetTask[DEFAULT_TASK_CACHE_KEYS.BlockedByTasks].includes(sourceLegacyId)) {
+			updatedTargetTask[DEFAULT_TASK_CACHE_KEYS.BlockedByTasks].push(sourceLegacyId);
 			let eventData: UpdateTaskEventData = {
 				taskID: updatedTargetTask[DEFAULT_TASK_CACHE_KEYS.ID],
 				state: true,
 			};
 			eventEmitter.emit("UPDATE_TASK", eventData);
 			if (!isTaskNotePresentInTags(taskNoteIdentifierTag, updatedTargetTask[DEFAULT_TASK_CACHE_KEYS.Tags] ?? [])) {
-				const updatedTargetTaskTitle = sanitizeDependsOn(plugin.settings.data, updatedTargetTask[DEFAULT_TASK_CACHE_KEYS.Title], updatedTargetTask.blockedByTasks);
+				const updatedTargetTaskTitle = sanitizeDependsOn(plugin.settings.data, updatedTargetTask[DEFAULT_TASK_CACHE_KEYS.Title], updatedTargetTask[DEFAULT_TASK_CACHE_KEYS.BlockedByTasks]);
 				updatedTargetTask[DEFAULT_TASK_CACHE_KEYS.Title] = updatedTargetTaskTitle;
 
 				// console.log('Updated source task :', updatedSourceTask, "\nOld source task:", sourceTask);
@@ -869,19 +869,19 @@ const MapView: React.FC<MapViewProps> = ({
 		const allTasks = allTasksFlattened;
 		const targetTask = allTasks.find(t => (t[DEFAULT_TASK_CACHE_KEYS.LegacyID] ? t[DEFAULT_TASK_CACHE_KEYS.LegacyID] : String(t[DEFAULT_TASK_CACHE_KEYS.ID])) === targetId);
 		if (!targetTask) {
-			bugReporterManagerInsatance.showNotice(18, "The parent task was not found in the cache. Maybe the ID didnt match or the task itself was not present in the file. Or the file has been moved to a different location.", `TaskCardParent task id : ${targetId}\nChild task id : ${sourceId}`, "MapView.tsx/handleEdgeClick");
+			bugReporterManagerInsatance.showNotice(18, "The blocked task was not found in the cache. Maybe the ID didnt match or the task itself was not present in the file. Or the file has been moved to a different location.", `Blocked task ID : ${targetId}\nBlocked by task ID : ${sourceId}`, "MapView.tsx/handleEdgeClick");
 			return;
 		}
 
 		if (!Array.isArray(targetTask[DEFAULT_TASK_CACHE_KEYS.BlockedByTasks])) {
-			bugReporterManagerInsatance.showNotice(19, "The parent task contains no such dependency. There is some descripancy in the cache or the cache might have been corrupted.", `TaskCardParent task id : ${targetId}\nChild task id : ${sourceId}\nParent task cache : ${JSON.stringify(targetTask)}`, "MapView.tsx/handleEdgeClick");
+			bugReporterManagerInsatance.showNotice(19, "The blocked task contains no such dependency. There is some descripancy in the cache or the cache might have been corrupted.", `Blocked task ID : ${targetId}\nBlocked by task ID : ${sourceId}\nBlocked task cache : ${JSON.stringify(targetTask)}`, "MapView.tsx/handleEdgeClick");
 			return;
 		}
 
 		const updatedDependsOn = targetTask[DEFAULT_TASK_CACHE_KEYS.BlockedByTasks].filter((dep: string) => dep !== sourceId);
 		const updatedTargetTask = {
 			...targetTask,
-			blockedByTasks: updatedDependsOn
+			[DEFAULT_TASK_CACHE_KEYS.BlockedByTasks]: updatedDependsOn
 		};
 
 		let eventData: UpdateTaskEventData = {
@@ -892,7 +892,7 @@ const MapView: React.FC<MapViewProps> = ({
 
 		try {
 			if (!isTaskNotePresentInTags(taskNoteIdentifierTag, updatedTargetTask[DEFAULT_TASK_CACHE_KEYS.Tags] ?? [])) {
-				const updatedTargetTaskTitle = sanitizeDependsOn(plugin.settings.data, updatedTargetTask[DEFAULT_TASK_CACHE_KEYS.Title], updatedTargetTask.blockedByTasks);
+				const updatedTargetTaskTitle = sanitizeDependsOn(plugin.settings.data, updatedTargetTask[DEFAULT_TASK_CACHE_KEYS.Title], updatedTargetTask[DEFAULT_TASK_CACHE_KEYS.BlockedByTasks]);
 				updatedTargetTask[DEFAULT_TASK_CACHE_KEYS.Title] = updatedTargetTaskTitle;
 
 				await updateTaskInFile(plugin, updatedTargetTask, targetTask);
@@ -930,7 +930,7 @@ const MapView: React.FC<MapViewProps> = ({
 				});
 			}
 		} catch (err) {
-			bugReporterManagerInsatance.showNotice(20, "There was an error while updating the parent task inside the file. Please see the below error message.", String(err), "MapView.tsx/handleEdgeClick");
+			bugReporterManagerInsatance.showNotice(20, "There was an error while updating the blocked task inside the file. Please see the below error message.", String(err), "MapView.tsx/handleEdgeClick");
 		}
 	}
 

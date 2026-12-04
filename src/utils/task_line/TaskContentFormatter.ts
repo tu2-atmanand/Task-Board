@@ -1158,8 +1158,11 @@ function findTaskPropertyMatch(
 		const clock = property.type === PropertyTypeConfig.dateTime
 			? "(?:[ \t]+\\d{1,2}:\\d{2}(?::\\d{2})?(?:[ \t]*[aApP][mM])?)?"
 			: "";
+		const valuePattern = property.key === String(DEFAULT_TASK_CACHE_KEYS.BlockedByTasks)
+			? "[a-zA-Z0-9_-]+(?:[ \t]*,[ \t]*[a-zA-Z0-9_-]+)*"
+			: `[^\\s]+${clock}`;
 		const pattern = new RegExp(
-			`(^|\\s)${escapeTaskPropertyRegex(property.emoji)}\\uFE0F? ?[^\\s]+${clock}`,
+			`(^|\\s)${escapeTaskPropertyRegex(property.emoji)}\\uFE0F?[ \t]*${valuePattern}`,
 		);
 		const match = pattern.exec(title);
 		if (match && typeof match.index === "number") {

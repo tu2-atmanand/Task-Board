@@ -2378,7 +2378,7 @@ body.taskboard-touch-dragging {
 	color: var(--background-modifier-error) !important;
 }
 
-/* Parent / child task relation panels in the task editor */
+/* Blocking and blocked by task panels in the task editor */
 .EditTaskModalDependencySections {
 	display: grid;
 	grid-template-columns: repeat(2, minmax(0, 1fr));

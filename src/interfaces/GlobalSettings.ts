@@ -490,7 +490,7 @@ const DEFAULT_TASK_PROPERTIES_PRESENTATION: SupportedPropertiesConfig[] = [
 		key: DEFAULT_TASK_CACHE_KEYS.BlockedByTasks,
 		id: DEFAULT_TASK_CACHE_KEYS.BlockedByTasks,
 		name: taskItemKeyToNameMapping[DEFAULT_TASK_CACHE_KEYS.BlockedByTasks],
-		desc: "A list of all the task ids on which the current task is dependent on. The current task is blocked-by these child-tasks.",
+		desc: "Task IDs that must be completed before this task.",
 		type: PropertyTypeConfig.list,
 		emoji: TASKS_PLUGIN_DEFAULT_SYMBOLS.dependsOnSymbol,
 		icon: TASK_PROPERTIES_TO_ICON_MAPPING[
@@ -681,10 +681,21 @@ export function migrateLegacyPropertySettings(
 			existingKeys.add(property.id);
 		}
 	}
-	const configuredProperties = savedProperties.map((property) => ({
-		...property,
-		default: property.default ?? builtInKeys.has(property.key),
-	}));
+	const configuredProperties = savedProperties.map((property) => {
+		// A short-lived version renamed the cache key; retain its configured YAML key.
+		const key = property.key === "blockedByTasks" && property.default !== false
+			? DEFAULT_TASK_CACHE_KEYS.BlockedByTasks : property.key;
+		const oldLabel = ["Depends on", "Child tasks", "Blocked by tasks"].includes(property.name);
+		return {
+			...property,
+			key,
+			...(key === String(DEFAULT_TASK_CACHE_KEYS.BlockedByTasks) && oldLabel && {
+				name: taskItemKeyToNameMapping[DEFAULT_TASK_CACHE_KEYS.BlockedByTasks],
+				desc: "Task IDs that must be completed before this task.",
+			}),
+			default: property.default ?? builtInKeys.has(key),
+		};
+	});
 	const savedByKey = new Map(
 		configuredProperties.map((property) => [property.key, property]),
 	);
@@ -698,12 +709,16 @@ export function migrateLegacyPropertySettings(
 				(item) => item.taskItemKey === defaultProperty.key,
 			);
 			const configured = savedByKey.get(defaultProperty.key);
+			const legacyName = legacy?.property;
+			const propertyName = defaultProperty.key === String(DEFAULT_TASK_CACHE_KEYS.BlockedByTasks) &&
+				["Depends on", "Child tasks"].includes(legacyName ?? "")
+				? defaultProperty.name : legacyName;
 			return {
 				...defaultProperty,
 				...(legacy && {
 					id: legacy.key,
 					rank: legacy.index + 1,
-					name: legacy.property || defaultProperty.name,
+					name: propertyName || defaultProperty.name,
 				}),
 				...configured,
 				default: true,
@@ -1037,9 +1052,9 @@ const DEFAULT_FRONTMATTER_FORMATTING: FrontmatterFormattingInterface[] = [
 	},
 	{
 		index: 11,
-		property: taskItemKeyToNameMapping.blockedByTasks,
+		property: taskItemKeyToNameMapping[DEFAULT_TASK_CACHE_KEYS.BlockedByTasks],
 		key: DEFAULT_TASK_NOTE_FRONTMATTER_KEYS.blockedByTasks,
-		taskItemKey: "blockedByTasks",
+		taskItemKey: DEFAULT_TASK_CACHE_KEYS.BlockedByTasks,
 	},
 	{
 		index: 12,

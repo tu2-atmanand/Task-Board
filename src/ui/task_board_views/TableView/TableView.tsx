@@ -457,7 +457,7 @@ const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndS
 				case "time":
 					updatedTask[DEFAULT_TASK_CACHE_KEYS.Time] = value;
 					break;
-				case "blockedByTasks":
+				case String(DEFAULT_TASK_CACHE_KEYS.BlockedByTasks):
 					updatedTask[DEFAULT_TASK_CACHE_KEYS.BlockedByTasks] = value.split(",").map((id) => id.trim()).filter(Boolean);
 					break;
 				default:
@@ -478,7 +478,7 @@ const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndS
 					updatedTask[DEFAULT_TASK_CACHE_KEYS.Title] = sanitizePriority(plugin.settings.data, task[DEFAULT_TASK_CACHE_KEYS.Title], Number(value));
 				} else if (column === "time") {
 					updatedTask[DEFAULT_TASK_CACHE_KEYS.Title] = sanitizeTime(plugin.settings.data, task[DEFAULT_TASK_CACHE_KEYS.Title], value);
-				} else if (column === "blockedByTasks") {
+				} else if (column === String(DEFAULT_TASK_CACHE_KEYS.BlockedByTasks)) {
 					updatedTask[DEFAULT_TASK_CACHE_KEYS.Title] = sanitizeDependsOn(plugin.settings.data, task[DEFAULT_TASK_CACHE_KEYS.Title], updatedTask[DEFAULT_TASK_CACHE_KEYS.BlockedByTasks] ?? []);
 				}
 			}

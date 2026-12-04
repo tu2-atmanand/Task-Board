@@ -238,6 +238,13 @@ function matchTaskProperty(
 				break;
 			default:
 				if (property.emoji) {
+					if (property.key === String(DEFAULT_TASK_CACHE_KEYS.BlockedByTasks)) {
+						expression = new RegExp(
+							`(?<=^|\\s)${escapeRegExp(property.emoji)}\\uFE0F?[ \t]*([a-zA-Z0-9_-]+(?:[ \t]*,[ \t]*[a-zA-Z0-9_-]+)*)`,
+							"u",
+						);
+						break;
+					}
 					const optionalSeparator =
 						property.key === DEFAULT_TASK_CACHE_KEYS.Duration ||
 						property.type === PropertyTypeConfig.date ||
@@ -813,7 +820,9 @@ export function extractDependsOn(
 			TASKS_PLUGIN_DEFAULT_SYMBOLS.TaskFormatRegularExpressions
 				.dependsOnRegex,
 		) ??
+		text.match(/\[dependsOn::\s*(.*?)\]/) ??
 		text.match(/\[blockedByTasks::\s*(.*?)\]/) ??
+		text.match(/@dependsOn\(\s*(.*?)\s*\)/) ??
 		text.match(/@blockedByTasks\(\s*(.*?)\s*\)/)
 	);
 }

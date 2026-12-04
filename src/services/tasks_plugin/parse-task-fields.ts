@@ -29,7 +29,7 @@ export interface TaskFields {
 	tags: ReadonlySet<string>;
 	location: TaskLocation;
 	id: string;
-	blockedByTasks: ReadonlySet<string>;
+	dependsOn: ReadonlySet<string>;
 }
 
 const FIELD_KEY_BY_EMOJI = {
@@ -46,7 +46,7 @@ const FIELD_KEY_BY_EMOJI = {
 	"🔼": "priority",
 	"🔽": "priority",
 	"⏬": "priority",
-	"⛔": "blockedByTasks",
+	"⛔": "dependsOn",
 	"🆔": "id",
 } as const satisfies Record<string, keyof TaskFields>;
 
@@ -103,7 +103,7 @@ const FIELD_KEY_BY_EMOJI = {
 // 				case "scheduledDate":
 // 					result[fieldKey] = DateTime.fromISO(fieldValue);
 // 					break;
-// 				case "blockedByTasks":
+// 				case "dependsOn":
 // 					result[fieldKey] = new Set(
 // 						fieldValue.split(",").map((id) => id.trim())
 // 					);

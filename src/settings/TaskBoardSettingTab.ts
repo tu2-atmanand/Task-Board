@@ -2734,21 +2734,21 @@ export class TaskBoardSettingTab extends PluginSettingTab {
 							},
 							{
 								name: t(
-									"restrict-task-completion-to-child-tasks-and-sub-tasks",
+									"restrict-completion-to-blocked-by-tasks-and-subtasks",
 								),
 								desc: t(
-									"restrict-task-completion-to-child-tasks-info",
+									"restrict-completion-to-blocked-by-tasks-info",
 								),
 								render: (setting) => {
 									setting
 										.setName(
 											t(
-												"restrict-task-completion-to-child-tasks-and-sub-tasks",
+												"restrict-completion-to-blocked-by-tasks-and-subtasks",
 											),
 										)
 										.setDesc(
 											t(
-												"restrict-task-completion-to-child-tasks-info",
+												"restrict-completion-to-blocked-by-tasks-info",
 											),
 										)
 										.addToggle((toggle) =>

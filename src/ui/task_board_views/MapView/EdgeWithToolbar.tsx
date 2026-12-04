@@ -57,8 +57,8 @@ export function EdgeWithToolbar(props: EdgeProps) {
 		// if (!edge) return;
 
 		// // Extract source and target IDs from edge
-		// const sourceId = edge.source; // This is the parent task (blockedByTasks)
-		// const targetId = edge.target; // This is the child task that depends on parent
+		// const sourceId = edge.source; // This is the task that blocks the target
+		// const targetId = edge.target; // This is the task blocked by the source
 
 		// // Find the target task (the one that has blockedByTasks property)
 		// const targetTask = allTasks.find(
