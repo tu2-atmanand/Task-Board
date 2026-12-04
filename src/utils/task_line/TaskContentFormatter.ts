@@ -34,6 +34,7 @@ import {
 	extractPriority,
 	escapeRegExp,
 	getTaskProperty,
+	usesNamedDateProperty,
 } from "./PropertiesParsing.js";
 
 /**
@@ -1250,9 +1251,9 @@ function formatTaskProperty(
 		case taskPropertyFormatOptions.obsidianNative:
 			return `@${property.id}(${formattedValue})`;
 		case taskPropertyFormatOptions.tasksPlugin:
-			return property.emoji ? `${property.emoji} ${formattedValue}` : "";
+			return property.emoji ? `${property.emoji} ${formattedValue}` : usesNamedDateProperty(property) ? `@${property.id}(${formattedValue})` : "";
 		default:
-			return property.emoji ? `${property.emoji}${formattedValue}` : "";
+			return property.emoji ? `${property.emoji}${formattedValue}` : usesNamedDateProperty(property) ? `@${property.id}(${formattedValue})` : "";
 	}
 }
 

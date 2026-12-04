@@ -73,6 +73,7 @@ export const TASK_PROPERTIES_TO_ICON_MAPPING: { [key: string]: string } = {
 	[DEFAULT_TASK_CACHE_KEYS.Reminder]: "bell-ring",
 	[DEFAULT_TASK_CACHE_KEYS.CreatedDate]: "calendar-plus",
 	[DEFAULT_TASK_CACHE_KEYS.StartDate]: "calendar-1",
+	[DEFAULT_TASK_CACHE_KEYS.EndDate]: "calendar-arrow-down",
 	[DEFAULT_TASK_CACHE_KEYS.ScheduledDate]: "calendar-range",
 	[DEFAULT_TASK_CACHE_KEYS.DueDate]: "calendar-clock",
 	[DEFAULT_TASK_CACHE_KEYS.CompletedDate]: "calendar-check",

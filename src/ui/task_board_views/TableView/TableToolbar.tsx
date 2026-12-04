@@ -60,6 +60,7 @@ export function TableToolbar(props: ToolbarProps) {
 	const updateRule = (index: number, update: Partial<TableSortRule>) =>
 		onConfig({ sortRules: rules.map((rule, i) => i === index ? { ...rule, ...update } : rule) });
 
+	const showGantt = config.showGantt ?? config.showTimeline ?? false;
 	return (
 		<div className="taskBoardTableToolbar">
 			<div className="taskBoardTableHeading"><Columns3 size={17} aria-hidden="true" /><strong>{props.name || "Table"}</strong></div>
@@ -70,7 +71,7 @@ export function TableToolbar(props: ToolbarProps) {
 			<div className="taskBoardTableControls" ref={controlsRef}>
 				<button type="button" aria-expanded={panel === "arrange"} className={groups.length || rules.length ? "is-active" : ""} onClick={(event) => toggle(event, "arrange")}><ArrowDownUp size={15} /> Group &amp; sort</button>
 				<button type="button" aria-expanded={panel === "display"} onClick={(event) => toggle(event, "display")}><SlidersHorizontal size={15} /> Display</button>
-				<button type="button" aria-pressed={!!config.showTimeline} className={config.showTimeline ? "is-active" : ""} onClick={() => { setPanel(null); onConfig({ showTimeline: !config.showTimeline }); }}><GanttChartSquare size={15} /> Timeline</button>
+				<button type="button" aria-pressed={showGantt} className={showGantt ? "is-active" : ""} onClick={() => { setPanel(null); onConfig({ showGantt: !showGantt, showTimeline: undefined }); }}><GanttChartSquare size={15} /> Gantt chart</button>
 				<button type="button" aria-expanded={panel === "export"} onClick={(event) => toggle(event, "export")}><Download size={15} /> Export</button>
 				{panel && <section className="taskBoardTablePanel" aria-label={panel === "arrange" ? "Grouping and sorting" : panel}>
 					{panel === "arrange" && <>

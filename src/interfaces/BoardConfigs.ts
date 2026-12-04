@@ -180,6 +180,7 @@ export interface TableView {
 	countdownTarget?: "earlier" | "scheduled" | "due";
 	searchScope?: "visible" | "all";
 	showTimeline?: boolean;
+	showGantt?: boolean;
 }
 
 export interface KanbanView {

@@ -7,6 +7,8 @@ const result = await build({
   stdin: { resolveDir: process.cwd(), contents: `
     export * from "./src/core/managers/Recurrence/Rule.ts";
     export * from "./src/utils/TimeEstimate.ts";
+    export * from "./src/utils/GanttDates.ts";
+    export { DEFAULT_SETTINGS, migrateLegacyPropertySettings } from "./src/interfaces/GlobalSettings.ts";
     export { sanitizeTaskProperty } from "./src/utils/task_line/TaskContentFormatter.ts";
     export * from "./src/core/managers/Recurrence/TaskNoteRecurrence.ts";
     export { extractTaskPropertiesOfSingleFormat } from "./src/utils/task_line/PropertiesParsing.ts";
@@ -29,7 +31,8 @@ const result = await build({
 });
 const { initialOccurrence, completeOccurrence, applyTaskNoteRecurrence, readRecurrenceAnchor, writeRecurrenceAnchor,
   extractTaskPropertiesOfSingleFormat, extractTaskNoteProperties, updateFrontmatterInMarkdownFile,
-  calendarDurationFields, withTimeEstimate, sanitizeTaskProperty } =
+  calendarDurationFields, withTimeEstimate, sanitizeTaskProperty, DEFAULT_SETTINGS,
+  migrateLegacyPropertySettings, resolveGanttDateProperties, readGanttDay, writeGanttDay } =
   await import(`data:text/javascript;base64,${Buffer.from(result.outputFiles[0].contents).toString("base64")}`);
 
 test("weekdays start on the next matching day and retain a fixed DTSTART", () => {
@@ -199,4 +202,45 @@ test("task-note scans expose structured tracked history without a configured cus
  const legacy = { timeEntries: [{ startTime: "2026-12-02T05:13:49.830Z", endTime: "2026-12-02T05:43:54.651Z" }] };
  assert.deepEqual(extractTaskNoteProperties(legacy, settings).timeEntries, [{ totalTimeSpent: 1804 }, ...legacy.timeEntries]);
  assert.equal(extractTaskNoteProperties({}, settings).timeEntries, undefined);
+});
+
+test("Gantt dates round-trip for migrated boards, custom fields, and task-note frontmatter", async () => {
+  const data = structuredClone(DEFAULT_SETTINGS.data);
+  const stored = { taskProperties: data.taskProperties.filter(({ key }) => key !== "endDate") };
+  stored.taskProperties.push({
+    key: "campaignFinish", id: "campaign-finish", name: "Campaign finish", type: "date-time", default: false, rank: 30,
+  });
+  migrateLegacyPropertySettings(data, stored);
+  assert.equal(resolveGanttDateProperties(data).start.key, "startDate");
+  assert.equal(resolveGanttDateProperties(data).end.key, "endDate");
+  data.ganttEndProperty = "campaignFinish";
+  const mapped = resolveGanttDateProperties(data);
+  assert.equal(mapped.end.key, "campaignFinish");
+
+  const start = Date.UTC(2026, 11, 4, 12);
+  const end = Date.UTC(2026, 11, 7, 12);
+  const oldClock = +new Date(2026, 10, 1, 15, 45);
+  const customEnd = writeGanttDay(readGanttDay(end, "date"), mapped.end.type, oldClock);
+  assert.equal(customEnd, +new Date(2026, 11, 7, 15, 45));
+  assert.equal(writeGanttDay(readGanttDay(end, "date"), mapped.end.type, undefined), end);
+
+  const range = { startDate: start, endDate: end, campaignFinish: customEnd };
+  for (const taskPropertyFormat of ["1", "2", "3", "4"]) {
+    const settings = { ...data, taskPropertyFormat };
+    const line = Object.entries(range).reduce((title, [key, value]) => sanitizeTaskProperty(settings, title, key, value), "- [ ] Campaign");
+    assert.deepEqual(extractTaskPropertiesOfSingleFormat(line, settings), range);
+  }
+
+  const frontmatter = { unrelated: "keep" };
+  const plugin = {
+    settings: { data },
+    app: {
+      vault: { getFileByPath: () => ({}) },
+      fileManager: { processFrontMatter: async (_file, update) => update(frontmatter) },
+    },
+  };
+  await updateFrontmatterInMarkdownFile(plugin, { ...range, status: " ", title: "Campaign", filePath: "Campaign.md" });
+  const scanned = extractTaskNoteProperties(frontmatter, plugin.settings);
+  for (const [key, value] of Object.entries(range)) assert.equal(scanned[key], value);
+  assert.equal(frontmatter.unrelated, "keep");
 });

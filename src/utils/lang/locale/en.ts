@@ -1,4 +1,8 @@
 const en: Lang = {
+	"gantt-chart": "Gantt chart",
+	"gantt-start-property": "Start date property",
+	"gantt-end-property": "End date property",
+	"gantt-distinct-properties": "Choose different start and end date properties.",
 	"save": "Save",
 	"close": "Close",
 	"archive": "Archive",

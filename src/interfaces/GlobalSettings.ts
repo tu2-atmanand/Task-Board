@@ -155,6 +155,8 @@ export interface globalSettingsData {
 
 	// Properties Tab
 	taskProperties: SupportedPropertiesConfig[];
+	ganttStartProperty?: string;
+	ganttEndProperty?: string;
 	customStatuses: CustomStatus[];
 	customPriorities: CustomPriority[];
 	timeEstimateProperty: TimeEstimatePropertyTypes;
@@ -411,6 +413,19 @@ const DEFAULT_TASK_PROPERTIES_PRESENTATION: SupportedPropertiesConfig[] = [
 		hidePropertyInNotesForInlineTasks: false,
 		defaultValue: "",
 		rank: 10,
+	},
+	{
+		default: true,
+		key: DEFAULT_TASK_CACHE_KEYS.EndDate,
+		id: DEFAULT_TASK_CACHE_KEYS.EndDate,
+		name: taskItemKeyToNameMapping[DEFAULT_TASK_CACHE_KEYS.EndDate],
+		desc: "The last day of the task's planned range.",
+		type: PropertyTypeConfig.date,
+		emoji: "🔚",
+		icon: TASK_PROPERTIES_TO_ICON_MAPPING[DEFAULT_TASK_CACHE_KEYS.EndDate],
+		hidePropertyInNotesForInlineTasks: false,
+		defaultValue: "",
+		rank: 10.5,
 	},
 	{
 		default: true,
@@ -910,6 +925,8 @@ export const DEFAULT_SETTINGS: PluginDataJson = {
 		filtersWarehouse: [],
 		ribbonIconAction: RibbonIconActions.allBoardsMenu,
 		taskProperties: DEFAULT_TASK_PROPERTIES_PRESENTATION,
+		ganttStartProperty: DEFAULT_TASK_CACHE_KEYS.StartDate,
+		ganttEndProperty: DEFAULT_TASK_CACHE_KEYS.EndDate,
 		dateHumanReadable: false,
 		scanForAllFormat: false,
 		usePipeToSeparateProperties: false,

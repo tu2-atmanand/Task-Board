@@ -208,13 +208,22 @@ function getPropertyFormatOrder(
 	];
 }
 
+/** Custom dates without an emoji use a named field even in an emoji-based task format. */
+export function usesNamedDateProperty(property: SupportedPropertiesConfig): boolean {
+	return !property.default && !property.emoji &&
+		(property.type === PropertyTypeConfig.date || property.type === PropertyTypeConfig.dateTime);
+}
+
 function matchTaskProperty(
 	text: string,
 	property: SupportedPropertiesConfig,
 	format?: taskPropertyFormatOptions,
 ): RegExpMatchArray | null {
 	if (!property.id) return null;
-	for (const currentFormat of getPropertyFormatOrder(format)) {
+	const formats = usesNamedDateProperty(property)
+		&& (format === taskPropertyFormatOptions.default || format === taskPropertyFormatOptions.tasksPlugin)
+		? [taskPropertyFormatOptions.obsidianNative] : getPropertyFormatOrder(format);
+	for (const currentFormat of formats) {
 		let expression: RegExp | undefined;
 		switch (currentFormat) {
 			case taskPropertyFormatOptions.dataviewPlugin:
@@ -229,10 +238,11 @@ function matchTaskProperty(
 				break;
 			default:
 				if (property.emoji) {
-					const usesTimeEstimate =
+					const optionalSeparator =
 						property.key === DEFAULT_TASK_CACHE_KEYS.Duration ||
+						property.type === PropertyTypeConfig.date ||
 						property.type === PropertyTypeConfig.dateTime;
-					const separator = usesTimeEstimate ? "[ \t]?" : " ";
+					const separator = optionalSeparator ? "[ \t]?" : " ";
 					const clock =
 						property.type === PropertyTypeConfig.dateTime
 							? "(?:[ \t]+\\d{1,2}:\\d{2}(?::\\d{2})?(?:[ \t]*[aApP][mM])?)?"

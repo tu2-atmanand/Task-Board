@@ -144,6 +144,7 @@ export interface oldTaskItem {
 	[DEFAULT_TASK_CACHE_KEYS.Duration]?: number;
 	[DEFAULT_TASK_CACHE_KEYS.CreatedDate]?: number;
 	[DEFAULT_TASK_CACHE_KEYS.StartDate]?: number;
+	[DEFAULT_TASK_CACHE_KEYS.EndDate]?: number;
 	[DEFAULT_TASK_CACHE_KEYS.ScheduledDate]?: number;
 	[DEFAULT_TASK_CACHE_KEYS.DueDate]?: number;
 	[DEFAULT_TASK_CACHE_KEYS.CompletedDate]?: number;

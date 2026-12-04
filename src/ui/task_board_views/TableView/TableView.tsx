@@ -26,7 +26,9 @@ import { TagPickerModal } from "../../modals/tag_picker/TagPickerModal.js";
 import { openEditTaskModal, openEditTaskNoteModal } from "../../modals/OpenModals.js";
 import { buildTableEntries, formatTableExport, formatTrackedTime, getTableSortRules, orderTableColumns, sortTableRows, summarizeTableColumn, TableValue } from "./TableModel.js";
 import { TableToolbar, summaryLabels } from "./TableToolbar.js";
-import { buildTableTimeline, calendarDay, localToday, TimelineCell, TimelineScale } from "./TableTimeline.js";
+import { calendarDay, localToday, resolveGanttDateProperties, writeGanttDay } from "../../../utils/GanttDates.js";
+import { TableGantt, type GanttRow } from "./TableGantt.js";
+import type { GanttRange } from "./TableGanttModel.js";
 import { getTableColumns, getVisibleTableColumns, setTableColumnVisible } from "./TableColumns.js";
 import { buildTableHeaderMenu } from "./TableHeaderMenu.js";
 import { extractDescription } from "../../../utils/task_line/PropertiesParsing.js";
@@ -44,7 +46,7 @@ const INITIAL_ROW_COUNT = 50;
 const ROWS_PER_BATCH = 50;
 const MIN_COLUMN_WIDTH = 80;
 const MAX_COLUMN_WIDTH = 900;
-const dateColumns = new Set(["createdDate", "startDate", "scheduledDate", "dueDate", "completedDate", "cancelledDate", "reminder"]);
+const dateColumns = new Set(["createdDate", "startDate", "endDate", "scheduledDate", "dueDate", "completedDate", "cancelledDate", "reminder"]);
 const chipColors: Partial<Record<statusTypeNames, string>> = {
 	[statusTypeNames.DONE]: "green", [statusTypeNames.IN_PROGRESS]: "blue",
 	[statusTypeNames.ON_HOLD]: "orange", [statusTypeNames.CANCELLED]: "purple",
@@ -66,6 +68,8 @@ const editableColumns = new Set<TableColumnKey>([
 	DEFAULT_TASK_CACHE_KEYS.CompletedDate,
 	DEFAULT_TASK_CACHE_KEYS.CancelledDate,
 ]);
+
+const taskRowKey = (task: taskItem) => JSON.stringify([task.filePath, task.id, task.taskLocation?.startLine]);
 
 const clampWidth = (width: number) => Math.max(MIN_COLUMN_WIDTH, Math.min(MAX_COLUMN_WIDTH, width));
 
@@ -211,14 +215,19 @@ const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndS
 	const summaryModes = tableViewData.summaries;
 	const hasSummaries = tableViewData.showTotals !== false && visibleColumns.some((key) => !!summaryModes?.[key]);
 	const entries = useMemo(() => buildTableEntries(sortedTasks, groups, getCellValue, getDisplayValue, collapsed, hasSummaries), [sortedTasks, groups, getCellValue, getDisplayValue, collapsed, hasSummaries]);
-	const visibleEntries = entries.slice(0, rowLimit);
-	const timeline = useMemo(() => tableViewData.showTimeline ? buildTableTimeline(sortedTasks, settings.taskProperties, today) : null, [tableViewData.showTimeline, sortedTasks, settings.taskProperties, today]);
+	const visibleEntries = useMemo(() => entries.slice(0, rowLimit), [entries, rowLimit]);
+	const showGantt = tableViewData.showGantt ?? tableViewData.showTimeline ?? false;
+	const ganttFields = resolveGanttDateProperties(settings);
+	const ganttRows = useMemo<GanttRow[]>(() => showGantt ? visibleEntries.map((entry) => entry.kind === "task" ? {
+		key: taskRowKey(entry.row), task: entry.row, kind: "task", label: getDisplayValue(entry.row, "title"), completed: finished.has(entry.row),
+	} : { key: `${entry.kind}:${entry.key}`, label: entry.label, kind: entry.kind }) : [],
+	[showGantt, visibleEntries, getDisplayValue, finished]);
 	const completedCount = useMemo(() => searchedTasks.reduce((count, task) => count + Number(finished.has(task)), 0), [searchedTasks, finished]);
 
 	useEffect(() => {
 		setRowLimit(INITIAL_ROW_COUNT);
 		if (tableContainerRef.current) tableContainerRef.current.scrollTop = 0;
-	}, [allTasks, deferredQuery, sortRules, groups]);
+	}, [deferredQuery, sortRules, groups]);
 	useEffect(() => setCollapsed(new Set()), [groups]);
 	useEffect(() => {
 		const root = tableContainerRef.current;
@@ -357,6 +366,38 @@ const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndS
 		});
 	};
 
+	const persistTask = async (task: taskItem, updated: taskItem, isTaskNote: boolean) => {
+		if (isTaskNote) await updateFrontmatterInMarkdownFile(plugin, updated);
+		else if (!await updateTaskInFile(plugin, updated, task)) throw new Error(`Could not update task in ${task.filePath}`);
+		await plugin.realTimeScanner.processAllUpdatedFiles(task.filePath, task.id);
+	};
+
+	const saveGanttRange = async (task: taskItem, [from, to]: GanttRange) => {
+		const { start, end } = ganttFields;
+		if (savingTask || !start || !end) return;
+		setSavingTask(task);
+		try {
+			const isTaskNote = isTaskNoteFor(task);
+			const changed = { ...task };
+			for (const [field, day] of [[start, from], [end, to]] as const) {
+				const next = writeGanttDay(day, field.type, task[field.key]);
+				if (task[field.key] === next) continue;
+				changed[field.key] = next;
+				if (!isTaskNote) {
+					const title = sanitizeTaskProperty(settings, changed.title, field.key, next);
+					if (title === changed.title) throw new Error(`Could not write ${field.name} using the configured inline task format.`);
+					changed.title = title;
+				}
+			}
+			if (changed[start.key] !== task[start.key] || changed[end.key] !== task[end.key]) await persistTask(task, changed, isTaskNote);
+		} catch (error) {
+			new Notice(`Could not schedule task: ${String(error)}`);
+			bugReporterManagerInsatance.addToLogs(240, String(error), "TableView.tsx/saveGanttRange");
+		} finally {
+			setSavingTask(null);
+		}
+	};
+
 	const saveCellEdit = async (draft = editingCell) => {
 		if (!draft || savingTask) return;
 		const { task, column, value, original } = draft;
@@ -438,18 +479,8 @@ const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndS
 				}
 			}
 
-			if (isTaskNote) {
-				if (column === "body") {
-					await handleTaskNoteBodyChange(plugin, task, updatedTask);
-				} else {
-					await updateFrontmatterInMarkdownFile(plugin, updatedTask);
-					await plugin.realTimeScanner.processAllUpdatedFiles(task[DEFAULT_TASK_CACHE_KEYS.FilePath], task[DEFAULT_TASK_CACHE_KEYS.ID]);
-				}
-			} else {
-				const updated = await updateTaskInFile(plugin, updatedTask, task);
-				if (!updated) throw new Error(`Could not update task ${task[DEFAULT_TASK_CACHE_KEYS.ID]} in ${task[DEFAULT_TASK_CACHE_KEYS.FilePath]}`);
-				await plugin.realTimeScanner.processAllUpdatedFiles(task[DEFAULT_TASK_CACHE_KEYS.FilePath], task[DEFAULT_TASK_CACHE_KEYS.ID]);
-			}
+			if (isTaskNote && column === "body") await handleTaskNoteBodyChange(plugin, task, updatedTask);
+			else await persistTask(task, updatedTask, isTaskNote);
 			endCellEdit();
 		} catch (error) {
 			new Notice(`Could not update ${columnLabel(column)}: ${String(error)}`);
@@ -619,124 +650,122 @@ const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndS
 		return tone ? <span className="taskBoardTableChip" data-tone={tone}>{value}</span> : <span>{value}</span>;
 	};
 
-	const timelineIndex = tableViewData.showTimeline ? Math.max(0, visibleColumns.indexOf("title"), pinOffsets.size - 1) : -1;
 	const renderSummary = (tasks: readonly taskItem[], label: string, key: string) => (
 		<tr className="taskBoardTableSummary" key={key}>
 			{visibleColumns.map((column, index) => {
 				const mode = summaryModes?.[column];
 				const result = mode ? summarizeTableColumn(tasks, (task) => getCellValue(task, column), mode) : null;
-				return <React.Fragment key={column}><td data-table-pin={pinOffsets.has(column) ? "" : undefined} style={columnStyle(column)}>
+				return <td key={column} data-table-pin={pinOffsets.has(column) ? "" : undefined} style={columnStyle(column)}>
 					{index === 0 && <span>{label}</span>}
 					{result !== null && mode && <span className="taskBoardTableSummaryValue" title={`${summaryLabels[mode]} of ${columnLabel(column)}`}>{summaryLabels[mode]} · {column === "trackedTime" && mode !== "count" ? formatTrackedTime(result) : result.toLocaleString(undefined, { maximumFractionDigits: 2 })}</span>}
-				</td>{index === timelineIndex && <td />}</React.Fragment>;
+				</td>;
 			})}
 			<td />
 		</tr>
 	);
 
 	const dataWidth = visibleColumns.reduce((sum, column) => sum + columnWidth(column), 0);
-	const columnCount = visibleColumns.length + (tableViewData.showTimeline ? 2 : 1);
+	const columnCount = visibleColumns.length + 1;
 	const displayedCount = visibleEntries.filter((entry) => entry.kind === "task").length;
 	return (
 		<div className={`taskBoardTableView${tableViewData.wrapText === false ? " taskBoardTableView--noWrap" : ""}${tableViewData.compact ? " taskBoardTableView--compact" : ""}${tableViewData.striped ? " taskBoardTableView--striped" : ""}`}>
 			<TableToolbar name={currentView.viewName} columns={columns} config={tableViewData}
 				rules={sortRules} groups={groups} query={query} onQuery={setQuery}
 				onConfig={updateTableViewData} canExport={query === deferredQuery && sortedTasks.length > 0} onExport={(format) => void exportTable(format)} />
-			<div className="taskBoardTableViewScrollContainer" ref={tableContainerRef}>
-				<table className="taskBoardTable" data-pinned={pinOffsets.size ? "" : undefined} aria-label={currentView.viewName || "Tasks"} style={{ width: dataWidth + (tableViewData.showTimeline ? 360 : 0) + 42 }}>
-					<colgroup>
-						{visibleColumns.flatMap((column, index) => [
-							<col key={column} style={{ width: columnWidth(column) }} />,
-							...(index === timelineIndex ? [<col key="table-timeline-column" style={{ width: 360 }} />] : []),
-						])}
-						<col style={{ width: 42 }} />
-					</colgroup>
-					<thead><tr ref={headerRowRef}>
-						{visibleColumns.map((column, index) => {
-							const sortIndex = sortRules.findIndex((rule) => rule.column === column);
-							const direction = sortRules[sortIndex]?.direction;
-							return <React.Fragment key={column}><th scope="col" data-column-key={column} style={columnStyle(column)}
-								onContextMenu={(event) => { event.preventDefault(); event.stopPropagation(); showHeaderMenu(event.currentTarget, column, event.nativeEvent); }}
-								onKeyDown={(event) => {
-									if (event.key !== "ContextMenu" && !(event.shiftKey && event.key === "F10")) return;
-									event.preventDefault();
-									showHeaderMenu(event.currentTarget, column);
-								}}
-								data-tone={tableViewData.columnStyles?.[column]?.color}
-								data-table-pin={pinOffsets.has(column) ? "" : undefined}
-								aria-sort={sortIndex === 0 ? direction === "desc" ? "descending" : "ascending" : undefined}>
-								<div className="taskBoardTableHeaderCell" data-align={tableViewData.columnStyles?.[column]?.align}>
-									<GripVertical className="taskBoardTableDragHandle" size={14} aria-hidden="true" />
-									<button type="button" className="taskBoardTableSortButton" aria-keyshortcuts="Shift+F10" onClick={(event) => handleSort(column, event.shiftKey)}
-										title={`Sort by ${columnLabel(column)} (Shift-click to add a sort rule)`}>
-										<span>{columnLabel(column)}</span>
-										{direction && (direction === "asc" ? <ArrowUp size={13} /> : <ArrowDown size={13} />)}
-										{direction && sortRules.length > 1 && <small>{sortIndex + 1}</small>}
-									</button>
-								</div>
-								<span className="taskBoardTableResizeHandle" role="separator" aria-orientation="vertical" aria-label={`Resize ${columnLabel(column)} column`}
-									aria-valuemin={MIN_COLUMN_WIDTH} aria-valuemax={MAX_COLUMN_WIDTH} aria-valuenow={columnWidth(column)} tabIndex={0}
-									onPointerDown={(event) => handleResizeStart(column, event)} onKeyDown={(event) => handleResizeKeyDown(column, event)} />
-							</th>
-								{index === timelineIndex && <th scope="col" className="taskBoardTableTimelineHeader"><span>Timeline</span><TimelineScale timeline={timeline} /></th>}
-							</React.Fragment>;
-						})}
-						<th scope="col" aria-label="Task actions" />
-					</tr></thead>
-					<tbody>
-						{visibleEntries.map((entry) => {
-							if (entry.kind === "group") {
-								const isCollapsed = collapsed.has(entry.key);
-								return <tr className="taskBoardTableGroup" key={entry.key}><td colSpan={columnCount}>
-									<button type="button" aria-expanded={!isCollapsed} onClick={() => setCollapsed((current) => {
-										const next = new Set(current);
-										if (!next.delete(entry.key)) next.add(entry.key);
-										return next;
-									})} data-depth={entry.depth}>
-										{isCollapsed ? <ChevronRight size={15} /> : <ChevronDown size={15} />}
-										<strong>{entry.label}</strong><span className="taskBoardTableGroupCount">{entry.rows.length}</span>
-									</button>
-								</td></tr>;
-							}
-							if (entry.kind === "summary") return renderSummary(entry.rows, `${entry.label} subtotal`, `subtotal:${entry.key}`);
-							if (entry.kind !== "task") return null;
-							const task = entry.row;
-							const taskKey = JSON.stringify([task.filePath, task.id, task.taskLocation?.startLine]);
-							return <tr key={taskKey} className="taskBoardTableTaskRow">
-								{visibleColumns.map((column, index) => {
-									const value = getDisplayValue(task, column);
-									const editing = editingCell?.task.id === task.id && editingCell.task.filePath === task.filePath && editingCell.column === column;
-									const editable = editableColumns.has(column) || !!dateTypeFor(column);
-									return <React.Fragment key={column}><td data-tone={tableViewData.columnStyles?.[column]?.color}
-										data-table-pin={pinOffsets.has(column) ? "" : undefined} style={columnStyle(column)}>
-										{column === "filePath" ? <button type="button" className="taskBoardTableSource" title={task.filePath} aria-label={`Open source for ${getDisplayValue(task, "title")}`}
-											onClick={(event) => void openSource(task, event.ctrlKey || event.metaKey)}><FileText size={14} /><span>{task.filePath.split("/").pop()?.replace(/\.md$/i, "") || "Open source"}</span><ExternalLink size={12} /></button>
-											: editable ? <>
-												<button type="button" className={`taskBoardTableCellButton${column === "title" ? " is-title" : ""}`} hidden={editing} title={value}
-													aria-label={`Edit ${columnLabel(column)} for ${getDisplayValue(task, "title")}${value && column !== "title" ? `: ${value}` : ""}`}
-													onClick={(event) => beginCellEdit(task, column, event.currentTarget)}>{renderCellContent(task, column, value)}</button>
-												{editing && renderCellEditor(task, column)}
-											</> : <span title={value}>{renderCellContent(task, column, value)}</span>}
-									</td>
-										{index === timelineIndex && <td><TimelineCell timeline={timeline} task={task} completed={finished.has(task)} /></td>}
-									</React.Fragment>;
-								})}
-								<td className="taskBoardTableRowAction"><button type="button" title="Open task editor" aria-label={`Open task editor for ${getDisplayValue(task, "title")}`} onClick={() => openEditor(task)}><Pencil size={14} /></button></td>
-							</tr>;
-						})}
-					</tbody>
-					{hasSummaries && sortedTasks.length > 0 && <tfoot>{renderSummary(sortedTasks, `Total · ${sortedTasks.length} tasks`, "total")}</tfoot>}
-				</table>
-				{entries.length > rowLimit && <div ref={loadMoreRef} className="taskBoardTableLoadSentinel" aria-hidden="true" />}
-				{!sortedTasks.length && <div className="taskBoardTableEmpty">
-					<SearchX size={25} /><strong>{query ? "No matching tasks" : "No tasks to display"}</strong>
-					{(query) && <button type="button" onClick={() => setQuery("")}>Clear search</button>}
-				</div>}
+			<div className={`taskBoardTableSplit${showGantt ? " has-gantt" : ""}`}>
+				{showGantt && <TableGantt rows={ganttRows} tableRef={tableContainerRef} fields={ganttFields}
+					today={today} disabled={!!savingTask} onSchedule={(task, range) => void saveGanttRange(task, range)} onOpenEditor={openEditor} />}
+				<div className="taskBoardTableViewScrollContainer" ref={tableContainerRef}>
+					<table className="taskBoardTable" data-pinned={pinOffsets.size ? "" : undefined} aria-label={currentView.viewName || "Tasks"} style={{ width: dataWidth + 42 }}>
+						<colgroup>
+							{visibleColumns.map((column) => <col key={column} style={{ width: columnWidth(column) }} />)}
+							<col style={{ width: 42 }} />
+						</colgroup>
+						<thead><tr ref={headerRowRef}>
+							{visibleColumns.map((column) => {
+								const sortIndex = sortRules.findIndex((rule) => rule.column === column);
+								const direction = sortRules[sortIndex]?.direction;
+								return <th key={column} scope="col" data-column-key={column} style={columnStyle(column)}
+									onContextMenu={(event) => { event.preventDefault(); event.stopPropagation(); showHeaderMenu(event.currentTarget, column, event.nativeEvent); }}
+									onKeyDown={(event) => {
+										if (event.key !== "ContextMenu" && !(event.shiftKey && event.key === "F10")) return;
+										event.preventDefault();
+										showHeaderMenu(event.currentTarget, column);
+									}}
+									data-tone={tableViewData.columnStyles?.[column]?.color}
+									data-table-pin={pinOffsets.has(column) ? "" : undefined}
+									aria-sort={sortIndex === 0 ? direction === "desc" ? "descending" : "ascending" : undefined}>
+									<div className="taskBoardTableHeaderCell" data-align={tableViewData.columnStyles?.[column]?.align}>
+										<GripVertical className="taskBoardTableDragHandle" size={14} aria-hidden="true" />
+										<button type="button" className="taskBoardTableSortButton" aria-keyshortcuts="Shift+F10" onClick={(event) => handleSort(column, event.shiftKey)}
+											title={`Sort by ${columnLabel(column)} (Shift-click to add a sort rule)`}>
+											<span>{columnLabel(column)}</span>
+											{direction && (direction === "asc" ? <ArrowUp size={13} /> : <ArrowDown size={13} />)}
+											{direction && sortRules.length > 1 && <small>{sortIndex + 1}</small>}
+										</button>
+									</div>
+									<span className="taskBoardTableResizeHandle" role="separator" aria-orientation="vertical" aria-label={`Resize ${columnLabel(column)} column`}
+										aria-valuemin={MIN_COLUMN_WIDTH} aria-valuemax={MAX_COLUMN_WIDTH} aria-valuenow={columnWidth(column)} tabIndex={0}
+										onPointerDown={(event) => handleResizeStart(column, event)} onKeyDown={(event) => handleResizeKeyDown(column, event)} />
+								</th>;
+							})}
+							<th scope="col" aria-label="Task actions" />
+						</tr></thead>
+						<tbody>
+							{visibleEntries.map((entry) => {
+								if (entry.kind === "group") {
+									const isCollapsed = collapsed.has(entry.key);
+									return <tr className="taskBoardTableGroup" key={entry.key}><td colSpan={columnCount}>
+										<button type="button" aria-expanded={!isCollapsed} onClick={() => setCollapsed((current) => {
+											const next = new Set(current);
+											if (!next.delete(entry.key)) next.add(entry.key);
+											return next;
+										})} data-depth={entry.depth}>
+											{isCollapsed ? <ChevronRight size={15} /> : <ChevronDown size={15} />}
+											<strong>{entry.label}</strong><span className="taskBoardTableGroupCount">{entry.rows.length}</span>
+										</button>
+									</td></tr>;
+								}
+								if (entry.kind === "summary") return renderSummary(entry.rows, `${entry.label} subtotal`, `subtotal:${entry.key}`);
+								if (entry.kind !== "task") return null;
+								const task = entry.row;
+								return <tr key={taskRowKey(task)} className="taskBoardTableTaskRow" onDoubleClick={(event) => {
+									const target = event.target as HTMLElement;
+									if (!target.closest("button, input, select, textarea, a, .taskBoardTableEditor")) openEditor(task);
+								}}>
+									{visibleColumns.map((column) => {
+										const value = getDisplayValue(task, column);
+										const editing = editingCell?.task.id === task.id && editingCell.task.filePath === task.filePath && editingCell.column === column;
+										const editable = editableColumns.has(column) || !!dateTypeFor(column);
+										return <td key={column} data-tone={tableViewData.columnStyles?.[column]?.color}
+											data-table-pin={pinOffsets.has(column) ? "" : undefined} style={columnStyle(column)}>
+											{column === "filePath" ? <button type="button" className="taskBoardTableSource" title={task.filePath} aria-label={`Open source for ${getDisplayValue(task, "title")}`}
+												onClick={(event) => void openSource(task, event.ctrlKey || event.metaKey)}><FileText size={14} /><span>{task.filePath.split("/").pop()?.replace(/\.md$/i, "") || "Open source"}</span><ExternalLink size={12} /></button>
+												: editable ? <>
+													<button type="button" className={`taskBoardTableCellButton${column === "title" ? " is-title" : ""}`} hidden={editing} title={value}
+														aria-label={`Edit ${columnLabel(column)} for ${getDisplayValue(task, "title")}${value && column !== "title" ? `: ${value}` : ""}`}
+														onClick={(event) => beginCellEdit(task, column, event.currentTarget)}>{renderCellContent(task, column, value)}</button>
+													{editing && renderCellEditor(task, column)}
+												</> : <span title={value}>{renderCellContent(task, column, value)}</span>}
+										</td>;
+									})}
+									<td className="taskBoardTableRowAction"><button type="button" title="Open task editor" aria-label={`Open task editor for ${getDisplayValue(task, "title")}`} onClick={() => openEditor(task)}><Pencil size={14} /></button></td>
+								</tr>;
+							})}
+						</tbody>
+						{hasSummaries && sortedTasks.length > 0 && <tfoot>{renderSummary(sortedTasks, `Total · ${sortedTasks.length} tasks`, "total")}</tfoot>}
+					</table>
+					{entries.length > rowLimit && <div ref={loadMoreRef} className="taskBoardTableLoadSentinel" aria-hidden="true" />}
+					{!sortedTasks.length && <div className="taskBoardTableEmpty">
+						<SearchX size={25} /><strong>{query ? "No matching tasks" : "No tasks to display"}</strong>
+						{(query) && <button type="button" onClick={() => setQuery("")}>Clear search</button>}
+					</div>}
+				</div>
 			</div>
 			<div className="taskBoardTableFooter">
 				<span aria-live="polite">{sortedTasks.length} {sortedTasks.length === 1 ? "task" : "tasks"} <span aria-hidden="true">·</span> {completedCount} completed</span>
 				{entries.length > rowLimit && <button type="button" onClick={() => setRowLimit((limit) => limit + ROWS_PER_BATCH)}>Load more <small>({displayedCount} tasks shown)</small></button>}
-				<span className="taskBoardTableFooterHint">Select a cell to edit</span>
+				<span className="taskBoardTableFooterHint">{showGantt ? "Drag to schedule · Ctrl + scroll to zoom" : "Select a cell to edit"}</span>
 			</div>
 		</div>
 	);

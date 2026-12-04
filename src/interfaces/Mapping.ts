@@ -131,6 +131,7 @@ export const taskItemKeyToNameMapping: { [key: string]: string } = {
 	[DEFAULT_TASK_CACHE_KEYS.Reminder]: "Reminder",
 	[DEFAULT_TASK_CACHE_KEYS.CreatedDate]: "Created date",
 	[DEFAULT_TASK_CACHE_KEYS.StartDate]: "Start date",
+	[DEFAULT_TASK_CACHE_KEYS.EndDate]: "End date",
 	[DEFAULT_TASK_CACHE_KEYS.ScheduledDate]: "Scheduled date",
 	[DEFAULT_TASK_CACHE_KEYS.DueDate]: "Due date",
 	[DEFAULT_TASK_CACHE_KEYS.CompletedDate]: "Completed date",

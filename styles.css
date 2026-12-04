@@ -10771,51 +10771,139 @@ li[data-task=b]>p>input:checked {
 	margin-inline-start: 3px;
 }
 
-.taskBoardTable .taskBoardTableTimelineHeader { padding-block: 4px; }
+.taskBoardTableSplit {
+	display: flex;
+	flex: 1;
+	min-height: 0;
+	min-width: 0;
+}
 
-.taskBoardTableTimelineScale {
-	font-size: 0.84em;
-	font-weight: 400;
-	height: 16px;
-	margin-top: 3px;
+.taskBoardTableSplit > .taskBoardTableViewScrollContainer { min-width: 0; }
+.taskBoardTableSplit.has-gantt > .taskBoardTableViewScrollContainer { overflow-x: scroll; }
+.taskBoardTableSplit.has-gantt .taskBoardTable thead tr { height: 48px; }
+
+.taskBoardGanttPane {
+	border-inline-end: 1px solid var(--tb-table-border);
+	flex: 0 0 44%;
+	min-width: 0;
+}
+
+.taskBoardGanttScroller {
+	height: 100%;
+	overflow: scroll;
+	overflow-anchor: none;
+	overscroll-behavior: contain;
+}
+
+.taskBoardGanttCanvas {
+	background-image:
+		repeating-linear-gradient(to right, transparent 0 calc(var(--tb-gantt-day-width) - 1px), var(--tb-table-border) calc(var(--tb-gantt-day-width) - 1px) var(--tb-gantt-day-width)),
+		repeating-linear-gradient(to right, transparent 0 calc(5 * var(--tb-gantt-day-width)), color-mix(in srgb, var(--tb-table-muted-surface) 70%, transparent) calc(5 * var(--tb-gantt-day-width)) calc(7 * var(--tb-gantt-day-width)));
+	background-position: 0 0, var(--tb-gantt-week-offset) 0;
+	box-sizing: border-box;
+	isolation: isolate;
 	position: relative;
 }
 
-.taskBoardTableTimelineScale span {
-	position: absolute;
-	transform: translateX(-50%);
+.taskBoardGanttHeader {
+	background: var(--tb-table-muted-surface);
+	border-block-end: 1px solid var(--tb-table-border);
+	box-sizing: border-box;
+	display: grid;
+	font-size: 0.85em;
+	grid-template-rows: 1fr 1fr;
+	position: sticky;
+	top: 0;
+	z-index: 2;
+}
+
+.taskBoardGanttMonths,
+.taskBoardGanttDays { display: flex; min-width: 0; }
+
+.taskBoardGanttMonths > div,
+.taskBoardGanttDays > span {
+	align-items: center;
+	border-inline-end: 1px solid var(--tb-table-border);
+	box-sizing: border-box;
+	display: flex;
+	flex-shrink: 0;
+	overflow: clip;
 	white-space: nowrap;
 }
 
-.taskBoardTableTimelineScale span:first-child { transform: none; }
+.taskBoardGanttMonths {
+	border-block-end: 1px solid var(--tb-table-border);
+	font-weight: 600;
+}
 
-.taskBoardTableTimelineTrack {
-	height: 21px;
+.taskBoardGanttMonths span {
+	left: 4px;
+	padding-inline: 5px;
+	position: sticky;
+}
+
+.taskBoardGanttDays > span {
+	color: var(--tb-table-muted);
+	justify-content: center;
+	width: var(--tb-gantt-day-width);
+}
+
+.taskBoardGanttDays > .is-weekend { opacity: 0.64; }
+
+.taskBoardGanttDays > .is-today {
+	background: color-mix(in srgb, var(--tb-table-accent) 16%, var(--tb-table-muted-surface));
+	color: var(--tb-table-accent-text);
+	font-weight: 700;
+}
+
+.taskBoardGanttTodayLine {
+	background: color-mix(in srgb, var(--tb-table-accent) 8%, transparent);
+	border-inline: 1px solid color-mix(in srgb, var(--tb-table-accent) 32%, transparent);
+	box-sizing: border-box;
+	inset-block: 0;
+	pointer-events: none;
+	position: absolute;
+}
+
+.taskBoardGanttRow {
+	border-block-end: 1px solid var(--tb-table-border);
+	box-sizing: border-box;
 	position: relative;
 }
 
-.taskBoardTableTimelineTick {
-	border-left: 1px solid var(--tb-table-border);
-	inset-block: 0;
+.taskBoardGanttRow.is-task { cursor: crosshair; touch-action: pan-y; user-select: none; }
+.taskBoardGanttRow.is-task:hover { background: color-mix(in srgb, var(--tb-table-accent) 7%, transparent); }
+.taskBoardGanttRow.is-group { background: var(--tb-table-muted-surface); }
+.taskBoardGanttRow.is-summary { background: color-mix(in srgb, var(--tb-table-muted-surface) 70%, transparent); }
+
+.taskBoardGanttBar {
+	align-items: center;
+	background: color-mix(in srgb, var(--tb-table-accent) 22%, var(--tb-table-surface));
+	border: 1px solid color-mix(in srgb, var(--tb-table-accent) 66%, var(--tb-table-border));
+	border-radius: 5px;
+	box-sizing: border-box;
+	cursor: grab;
+	display: flex;
+	font-size: 0.84em;
+	font-weight: 600;
+	height: min(22px, 80%);
+	overflow: hidden;
 	position: absolute;
+	top: 50%;
+	transform: translateY(-50%);
 }
 
-.taskBoardTableTimelineBar {
-	background: var(--tb-table-accent);
-	border-radius: 4px;
-	height: 9px;
-	position: absolute;
-	top: 6px;
+.taskBoardGanttBar.is-completed {
+	background: color-mix(in srgb, var(--color-green, #21875d) 20%, var(--tb-table-surface));
+	border-color: var(--color-green, #21875d);
 }
 
-.taskBoardTableTimelineBar.is-completed { background: var(--color-green, #21875d); }
-.taskBoardTableTimelineBar.is-milestone { border-radius: 2px; transform: translateX(-50%) rotate(45deg); width: 9px; }
-
-.taskBoardTableTimelineToday {
-	border-left: 1px dashed var(--tb-table-accent);
-	inset-block: 0;
-	position: absolute;
-}
+.taskBoardGanttBar.is-preview { cursor: crosshair; opacity: 0.75; pointer-events: none; }
+.taskBoardGanttBarLabel { overflow: hidden; padding-inline: 8px; text-overflow: ellipsis; white-space: nowrap; }
+.taskBoardGanttHandle { cursor: ew-resize; inset-block: 0; position: absolute; width: 7px; }
+.taskBoardGanttHandle.is-start { left: 0; }
+.taskBoardGanttHandle.is-end { right: 0; }
+.taskBoardGanttHandle:hover { background: color-mix(in srgb, currentColor 22%, transparent); }
 
 .taskBoardTableEmpty {
 	align-items: center;
