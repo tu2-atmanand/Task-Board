@@ -1,18 +1,20 @@
 import React, { memo, useCallback, useDeferredValue, useEffect, useId, useMemo, useRef, useState } from "react";
 import { TFile, Notice } from "obsidian";
 import Sortable from "sortablejs";
-import { ArrowDown, ArrowUp, CalendarDays, Check, ChevronDown, ChevronRight, Circle, ExternalLink, FileText, GripVertical, Pencil, SearchX, Tag, Type, X } from "lucide-react";
+import { ArrowDown, ArrowUp, CalendarDays, Check, ChevronDown, ChevronRight, Circle, ExternalLink, FileText, GripVertical, Pencil, Plus, SearchX, Tag, Type, X } from "lucide-react";
 import type TaskBoard from "../../../../main.js";
 import type { TaskBoardViewType, TableSortRule, TableView as TableViewConfig } from "../../../interfaces/BoardConfigs.js";
 import { DEFAULT_TASK_CACHE_KEYS, PropertyTypeConfig, statusTypeNames } from "../../../interfaces/Enums.js";
 import { priorityNames } from "../../../interfaces/Mapping.js";
 import { coerceCustomTaskPropertyValue, taskJsonMerged, taskItem } from "../../../interfaces/TaskItem.js";
 import { bugReporterManagerInsatance } from "../../../core/managers/BugReporter.js";
-import { sanitizeTags, sanitizeStatus, sanitizePriority, sanitizeTime, sanitizeTaskProperty, sanitizeReminder, sanitizeDependsOn, cleanTaskTitleLegacy } from "../../../utils/task_line/TaskContentFormatter.js";
+import { sanitizeTags, sanitizeStatus, sanitizePriority, sanitizeTime, sanitizeTaskProperty, sanitizeReminder, cleanTaskTitleLegacy } from "../../../utils/task_line/TaskContentFormatter.js";
 import { saveTaskInFile } from "../../../utils/task_line/TaskLineUtils.js";
 import { handleTaskNoteBodyChange } from "../../../utils/task_note/TaskNoteEventHandlers.js";
 import { isTaskNotePresentInTags, updateFrontmatterInMarkdownFile } from "../../../utils/task_note/TaskNoteUtils.js";
-import { getPriorityOptionsForDropdown } from "../../../utils/TaskItemUtils.js";
+import { DropDown } from "../../modals/drop_down/DropDown.js";
+import { booleanOptions, priorityOptions, statusOption } from "../../modals/drop_down/TaskFieldOptions.js";
+import { openTaskSelector } from "../../modals/TaskSelectorWithCreateModal.js";
 import {
 	formatDateStringAsPerSettings,
 	formatDateTimeAsPerSettings,
@@ -28,7 +30,7 @@ import { buildTableEntries, formatTableExport, formatTrackedTime, getTableSortRu
 import { TableToolbar, summaryLabels } from "./TableToolbar.js";
 import { calendarDay, localToday, resolveGanttDateProperties, writeGanttDay } from "../../../utils/GanttDates.js";
 import { clampGanttWidth, GanttDivider } from "./GanttDivider.js";
-import { addTaskDependency } from "../../../utils/TaskDependencies.js";
+import { addTaskDependency, removeTaskDependency } from "../../../utils/TaskDependencies.js";
 import { TableGantt, type GanttRow } from "./TableGantt.js";
 import type { GanttRange } from "./TableGanttModel.js";
 import { getTableColumns, getVisibleTableColumns, setTableColumnVisible } from "./TableColumns.js";
@@ -43,6 +45,7 @@ interface TableViewProps {
 }
 
 type TableColumnKey = string;
+const Key = DEFAULT_TASK_CACHE_KEYS;
 const EMPTY_CONFIG: TableViewConfig = {};
 const INITIAL_ROW_COUNT = 50;
 const ROWS_PER_BATCH = 50;
@@ -61,14 +64,6 @@ const editableColumns = new Set<TableColumnKey>([
 	DEFAULT_TASK_CACHE_KEYS.Priority,
 	DEFAULT_TASK_CACHE_KEYS.Tags,
 	DEFAULT_TASK_CACHE_KEYS.Time,
-	DEFAULT_TASK_CACHE_KEYS.Reminder,
-	DEFAULT_TASK_CACHE_KEYS.CreatedDate,
-	DEFAULT_TASK_CACHE_KEYS.StartDate,
-	DEFAULT_TASK_CACHE_KEYS.ScheduledDate,
-	DEFAULT_TASK_CACHE_KEYS.DueDate,
-	DEFAULT_TASK_CACHE_KEYS.BlockedByTasks,
-	DEFAULT_TASK_CACHE_KEYS.CompletedDate,
-	DEFAULT_TASK_CACHE_KEYS.CancelledDate,
 ]);
 
 const taskRowKey = (task: taskItem) => JSON.stringify([task.filePath, task.id, task.taskLocation?.startLine]);
@@ -111,6 +106,10 @@ const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndS
 	const visibleColumns = useMemo(() => [...visibleKeys.filter((key) => pinnedKeys.has(key)), ...visibleKeys.filter((key) => !pinnedKeys.has(key))], [visibleKeys, pinnedKeys]);
 	const finished = useMemo(() => new Set(filteredAndSearchedTasks.Completed), [filteredAndSearchedTasks.Completed]);
 	const allTasks = useMemo(() => [...filteredAndSearchedTasks.Pending, ...filteredAndSearchedTasks.Completed], [filteredAndSearchedTasks]);
+	const cache = plugin.vaultScanner.tasksCache;
+	const cachedTasks = useMemo(() => [...Object.values(cache?.Pending ?? {}), ...Object.values(cache?.Completed ?? {})].flat(),
+		[cache, allTasks]);
+	const cachedTasksById = useMemo(() => new Map(cachedTasks.map((task) => [task.legacyId || task.id, task])), [cachedTasks]);
 	const sortRules = useMemo(() => getTableSortRules(tableViewData, columnKeys), [tableViewData.sortRules, tableViewData.sortColumn, tableViewData.sortDirection, columnKeys]);
 	const groups = useMemo(() => [...new Set(tableViewData.groupBy ?? [])].filter((key) => columnKeys.includes(key)).slice(0, 2), [tableViewData.groupBy, columnKeys]);
 
@@ -156,6 +155,9 @@ const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndS
 		return () => sortable.destroy();
 	}, [visibleColumns, reorderVisible, pinnedKeys]);
 
+	const isTaskNoteFor = useCallback((task: taskItem) =>
+		isTaskNotePresentInTags(settings.taskNoteIdentifierTag, task.tags ?? []), [settings.taskNoteIdentifierTag]);
+
 	const getCellValue = useCallback((task: taskItem, column: TableColumnKey): TableValue => {
 		if (column === "dateModified") {
 			const file = plugin.app.vault.getAbstractFileByPath(task[DEFAULT_TASK_CACHE_KEYS.FilePath]);
@@ -176,6 +178,7 @@ const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndS
 			return typeof total === "number" && Number.isFinite(total) ? total : "";
 		}
 
+		if (column === "taskType") return isTaskNoteFor(task) ? "Task note" : "Inline task";
 		if (column === "title") return cleanTaskTitleLegacy(task, true, settings);
 		if (column === "description") return extractDescription(task.body ?? []).join("\n");
 		const value = task[column];
@@ -183,12 +186,12 @@ const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndS
 		if (Array.isArray(value)) return value.map((item) => typeof item === "string" ? item : JSON.stringify(item)).join(column === "body" ? "\n" : ", ");
 		if (typeof value === "object") {
 			if (column === "taskLocation" && "startLine" in value && "endLine" in value) {
-				return `${value.startLine + 1}:${value.startCharIndex + 1}-${value.endLine + 1}:${value.endCharIndex + 1}`;
+				return value.startLine > 0 ? `Line ${value.startLine} to ${value.endLine}` : "";
 			}
 			return JSON.stringify(value);
 		}
 		return typeof value === "number" && !Number.isFinite(value) ? "" : value;
-	}, [plugin, finished, properties, today, settings, tableViewData.countdownTarget]);
+	}, [plugin, finished, properties, today, settings, tableViewData.countdownTarget, isTaskNoteFor]);
 
 	const getDisplayValue = useCallback((task: taskItem, column: TableColumnKey): string => {
 		const value = getCellValue(task, column);
@@ -308,7 +311,6 @@ const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndS
 		}, true);
 	};
 
-	const isTaskNoteFor = (task: taskItem) => isTaskNotePresentInTags(settings.taskNoteIdentifierTag, task[DEFAULT_TASK_CACHE_KEYS.Tags] ?? []);
 	const openEditor = (task: taskItem) => isTaskNoteFor(task) ? openEditTaskNoteModal(plugin, task) : openEditTaskModal(plugin, task);
 	const openSource = async (task: taskItem, newTab: boolean) => {
 		const file = plugin.app.vault.getAbstractFileByPath(task[DEFAULT_TASK_CACHE_KEYS.FilePath]);
@@ -318,7 +320,7 @@ const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndS
 		}
 		try {
 			await plugin.app.workspace.getLeaf(newTab ? "tab" : false).openFile(file, isTaskNoteFor(task) ? undefined :
-				{ eState: { line: task[DEFAULT_TASK_CACHE_KEYS.TaskLocation]?.startLine ?? 0 } });
+				{ eState: { line: Math.max(0, (task[DEFAULT_TASK_CACHE_KEYS.TaskLocation]?.startLine ?? 1) - 1) } });
 		} catch (error) {
 			new Notice(`Could not open task source: ${String(error)}`);
 		}
@@ -329,13 +331,38 @@ const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndS
 		return type === PropertyTypeConfig.date || type === PropertyTypeConfig.dateTime ? type : undefined;
 	};
 
+	const isEditable = (task: taskItem, column: string) =>
+		editableColumns.has(column) || (properties.has(column) &&
+			column !== Key.ID && column !== Key.FilePath && column !== Key.TaskLocation &&
+			(column !== Key.Recurrence || isTaskNoteFor(task)));
+
+	const changeDependency = async (target: taskItem, source: taskItem | string) => {
+		if (savingTask) return;
+		setSavingTask(target);
+		try {
+			if (typeof source === "string") await removeTaskDependency(plugin, source, target);
+			else await addTaskDependency(plugin, source, target);
+		} catch (error) {
+			new Notice(`Could not update blocked by tasks: ${String(error)}`);
+		} finally {
+			setSavingTask(null);
+		}
+	};
+	const selectDependency = (task: taskItem) => {
+		const ids = new Set(task[Key.BlockedByTasks] ?? []);
+		openTaskSelector(plugin, cachedTasks.filter((candidate) => candidate.id !== task.id &&
+			!ids.has(candidate.legacyId || candidate.id)), (selected) => {
+			if (selected) void changeDependency(task, selected);
+		}, { title: "Select a task that blocks this task", placeholder: "Search tasks" });
+	};
+
 	const beginCellEdit = (task: taskItem, column: TableColumnKey, trigger: HTMLButtonElement) => {
 		const dateType = dateTypeFor(column);
-		if (savingTask || (!editableColumns.has(column) && !dateType)) return;
+		if (savingTask || !isEditable(task, column)) return;
 		editTriggerRef.current = trigger;
 		setEditingCell(null);
 		const raw = getCellValue(task, column);
-		const value = column === "title" ? task.title : column === "priority" || column === "status" ? String(raw)
+		const value = column === "title" ? task.title : column === "priority" ? String(task.priority ?? 0) : column === "status" ? String(raw)
 			: getDisplayValue(task, column);
 		const commit = (next: string) => void saveCellEdit({ task, column, value: next, original: value });
 		const label = columnLabel(column);
@@ -458,11 +485,22 @@ const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndS
 				case "time":
 					updatedTask[DEFAULT_TASK_CACHE_KEYS.Time] = value;
 					break;
-				case String(DEFAULT_TASK_CACHE_KEYS.BlockedByTasks):
-					updatedTask[DEFAULT_TASK_CACHE_KEYS.BlockedByTasks] = value.split(",").map((id) => id.trim()).filter(Boolean);
-					break;
-				default:
-					throw new Error(`Editing ${column} is not supported.`);
+				default: {
+					const type = properties.get(column)?.type;
+					if (!type) throw new Error(`Editing ${column} is not supported.`);
+					const input = type === PropertyTypeConfig.numeric ? value.trim() : value;
+					const parsed = coerceCustomTaskPropertyValue(input, type);
+					if (input && (parsed === undefined || (column === Key.Duration && Number(parsed) < 0))) {
+						throw new Error(column === Key.Duration ? "Enter a nonnegative number of minutes." : "Enter a valid value.");
+					}
+					// An explicit empty value clears a configured field in task note frontmatter.
+					updatedTask[column] = parsed ?? "";
+					if (!isTaskNote) {
+						updatedTask.title = sanitizeTaskProperty(settings, task.title, column, parsed);
+						if (input && updatedTask.title === task.title && task[column] !== parsed)
+							throw new Error("This value could not be written in the configured inline task format.");
+					}
+				}
 			}
 
 			if (!isTaskNote && !dateType) {
@@ -479,8 +517,6 @@ const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndS
 					updatedTask[DEFAULT_TASK_CACHE_KEYS.Title] = sanitizePriority(plugin.settings.data, task[DEFAULT_TASK_CACHE_KEYS.Title], Number(value));
 				} else if (column === "time") {
 					updatedTask[DEFAULT_TASK_CACHE_KEYS.Title] = sanitizeTime(plugin.settings.data, task[DEFAULT_TASK_CACHE_KEYS.Title], value);
-				} else if (column === String(DEFAULT_TASK_CACHE_KEYS.BlockedByTasks)) {
-					updatedTask[DEFAULT_TASK_CACHE_KEYS.Title] = sanitizeDependsOn(plugin.settings.data, task[DEFAULT_TASK_CACHE_KEYS.Title], updatedTask[DEFAULT_TASK_CACHE_KEYS.BlockedByTasks] ?? []);
 				}
 			}
 
@@ -594,15 +630,17 @@ const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndS
 				void saveCellEdit();
 			}
 		}}>
-			{column === "priority" ? <select {...common} className="taskBoardEditableCellSelect" disabled={!!savingTask}>
-				{!value && <option value="">No priority</option>}
-				{value && !getPriorityOptionsForDropdown(settings.customPriorities).some((option) => String(option.value) === value) && <option value={value}>{value}</option>}
-				{getPriorityOptionsForDropdown(settings.customPriorities).map((option) => <option key={option.value} value={option.value}>{option.text}</option>)}
-			</select> : column === "status" ? <select {...common} className="taskBoardEditableCellSelect" disabled={!!savingTask}>
-				{!settings.customStatuses.some(({ symbol }) => symbol === value) && <option value={value}>{value}</option>}
-				{settings.customStatuses.map(({ symbol, name }) => <option key={symbol} value={symbol}>{name}</option>)}
-			</select> : column === "body" ? <textarea {...common} className="taskBoardEditableCellInput" rows={3} /> :
-				<input {...common} className="taskBoardEditableCellInput" type="text" />}
+			{column === "priority" || column === "status" || properties.get(column)?.type === PropertyTypeConfig.boolean
+				? <DropDown label={label} value={value} autoFocus disabled={!!savingTask}
+					options={column === "priority" ? priorityOptions(settings.customPriorities, "None")
+						: column === "status" ? settings.customStatuses.map((status) => statusOption(status)) : booleanOptions}
+					onChange={(next) => void saveCellEdit({ ...editingCell, value: next })} />
+				: column === "body" ? <textarea {...common} className="taskBoardEditableCellInput" rows={3} />
+					: <input {...common} className="taskBoardEditableCellInput"
+						type={properties.get(column)?.type === PropertyTypeConfig.time ? "time" : properties.get(column)?.type === PropertyTypeConfig.numeric && column !== Key.Duration ? "number" : "text"}
+						step={properties.get(column)?.type === PropertyTypeConfig.numeric ? "any" : undefined}
+						inputMode={column === Key.Duration ? "decimal" : undefined}
+						placeholder={column === Key.Duration ? "Minutes" : properties.get(column)?.type === PropertyTypeConfig.list ? "Comma-separated values" : undefined} />}
 			<div className="taskBoardTableEditorActions">
 				<button type="submit" aria-label="Save cell edit" title="Save cell edit" disabled={!!savingTask}><Check size={14} /></button>
 				<button type="button" aria-label="Cancel cell edit" title="Cancel cell edit" disabled={!!savingTask} onClick={endCellEdit}><X size={14} /></button>
@@ -740,11 +778,27 @@ const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndS
 									{visibleColumns.map((column) => {
 										const value = getDisplayValue(task, column);
 										const editing = editingCell?.task.id === task.id && editingCell.task.filePath === task.filePath && editingCell.column === column;
-										const editable = editableColumns.has(column) || !!dateTypeFor(column);
+										const editable = isEditable(task, column);
 										return <td key={column} data-tone={tableViewData.columnStyles?.[column]?.color}
 											data-table-pin={pinOffsets.has(column) ? "" : undefined} style={columnStyle(column)}>
 											{column === "filePath" ? <button type="button" className="taskBoardTableSource" title={task.filePath} aria-label={`Open source for ${getDisplayValue(task, "title")}`}
 												onClick={(event) => void openSource(task, event.ctrlKey || event.metaKey)}><FileText size={14} /><span>{task.filePath.split("/").pop()?.replace(/\.md$/i, "") || "Open source"}</span><ExternalLink size={12} /></button>
+												: column === Key.TaskLocation && value ? <button type="button" className="taskBoardTableSource"
+													onClick={(event) => void openSource(task, event.ctrlKey || event.metaKey)}>{value}</button>
+												: column === Key.BlockedByTasks ? <div className="taskBoardTableDependencyActions">
+													{[...new Set(task[Key.BlockedByTasks] ?? [])].map((id) => {
+														const blocker = cachedTasksById.get(id);
+														return <React.Fragment key={id}>
+															{blocker ? <button type="button" className="taskBoardTableChip" title={getDisplayValue(blocker, "title")}
+																onClick={() => openEditor(blocker)}>{id}</button>
+																: <span className="taskBoardTableChip" title="Task not found">{id}</span>}
+															<button type="button" className="taskBoardTableDependencyRemove" aria-label={`Remove dependency ${id}`}
+																disabled={!!savingTask} onClick={() => void changeDependency(task, id)}><X size={12} /></button>
+														</React.Fragment>;
+													})}
+													<button type="button" className="taskBoardTableCellButton" aria-label={`Add blocking task for ${getDisplayValue(task, "title")}`}
+														disabled={!!savingTask} onClick={() => selectDependency(task)}><Plus size={14} /> Add</button>
+												</div>
 												: editable ? <>
 													<button type="button" className={`taskBoardTableCellButton${column === "title" ? " is-title" : ""}`} hidden={editing} title={value}
 														aria-label={`Edit ${columnLabel(column)} for ${getDisplayValue(task, "title")}${value && column !== "title" ? `: ${value}` : ""}`}

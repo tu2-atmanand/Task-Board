@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { ArrowDown, ArrowDownUp, ArrowUp, Columns3, Download, GanttChartSquare, Search, SlidersHorizontal, X } from "lucide-react";
+import { DropDown } from "../../modals/drop_down/DropDown.js";
 import type { TableSortRule, TableSummary, TableView } from "../../../interfaces/BoardConfigs.js";
 
 export interface TableColumn {
@@ -35,7 +36,7 @@ export function TableToolbar(props: ToolbarProps) {
 		const owner = controlsRef.current?.ownerDocument;
 		if (!owner || !panel) return;
 		const closeOutside = (event: PointerEvent) => {
-			if (!controlsRef.current?.contains(event.target as Node)) setPanel(null);
+			if (!controlsRef.current?.contains(event.target as Node) && !(event.target as Element | null)?.closest(".tbDropDownMenu")) setPanel(null);
 		};
 		const handleEscape = (event: KeyboardEvent) => {
 			if (event.key === "Escape" && controlsRef.current?.contains(owner.activeElement)) {
@@ -56,7 +57,7 @@ export function TableToolbar(props: ToolbarProps) {
 		setPanel(panel === next ? null : next);
 	};
 	const fieldOptions = (available: TableColumn[] = columns) =>
-		available.map(({ key, label }) => <option key={key} value={key}>{label}</option>);
+		available.map(({ key, label }) => ({ value: key, label }));
 	const updateRule = (index: number, update: Partial<TableSortRule>) =>
 		onConfig({ sortRules: rules.map((rule, i) => i === index ? { ...rule, ...update } : rule) });
 
@@ -76,31 +77,30 @@ export function TableToolbar(props: ToolbarProps) {
 				{panel && <section className="taskBoardTablePanel" aria-label={panel === "arrange" ? "Grouping and sorting" : panel}>
 					{panel === "arrange" && <>
 						<h3>Group &amp; sort</h3>
-						<label>Group by <select value={groups[0] ?? ""} onChange={(event) => onConfig({ groupBy: event.target.value ? [event.target.value, ...groups.slice(1).filter((key) => key !== event.target.value)] : [] })}>
-							<option value="">No grouping</option>{fieldOptions()}
-						</select></label>
-						{groups.length > 0 && <label>Subgroup by <select value={groups[1] ?? ""} onChange={(event) => onConfig({ groupBy: event.target.value ? [groups[0], event.target.value] : [groups[0]] })}>
-							<option value="">No subgroup</option>{fieldOptions(columns.filter(({ key }) => key !== groups[0]))}
-						</select></label>}
+						<div className="taskBoardTablePanelRow">Group by <DropDown label="Group by" value={groups[0] ?? ""}
+							options={[{ value: "", label: "No grouping" }, ...fieldOptions()]}
+							onChange={(key) => onConfig({ groupBy: key ? [key, ...groups.slice(1).filter((item) => item !== key)] : [] })} /></div>
+						{groups.length > 0 && <div className="taskBoardTablePanelRow">Subgroup by <DropDown label="Subgroup by" value={groups[1] ?? ""}
+							options={[{ value: "", label: "No subgroup" }, ...fieldOptions(columns.filter(({ key }) => key !== groups[0]))]}
+							onChange={(key) => onConfig({ groupBy: key ? [groups[0], key] : [groups[0]] })} /></div>}
 						<div className="taskBoardTablePanelDivider">Sort rules</div>
 						{rules.map((rule, index) => <div className="taskBoardTablePanelRow" key={index}>
-							<select aria-label={`Sort field ${index + 1}`} value={rule.column} onChange={(event) => updateRule(index, { column: event.target.value })}>
-								{fieldOptions(columns.filter(({ key }) => key === rule.column || !rules.some((other) => other.column === key)))}
-							</select>
+							<DropDown label={`Sort field ${index + 1}`} value={rule.column} onChange={(column) => updateRule(index, { column })}
+								options={fieldOptions(columns.filter(({ key }) => key === rule.column || !rules.some((other) => other.column === key)))} />
 							<button type="button" aria-label={`Sort ${index + 1}: ${rule.direction === "asc" ? "ascending" : "descending"}`} onClick={() => updateRule(index, { direction: rule.direction === "asc" ? "desc" : "asc" })}>
 								{rule.direction === "asc" ? <ArrowUp size={15} /> : <ArrowDown size={15} />}
 							</button>
 							<button type="button" aria-label={`Remove sort rule ${index + 1}`} onClick={() => onConfig({ sortRules: rules.filter((_, i) => i !== index) })}><X size={15} /></button>
 						</div>)}
-						<label>Add sort rule <select value="" onChange={(event) => onConfig({ sortRules: [...rules, { column: event.target.value, direction: "asc" }] })} disabled={rules.length >= columns.length}>
-							<option value="" disabled>Choose field…</option>{fieldOptions(columns.filter(({ key }) => !rules.some((rule) => rule.column === key)))}
-						</select></label>
+						<div className="taskBoardTablePanelRow">Add sort rule <DropDown label="Add sort rule" value="" placeholder="Choose field…"
+							options={fieldOptions(columns.filter(({ key }) => !rules.some((rule) => rule.column === key)))}
+							onChange={(column) => onConfig({ sortRules: [...rules, { column, direction: "asc" }] })} disabled={rules.length >= columns.length} /></div>
 					</>}
 					{panel === "display" && <>
 						<h3>Display options</h3>
-						<label>Search in <select value={config.searchScope ?? "visible"} onChange={(event) => onConfig({ searchScope: event.target.value === "all" ? "all" : "visible" })}>
-							<option value="visible">Visible columns</option><option value="all">All available fields</option>
-						</select></label>
+						<div className="taskBoardTablePanelRow">Search in <DropDown label="Search in" value={config.searchScope ?? "visible"}
+							options={[{ value: "visible", label: "Visible columns" }, { value: "all", label: "All available fields" }]}
+							onChange={(key) => onConfig({ searchScope: key === "all" ? "all" : "visible" })} /></div>
 						{([
 							["wrapText", "Wrap cell text", config.wrapText !== false],
 							["compact", "Compact rows", !!config.compact],

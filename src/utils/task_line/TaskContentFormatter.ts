@@ -34,7 +34,6 @@ import {
 	extractPriority,
 	escapeRegExp,
 	getTaskProperty,
-	usesNamedDateProperty,
 } from "./PropertiesParsing.js";
 
 /**
@@ -1243,20 +1242,24 @@ function formatTaskProperty(
 	property: SupportedPropertiesConfig,
 	value: unknown,
 ): string {
-	const formattedValue = formatTaskPropertyValue(
-		globalSettings,
-		property,
-		value,
-	);
+	const formattedValue = formatTaskPropertyValue(globalSettings, property, value);
+	const namedValue = (delimiter: ")" | "]") =>
+		formattedValue.includes(delimiter) || /^["']|\r|\n/.test(formattedValue)
+			? JSON.stringify(formattedValue).replaceAll(delimiter, delimiter === ")" ? "\\u0029" : "\\u005d")
+			: formattedValue;
+	// Emoji values end at whitespace. Use the named field for custom values
+	// that cannot be read back as a single token.
+	const useNamedField = !property.default && (!property.emoji ||
+		((property.type === PropertyTypeConfig.text || property.type === PropertyTypeConfig.list) && /\s/.test(formattedValue)));
 	switch (globalSettings.taskPropertyFormat) {
 		case taskPropertyFormatOptions.dataviewPlugin:
-			return `[${property.id}:: ${formattedValue}]`;
+			return `[${property.id}:: ${namedValue("]")}]`;
 		case taskPropertyFormatOptions.obsidianNative:
-			return `@${property.id}(${formattedValue})`;
+			return `@${property.id}(${namedValue(")")})`;
 		case taskPropertyFormatOptions.tasksPlugin:
-			return property.emoji ? `${property.emoji} ${formattedValue}` : usesNamedDateProperty(property) ? `@${property.id}(${formattedValue})` : "";
+			return useNamedField ? `@${property.id}(${namedValue(")")})` : property.emoji ? `${property.emoji} ${formattedValue}` : "";
 		default:
-			return property.emoji ? `${property.emoji}${formattedValue}` : usesNamedDateProperty(property) ? `@${property.id}(${formattedValue})` : "";
+			return useNamedField ? `@${property.id}(${namedValue(")")})` : property.emoji ? `${property.emoji}${formattedValue}` : "";
 	}
 }
 

@@ -4,7 +4,7 @@ import type { SupportedPropertiesConfig } from "../../../interfaces/GlobalSettin
 import { taskItemKeyToNameMapping } from "../../../interfaces/Mapping.js";
 
 const extraLabels: Record<string, string> = {
-	description: "Description", dateModified: "Last modified", dueCountdown: "Due countdown", trackedTime: "Tracked time",
+	taskType: "Task type", description: "Description", dateModified: "Last modified", dueCountdown: "Due countdown", trackedTime: "Tracked time",
 };
 const aliases: Record<string, readonly string[]> = {
 	body: [Key.SubTasks, Key.SubTasksMinimized],
@@ -17,7 +17,7 @@ export function getTableColumns(properties: SupportedPropertiesConfig[]) {
 	const keys = new Set([
 		...Object.keys(taskItemKeyToNameMapping).filter((key) => !["lastModified", "onCompletion", "subTasks"].includes(key)),
 		...Object.keys(extraLabels),
-		...properties.filter((property) => !property.default).map(({ key }) => key),
+		...properties.map(({ key }) => key),
 	]);
 	return Array.from(keys, (key) => ({
 		key,
@@ -29,7 +29,7 @@ export function getTableColumns(properties: SupportedPropertiesConfig[]) {
 export function getVisibleTableColumns(view: TaskBoardViewType, properties: SupportedPropertiesConfig[], keys: string[]) {
 	const visible = new Set(view.propertiesVisibleInUI ?? getAllUIVisibleTaskProperties(properties));
 	const columns = keys.filter((key) => view.tableView?.columnVisibility?.[key] ??
-		(visible.has(key) || (!view.tableView?.explicitColumnVisibility && aliases[key]?.some((alias) => visible.has(alias)))));
+		(visible.has(key) || (!view.tableView?.explicitColumnVisibility && ((key === "taskType" && !view.propertiesVisibleInUI) || aliases[key]?.some((alias) => visible.has(alias))))));
 	return columns.length ? columns : ["title"];
 }
 

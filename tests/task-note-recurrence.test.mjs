@@ -349,3 +349,23 @@ test("shared dependency writes preserve IDs on inline tasks and task notes", asy
   assert.equal(frontmatter.unrelated, "keep");
   assert.deepEqual(refreshed, ["Inline.md", "Target.md", "Target.md"]);
 });
+
+test("configured text, numeric, list and boolean fields round-trip in all inline task formats", () => {
+  for (const format of ["1", "2", "3", "4"]) {
+    const fields = [
+      { key: "assignee", id: "assignee", type: "text", emoji: "" },
+      { key: "points", id: "points", type: "numeric", emoji: "🔢" },
+      { key: "reviewers", id: "reviewers", type: "list", emoji: "👥" },
+      { key: "approved", id: "approved", type: "boolean", emoji: "" },
+    ];
+    const settings = { ...DEFAULT_SETTINGS.data, taskPropertyFormat: format, taskProperties: fields };
+    const values = ["Ada Lovelace (on call) [EU]", 0, ["Grace Hopper", "Lin"], false];
+    let line = fields.reduce((title, field, index) => sanitizeTaskProperty(settings, title, field.key, values[index]), "- [ ] Example task");
+    let data = extractTaskPropertiesOfSingleFormat(line, settings);
+    assert.deepEqual(fields.map(({ key }) => data[key]), values, line);
+    line = sanitizeTaskProperty(settings, line, "assignee", undefined);
+    data = extractTaskPropertiesOfSingleFormat(line, settings);
+    assert.equal(data.assignee, undefined);
+    assert.deepEqual(data.reviewers, values[2]);
+  }
+});

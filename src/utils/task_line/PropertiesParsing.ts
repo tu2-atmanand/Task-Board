@@ -208,21 +208,15 @@ function getPropertyFormatOrder(
 	];
 }
 
-/** Custom dates without an emoji use a named field even in an emoji-based task format. */
-export function usesNamedDateProperty(property: SupportedPropertiesConfig): boolean {
-	return !property.default && !property.emoji &&
-		(property.type === PropertyTypeConfig.date || property.type === PropertyTypeConfig.dateTime);
-}
-
 function matchTaskProperty(
 	text: string,
 	property: SupportedPropertiesConfig,
 	format?: taskPropertyFormatOptions,
 ): RegExpMatchArray | null {
 	if (!property.id) return null;
-	const formats = usesNamedDateProperty(property)
-		&& (format === taskPropertyFormatOptions.default || format === taskPropertyFormatOptions.tasksPlugin)
-		? [taskPropertyFormatOptions.obsidianNative] : getPropertyFormatOrder(format);
+	const formats = getPropertyFormatOrder(format);
+	if (!property.default && (format === taskPropertyFormatOptions.default || format === taskPropertyFormatOptions.tasksPlugin))
+		formats.push(taskPropertyFormatOptions.obsidianNative);
 	for (const currentFormat of formats) {
 		let expression: RegExp | undefined;
 		switch (currentFormat) {
@@ -246,6 +240,7 @@ function matchTaskProperty(
 						break;
 					}
 					const optionalSeparator =
+						!property.default ||
 						property.key === DEFAULT_TASK_CACHE_KEYS.Duration ||
 						property.type === PropertyTypeConfig.date ||
 						property.type === PropertyTypeConfig.dateTime;

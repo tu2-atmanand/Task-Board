@@ -13185,3 +13185,82 @@ body .task-board-color-picker-panel button.task-board-color-picker-copy:disabled
 	color: var(--tb-table-accent);
 	cursor: pointer;
 }
+
+.tbDropDownTrigger {
+	display: inline-flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	min-width: 0;
+	max-width: 100%;
+	color: var(--text-normal);
+}
+
+.tbDropDownTrigger > span, .tbDropDownOption {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+}
+
+.tbDropDownTrigger small, .tbDropDownOption small {
+	color: var(--text-muted);
+	margin-inline-start: auto;
+	white-space: pre;
+}
+
+.tbDropDownMenu {
+	position: fixed;
+	z-index: 10000;
+	width: max-content;
+	max-width: min(28rem, calc(100vw - 16px));
+	overflow: auto;
+	padding: 4px;
+	background: var(--background-secondary, white);
+	color: var(--text-normal);
+	border: 1px solid var(--background-modifier-border, #ccc);
+	border-radius: 6px;
+	box-shadow: 0 6px 20px rgba(0, 0, 0, 0.15);
+	animation: dropdownSlideIn 0.25s cubic-bezier(0.4, 0.2, 0.2, 1) both;
+}
+
+.tbDropDownMenu .tbDropDownOption {
+	box-shadow: none;
+	width: 100%;
+	min-height: 32px;
+	height: auto;
+	text-align: start;
+	padding: 5px 9px;
+	background: transparent;
+}
+
+.tbDropDownMenu .tbDropDownOption:is(:hover, :focus-visible, [aria-selected="true"]) {
+	background: var(--background-modifier-hover);
+	color: var(--text-accent);
+}
+
+.tbDropDownMenu .tbDropDownOption:focus-visible {
+	outline: 1px solid var(--interactive-accent);
+	outline-offset: -1px;
+}
+
+.tbDropDownGroup {
+	padding: 5px 9px;
+	font-size: var(--font-ui-smaller);
+	color: var(--text-muted);
+}
+
+.tbDropDownFieldIcon {
+	display: inline-flex;
+	flex: none;
+}
+
+.tbDropDownFieldIcon svg { width: 15px; height: 15px; }
+.tbDropDownFieldIcon.is-dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.taskBoardTableDependencyActions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.taskBoardTableDependencyActions button { height: auto; }
+.taskBoardTableDependencyActions .taskBoardTableDependencyRemove { padding-inline: 4px; }
+
+@media (prefers-reduced-motion: reduce) {
+	.tbDropDownMenu { animation: none; }
+}
+.taskBoardTablePanelRow > .tbDropDownTrigger { flex: 1; }

@@ -29,7 +29,8 @@ import { getTagSuggestions, MultiSuggest, getQuickAddPluginChoices, getFileSugge
 import { openEditTaskView } from "../modals/OpenModals.js";
 import { compareTwoTags, verifySubtasksAndBlockedByTasksAreComplete } from "../../core/algorithms/ScanningFilterer.js";
 import { getObsidianIndentationSetting, isTaskLine } from "../../utils/CheckBoxUtils.js";
-import { getPriorityOptionsForDropdown } from "../../utils/TaskItemUtils.js";
+import { DropDown } from "../modals/drop_down/DropDown.js";
+import { booleanOptions, priorityOptions, statusOption } from "../modals/drop_down/TaskFieldOptions.js";
 import { getFormattedTaskContentSync, cleanTaskTitleLegacy, sanitizeStatus, sanitizeCreatedDate, sanitizeStartDate, sanitizeScheduledDate, sanitizeDueDate, sanitizePriority, sanitizeTime, sanitizeTags, sanitizeDependsOn, sanitizeTaskProperty } from "../../utils/task_line/TaskContentFormatter.js";
 import {
 	formatDateStringAsPerSettings,
@@ -89,11 +90,6 @@ const DEDICATED_TASK_PROPERTY_KEYS = new Set<string>([
 
 const isDedicatedTaskPropertyKey = (key: string): boolean =>
 	DEDICATED_TASK_PROPERTY_KEYS.has(key);
-
-export interface filterOptions {
-	value: string;
-	text: string;
-}
 
 // Functional React component for adding or editing tasks
 export const TaskEditorRC: React.FC<{
@@ -325,7 +321,7 @@ export const TaskEditorRC: React.FC<{
 			));
 
 	const handleClickOutside = (event: MouseEvent) => {
-		if (rightSecRef.current && !rightSecRef.current.contains(event.target as Node)) {
+		if (rightSecRef.current && !rightSecRef.current.contains(event.target as Node) && !(event.target as Element | null)?.closest(".tbDropDownMenu")) {
 			setIsRightSecVisible(false);
 		}
 	};
@@ -338,23 +334,6 @@ export const TaskEditorRC: React.FC<{
 		}
 		return () => activeDocument.removeEventListener("mousedown", handleClickOutside);
 	}, [isRightSecVisible]);
-
-	// Load statuses dynamically
-	let filteredStatusesDropdown: filterOptions[] = [];
-
-	// Fetch all the custom statuses and add them to the dropdown
-	if (plugin.settings.data.customStatuses?.length > 0) {
-		filteredStatusesDropdown = plugin.settings.data.customStatuses.map((customStatus) => ({
-			value: customStatus.symbol,
-			text: `${customStatus.name} [${customStatus.symbol}]`,
-		}));
-	} else {
-		bugReporterManagerInsatance.addToLogs(
-			129,
-			`customStatuses are empty in the settings.`,
-			"TaskEditorRC.tsx",
-		);
-	}
 
 	// ------------ Handle task property values changes ------------
 	const titleComponentRef = useRef<HTMLDivElement>(null);
@@ -1774,9 +1753,8 @@ export const TaskEditorRC: React.FC<{
 		return (<div className="EditTaskModalHomeField" key={property.id}>
 			<label className="EditTaskModalHomeFieldTitle">{property.name}</label>
 			{property.type === PropertyTypeConfig.boolean ? (
-				<select className="EditTaskModalHome-taskStatusValue" value={typeof value === "boolean" ? String(value) : ""} onChange={(event) => handleCustomPropertyChange(property.id, event.target.value === "" ? "" : event.target.value === "true", property.type)}>
-					<option value="">—</option><option value="true">True</option><option value="false">False</option>
-				</select>
+				<DropDown label={property.name} className="EditTaskModalHome-taskStatusValue" value={typeof value === "boolean" ? String(value) : ""}
+					options={booleanOptions} onChange={(next) => handleCustomPropertyChange(property.id, next === "" ? "" : next === "true", property.type)} />
 			) : <input className="EditTaskModalHomeDueInput" type={property.type === PropertyTypeConfig.numeric ? "number" : property.type === PropertyTypeConfig.time ? "time" : "text"} value={displayValue} onChange={(event) => {
 				const next = property.type === PropertyTypeConfig.list ? event.target.value.split(",").map(item => item.trim()).filter(Boolean) : event.target.value;
 				handleCustomPropertyChange(property.id, next, property.type);
@@ -1790,11 +1768,8 @@ export const TaskEditorRC: React.FC<{
 			return (
 				<div className="EditTaskModalHomeField" key={key}>
 					<label className="EditTaskModalHomeFieldTitle">{t("task-status")}</label>
-					<select className="EditTaskModalHome-taskStatusValue" value={status} onChange={(e) => void handleStatusChange(e.target.value)}>
-						{filteredStatusesDropdown.map((option) => (
-							<option key={option.value} value={option.value}>{option.text}</option>
-						))}
-					</select>
+					<DropDown label={t("task-status")} className="EditTaskModalHome-taskStatusValue" value={String(status)}
+						options={globalSettings.customStatuses.map((item) => statusOption(item))} onChange={(next) => void handleStatusChange(next)} />
 				</div>
 			);
 		}
@@ -1803,11 +1778,8 @@ export const TaskEditorRC: React.FC<{
 			return (
 				<div className="EditTaskModalHomeField" key={key}>
 					<label className="EditTaskModalHomeFieldTitle">{t("priority")}</label>
-					<select className="EditTaskModalHome-priorityValue" value={priority} onChange={(e) => handlePriorityChange(parseInt(e.target.value))}>
-						{getPriorityOptionsForDropdown(globalSettings.customPriorities).map((option) => (
-							<option key={option.value} value={option.value}>{option.text}</option>
-						))}
-					</select>
+					<DropDown label={t("priority")} className="EditTaskModalHome-priorityValue" value={String(priority)}
+						options={priorityOptions(globalSettings.customPriorities, t("none"))} onChange={(next) => handlePriorityChange(Number(next))} />
 				</div>
 			);
 		}
