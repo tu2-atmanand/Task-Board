@@ -632,8 +632,7 @@ const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndS
 			const next = event.target.value;
 			setEditingCell((current) => current ? { ...current, value: next } : current);
 		};
-		const label = `Edit ${columnLabel(column)} for ${getDisplayValue(task, "title")}`;
-		const common = { "aria-label": label, autoFocus: true, value, onChange: updateValue, readOnly: !!savingTask };
+		const common = { autoFocus: true, value, onChange: updateValue, readOnly: !!savingTask };
 		return <form className="taskBoardTableEditor" onSubmit={(event) => { event.preventDefault(); void saveCellEdit(); }} onKeyDown={(event) => {
 			if (event.key === "Escape" && !savingTask) {
 				event.stopPropagation();
@@ -645,7 +644,7 @@ const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndS
 			}
 		}}>
 			{column === "priority" || column === "status" || properties.get(column)?.type === PropertyTypeConfig.boolean
-				? <DropDown label={label} value={value} autoFocus disabled={!!savingTask}
+				? <DropDown label={""} value={value} autoFocus disabled={!!savingTask}
 					options={column === "priority" ? priorityOptions(settings.customPriorities, "None")
 						: column === "status" ? settings.customStatuses.map((status) => statusOption(status)) : booleanOptions}
 					onChange={(next) => void saveCellEdit({ ...editingCell, value: next })} />
@@ -846,7 +845,6 @@ const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndS
 													</div>
 														: editable ? <>
 															<button type="button" className={`taskBoardTableCellButton${column === "title" ? " is-title" : ""}`} hidden={editing}
-																aria-label={`Edit ${columnLabel(column)} for ${getDisplayValue(task, "title")}${value && column !== "title" ? `: ${value}` : ""}`}
 																onClick={(event) => beginCellEdit(task, column, event.currentTarget)}>{renderCellContent(task, column, value)}</button>
 															{editing && renderCellEditor(task, column)}
 														</> : <span>{renderCellContent(task, column, value)}</span>}

@@ -492,6 +492,10 @@ button.clickable-icon.view-action.taskboardScanVaultBtn.highlight {
 	margin-right: 1rem;
 }
 
+.taskBoardViewDropdownName {
+	align-content: center;
+}
+
 .viewSwitcherBar {
 	display: flex;
 	flex-direction: row;
