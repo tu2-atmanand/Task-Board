@@ -5,7 +5,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { debounce, Platform, Menu, WorkspaceLeaf, Notice, Component } from "obsidian";
 import { t } from 'i18next';
 import TaskBoard from '../../../main.js';
-import { AdvancedFilter, Board, TaskBoardViewType } from '../../interfaces/BoardConfigs.js';
+import { AdvancedFilter, Board, TableView as TableViewConfig, TaskBoardViewType } from '../../interfaces/BoardConfigs.js';
 import { DEFAULT_DATE_FORMAT } from '../../interfaces/Constants.js';
 import { DEFAULT_TASK_CACHE_KEYS, getAllUIVisibleTaskProperties, viewTypeNames, viewsPanelPropertiesToShow } from '../../interfaces/Enums.js';
 import { funnelIcon, ScanVaultIcon, TASK_PROPERTIES_TO_ICON_MAPPING } from '../../interfaces/Icons.js';
@@ -16,6 +16,7 @@ import { openBoardConfigModal, openAddNewTaskModal, openScanVaultModal } from '.
 import { loadTasksAndMerge } from '../../utils/JsonFileOperations.js';
 import { AdvancedFilterModal } from '../components/advanced_filterer/index.js';
 import { AdvancedFilterPopover } from '../components/advanced_filterer/Popover.js';
+import { getTableColumns, getVisibleTableColumns, setTableColumnVisible } from './TableView/TableColumns.js';
 import TableView from './TableView/TableView.js';
 import InboxView from './InboxView/InboxView.js';
 import CalendarView from './CalendarView/CalendarView.js';
@@ -50,7 +51,8 @@ const TaskBoardViewContainer: React.FC<{ plugin: TaskBoard, currentBoardData: Bo
 	const drawerRef = useRef<HTMLDivElement>(null);
 	const filterPopoverRef = useRef<AdvancedFilterPopover | null>(null);
 	const [loading, setLoading] = useState(true);
-	const [showSearchInput, setShowSearchInput] = useState(plugin.settings.data.searchQuery ? true : false);
+	const [boardSearchOpen, setShowSearchInput] = useState(Boolean(plugin.settings.data.searchQuery));
+	const showSearchInput = boardSearchOpen;
 	const [viewWidth, setviewWidth] = useState<number>(currentLeaf ? currentLeaf.width : 800);
 	const [sidebarAnimating, setSidebarAnimating] = useState(false);
 
@@ -60,6 +62,7 @@ const TaskBoardViewContainer: React.FC<{ plugin: TaskBoard, currentBoardData: Bo
 	const [softRefreshCount, setSoftRefreshCount] = useState(0);
 	const [freshInstall, setFreshInstall] = useState(false);
 	const [searchQuery, setSearchQuery] = useState(plugin.settings.data.searchQuery ?? "");
+	const [searchReset, setSearchReset] = useState(0);
 	const [showAllElements, setShowAllElements] = useState(true); // show elements for screens larger than 1000px
 	const [isSmallWidthScreen, setIsSmallWidthScreen] = useState(false); // show elements for screens smaller than 800px
 	const [boardDrawerVisible, setboardDrawerVisible] = useState(boardData.viewsPanel.isOpen);
@@ -335,6 +338,7 @@ const TaskBoardViewContainer: React.FC<{ plugin: TaskBoard, currentBoardData: Bo
 		void saveMapViewIfNeeded();
 
 		if (showSearchInput) {
+			setSearchReset((reset) => reset + 1);
 			setSearchQuery("");
 			// el.currentTarget.focus();
 			plugin.settings.data.searchQuery = "";
@@ -371,6 +375,7 @@ const TaskBoardViewContainer: React.FC<{ plugin: TaskBoard, currentBoardData: Bo
 		}, 100);
 
 		if (!lowerQuery.trim()) {
+			if (!fileteredAllTasks && showSearchInput) setSearchReset((reset) => reset + 1);
 			eventEmitter.emit("REFRESH_COLUMN");
 
 			window.setTimeout(() => {
@@ -568,6 +573,23 @@ const TaskBoardViewContainer: React.FC<{ plugin: TaskBoard, currentBoardData: Bo
 
 		const propertyMenu = new Menu();
 
+		if (currentView?.viewType === viewTypeNames.table) {
+			const properties = plugin.settings.data.taskProperties;
+			const columns = getTableColumns(properties);
+			const visible = getVisibleTableColumns(currentView, properties, columns.map(({ key }) => key));
+			for (const { key, label } of columns) {
+				const checked = visible.includes(key);
+				propertyMenu.addItem((item) => item.setTitle(currentView.tableView?.columnStyles?.[key]?.label || label)
+					.setChecked(checked).setDisabled(checked && visible.length === 1)
+					.onClick(() => {
+						const next = setTableColumnVisible(currentView, properties, key, !checked);
+						handleTableConfigChange(next.tableView, next.propertiesVisibleInUI);
+					}));
+			}
+			propertyMenu.showAtMouseEvent(event.nativeEvent);
+			return;
+		}
+
 		propertyMenu.addItem((item) => {
 			item.setTitle(t("components"));
 			item.setIsLabel(true);
@@ -712,6 +734,20 @@ const TaskBoardViewContainer: React.FC<{ plugin: TaskBoard, currentBoardData: Bo
 				});
 			});
 
+		// Few extra properties specific to Calendar view
+		if (currentView?.viewType === viewTypeNames.calendar) {
+			propertyMenu.addItem((item) => {
+				item.setTitle(t("sub-task-progress"));
+				item.setIcon('progress');
+				item.onClick(() => {
+					togglePropertyNameInSettings(DEFAULT_TASK_CACHE_KEYS.SubTasksProgress);
+
+				})
+				item.setChecked(getVisibleProperties().includes(DEFAULT_TASK_CACHE_KEYS.SubTasksProgress))
+			});
+		}
+
+
 		propertyMenu.addSeparator();
 		propertyMenu.addItem((item) => {
 			item.setTitle(t("extras"));
@@ -759,25 +795,36 @@ const TaskBoardViewContainer: React.FC<{ plugin: TaskBoard, currentBoardData: Bo
 		if (index !== currentViewIndex) {
 			// Update the board's lastViewId to persist view selection
 			if (boardData?.views && index >= 0 && index < boardData.views.length) {
-				let updatedBoard = { ...boardData };
-				// updatedBoard.lastViewId = boardData.views[index].viewId;
-				updatedBoard.lastViewIndex = index;
+				const updatedBoard = { ...boardData, lastViewIndex: index };
+				setCurrentBoardData(updatedBoard);
 				setCurrentViewIndex(index);
 				setSearchQuery("");
 				plugin.settings.data.searchQuery = "";
 				// eventEmitter.emit("SOFT_REFRESH");
 				setSoftRefreshCount((prev) => prev + 1);
 
-				window.setTimeout(() => {
-					// eventEmitter.emit("REFRESH_BOARD");
-					// void plugin.saveSettings();
-					void plugin.taskBoardFileManager.saveBoard(updatedBoard);
-				}, 500);
+				plugin.taskBoardFileManager.debouncedSaveBoard(updatedBoard, undefined, 500);
 			}
 
 		}
 		// closeBoardSidebar(); // Close sidebar after selection
 	}
+
+	const [tableToolbarHost, setTableToolbarHost] = useState<HTMLDivElement | null>(null);
+	const handleTableConfigChange = useCallback((tableView: TableViewConfig, propertiesVisibleInUI?: string[]) => {
+		const viewId = currentView?.viewId;
+		const savedTableView = { ...tableView } as TableViewConfig & { searchScope?: unknown };
+		delete savedTableView.searchScope;
+		if (!boardData?.views.some((view) => view.viewId === viewId)) return;
+		const updatedBoard = {
+			...boardData,
+			views: boardData.views.map((view) => view.viewId === viewId ? { ...view, tableView: savedTableView, propertiesVisibleInUI: propertiesVisibleInUI ?? view.propertiesVisibleInUI } : view),
+		};
+		setCurrentBoardData(updatedBoard);
+		void plugin.taskBoardFileManager.forceSaveBoard(updatedBoard).then((saved) => {
+			if (!saved) new Notice("Could not save table settings.");
+		});
+	}, [boardData, currentView?.viewId, plugin]);
 
 	function toggleBoardSidebar() {
 		if (boardDrawerVisible) {
@@ -1340,6 +1387,8 @@ const TaskBoardViewContainer: React.FC<{ plugin: TaskBoard, currentBoardData: Bo
 									{showSearchInput ? <SearchX size={20} aria-label={t("clear-search-query")} /> : <Search size={20} aria-label={t("search-tasks")} />}
 								</button>
 
+								{currentView?.viewType === viewTypeNames.table && <div ref={setTableToolbarHost} />}
+
 								<button className="AddNewTaskBtn" aria-label={t("add-new-task")} onClick={() => {
 									openAddNewTaskModal(plugin);
 								}}>
@@ -1438,6 +1487,7 @@ const TaskBoardViewContainer: React.FC<{ plugin: TaskBoard, currentBoardData: Bo
 						{boardData && currentView ? (
 							currentView.viewType === viewTypeNames.kanban ? (
 								<KanbanBoardView
+									key={searchReset}
 									plugin={plugin}
 									parentComponent={currentLeaf ? currentLeaf.view : new Component()}
 									currentBoardData={boardData}
@@ -1448,14 +1498,16 @@ const TaskBoardViewContainer: React.FC<{ plugin: TaskBoard, currentBoardData: Bo
 								/>
 							) : currentView.viewType === viewTypeNames.table ? (
 								<TableView
+									key={`${boardData.id}:${currentView.viewId}:${searchReset}`}
 									plugin={plugin}
-									currentBoardData={boardData}
 									currentView={currentView}
-									currentViewIndex={currentViewIndex}
 									filteredAndSearchedTasks={filteredAndSearchedTasks}
+									toolbarHost={tableToolbarHost}
+									onConfigChange={handleTableConfigChange}
 								/>
 							) : currentView.viewType === viewTypeNames.inbox ? (
 								<InboxView
+									key={searchReset}
 									plugin={plugin}
 									parentComponent={currentLeaf ? currentLeaf.view : new Component()}
 									currentBoardData={boardData}
@@ -1465,6 +1517,7 @@ const TaskBoardViewContainer: React.FC<{ plugin: TaskBoard, currentBoardData: Bo
 								/>
 							) : currentView.viewType === viewTypeNames.calendar ? (
 								<CalendarView
+									searchReset={searchReset}
 									plugin={plugin}
 									tasks={filteredAndSearchedTasks}
 									dateFormat={plugin.settings.data.dateFormat || DEFAULT_DATE_FORMAT}
@@ -1491,6 +1544,7 @@ const TaskBoardViewContainer: React.FC<{ plugin: TaskBoard, currentBoardData: Bo
 									</div>
 								) : (
 									<MapView
+										searchReset={searchReset}
 										plugin={plugin}
 										parentComponent={currentLeaf ? currentLeaf.view : new Component()}
 										activeBoardData={boardData}
@@ -1502,6 +1556,7 @@ const TaskBoardViewContainer: React.FC<{ plugin: TaskBoard, currentBoardData: Bo
 								)
 							) : currentView.viewType === viewTypeNames.list ? (
 								<ListView
+									key={searchReset}
 									plugin={plugin}
 									parentComponent={currentLeaf ? currentLeaf.view : new Component()}
 									currentBoardData={boardData}
@@ -1511,8 +1566,7 @@ const TaskBoardViewContainer: React.FC<{ plugin: TaskBoard, currentBoardData: Bo
 								/>
 							) : (
 								<div className="emptyBoardMessage">
-									{/* Placeholder for other view types */}
-									{currentView.viewType === viewTypeNames.gantt && "Gantt chart view coming soon."}
+									Unknown view. Select or create a new view to get started.
 								</div>
 							)
 						) : (

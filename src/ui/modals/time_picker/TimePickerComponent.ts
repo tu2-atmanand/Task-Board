@@ -62,12 +62,38 @@ const addMinutesToTime = (time: string, minutes: number): string => {
 	return `${pad(Math.floor(totalMinutes / 60))}:${pad(totalMinutes % 60)}`;
 };
 
+type RangeEndpoint = "start" | "end";
+export interface TimeRangeDraft {
+	start: string | null;
+	end: string | null;
+	autoEnd: boolean;
+}
+
+export function readTimeRange(value?: string): TimeRangeDraft {
+	const [rawStart, rawEnd] = (value ?? "").split(/\s*[-–]\s*/);
+	const start = normalizeTimeValue(rawStart);
+	const end = normalizeTimeValue(rawEnd);
+	return { start, end: end ?? (start ? addMinutesToTime(start, 60) : null), autoEnd: !end };
+}
+
+export function updateTimeRange(range: TimeRangeDraft, endpoint: RangeEndpoint, time: string): TimeRangeDraft {
+	if (endpoint === "end") return { ...range, end: time, autoEnd: false };
+	return { ...range, start: time, end: range.autoEnd ? addMinutesToTime(time, 60) : range.end };
+}
+
+export function formatTimeRange(range: TimeRangeDraft): string {
+	return range.start && range.end ? `${range.start} - ${range.end}` : "";
+}
+
 export class TimePickerComponent extends Component {
 	private hostEl: HTMLElement;
 	private plugin: TaskBoard;
 	private timeName?: string;
 	private use24HourFormat: boolean;
 	private state: TimePickerState;
+	private range?: TimeRangeDraft;
+	private endpoint: RangeEndpoint = "start";
+	private rangeButtons?: Record<RangeEndpoint, { button: HTMLButtonElement; value: HTMLElement }>;
 	private baseTime: string;
 	private period: TimePickerPeriod;
 	private onApply?: (time: string) => void;
@@ -86,6 +112,7 @@ export class TimePickerComponent extends Component {
 		timeName: string | undefined,
 		initialTime?: string,
 		use24HourFormat: boolean = true,
+		mode: "single" | "range" = "single",
 	) {
 		super();
 		this.hostEl = hostEl;
@@ -94,7 +121,8 @@ export class TimePickerComponent extends Component {
 		this.use24HourFormat = use24HourFormat;
 		this.baseTime = getCurrentTimeValue();
 
-		const normalized = normalizeTimeValue(initialTime);
+		if (mode === "range") this.range = readTimeRange(initialTime);
+		const normalized = this.range ? this.range.start : normalizeTimeValue(initialTime);
 		this.state = { selectedTime: normalized };
 		const initialHour = normalized
 			? Number(normalized.split(":")[0])
@@ -119,7 +147,7 @@ export class TimePickerComponent extends Component {
 	}
 
 	getSelectedTime(): string | null {
-		return this.state.selectedTime;
+		return this.range ? formatTimeRange(this.range) || null : this.state.selectedTime;
 	}
 
 	private render(): void {
@@ -141,6 +169,24 @@ export class TimePickerComponent extends Component {
 
 	private renderPreview(container: HTMLElement): void {
 		const preview = container.createDiv({ cls: "time-picker-preview" });
+		if (this.range) {
+			preview.addClass("time-picker-range-preview");
+			const makeButton = (endpoint: RangeEndpoint) => {
+				const button = preview.createEl("button", { cls: "time-picker-range-endpoint", attr: { type: "button" } });
+				button.createSpan({ cls: "time-picker-preview-caption", text: t(endpoint === "start" ? "start-time" : "end-time") });
+				const value = button.createSpan({ cls: "time-picker-preview-time" });
+				this.registerDomEvent(button, "click", () => {
+					this.endpoint = endpoint;
+					this.state.selectedTime = this.range?.[endpoint] ?? null;
+					const hour = Number((this.state.selectedTime ?? this.baseTime).split(":")[0]);
+					this.period = hour >= 12 ? "PM" : "AM";
+					this.updateSelectionUI();
+				});
+				return { button, value };
+			};
+			this.rangeButtons = { start: makeButton("start"), end: makeButton("end") };
+			return;
+		}
 		const main = preview.createDiv({ cls: "time-picker-preview-main" });
 
 		this.previewEl = main.createDiv({ cls: "time-picker-preview-time" });
@@ -226,7 +272,13 @@ export class TimePickerComponent extends Component {
 			text: t("clear-time"),
 		});
 		clearBtn.setAttribute("type", "button");
-		this.registerDomEvent(clearBtn, "click", () => this.setSelectedTime(null));
+		this.registerDomEvent(clearBtn, "click", () => {
+			if (this.range) {
+				this.range = readTimeRange();
+				this.endpoint = "start";
+			}
+			this.setSelectedTime(null);
+		});
 	}
 
 	private renderClock(container: HTMLElement): void {
@@ -308,6 +360,7 @@ export class TimePickerComponent extends Component {
 	private setSelectedTime(value: string | null): void {
 		const normalized = normalizeTimeValue(value);
 		this.state.selectedTime = normalized;
+		if (this.range && normalized) this.range = updateTimeRange(this.range, this.endpoint, normalized);
 		if (normalized) {
 			const hour = Number(normalized.split(":")[0]);
 			this.period = hour >= 12 ? "PM" : "AM";
@@ -322,7 +375,8 @@ export class TimePickerComponent extends Component {
 		if (this.state.selectedTime) {
 			const [hourRaw, minute] = this.state.selectedTime.split(":");
 			const hour24 = (Number(hourRaw) % 12) + (period === "PM" ? 12 : 0);
-			this.state.selectedTime = `${pad(hour24)}:${minute}`;
+			this.setSelectedTime(`${pad(hour24)}:${minute}`);
+			return;
 		}
 		this.updateSelectionUI();
 	}
@@ -350,11 +404,18 @@ export class TimePickerComponent extends Component {
 	}
 
 	private updateSelectionUI(): void {
-		if (!this.previewEl) return;
-
 		const selected = this.state.selectedTime;
-		this.previewEl.textContent =
-			formatTimeForDisplay(selected, this.use24HourFormat) || "--:--";
+		if (this.range && this.rangeButtons) {
+			for (const endpoint of ["start", "end"] as const) {
+				const { button, value } = this.rangeButtons[endpoint];
+				value.textContent = formatTimeForDisplay(this.range[endpoint], this.use24HourFormat) || "--:--";
+				button.setAttribute("aria-pressed", String(this.endpoint === endpoint));
+				// Select a start before an end so an incomplete range cannot be saved.
+				button.disabled = endpoint === "end" && !this.range.start;
+			}
+		} else if (this.previewEl) {
+			this.previewEl.textContent = formatTimeForDisplay(selected, this.use24HourFormat) || "--:--";
+		}
 
 		if (this.previewPeriodEl) {
 			this.previewPeriodEl.textContent = selected ? this.period : "—";
@@ -380,7 +441,7 @@ export class TimePickerComponent extends Component {
 	}
 
 	private handleApply(): void {
-		this.onApply?.(this.state.selectedTime ?? "");
+		this.onApply?.(this.getSelectedTime() ?? "");
 	}
 
 	private handleCancel(): void {

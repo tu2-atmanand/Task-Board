@@ -46,8 +46,10 @@ export class DateTimePickerComponent {
 				const parts = initialValue.split("T");
 				this.selectedDate = parts[0] || null;
 				this.selectedTime = normalizeTimeValue(parts[1]);
-			} else if (initialValue.includes(":")) {
+			} else if (normalizeTimeValue(initialValue)) {
 				this.selectedTime = normalizeTimeValue(initialValue);
+			} else {
+				this.selectedDate = initialValue;
 			}
 		}
 	}

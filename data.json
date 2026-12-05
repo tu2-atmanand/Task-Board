@@ -387,6 +387,19 @@
       },
       {
         "default": true,
+        "key": "endDate",
+        "id": "endDate",
+        "name": "End date",
+        "desc": "The last day of the task's planned range.",
+        "type": "date",
+        "emoji": "🔚",
+        "icon": "calendar-arrow-down",
+        "hidePropertyInNotesForInlineTasks": false,
+        "defaultValue": "",
+        "rank": 50
+      },
+      {
+        "default": true,
         "key": "scheduledDate",
         "id": "scheduled",
         "name": "Scheduled date",
@@ -443,8 +456,8 @@
       },
       {
         "default": true,
-        "key": "dependsOn",
-        "id": "dependsOn",
+        "key": "blockedByTasks",
+        "id": "blockedByTasks",
         "name": "Depends on",
         "desc": "A list of all the task ids on which the current task is dependent on. The current task is blocked-by these child-tasks.",
         "type": "list",
@@ -495,6 +508,8 @@
         "color": "rgb(202, 138, 4)"
       }
     ],
+    "ganttStartProperty": "startDate",
+    "ganttEndProperty": "endDate",
     "dateHumanReadable": false,
     "scanForAllFormat": true,
     "usePipeToSeparateProperties": true,

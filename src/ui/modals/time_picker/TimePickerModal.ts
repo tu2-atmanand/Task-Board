@@ -15,13 +15,14 @@ export class TimePickerModal extends Modal {
 		timeName?: string,
 		initialTime?: string,
 		use24HourFormat: boolean = true,
+		private mode: "single" | "range" = "single",
 	) {
 		super(plugin.app);
 		this.plugin = plugin;
 		this.timeName = timeName;
 		this.initialTime = initialTime;
 		this.use24HourFormat = use24HourFormat;
-		this.setTitle("Change " + this.timeName + " Time");
+		this.setTitle(mode === "range" ? "Change time range" : "Change " + this.timeName + " Time");
 	}
 
 	onOpen() {
@@ -35,8 +36,9 @@ export class TimePickerModal extends Modal {
 			this.timeName,
 			this.initialTime,
 			this.use24HourFormat,
+			this.mode,
 		);
-		this.timePickerComponent.onload();
+		this.timePickerComponent.load();
 
 		this.timePickerComponent.setOnApply((time: string) => {
 			if (this.onTimeSelected) {
@@ -54,7 +56,7 @@ export class TimePickerModal extends Modal {
 		const { contentEl } = this;
 
 		if (this.timePickerComponent) {
-			this.timePickerComponent.onunload();
+			this.timePickerComponent.unload();
 		}
 
 		contentEl.empty();

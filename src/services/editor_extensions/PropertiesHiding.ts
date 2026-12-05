@@ -128,7 +128,7 @@ export function getTaskPropertyRegexPatterns(
 				return TASKS_PLUGIN_DEFAULT_SYMBOLS
 					.TaskFormatRegularExpWithGlobal.onCompletionRegex;
 
-			case DEFAULT_TASK_CACHE_KEYS.Dependencies:
+			case DEFAULT_TASK_CACHE_KEYS.BlockedByTasks:
 				return TASKS_PLUGIN_DEFAULT_SYMBOLS
 					.TaskFormatRegularExpWithGlobal.dependsOnRegex;
 
@@ -188,7 +188,7 @@ export function getTaskPropertyRegexPatterns(
 				return DATAVIEW_PLUGIN_DEFAULT_SYMBOLS
 					.TaskFormatRegularExprGlobal.onCompletionRegex;
 
-			case DEFAULT_TASK_CACHE_KEYS.Dependencies:
+			case DEFAULT_TASK_CACHE_KEYS.BlockedByTasks:
 				return DATAVIEW_PLUGIN_DEFAULT_SYMBOLS
 					.TaskFormatRegularExprGlobal.dependsOnRegex;
 
@@ -249,7 +249,7 @@ export function getTaskPropertyRegexPatterns(
 				return DATAVIEW_PLUGIN_DEFAULT_SYMBOLS
 					.TaskFormatRegularExprGlobal.onCompletionRegex;
 
-			case DEFAULT_TASK_CACHE_KEYS.Dependencies:
+			case DEFAULT_TASK_CACHE_KEYS.BlockedByTasks:
 				return DATAVIEW_PLUGIN_DEFAULT_SYMBOLS
 					.TaskFormatRegularExprGlobal.dependsOnRegex;
 

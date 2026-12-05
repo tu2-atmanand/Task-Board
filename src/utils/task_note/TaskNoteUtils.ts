@@ -145,7 +145,7 @@ export function extractTaskNoteProperties(
 					taskItemData[DEFAULT_TASK_CACHE_KEYS.Recurrence] = rawValue.trim();
 				}
 				break;
-			case DEFAULT_TASK_CACHE_KEYS.Dependencies:
+			case DEFAULT_TASK_CACHE_KEYS.BlockedByTasks:
 				taskPropertiesByKey[property.key] =
 					coerceCustomTaskPropertyValue(
 						rawValue,

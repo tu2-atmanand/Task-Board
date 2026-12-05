@@ -2058,8 +2058,8 @@ export class SettingsManager {
 		} = this.globalSettings;
 
 		new Setting(contentEl)
-			.setName(t("restrict-task-completion-to-child-tasks-and-sub-tasks"))
-			.setDesc(t("restrict-task-completion-to-child-tasks-info"))
+			.setName(t("restrict-completion-to-blocked-by-tasks-and-subtasks"))
+			.setDesc(t("restrict-completion-to-blocked-by-tasks-info"))
 			.addToggle((toggle) =>
 				toggle
 					.setValue(boundTaskCompletionToChildTasks)

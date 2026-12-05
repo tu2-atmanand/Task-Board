@@ -42,6 +42,7 @@ export default class TaskBoardFileManager {
 	 */
 	private recentBoardsData: recentBoardsDataType = {};
 	private taskBoardFilesRegistry: taskBoardFilesRegistryType = {};
+	private boardWrites = new Map<string, Promise<boolean>>();
 	private debouncedSaveBoardTimers: Map<string, number> = new Map(); // Track debounce timers per board
 
 	/**
@@ -409,33 +410,19 @@ export default class TaskBoardFileManager {
 				}
 			}
 
-			// Save board to file
-			const success = await this.saveBoardToDisk(
-				filepathLocal,
-				updatedBoardData,
-			);
-
-			if (success) {
-				// Update the cached board data in memory
-				this.recentBoardsData[filepathLocal] = updatedBoardData;
-
-				// console.log(
-				// 	`Saved board "${updatedBoardData.name}" (ID: ${updatedBoardData.id}) to: ${filepathLocal}`,
-				// );
-
-				/**
-				 * @note -Its better to not call this from here, as it will be called to many times.
-				 * The registry should be updated, to only show which board was opened
-				 * last and not which board was interacted.
-				 */
-				// this.addNewBoardToRegistry(
-				// 	updatedBoardData.id,
-				// 	filepathLocal,
-				// 	updatedBoardData,
-				// );
+			// Preserve the order of overlapping settings updates for the same file.
+			const previousWrite = this.boardWrites.get(filepathLocal);
+			const write = (previousWrite ?? Promise.resolve()).catch(() => undefined).then(async () => {
+				const saved = await this.saveBoardToDisk(filepathLocal, updatedBoardData);
+				if (saved) this.recentBoardsData[filepathLocal] = updatedBoardData;
+				return saved;
+			});
+			this.boardWrites.set(filepathLocal, write);
+			try {
+				return await write;
+			} finally {
+				if (this.boardWrites.get(filepathLocal) === write) this.boardWrites.delete(filepathLocal);
 			}
-
-			return success;
 		} catch (error) {
 			bugReporterManagerInsatance.addToLogs(
 				207,
@@ -475,6 +462,7 @@ export default class TaskBoardFileManager {
 
 		// Set a new timer to save after the debounce delay
 		const newTimer = window.setTimeout(() => {
+			this.debouncedSaveBoardTimers.delete(boardId);
 			void this.saveBoard(updatedBoardData, filePath)
 				.catch((error) => {
 					bugReporterManagerInsatance.addToLogs(
@@ -482,9 +470,6 @@ export default class TaskBoardFileManager {
 						`Error in debounced save for board ID ${boardId} and filePath ${filePath}: ${String(error)}`,
 						"TaskBoardFileManager.ts/debouncedSaveBoard",
 					);
-				})
-				.finally(() => {
-					this.debouncedSaveBoardTimers.delete(boardId);
 				});
 		}, delayMs);
 

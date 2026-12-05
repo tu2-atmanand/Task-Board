@@ -42,6 +42,7 @@ interface CalendarViewProps {
 	tasks: taskJsonMerged;
 	dateFormat: string;
 	compactDay?: boolean;
+	searchReset?: number;
 }
 
 type CalendarInteractionKind = "select" | "move" | "resize";
@@ -74,7 +75,7 @@ const MIN_ROW_HEIGHT = 24;
 const MAX_ROW_HEIGHT = 120;
 const TIME_SLOTS = 24 * 2;
 
-const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat, compactDay = false }) => {
+const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat, compactDay = false, searchReset }) => {
 	const [selectedMode, setMode] = useState<CalendarMode>("week");
 	const mode = compactDay ? "day" : selectedMode;
 	const [selectedDate, setActiveDate] = useState<Date | null>(() => compactDay ? null : new Date());
@@ -127,6 +128,10 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat, 
 	const [expandedDays, setExpandedDays] = useState<Set<string>>(() => new Set());
 	const suppressClick = useRef(false);
 	const [drawerDay, setDrawerDay] = useState<string | null>(null);
+	React.useLayoutEffect(() => {
+		setExpandedDays(new Set());
+		setDrawerDay(null);
+	}, [searchReset]);
 	const drawerOpener = useRef<HTMLButtonElement | null>(null);
 	const drawerClose = useRef<HTMLButtonElement>(null);
 	const closeDrawer = () => {
