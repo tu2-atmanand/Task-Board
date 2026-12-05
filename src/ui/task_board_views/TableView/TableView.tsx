@@ -28,8 +28,9 @@ import { DateTimePickerModal } from "../../modals/date_time_picker/DateTimePicke
 import { is12HourTimeFormat, TimePickerModal } from "../../modals/time_picker/index.js";
 import { TagPickerModal } from "../../modals/tag_picker/TagPickerModal.js";
 import { openEditTaskModal, openEditTaskNoteModal } from "../../modals/OpenModals.js";
-import { buildTableEntries, formatTableExport, formatTrackedTime, getTableSortRules, orderTableColumns, sortTableRows, summarizeTableColumn, TableValue } from "./TableModel.js";
-import { TableToolbar, summaryLabels } from "./TableToolbar.js";
+import { buildTableEntries, formatTableExport, formatTrackedTime, getTableSortRules, orderTableColumns, sortTableRows, TableValue } from "./TableModel.js";
+import { TableSummaryDock } from "./TableSummaryDock.js";
+import { TableToolbar } from "./TableToolbar.js";
 import { calendarDay, localToday, resolveGanttDateProperties, writeGanttDay } from "../../../utils/GanttDates.js";
 import { clampGanttWidth, GanttDivider } from "./GanttDivider.js";
 import { addTaskDependency, removeTaskDependency } from "../../../utils/TaskDependencies.js";
@@ -109,6 +110,7 @@ const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndS
 	const [savingTask, setSavingTask] = useState<taskItem | null>(null);
 	const editTriggerRef = useRef<HTMLButtonElement | null>(null);
 	const tableContainerRef = useRef<HTMLDivElement>(null);
+	const summaryToggleRef = useRef<HTMLButtonElement>(null);
 	const headerRowRef = useRef<HTMLTableRowElement>(null);
 	const tableViewDataRef = useRef(tableViewData);
 	const resizeCleanupRef = useRef<(() => void) | null>(null);
@@ -260,9 +262,18 @@ const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndS
 	}, [getCellValue, settings.customStatuses, settings.customPriorities, settings.dateFormat, settings.dateTimeFormat, properties, getProgress]);
 
 	const sortedTasks = useMemo(() => sortTableRows(allTasks, sortRules, getCellValue), [allTasks, sortRules, getCellValue]);
-	const summaryModes = tableViewData.summaries;
-	const hasSummaries = tableViewData.showTotals !== false && visibleColumns.some((key) => !!summaryModes?.[key]);
-	const entries = useMemo(() => buildTableEntries(sortedTasks, groups, getCellValue, getDisplayValue, collapsed, hasSummaries), [sortedTasks, groups, getCellValue, getDisplayValue, collapsed, hasSummaries]);
+	const summaryColumns = useMemo(() => visibleColumns.flatMap((key) => {
+		const preferred = tableViewData.summaries?.[key];
+		const column = catalog.find((item) => item.key === key);
+		return preferred && column ? [{ ...column, label: tableViewData.columnStyles?.[key]?.label || column.label, preferred }] : [];
+	}), [visibleColumns, tableViewData.summaries, tableViewData.columnStyles, catalog]);
+	const hasSummaries = tableViewData.showTotals !== false && summaryColumns.length > 0;
+	const entries = useMemo(() => buildTableEntries(sortedTasks, groups, getCellValue, getDisplayValue, collapsed), [sortedTasks, groups, getCellValue, getDisplayValue, collapsed]);
+	// Include summaries for hidden rows and collapsed groups, regardless of the loaded row count.
+	const summaryEntries = useMemo(() => {
+		if (!hasSummaries || !groups.length) return [];
+		return collapsed.size ? buildTableEntries(sortedTasks, groups, getCellValue, getDisplayValue, new Set()) : entries;
+	}, [hasSummaries, groups, collapsed, entries, sortedTasks, getCellValue, getDisplayValue]);
 	const visibleEntries = useMemo(() => entries.slice(0, rowLimit), [entries, rowLimit]);
 	const showGantt = tableViewData.showGantt ?? tableViewData.showTimeline ?? false;
 	const ganttWidth = ganttWidthDraft ?? clampGanttWidth(tableViewData.ganttWidthPercent);
@@ -652,7 +663,7 @@ const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndS
 	const exportTable = async (format: "csv" | "markdown") => {
 		const owner = tableContainerRef.current?.ownerDocument;
 		if (!owner?.defaultView) return;
-		const exportTasks = groups.length ? buildTableEntries(sortedTasks, groups, getCellValue, getDisplayValue, new Set(), false)
+		const exportTasks = groups.length ? buildTableEntries(sortedTasks, groups, getCellValue, getDisplayValue, new Set())
 			.flatMap((entry) => entry.kind === "task" ? [entry.row] : []) : sortedTasks;
 		const rows = [visibleColumns.map(columnLabel), ...exportTasks.map((task) => visibleColumns.map((key) => getDisplayValue(task, key)))];
 		const content = formatTableExport(rows, format);
@@ -779,19 +790,6 @@ const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndS
 		return tone ? <span className="taskBoardTableChip" data-tone={tone}>{value}</span> : <span>{value}</span>;
 	};
 
-	const renderSummary = (tasks: readonly taskItem[], label: string, key: string) => (
-		<tr className="taskBoardTableSummary" key={key}>
-			<td className="taskBoardTableSerial" data-table-pin="" />
-			{visibleColumns.map((column, index) => {
-				const mode = summaryModes?.[column];
-				const result = mode ? summarizeTableColumn(tasks, (task) => getCellValue(task, column), mode) : null;
-				return <td key={column} data-table-pin={pinOffsets.has(column) ? "" : undefined} style={columnStyle(column)}>
-					{index === 0 && <span>{label}</span>}
-					{result !== null && mode && <span className="taskBoardTableSummaryValue" aria-label={`${summaryLabels[mode]} of ${columnLabel(column)}`}>{summaryLabels[mode]} · {column === "trackedTime" && mode !== "count" ? formatTrackedTime(result) : result.toLocaleString(undefined, { maximumFractionDigits: 2 })}</span>}
-				</td>;
-			})}
-		</tr>
-	);
 
 	const usesTagColor = visibleColumns.some((key) => tableViewData.columnStyles?.[key]?.colorMode === "tag");
 	const dataWidth = visibleColumns.reduce((sum, column) => sum + columnWidth(column), 0);
@@ -860,7 +858,6 @@ const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndS
 										</button>
 									</td></tr>;
 								}
-								if (entry.kind === "summary") return renderSummary(entry.rows, `${entry.label} subtotal`, `subtotal:${entry.key}`);
 								if (entry.kind !== "task") return null;
 								const task = entry.row;
 								const rowNumber = ++serial;
@@ -918,7 +915,6 @@ const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndS
 								</tr>;
 							})}
 						</tbody>
-						{hasSummaries && sortedTasks.length > 0 && <tfoot>{renderSummary(sortedTasks, `Total · ${sortedTasks.length} tasks`, "total")}</tfoot>}
 					</table>
 					{!sortedTasks.length && <div className="taskBoardTableEmpty">
 						<SearchX size={25} /><strong>No tasks to display</strong>
@@ -936,7 +932,11 @@ const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndS
 						}} onSchedule={(task, range) => void saveGanttRange(task, range)} onOpenEditor={openEditor} />
 				</>}
 			</div>
+			{hasSummaries && <TableSummaryDock rows={sortedTasks} entries={summaryEntries} columns={summaryColumns}
+				read={getCellValue} onClose={() => { updateTableViewData({ showTotals: false }); summaryToggleRef.current?.focus(); }} />}
 			<div className="taskBoardTableFooter">
+				{summaryColumns.length > 0 && <button type="button" ref={summaryToggleRef} aria-expanded={hasSummaries}
+					onClick={() => updateTableViewData({ showTotals: !hasSummaries })}>Summaries</button>}
 				<span aria-live="polite">{sortedTasks.length} {sortedTasks.length === 1 ? "task" : "tasks"} <span aria-hidden="true">·</span> {completedCount} completed</span>
 				{entries.length > rowLimit && <button type="button" onClick={() => setRowLimit((limit) => limit + ROWS_PER_BATCH)}>Load more <small>({displayedCount} tasks shown)</small></button>}
 				<span className="taskBoardTableFooterHint">{showGantt ? "Drag to schedule · Ctrl + scroll to zoom" : "Select a cell to edit"}</span>

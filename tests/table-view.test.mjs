@@ -30,13 +30,13 @@ test("apply sort precedence, numeric text collation and empty-last ordering in e
     .map(({ title }) => title), ["Task 10", "Task 2", "Task 1", "Task 3"]);
 });
 
-test("collapsing a subgroup removes only its rows and keeps its parent's subtotal", () => {
+test("collapsing a subgroup removes only its rows and keeps its parent group available for the summary", () => {
   const read = (row, key) => row[key];
-  const all = buildTableEntries(rows, ["tags", "status"], read, read, new Set(), true);
+  const all = buildTableEntries(rows, ["tags", "status"], read, read, new Set());
   const open = all.find((entry) => entry.kind === "group" && entry.label === "open" && entry.rows.length === 2);
-  const collapsed = buildTableEntries(rows, ["tags", "status"], read, read, new Set([open.key]), true);
+  const collapsed = buildTableEntries(rows, ["tags", "status"], read, read, new Set([open.key]));
   assert.deepEqual(collapsed.filter(({ kind }) => kind === "task").map(({ row }) => row.title), ["Task 10", "Task 3"]);
-  assert.equal(collapsed.find((entry) => entry.kind === "summary" && entry.label === "release").rows.length, 3);
+  assert.equal(collapsed.find((entry) => entry.kind === "group" && entry.label === "release").rows.length, 3);
   assert.ok(collapsed.some((entry) => entry.kind === "group" && entry.label === "No value"));
 });
 

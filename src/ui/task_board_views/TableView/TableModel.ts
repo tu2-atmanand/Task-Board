@@ -40,7 +40,7 @@ export function sortTableRows<T>(rows: readonly T[], rules: readonly TableSortRu
 
 export type TableEntry<T> =
 	| { kind: "task"; row: T }
-	| { kind: "group" | "summary"; key: string; label: string; depth: number; rows: readonly T[] };
+	| { kind: "group"; key: string; label: string; depth: number; rows: readonly T[] };
 
 export function buildTableEntries<T>(
 	rows: readonly T[],
@@ -48,7 +48,6 @@ export function buildTableEntries<T>(
 	read: (row: T, column: string) => TableValue,
 	format: (row: T, column: string) => string,
 	collapsed: ReadonlySet<string>,
-	summaries: boolean,
 ): TableEntry<T>[] {
 	const entries: TableEntry<T>[] = [];
 	function visit(items: readonly T[], path: [string, TableValue][]) {
@@ -70,38 +69,38 @@ export function buildTableEntries<T>(
 			const key = JSON.stringify(nextPath);
 			const info = { key, depth: path.length, rows: bucket, label: format(bucket[0], column) || "No value" };
 			entries.push({ kind: "group", ...info });
-			if (!collapsed.has(key)) {
-				visit(bucket, nextPath);
-				if (summaries) entries.push({ kind: "summary", ...info });
-			}
+			if (!collapsed.has(key)) visit(bucket, nextPath);
 		}
 	}
 	visit(rows, []);
 	return entries;
 }
 
-export function summarizeTableColumn<T>(rows: readonly T[], read: (row: T) => TableValue, mode: TableSummary): number | null {
-	let count = 0;
+export function summarizeTableMetrics<T>(rows: readonly T[], read: (row: T) => TableValue): Record<TableSummary, number | null> {
+	let filled = 0;
+	let numeric = 0;
 	let sum = 0;
 	let min = Infinity;
 	let max = -Infinity;
 	for (const row of rows) {
 		const value = read(row);
 		if (value === "") continue;
-		if (mode === "count") count++;
-		else if (typeof value === "number" && Number.isFinite(value)) {
-			count++;
+		filled++;
+		if (typeof value === "number" && Number.isFinite(value)) {
+			numeric++;
 			sum += value;
 			min = Math.min(min, value);
 			max = Math.max(max, value);
 		}
 	}
-	if (mode === "count") return count;
-	if (!count) return null;
-	if (mode === "sum") return sum;
-	if (mode === "min") return min;
-	if (mode === "max") return max;
-	return sum / count;
+	return {
+		count: filled, sum: numeric ? sum : null, average: numeric ? sum / numeric : null,
+		min: numeric ? min : null, max: numeric ? max : null,
+	};
+}
+
+export function summarizeTableColumn<T>(rows: readonly T[], read: (row: T) => TableValue, mode: TableSummary): number | null {
+	return summarizeTableMetrics(rows, read)[mode];
 }
 
 export function formatTrackedTime(seconds: number): string {

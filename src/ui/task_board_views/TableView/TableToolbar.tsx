@@ -93,7 +93,7 @@ export function TableToolbar(props: ToolbarProps) {
 						["wrapText", "Wrap cell text", config.wrapText !== false],
 						["compact", "Compact rows", !!config.compact],
 						["striped", "Alternate row shading", !!config.striped],
-						["showTotals", "Show group and table summaries", config.showTotals !== false],
+						["showTotals", "Show summary dock", config.showTotals !== false],
 					] as const).map(([key, label, checked]) => <label key={key}><input type="checkbox" checked={checked} onChange={(event) => onConfig({ [key]: event.target.checked })} /> {label}</label>)}
 				</>}
 				{panel === "export" && <>

@@ -5,7 +5,7 @@ import { GANTT_DAY_MS, resolveGanttTaskRange, type resolveGanttDateProperties } 
 import { extendDayWindow, ganttDependencyPath, ganttDragRange, GANTT_DAY_WIDTH, initialDayWindow, zoomDayWidth, type GanttDragMode, type GanttRange } from "./TableGanttModel.js";
 
 type Fields = ReturnType<typeof resolveGanttDateProperties>;
-export type GanttRow = { key: string; kind: "group" | "summary"; label: string }
+export type GanttRow = { key: string; kind: "group"; label: string }
 	| { key: string; kind: "task"; label: string; task: taskItem; completed: boolean };
 
 interface Props {
