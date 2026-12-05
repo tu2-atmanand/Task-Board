@@ -143,11 +143,6 @@ export const loadJsonCacheDataFromDisk = async (
 				Object.entries(section ?? {}).map(([filePath, tasks]) => [
 					filePath,
 					tasks.map((task) => {
-						// Read caches written by the temporary renamed-key version as well.
-						if (task[DEFAULT_TASK_CACHE_KEYS.BlockedByTasks] == null && Array.isArray(task.blockedByTasks)) {
-							task[DEFAULT_TASK_CACHE_KEYS.BlockedByTasks] = task.blockedByTasks.filter((id): id is string => typeof id === "string");
-						}
-						delete task.blockedByTasks;
 						for (const property of dateProperties) {
 							if (!property.key || task[property.key] == null) {
 								continue;

@@ -76,7 +76,7 @@ export enum DEFAULT_TASK_CACHE_KEYS {
 	Content = "content",
 	SubTasks = "subTasks",
 	Description = "description",
-	BlockingTasks = "parentTasks",
+	BlockingTasks = "blockingTasks",
 	Checkbox = "checkbox",
 	CheckboxIcon = "checkboxIcon",
 	SubTasksMinimized = "subTasksMinimized",
