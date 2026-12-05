@@ -1,4 +1,5 @@
-import React, { memo, useCallback, useDeferredValue, useEffect, useId, useMemo, useRef, useState } from "react";
+import React, { memo, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { TFile, Notice, setIcon } from "obsidian";
 import Sortable from "sortablejs";
 import { ArrowDown, ArrowUp, CalendarDays, Check, ChevronDown, ChevronRight, Circle, ExternalLink, FileText, GripVertical, MoreVertical, Pencil, Plus, SearchX, Tag, Type, X } from "lucide-react";
@@ -45,6 +46,7 @@ interface TableViewProps {
 	plugin: TaskBoard;
 	currentView: TaskBoardViewType;
 	filteredAndSearchedTasks: taskJsonMerged;
+	toolbarHost: HTMLElement | null;
 	onConfigChange: (config: TableViewConfig, visibleProperties?: string[]) => void;
 }
 
@@ -81,22 +83,19 @@ const defaultColumnWidth = (column: TableColumnKey): number => {
 	return 150;
 };
 
-const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndSearchedTasks, onConfigChange }) => {
+const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndSearchedTasks, toolbarHost, onConfigChange }) => {
 	const settings = plugin.settings.data;
 	const today = localToday();
 	const [tableViewData, setTableViewData] = useState(currentView.tableView ?? EMPTY_CONFIG);
 	const ganttPaneId = useId();
 	const [ganttWidthDraft, setGanttWidthDraft] = useState<number | null>(null);
 	const [rowLimit, setRowLimit] = useState(INITIAL_ROW_COUNT);
-	const [query, setQuery] = useState("");
-	const deferredQuery = useDeferredValue(query);
 	const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
 	const [editingCell, setEditingCell] = useState<{ task: taskItem; column: TableColumnKey; value: string; original: string } | null>(null);
 	const [savingTask, setSavingTask] = useState<taskItem | null>(null);
 	const editTriggerRef = useRef<HTMLButtonElement | null>(null);
 	const tableContainerRef = useRef<HTMLDivElement>(null);
 	const headerRowRef = useRef<HTMLTableRowElement>(null);
-	const loadMoreRef = useRef<HTMLDivElement>(null);
 	const tableViewDataRef = useRef(tableViewData);
 	const resizeCleanupRef = useRef<(() => void) | null>(null);
 	const properties = useMemo(() => new Map(settings.taskProperties.map((property) => [property.key, property])), [settings.taskProperties]);
@@ -215,16 +214,7 @@ const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndS
 		return String(value);
 	}, [getCellValue, settings.customStatuses, settings.customPriorities, settings.dateFormat, settings.dateTimeFormat, properties]);
 
-	const searchedTasks = useMemo(() => {
-		const words = deferredQuery.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
-		if (!words.length) return allTasks;
-		const fields = tableViewData.searchScope === "all" ? columnKeys : visibleColumns;
-		return allTasks.filter((task) => {
-			const content = fields.map((column) => getDisplayValue(task, column)).join(" ").toLocaleLowerCase();
-			return words.every((word) => content.includes(word));
-		});
-	}, [allTasks, deferredQuery, tableViewData.searchScope, columnKeys, visibleColumns, getDisplayValue]);
-	const sortedTasks = useMemo(() => sortTableRows(searchedTasks, sortRules, getCellValue), [searchedTasks, sortRules, getCellValue]);
+	const sortedTasks = useMemo(() => sortTableRows(allTasks, sortRules, getCellValue), [allTasks, sortRules, getCellValue]);
 	const summaryModes = tableViewData.summaries;
 	const hasSummaries = tableViewData.showTotals !== false && visibleColumns.some((key) => !!summaryModes?.[key]);
 	const entries = useMemo(() => buildTableEntries(sortedTasks, groups, getCellValue, getDisplayValue, collapsed, hasSummaries), [sortedTasks, groups, getCellValue, getDisplayValue, collapsed, hasSummaries]);
@@ -236,26 +226,32 @@ const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndS
 		key: taskRowKey(entry.row), task: entry.row, kind: "task", label: getDisplayValue(entry.row, "title"), completed: finished.has(entry.row),
 	} : { key: `${entry.kind}:${entry.key}`, label: entry.label, kind: entry.kind }) : [],
 		[showGantt, visibleEntries, getDisplayValue, finished]);
-	const completedCount = useMemo(() => searchedTasks.reduce((count, task) => count + Number(finished.has(task)), 0), [searchedTasks, finished]);
+	const completedCount = filteredAndSearchedTasks.Completed.length;
 
 	useEffect(() => {
 		setRowLimit(INITIAL_ROW_COUNT);
 		if (tableContainerRef.current) tableContainerRef.current.scrollTop = 0;
-	}, [deferredQuery, sortRules, groups]);
+	}, [sortRules, groups]);
 	useEffect(() => setCollapsed(new Set()), [groups]);
+	// Use only the vertical scroll metrics so a wide table loads rows from any column.
+	const loadNearBottom = useCallback((root: HTMLDivElement) => {
+		if (rowLimit >= entries.length || !root.clientHeight) return;
+		if (root.scrollHeight - root.clientHeight - root.scrollTop <= 200) {
+			setRowLimit((current) => Math.max(current, Math.min(rowLimit + ROWS_PER_BATCH, entries.length)));
+		}
+	}, [rowLimit, entries.length]);
 	useEffect(() => {
 		const root = tableContainerRef.current;
-		const sentinel = loadMoreRef.current;
-		const Observer = root?.ownerDocument.defaultView?.IntersectionObserver;
-		if (!root || !sentinel || !Observer) return;
-		const observer = new Observer(([entry]) => {
-			if (!entry.isIntersecting) return;
-			observer.disconnect();
-			setRowLimit((limit) => limit + ROWS_PER_BATCH);
-		}, { root, rootMargin: "0px 0px 200px 0px" });
-		observer.observe(sentinel);
+		if (!root || rowLimit >= entries.length) return;
+		loadNearBottom(root);
+		const Observer = root.ownerDocument.defaultView?.ResizeObserver;
+		if (!Observer) return;
+		const observer = new Observer(() => loadNearBottom(root));
+		observer.observe(root);
+		const table = headerRowRef.current?.closest("table");
+		if (table) observer.observe(table);
 		return () => observer.disconnect();
-	}, [rowLimit, entries.length]);
+	}, [loadNearBottom, rowLimit, entries.length]);
 
 	const handleSort = (column: TableColumnKey, append: boolean) => {
 		const previous = sortRules.find((rule) => rule.column === column);
@@ -747,12 +743,11 @@ const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndS
 	const displayedCount = visibleEntries.filter((entry) => entry.kind === "task").length;
 	return (
 		<div className={`taskBoardTableView${tableViewData.wrapText === false ? " taskBoardTableView--noWrap" : ""}${tableViewData.compact ? " taskBoardTableView--compact" : ""}${tableViewData.striped ? " taskBoardTableView--striped" : ""}`}>
-			<TableToolbar name={currentView.viewName} columns={columns} config={tableViewData}
-				rules={sortRules} groups={groups} query={query} onQuery={setQuery}
-				onConfig={updateTableViewData} canExport={query === deferredQuery && sortedTasks.length > 0} onExport={(format) => void exportTable(format)} />
+			{toolbarHost && createPortal(<TableToolbar columns={columns} config={tableViewData} rules={sortRules} groups={groups}
+				onConfig={updateTableViewData} canExport={sortedTasks.length > 0} onExport={(format) => void exportTable(format)} />, toolbarHost)}
 			<div className={`taskBoardTableSplit${showGantt ? " has-gantt" : ""}`}
 				style={{ "--tb-gantt-pane-width": `${ganttWidth}%` } as React.CSSProperties}>
-				<div className="taskBoardTableViewScrollContainer" ref={tableContainerRef}>
+				<div className="taskBoardTableViewScrollContainer" ref={tableContainerRef} onScroll={(event) => loadNearBottom(event.currentTarget)}>
 					<table className="taskBoardTable" data-pinned="" aria-label={currentView.viewName || "Tasks"} style={{ width: dataWidth + SERIAL_COLUMN_WIDTH }}>
 						<colgroup>
 							<col style={{ width: SERIAL_COLUMN_WIDTH }} />
@@ -862,10 +857,8 @@ const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndS
 						</tbody>
 						{hasSummaries && sortedTasks.length > 0 && <tfoot>{renderSummary(sortedTasks, `Total · ${sortedTasks.length} tasks`, "total")}</tfoot>}
 					</table>
-					{entries.length > rowLimit && <div ref={loadMoreRef} className="taskBoardTableLoadSentinel" aria-hidden="true" />}
 					{!sortedTasks.length && <div className="taskBoardTableEmpty">
-						<SearchX size={25} /><strong>{query ? "No matching tasks" : "No tasks to display"}</strong>
-						{(query) && <button type="button" onClick={() => setQuery("")}>Clear search</button>}
+						<SearchX size={25} /><strong>No tasks to display</strong>
 					</div>}
 				</div>
 				{showGantt && <>

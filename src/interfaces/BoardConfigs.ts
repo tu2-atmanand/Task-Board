@@ -178,7 +178,6 @@ export interface TableView {
 	pinnedColumns?: string[];
 	trackedTimeDisplay?: "total" | "sessions";
 	countdownTarget?: "earlier" | "scheduled" | "due";
-	searchScope?: "visible" | "all";
 	showTimeline?: boolean;
 	showGantt?: boolean;
 	/** Gantt pane width as a percentage of the split view. */

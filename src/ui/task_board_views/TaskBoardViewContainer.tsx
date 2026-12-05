@@ -807,12 +807,15 @@ const TaskBoardViewContainer: React.FC<{ plugin: TaskBoard, currentBoardData: Bo
 		// closeBoardSidebar(); // Close sidebar after selection
 	}
 
+	const [tableToolbarHost, setTableToolbarHost] = useState<HTMLDivElement | null>(null);
 	const handleTableConfigChange = useCallback((tableView: TableViewConfig, propertiesVisibleInUI?: string[]) => {
 		const viewId = currentView?.viewId;
+		const savedTableView = { ...tableView } as TableViewConfig & { searchScope?: unknown };
+		delete savedTableView.searchScope;
 		if (!boardData?.views.some((view) => view.viewId === viewId)) return;
 		const updatedBoard = {
 			...boardData,
-			views: boardData.views.map((view) => view.viewId === viewId ? { ...view, tableView, propertiesVisibleInUI: propertiesVisibleInUI ?? view.propertiesVisibleInUI } : view),
+			views: boardData.views.map((view) => view.viewId === viewId ? { ...view, tableView: savedTableView, propertiesVisibleInUI: propertiesVisibleInUI ?? view.propertiesVisibleInUI } : view),
 		};
 		setCurrentBoardData(updatedBoard);
 		void plugin.taskBoardFileManager.forceSaveBoard(updatedBoard).then((saved) => {
@@ -1381,6 +1384,8 @@ const TaskBoardViewContainer: React.FC<{ plugin: TaskBoard, currentBoardData: Bo
 									{showSearchInput ? <SearchX size={20} aria-label={t("clear-search-query")} /> : <Search size={20} aria-label={t("search-tasks")} />}
 								</button>
 
+								{currentView?.viewType === viewTypeNames.table && <div ref={setTableToolbarHost} />}
+
 								<button className="AddNewTaskBtn" aria-label={t("add-new-task")} onClick={() => {
 									openAddNewTaskModal(plugin);
 								}}>
@@ -1493,6 +1498,7 @@ const TaskBoardViewContainer: React.FC<{ plugin: TaskBoard, currentBoardData: Bo
 									plugin={plugin}
 									currentView={currentView}
 									filteredAndSearchedTasks={filteredAndSearchedTasks}
+									toolbarHost={tableToolbarHost}
 									onConfigChange={handleTableConfigChange}
 								/>
 							) : currentView.viewType === viewTypeNames.inbox ? (

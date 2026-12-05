@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { ArrowDown, ArrowDownUp, ArrowUp, Download, GanttChartSquare, Search, SlidersHorizontal, X } from "lucide-react";
+import { ArrowDown, ArrowDownUp, ArrowUp, Download, GanttChartSquare, SlidersHorizontal, X } from "lucide-react";
 import { DropDown } from "../../modals/drop_down/DropDown.js";
 import type { TableSortRule, TableSummary, TableView } from "../../../interfaces/BoardConfigs.js";
 
@@ -12,13 +12,10 @@ export interface TableColumn {
 export const summaryLabels: Record<TableSummary, string> = { count: "Filled", sum: "Sum", average: "Average", min: "Min", max: "Max" };
 
 interface ToolbarProps {
-	name: string;
 	columns: TableColumn[];
 	rules: TableSortRule[];
 	groups: string[];
 	config: TableView;
-	query: string;
-	onQuery: (query: string) => void;
 	onConfig: (updates: Partial<TableView>) => void;
 	onExport: (format: "csv" | "markdown") => void;
 	canExport: boolean;
@@ -63,62 +60,48 @@ export function TableToolbar(props: ToolbarProps) {
 
 	const showGantt = config.showGantt ?? config.showTimeline ?? false;
 	return (
-		<div className="taskBoardTableToolbar" ref={controlsRef}>
-			<div className="taskBoardTableToolbarLeft">
-				<label className="taskBoardTableSearch">
-					<Search size={15} aria-hidden="true" />
-					<input type="search" aria-label="Search table" placeholder="Search table…" value={props.query} onChange={(event) => props.onQuery(event.target.value)} />
-				</label>
-				<button type="button" aria-label="Display options" aria-expanded={panel === "display"} onClick={(event) => toggle(event, "display")}><SlidersHorizontal size={15} /></button>
-				<button type="button" aria-label="Group and sort" aria-expanded={panel === "arrange"} className={groups.length || rules.length ? "is-active" : ""} onClick={(event) => toggle(event, "arrange")}><ArrowDownUp size={15} /></button>
-				<button type="button" aria-label="Export table" aria-expanded={panel === "export"} onClick={(event) => toggle(event, "export")}><Download size={15} /></button>
-			</div>
-
-			<div className="taskBoardTableToolbarLeft">
-				<div className="taskBoardTableControls">
-					<button type="button" aria-pressed={showGantt} className={showGantt ? "is-active" : ""} onClick={() => { setPanel(null); onConfig({ showGantt: !showGantt, showTimeline: undefined }); }}><GanttChartSquare size={15} /> Gantt chart</button>
-					{panel && <section className="taskBoardTablePanel" aria-label={panel === "arrange" ? "Grouping and sorting" : panel}>
-						{panel === "arrange" && <>
-							<h3>Group &amp; sort</h3>
-							<div className="taskBoardTablePanelRow">Group by <DropDown label="Group by" value={groups[0] ?? ""}
-								options={[{ value: "", label: "No grouping" }, ...fieldOptions()]}
-								onChange={(key) => onConfig({ groupBy: key ? [key, ...groups.slice(1).filter((item) => item !== key)] : [] })} /></div>
-							{groups.length > 0 && <div className="taskBoardTablePanelRow">Subgroup by <DropDown label="Subgroup by" value={groups[1] ?? ""}
-								options={[{ value: "", label: "No subgroup" }, ...fieldOptions(columns.filter(({ key }) => key !== groups[0]))]}
-								onChange={(key) => onConfig({ groupBy: key ? [groups[0], key] : [groups[0]] })} /></div>}
-							<div className="taskBoardTablePanelDivider">Sort rules</div>
-							{rules.map((rule, index) => <div className="taskBoardTablePanelRow" key={index}>
-								<DropDown label={`Sort field ${index + 1}`} value={rule.column} onChange={(column) => updateRule(index, { column })}
-									options={fieldOptions(columns.filter(({ key }) => key === rule.column || !rules.some((other) => other.column === key)))} />
-								<button type="button" aria-label={`Sort ${index + 1}: ${rule.direction === "asc" ? "ascending" : "descending"}`} onClick={() => updateRule(index, { direction: rule.direction === "asc" ? "desc" : "asc" })}>
-									{rule.direction === "asc" ? <ArrowUp size={15} /> : <ArrowDown size={15} />}
-								</button>
-								<button type="button" aria-label={`Remove sort rule ${index + 1}`} onClick={() => onConfig({ sortRules: rules.filter((_, i) => i !== index) })}><X size={15} /></button>
-							</div>)}
-							<div className="taskBoardTablePanelRow"><DropDown label="Add sort rule" value="" placeholder="Add sort rule"
-								options={fieldOptions(columns.filter(({ key }) => !rules.some((rule) => rule.column === key)))}
-								onChange={(column) => onConfig({ sortRules: [...rules, { column, direction: "asc" }] })} disabled={rules.length >= columns.length} /></div>
-						</>}
-						{panel === "display" && <>
-							<h3>Display options</h3>
-							<div className="taskBoardTablePanelRow">Search in <DropDown label="Search in" value={config.searchScope ?? "visible"}
-								options={[{ value: "visible", label: "Visible columns" }, { value: "all", label: "All available fields" }]}
-								onChange={(key) => onConfig({ searchScope: key === "all" ? "all" : "visible" })} /></div>
-							{([
-								["wrapText", "Wrap cell text", config.wrapText !== false],
-								["compact", "Compact rows", !!config.compact],
-								["striped", "Alternate row shading", !!config.striped],
-								["showTotals", "Show group and table summaries", config.showTotals !== false],
-							] as const).map(([key, label, checked]) => <label key={key}><input type="checkbox" checked={checked} onChange={(event) => onConfig({ [key]: event.target.checked })} /> {label}</label>)}
-						</>}
-						{panel === "export" && <>
-							<h3>Export filtered tasks</h3>
-							<button type="button" disabled={!props.canExport} onClick={() => { props.onExport("csv"); setPanel(null); }}>Download CSV</button>
-							<button type="button" disabled={!props.canExport} onClick={() => { props.onExport("markdown"); setPanel(null); }}>Copy Markdown table</button>
-						</>}
-					</section>}
-				</div>
-			</div>
+		<div className="taskBoardTableControls" ref={controlsRef}>
+			<button type="button" className="taskBoardViewHeaderOptionsBtn" aria-label="Display options" aria-expanded={panel === "display"} onClick={(event) => toggle(event, "display")}><SlidersHorizontal size={15} /></button>
+			<button type="button" aria-label="Group and sort" aria-expanded={panel === "arrange"} className={`taskBoardViewHeaderOptionsBtn${groups.length || rules.length ? " is-active" : ""}`} onClick={(event) => toggle(event, "arrange")}><ArrowDownUp size={15} /></button>
+			<button type="button" className="taskBoardViewHeaderOptionsBtn" aria-label="Export table" aria-expanded={panel === "export"} onClick={(event) => toggle(event, "export")}><Download size={15} /></button>
+			<button type="button" aria-label="Gantt chart" aria-pressed={showGantt} className={`taskBoardViewHeaderOptionsBtn${showGantt ? " is-active" : ""}`} onClick={() => { setPanel(null); onConfig({ showGantt: !showGantt, showTimeline: undefined }); }}><GanttChartSquare size={15} /></button>
+			{panel && <section className="taskBoardTablePanel" aria-label={panel === "arrange" ? "Grouping and sorting" : panel}>
+				{panel === "arrange" && <>
+					<h3>Group &amp; sort</h3>
+					<div className="taskBoardTablePanelRow">Group by <DropDown label="Group by" value={groups[0] ?? ""}
+						options={[{ value: "", label: "No grouping" }, ...fieldOptions()]}
+						onChange={(key) => onConfig({ groupBy: key ? [key, ...groups.slice(1).filter((item) => item !== key)] : [] })} /></div>
+					{groups.length > 0 && <div className="taskBoardTablePanelRow">Subgroup by <DropDown label="Subgroup by" value={groups[1] ?? ""}
+						options={[{ value: "", label: "No subgroup" }, ...fieldOptions(columns.filter(({ key }) => key !== groups[0]))]}
+						onChange={(key) => onConfig({ groupBy: key ? [groups[0], key] : [groups[0]] })} /></div>}
+					<div className="taskBoardTablePanelDivider">Sort rules</div>
+					{rules.map((rule, index) => <div className="taskBoardTablePanelRow" key={index}>
+						<DropDown label={`Sort field ${index + 1}`} value={rule.column} onChange={(column) => updateRule(index, { column })}
+							options={fieldOptions(columns.filter(({ key }) => key === rule.column || !rules.some((other) => other.column === key)))} />
+						<button type="button" aria-label={`Sort ${index + 1}: ${rule.direction === "asc" ? "ascending" : "descending"}`} onClick={() => updateRule(index, { direction: rule.direction === "asc" ? "desc" : "asc" })}>
+							{rule.direction === "asc" ? <ArrowUp size={15} /> : <ArrowDown size={15} />}
+						</button>
+						<button type="button" aria-label={`Remove sort rule ${index + 1}`} onClick={() => onConfig({ sortRules: rules.filter((_, i) => i !== index) })}><X size={15} /></button>
+					</div>)}
+					<div className="taskBoardTablePanelRow"><DropDown label="Add sort rule" value="" placeholder="Add sort rule"
+						options={fieldOptions(columns.filter(({ key }) => !rules.some((rule) => rule.column === key)))}
+						onChange={(column) => onConfig({ sortRules: [...rules, { column, direction: "asc" }] })} disabled={rules.length >= columns.length} /></div>
+				</>}
+				{panel === "display" && <>
+					<h3>Display options</h3>
+					{([
+						["wrapText", "Wrap cell text", config.wrapText !== false],
+						["compact", "Compact rows", !!config.compact],
+						["striped", "Alternate row shading", !!config.striped],
+						["showTotals", "Show group and table summaries", config.showTotals !== false],
+					] as const).map(([key, label, checked]) => <label key={key}><input type="checkbox" checked={checked} onChange={(event) => onConfig({ [key]: event.target.checked })} /> {label}</label>)}
+				</>}
+				{panel === "export" && <>
+					<h3>Export filtered tasks</h3>
+					<button type="button" disabled={!props.canExport} onClick={() => { props.onExport("csv"); setPanel(null); }}>Download CSV</button>
+					<button type="button" disabled={!props.canExport} onClick={() => { props.onExport("markdown"); setPanel(null); }}>Copy Markdown table</button>
+				</>}
+			</section>}
 		</div>
 	);
 }
