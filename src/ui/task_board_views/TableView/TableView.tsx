@@ -235,7 +235,7 @@ const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndS
 	const ganttRows = useMemo<GanttRow[]>(() => showGantt ? visibleEntries.map((entry) => entry.kind === "task" ? {
 		key: taskRowKey(entry.row), task: entry.row, kind: "task", label: getDisplayValue(entry.row, "title"), completed: finished.has(entry.row),
 	} : { key: `${entry.kind}:${entry.key}`, label: entry.label, kind: entry.kind }) : [],
-	[showGantt, visibleEntries, getDisplayValue, finished]);
+		[showGantt, visibleEntries, getDisplayValue, finished]);
 	const completedCount = useMemo(() => searchedTasks.reduce((count, task) => count + Number(finished.has(task)), 0), [searchedTasks, finished]);
 
 	useEffect(() => {
@@ -358,8 +358,8 @@ const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndS
 		const ids = new Set(task[Key.BlockedByTasks] ?? []);
 		openTaskSelector(plugin, cachedTasks.filter((candidate) => candidate.id !== task.id &&
 			!ids.has(candidate.legacyId || candidate.id)), (selected) => {
-			if (selected) void changeDependency(task, selected);
-		}, { title: "Select a task that blocks this task", placeholder: "Search tasks" });
+				if (selected) void changeDependency(task, selected);
+			}, { title: "Select a task that blocks this task", placeholder: "Search tasks" });
 	};
 
 	const beginCellEdit = (task: taskItem, column: TableColumnKey, trigger: HTMLButtonElement) => {
@@ -660,8 +660,8 @@ const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndS
 						inputMode={column === Key.Duration ? "decimal" : undefined}
 						placeholder={column === Key.Duration ? "Minutes" : properties.get(column)?.type === PropertyTypeConfig.list ? "Comma-separated values" : undefined} />}
 			<div className="taskBoardTableEditorActions">
-				<button type="submit" aria-label="Save cell edit" title="Save cell edit" disabled={!!savingTask}><Check size={14} /></button>
-				<button type="button" aria-label="Cancel cell edit" title="Cancel cell edit" disabled={!!savingTask} onClick={endCellEdit}><X size={14} /></button>
+				<button type="submit" aria-label="Save cell edit" disabled={!!savingTask}><Check size={14} /></button>
+				<button type="button" aria-label="Cancel cell edit" disabled={!!savingTask} onClick={endCellEdit}><X size={14} /></button>
 			</div>
 		</form>;
 	};
@@ -698,7 +698,7 @@ const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndS
 		if (style?.display === "compact") {
 			const Icon = column === "priority" ? ArrowUp
 				: dateColumns.has(column) || column === "dueCountdown" ? CalendarDays : column === "tags" ? Tag : Type;
-			return <span className="taskBoardTableChip" data-tone={tone} title={value} aria-label={value}><Icon size={14} aria-hidden="true" /></span>;
+			return <span className="taskBoardTableChip" data-tone={tone}><Icon size={14} aria-hidden="true" /></span>;
 		}
 		if (column === "trackedTime" && tableViewData.trackedTimeDisplay === "sessions") {
 			const sessions = task.timeEntries?.slice(1).flatMap((entry) => {
@@ -722,7 +722,7 @@ const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndS
 				: column === "dueDate" && !finished.has(task) && typeof task.dueDate === "number"
 					? calendarDay(task.dueDate, properties.get(column)?.type === PropertyTypeConfig.date) - today : "";
 			const overdue = typeof countdown === "number" && countdown < 0;
-			return <span className={`taskBoardTableDate${overdue ? " is-overdue" : ""}`} title={overdue ? "Overdue" : undefined}><CalendarDays size={13} /> {tone ? <span className="taskBoardTableChip" data-tone={tone}>{value}</span> : value}</span>;
+			return <span className={`taskBoardTableDate${overdue ? " is-overdue" : ""}`} aria-label={overdue ? "Overdue" : undefined}><CalendarDays size={13} /> {tone ? <span className="taskBoardTableChip" data-tone={tone}>{value}</span> : value}</span>;
 		}
 		return tone ? <span className="taskBoardTableChip" data-tone={tone}>{value}</span> : <span>{value}</span>;
 	};
@@ -735,7 +735,7 @@ const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndS
 				const result = mode ? summarizeTableColumn(tasks, (task) => getCellValue(task, column), mode) : null;
 				return <td key={column} data-table-pin={pinOffsets.has(column) ? "" : undefined} style={columnStyle(column)}>
 					{index === 0 && <span>{label}</span>}
-					{result !== null && mode && <span className="taskBoardTableSummaryValue" title={`${summaryLabels[mode]} of ${columnLabel(column)}`}>{summaryLabels[mode]} · {column === "trackedTime" && mode !== "count" ? formatTrackedTime(result) : result.toLocaleString(undefined, { maximumFractionDigits: 2 })}</span>}
+					{result !== null && mode && <span className="taskBoardTableSummaryValue" aria-label={`${summaryLabels[mode]} of ${columnLabel(column)}`}>{summaryLabels[mode]} · {column === "trackedTime" && mode !== "count" ? formatTrackedTime(result) : result.toLocaleString(undefined, { maximumFractionDigits: 2 })}</span>}
 				</td>;
 			})}
 		</tr>
@@ -753,7 +753,7 @@ const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndS
 			<div className={`taskBoardTableSplit${showGantt ? " has-gantt" : ""}`}
 				style={{ "--tb-gantt-pane-width": `${ganttWidth}%` } as React.CSSProperties}>
 				<div className="taskBoardTableViewScrollContainer" ref={tableContainerRef}>
-					<table className="taskBoardTable" data-pinned="" aria-label={currentView.viewName || "Tasks"} style={{ width: dataWidth + SERIAL_COLUMN_WIDTH }}>
+					<table className="taskBoardTable" data-pinned="" style={{ width: dataWidth + SERIAL_COLUMN_WIDTH }}>
 						<colgroup>
 							<col style={{ width: SERIAL_COLUMN_WIDTH }} />
 							{visibleColumns.map((column) => <col key={column} style={{ width: columnWidth(column) }} />)}
@@ -776,7 +776,7 @@ const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndS
 									<div className="taskBoardTableHeaderCell" data-align={tableViewData.columnStyles?.[column]?.align}>
 										<GripVertical className="taskBoardTableDragHandle" size={14} aria-hidden="true" />
 										<button type="button" className="taskBoardTableSortButton" aria-keyshortcuts="Shift+F10" onClick={(event) => handleSort(column, event.shiftKey)}
-											title={`Sort by ${columnLabel(column)} (Shift-click to add a sort rule)`}>
+											aria-label={`Sort by ${columnLabel(column)} (Shift-click to add a sort rule)`}>
 											<span>{columnLabel(column)}</span>
 											{direction && (direction === "asc" ? <ArrowUp size={13} /> : <ArrowDown size={13} />)}
 											{direction && sortRules.length > 1 && <small>{sortIndex + 1}</small>}
@@ -816,8 +816,7 @@ const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndS
 									if (!target.closest("button, input, select, textarea, a, .taskBoardTableEditor")) openEditor(task);
 								}}>
 									<td className="taskBoardTableSerial" data-table-pin="">
-										<button type="button" className="taskBoardTableSerialEdit" title="Open task editor"
-											aria-label={`Row ${rowNumber}: Open task editor for ${getDisplayValue(task, "title")}`}
+										<button type="button" className="taskBoardTableSerialEdit"
 											onClick={() => openEditor(task)}>
 											<span className="taskBoardTableSerialNumber" aria-hidden="true">{rowNumber}</span>
 											<Pencil size={14} className="taskBoardTableSerialPencil" aria-hidden="true" />
@@ -829,30 +828,31 @@ const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndS
 										const editable = isEditable(task, column);
 										return <td key={column} data-tone={tableViewData.columnStyles?.[column]?.color}
 											data-table-pin={pinOffsets.has(column) ? "" : undefined} style={columnStyle(column)}>
-											{column === "filePath" ? <button type="button" className="taskBoardTableSource" title={task.filePath} aria-label={`Open source for ${getDisplayValue(task, "title")}`}
+											{column === "filePath" ? <button type="button" className="taskBoardTableSource" aria-label={`Open source for ${getDisplayValue(task, "title")}`}
 												onClick={(event) => void openSource(task, event.ctrlKey || event.metaKey)}><FileText size={14} /><span>{task.filePath.split("/").pop()?.replace(/\.md$/i, "") || "Open source"}</span><ExternalLink size={12} /></button>
 												: column === Key.TaskLocation && value ? <button type="button" className="taskBoardTableSource"
 													onClick={(event) => void openSource(task, event.ctrlKey || event.metaKey)}>{value}</button>
-												: column === Key.BlockedByTasks ? <div className="taskBoardTableDependencyActions">
-													{[...new Set(task[Key.BlockedByTasks] ?? [])].map((id) => {
-														const blocker = cachedTasksById.get(id);
-														return <React.Fragment key={id}>
-															{blocker ? <button type="button" className="taskBoardTableChip" title={getDisplayValue(blocker, "title")}
-																onClick={() => openEditor(blocker)}>{id}</button>
-																: <span className="taskBoardTableChip" title="Task not found">{id}</span>}
-															<button type="button" className="taskBoardTableDependencyRemove" aria-label={`Remove dependency ${id}`}
-																disabled={!!savingTask} onClick={() => void changeDependency(task, id)}><X size={12} /></button>
-														</React.Fragment>;
-													})}
-													<button type="button" className="taskBoardTableCellButton" aria-label={`Add blocking task for ${getDisplayValue(task, "title")}`}
-														disabled={!!savingTask} onClick={() => selectDependency(task)}><Plus size={14} /> Add</button>
-												</div>
-												: editable ? <>
-													<button type="button" className={`taskBoardTableCellButton${column === "title" ? " is-title" : ""}`} hidden={editing} title={value}
-														aria-label={`Edit ${columnLabel(column)} for ${getDisplayValue(task, "title")}${value && column !== "title" ? `: ${value}` : ""}`}
-														onClick={(event) => beginCellEdit(task, column, event.currentTarget)}>{renderCellContent(task, column, value)}</button>
-													{editing && renderCellEditor(task, column)}
-												</> : <span title={value}>{renderCellContent(task, column, value)}</span>}
+													: column === Key.BlockedByTasks ? <div className="taskBoardTableDependencyActions">
+														{[...new Set(task[Key.BlockedByTasks] ?? [])].map((id) => {
+															const blocker = cachedTasksById.get(id);
+															return <React.Fragment key={id}> <div className="taskBoardTableDependencyChip">
+																{blocker ? <button type="button" className="taskBoardTableChip" aria-label={getDisplayValue(blocker, "title")}
+																	onClick={() => openEditor(blocker)}>{id}</button>
+																	: <span className="taskBoardTableChip" aria-label="Task not found">{id}</span>}
+																{/* Remove button has been disabled until futher notice */}
+																{/* <button type="button" className="taskBoardTableDependencyRemove" aria-label={`Remove dependency ${id}`}
+																	disabled={!!savingTask} onClick={() => void changeDependency(task, id)}><X size={12} /></button> */}
+															</div>
+															</React.Fragment>;
+														})}
+														<button type="button" className="taskBoardTableCellButton taskBoardTableDependencyAdd" aria-label={`Add blocking task for ${getDisplayValue(task, "title")}`}
+															disabled={!!savingTask} onClick={() => selectDependency(task)}><Plus size={14} /></button>
+													</div>
+														: editable ? <>
+															<button type="button" className={`taskBoardTableCellButton${column === "title" ? " is-title" : ""}`} hidden={editing}
+																onClick={(event) => beginCellEdit(task, column, event.currentTarget)}>{renderCellContent(task, column, value)}</button>
+															{editing && renderCellEditor(task, column)}
+														</> : <span>{renderCellContent(task, column, value)}</span>}
 										</td>;
 									})}
 								</tr>;

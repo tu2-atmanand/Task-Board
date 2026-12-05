@@ -43,6 +43,7 @@ const TaskBoardViewContainer: React.FC<{ plugin: TaskBoard, currentBoardData: Bo
 
 		// Clamp lastViewIndex to valid range
 		const validIndex = Math.max(0, Math.min(currentBoardData.lastViewIndex, currentBoardData.views.length - 1));
+		console.log("Current view: ", currentBoardData.views[validIndex].viewType)
 		return currentBoardData.views[validIndex];
 	});
 
@@ -51,7 +52,7 @@ const TaskBoardViewContainer: React.FC<{ plugin: TaskBoard, currentBoardData: Bo
 	const drawerRef = useRef<HTMLDivElement>(null);
 	const filterPopoverRef = useRef<AdvancedFilterPopover | null>(null);
 	const [loading, setLoading] = useState(true);
-	const [showSearchInput, setShowSearchInput] = useState(plugin.settings.data.searchQuery ? true : false);
+	const [showSearchInput, setShowSearchInput] = useState(currentView?.viewType !== viewTypeNames.table && plugin.settings.data.searchQuery ? true : false);
 	const [viewWidth, setviewWidth] = useState<number>(currentLeaf ? currentLeaf.width : 800);
 	const [sidebarAnimating, setSidebarAnimating] = useState(false);
 
@@ -1373,12 +1374,14 @@ const TaskBoardViewContainer: React.FC<{ plugin: TaskBoard, currentBoardData: Bo
 										ref={searchInputElement}
 									/>
 								)}
-								<button
-									className="searchTaskBtn"
-									onClick={() => handleSearchButtonClick()}
-								>
-									{showSearchInput ? <SearchX size={20} aria-label={t("clear-search-query")} /> : <Search size={20} aria-label={t("search-tasks")} />}
-								</button>
+								{currentView?.viewType !== viewTypeNames.table && (
+									<button
+										className="searchTaskBtn"
+										onClick={() => handleSearchButtonClick()}
+									>
+										{showSearchInput ? <SearchX size={20} aria-label={t("clear-search-query")} /> : <Search size={20} aria-label={t("search-tasks")} />}
+									</button>
+								)}
 
 								<button className="AddNewTaskBtn" aria-label={t("add-new-task")} onClick={() => {
 									openAddNewTaskModal(plugin);

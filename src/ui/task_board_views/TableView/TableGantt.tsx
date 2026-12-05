@@ -2,6 +2,7 @@ import React, { useLayoutEffect, useRef, useState } from "react";
 import type { taskItem } from "../../../interfaces/TaskItem.js";
 import { GANTT_DAY_MS, resolveGanttTaskRange, type resolveGanttDateProperties } from "../../../utils/GanttDates.js";
 import { extendDayWindow, ganttDragRange, GANTT_DAY_WIDTH, initialDayWindow, zoomDayWidth, type GanttDragMode, type GanttRange } from "./TableGanttModel.js";
+import { ArrowLeft, ArrowRight } from "lucide-react";
 
 type Fields = ReturnType<typeof resolveGanttDateProperties>;
 export type GanttRow = { key: string; kind: "group" | "summary"; label: string }
@@ -259,7 +260,6 @@ export function TableGantt({ rows, paneId, tableRef, fields, today, disabled, on
 
 	return <section className="taskBoardGanttPane" id={paneId} aria-label="Gantt chart">
 		<div className="taskBoardGanttScroller" ref={scrollRef} tabIndex={0}
-			aria-label="Schedule. Ctrl and mouse wheel to zoom, Home for today."
 			onKeyDown={(event) => {
 				if (event.defaultPrevented) return;
 				if (event.key === "Escape") setLink(null);
@@ -307,13 +307,13 @@ export function TableGantt({ rows, paneId, tableRef, fields, today, disabled, on
 					const left = range ? Math.max(range[0], days.start) : 0;
 					const right = range ? Math.min(range[1], days.start + days.count - 1) : -1;
 					const caption = range && `${row.label} · ${formatDay(range[0])} – ${formatDay(range[1])}`;
-					return <div key={row.key} className="taskBoardGanttRow is-task" style={{ height }} aria-label={row.label}
+					return <div key={row.key} className="taskBoardGanttRow is-task" style={{ height }}
 						onPointerDown={(event) => startDrag(event, row.key, saved)} onPointerMove={updateDrag}
 						onPointerUp={(event) => endDrag(event, row.task)} onPointerCancel={(event) => cancelDrag(event.pointerId)}
 						onLostPointerCapture={(event) => cancelDrag(event.pointerId)} onDoubleClick={(event) => { if (!(event.target as Element).closest("button")) onOpenEditor(row.task); }}>
 						{saved && side && <button type="button" className="taskBoardGanttNavigate"
 							style={{ left: viewport.left + (side === "left" ? 3 : viewport.width - 27) }}
-							aria-label={`Reveal ${row.label} to the ${side}`} onClick={() => reveal(saved, side)}>{side === "left" ? "‹" : "›"}</button>}
+							aria-label={`Reveal ${row.label} to the ${side}`} onClick={() => reveal(saved, side)}>{side === "left" ? <ArrowLeft /> : <ArrowRight />}</button>}
 						{range && left <= right && <div className={`taskBoardGanttBar${active ? " is-preview" : ""}${row.completed ? " is-completed" : ""}`}
 							data-gantt-drag="move" title={caption} style={{ left: (left - days.start) * width + 2, width: (right - left + 1) * width - 4 }}>
 							{left === range[0] && <span className="taskBoardGanttHandle is-start" data-gantt-drag="start" />}
