@@ -51,9 +51,8 @@ const TaskBoardViewContainer: React.FC<{ plugin: TaskBoard, currentBoardData: Bo
 	const drawerRef = useRef<HTMLDivElement>(null);
 	const filterPopoverRef = useRef<AdvancedFilterPopover | null>(null);
 	const [loading, setLoading] = useState(true);
-	const isTableView = currentView?.viewType === viewTypeNames.table;
 	const [boardSearchOpen, setShowSearchInput] = useState(Boolean(plugin.settings.data.searchQuery));
-	const showSearchInput = !isTableView && boardSearchOpen;
+	const showSearchInput = boardSearchOpen;
 	const [viewWidth, setviewWidth] = useState<number>(currentLeaf ? currentLeaf.width : 800);
 	const [sidebarAnimating, setSidebarAnimating] = useState(false);
 
@@ -207,7 +206,7 @@ const TaskBoardViewContainer: React.FC<{ plugin: TaskBoard, currentBoardData: Bo
 			setFilteredTasks(viewLevelFilterTasks);
 
 			// Apply search filter if search query exists
-			if (!isTableView && searchQuery.trim() !== "") {
+			if (searchQuery.trim() !== "") {
 				const searchFiltered = handleSearchSubmit(viewLevelFilterTasks);
 				// setLoading(false);
 				return searchFiltered || viewLevelFilterTasks;
@@ -1375,14 +1374,12 @@ const TaskBoardViewContainer: React.FC<{ plugin: TaskBoard, currentBoardData: Bo
 										ref={searchInputElement}
 									/>
 								)}
-								{!isTableView && (
-									<button
-										className="searchTaskBtn"
-										onClick={() => handleSearchButtonClick()}
-									>
-										{showSearchInput ? <SearchX size={20} aria-label={t("clear-search-query")} /> : <Search size={20} aria-label={t("search-tasks")} />}
-									</button>
-								)}
+								<button
+									className="searchTaskBtn"
+									onClick={() => handleSearchButtonClick()}
+								>
+									{showSearchInput ? <SearchX size={20} aria-label={t("clear-search-query")} /> : <Search size={20} aria-label={t("search-tasks")} />}
+								</button>
 
 								<button className="AddNewTaskBtn" aria-label={t("add-new-task")} onClick={() => {
 									openAddNewTaskModal(plugin);
