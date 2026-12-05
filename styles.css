@@ -13137,3 +13137,51 @@ body .task-board-color-picker-panel button.task-board-color-picker-copy:disabled
 .tb-tag-picker-empty {
 	color: var(--text-muted);
 }
+
+.taskBoardGanttBar:has(.taskBoardGanttPort) { overflow: visible; }
+
+.taskBoardGanttLinks {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	pointer-events: none;
+	fill: none;
+	stroke: var(--tb-table-accent);
+	stroke-width: 1.25;
+	z-index: 1;
+}
+.taskBoardGanttLinks .is-draft { stroke-dasharray: 4 2; }
+
+.taskBoardGanttBar .taskBoardGanttPort {
+	position: absolute;
+	top: 50%;
+	transform: translateY(-50%);
+	z-index: 2;
+	width: 11px;
+	height: 11px;
+	padding: 0;
+	border: 1px solid var(--tb-table-accent);
+	border-radius: 50%;
+	background: var(--tb-table-surface);
+	cursor: crosshair;
+	touch-action: none;
+}
+.taskBoardGanttPort.is-outgoing { right: -8px; opacity: 0; }
+.taskBoardGanttBar:hover .taskBoardGanttPort,
+.taskBoardGanttPort:focus-visible,
+.taskBoardGanttCanvas.is-linking .taskBoardGanttPort { opacity: 1; }
+.taskBoardGanttPort.is-incoming { left: -8px; }
+.taskBoardGanttPort.is-incoming:hover { background: var(--tb-table-accent); }
+
+.taskBoardGanttRow .taskBoardGanttNavigate {
+	position: absolute;
+	top: 50%;
+	transform: translateY(-50%);
+	z-index: 1;
+	width: 24px;
+	height: min(22px, 90%);
+	padding: 0;
+	color: var(--tb-table-accent);
+	cursor: pointer;
+}

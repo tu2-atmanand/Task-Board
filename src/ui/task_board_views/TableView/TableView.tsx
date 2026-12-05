@@ -9,7 +9,7 @@ import { priorityNames } from "../../../interfaces/Mapping.js";
 import { coerceCustomTaskPropertyValue, taskJsonMerged, taskItem } from "../../../interfaces/TaskItem.js";
 import { bugReporterManagerInsatance } from "../../../core/managers/BugReporter.js";
 import { sanitizeTags, sanitizeStatus, sanitizePriority, sanitizeTime, sanitizeTaskProperty, sanitizeReminder, sanitizeDependsOn, cleanTaskTitleLegacy } from "../../../utils/task_line/TaskContentFormatter.js";
-import { updateTaskInFile } from "../../../utils/task_line/TaskLineUtils.js";
+import { saveTaskInFile } from "../../../utils/task_line/TaskLineUtils.js";
 import { handleTaskNoteBodyChange } from "../../../utils/task_note/TaskNoteEventHandlers.js";
 import { isTaskNotePresentInTags, updateFrontmatterInMarkdownFile } from "../../../utils/task_note/TaskNoteUtils.js";
 import { getPriorityOptionsForDropdown } from "../../../utils/TaskItemUtils.js";
@@ -28,6 +28,7 @@ import { buildTableEntries, formatTableExport, formatTrackedTime, getTableSortRu
 import { TableToolbar, summaryLabels } from "./TableToolbar.js";
 import { calendarDay, localToday, resolveGanttDateProperties, writeGanttDay } from "../../../utils/GanttDates.js";
 import { clampGanttWidth, GanttDivider } from "./GanttDivider.js";
+import { addTaskDependency } from "../../../utils/TaskDependencies.js";
 import { TableGantt, type GanttRow } from "./TableGantt.js";
 import type { GanttRange } from "./TableGanttModel.js";
 import { getTableColumns, getVisibleTableColumns, setTableColumnVisible } from "./TableColumns.js";
@@ -372,7 +373,7 @@ const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndS
 
 	const persistTask = async (task: taskItem, updated: taskItem, isTaskNote: boolean) => {
 		if (isTaskNote) await updateFrontmatterInMarkdownFile(plugin, updated);
-		else if (!await updateTaskInFile(plugin, updated, task)) throw new Error(`Could not update task in ${task.filePath}`);
+		else if (!await saveTaskInFile(plugin, updated, task)) throw new Error(`Could not update task in ${task.filePath}`);
 		await plugin.realTimeScanner.processAllUpdatedFiles(task.filePath, task.id);
 	};
 
@@ -768,7 +769,12 @@ const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndS
 					<GanttDivider width={ganttWidth} paneId={ganttPaneId} onPreview={setGanttWidthDraft}
 						onCommit={(ganttWidthPercent) => updateTableViewData({ ganttWidthPercent })} />
 					<TableGantt rows={ganttRows} paneId={ganttPaneId} tableRef={tableContainerRef} fields={ganttFields}
-						today={today} disabled={!!savingTask} onSchedule={(task, range) => void saveGanttRange(task, range)} onOpenEditor={openEditor} />
+						today={today} disabled={!!savingTask} onLink={(source, target) => {
+							setSavingTask(target);
+							void addTaskDependency(plugin, source, target)
+								.catch((error: unknown) => new Notice(`Could not add dependency: ${String(error)}`))
+								.finally(() => setSavingTask(null));
+						}} onSchedule={(task, range) => void saveGanttRange(task, range)} onOpenEditor={openEditor} />
 				</>}
 			</div>
 			<div className="taskBoardTableFooter">

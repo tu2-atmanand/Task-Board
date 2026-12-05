@@ -25,13 +25,12 @@ import { TasksImporterPanel } from './TasksImporterPanel.js';
 import TaskBoard from '../../../../main.js';
 import { Board, TaskBoardViewType, nodeDataType, viewPortType, nodePositionData } from '../../../interfaces/BoardConfigs.js';
 import { mapViewBackgrounVariantTypes, viewTypeNames, mapViewArrowDirection, mapViewScrollAction } from '../../../interfaces/Enums.js';
-import { taskJsonMerged, taskItem, UpdateTaskEventData } from '../../../interfaces/TaskItem.js';
+import { taskJsonMerged, taskItem } from '../../../interfaces/TaskItem.js';
 import { bugReporterManagerInsatance } from '../../../core/managers/BugReporter.js';
 import { eventEmitter } from '../../../services/EventEmitter.js';
 import { isTaskCompleted } from '../../../utils/CheckBoxUtils.js';
-import { sanitizeDependsOn } from '../../../utils/task_line/TaskContentFormatter.js';
-import { updateTaskInFile } from '../../../utils/task_line/TaskLineUtils.js';
-import { isTaskNotePresentInTags, updateFrontmatterInMarkdownFile } from '../../../utils/task_note/TaskNoteUtils.js';
+import { addTaskDependency, removeTaskDependency } from '../../../utils/TaskDependencies.js';
+import { isTaskNotePresentInTags } from '../../../utils/task_note/TaskNoteUtils.js';
 import TaskCardParent from '../../components/task_card/TaskCardParent.js';
 import { DEFAULT_TASK_CACHE_KEYS } from "../../../interfaces/Enums.js";
 
@@ -607,72 +606,15 @@ const MapView: React.FC<MapViewProps> = ({
 	// }, [nodes]);
 
 	// Handle edge creation (connecting nodes)
-	const onConnect = useMemo<((params: Connection) => void)>(() => {
-		const flattenedTasks = allTasksFlattened;
-		return (params: Connection) => {
-			connectParentToChild(params.source, params.target, flattenedTasks);
-		};
-	}, [allTasksFlattened]);
-
-	// Function for connecting parent to child
-	function connectParentToChild(sourceNodeId: string, targetNodeId: string, allTasks: taskItem[]) {
-		// const allTasks = allTasksArranged.flat();
-		// console.log("AllTasksArranged:", allTasksArranged);
-		// console.log('Connecting', sourceNodeId, 'to', targetNodeId);
-		// console.log('Source Task:', allTasks.find(t => t.legacyId === sourceNodeId || String(t.id) === sourceNodeId));
-		// console.log('Target Task:', allTasks.find(t => t.legacyId === targetNodeId || String(t.id) === targetNodeId));
-
-		const sourceTask = allTasks.find(t => t[DEFAULT_TASK_CACHE_KEYS.LegacyID] === sourceNodeId || String(t[DEFAULT_TASK_CACHE_KEYS.ID]) === sourceNodeId);
-		if (!sourceTask) return;
-		const targetTask = allTasks.find(t => t[DEFAULT_TASK_CACHE_KEYS.LegacyID] === targetNodeId || String(t[DEFAULT_TASK_CACHE_KEYS.ID]) === targetNodeId);
-		if (!targetTask) return;
-
-		const updatedTargetTask = {
-			...targetTask,
-			[DEFAULT_TASK_CACHE_KEYS.BlockedByTasks]: Array.isArray(targetTask[DEFAULT_TASK_CACHE_KEYS.BlockedByTasks]) ? [...targetTask[DEFAULT_TASK_CACHE_KEYS.BlockedByTasks]] : []
-		};
-
-		const sourceLegacyId = sourceTask[DEFAULT_TASK_CACHE_KEYS.LegacyID] ? sourceTask[DEFAULT_TASK_CACHE_KEYS.LegacyID] : String(sourceTask[DEFAULT_TASK_CACHE_KEYS.ID]);
-		// console.log('Adding dependency on targetLegacyId:', targetLegacyId);
-		if (!updatedTargetTask[DEFAULT_TASK_CACHE_KEYS.BlockedByTasks].includes(sourceLegacyId)) {
-			updatedTargetTask[DEFAULT_TASK_CACHE_KEYS.BlockedByTasks].push(sourceLegacyId);
-			let eventData: UpdateTaskEventData = {
-				taskID: updatedTargetTask[DEFAULT_TASK_CACHE_KEYS.ID],
-				state: true,
-			};
-			eventEmitter.emit("UPDATE_TASK", eventData);
-			if (!isTaskNotePresentInTags(taskNoteIdentifierTag, updatedTargetTask[DEFAULT_TASK_CACHE_KEYS.Tags] ?? [])) {
-				const updatedTargetTaskTitle = sanitizeDependsOn(plugin.settings.data, updatedTargetTask[DEFAULT_TASK_CACHE_KEYS.Title], updatedTargetTask[DEFAULT_TASK_CACHE_KEYS.BlockedByTasks]);
-				updatedTargetTask[DEFAULT_TASK_CACHE_KEYS.Title] = updatedTargetTaskTitle;
-
-				// console.log('Updated source task :', updatedSourceTask, "\nOld source task:", sourceTask);
-				void updateTaskInFile(plugin, updatedTargetTask, targetTask).then((newId) => {
-					plugin.realTimeScanner.processAllUpdatedFiles(updatedTargetTask[DEFAULT_TASK_CACHE_KEYS.FilePath]).catch((error) => {
-						bugReporterManagerInsatance.addToLogs(
-							217,
-							String(error),
-							"OpenModals.ts/openAddNewTaskInCurrentFileModal",
-						);
-					});
-				});
-			} else {
-				void updateFrontmatterInMarkdownFile(plugin, updatedTargetTask).then(() => {
-					// This delay is required to rescan the updated file and refresh the board.
-					window.setTimeout(() => {
-						plugin.realTimeScanner.processAllUpdatedFiles(
-							updatedTargetTask[DEFAULT_TASK_CACHE_KEYS.FilePath]
-						).catch((error) => {
-							bugReporterManagerInsatance.addToLogs(
-								217,
-								String(error),
-								"OpenModals.ts/openAddNewTaskInCurrentFileModal",
-							);
-						});
-					}, 500);
-				});
-			}
-		}
-	}
+	const onConnect = ({ source, target }: Connection) => {
+		const find = (id: string) => allTasksFlattened.find(task => task.legacyId === id || String(task.id) === id);
+		const sourceTask = find(source);
+		const targetTask = find(target);
+		if (!sourceTask || !targetTask) return;
+		void addTaskDependency(plugin, sourceTask, targetTask).catch((error: unknown) => {
+			new Notice(`Could not add dependency: ${String(error)}`);
+		});
+	};
 
 	// Debounce utility
 	// function debounce<T extends (...args: any[]) => void>(fn: T, delay: number): T {
@@ -873,64 +815,10 @@ const MapView: React.FC<MapViewProps> = ({
 			return;
 		}
 
-		if (!Array.isArray(targetTask[DEFAULT_TASK_CACHE_KEYS.BlockedByTasks])) {
-			bugReporterManagerInsatance.showNotice(19, "The blocked task contains no such dependency. There is some descripancy in the cache or the cache might have been corrupted.", `Blocked task ID : ${targetId}\nBlocked by task ID : ${sourceId}\nBlocked task cache : ${JSON.stringify(targetTask)}`, "MapView.tsx/handleEdgeClick");
-			return;
-		}
-
-		const updatedDependsOn = targetTask[DEFAULT_TASK_CACHE_KEYS.BlockedByTasks].filter((dep: string) => dep !== sourceId);
-		const updatedTargetTask = {
-			...targetTask,
-			[DEFAULT_TASK_CACHE_KEYS.BlockedByTasks]: updatedDependsOn
-		};
-
-		let eventData: UpdateTaskEventData = {
-			taskID: updatedTargetTask[DEFAULT_TASK_CACHE_KEYS.ID],
-			state: true,
-		};
-		eventEmitter.emit("UPDATE_TASK", eventData);
-
 		try {
-			if (!isTaskNotePresentInTags(taskNoteIdentifierTag, updatedTargetTask[DEFAULT_TASK_CACHE_KEYS.Tags] ?? [])) {
-				const updatedTargetTaskTitle = sanitizeDependsOn(plugin.settings.data, updatedTargetTask[DEFAULT_TASK_CACHE_KEYS.Title], updatedTargetTask[DEFAULT_TASK_CACHE_KEYS.BlockedByTasks]);
-				updatedTargetTask[DEFAULT_TASK_CACHE_KEYS.Title] = updatedTargetTaskTitle;
-
-				await updateTaskInFile(plugin, updatedTargetTask, targetTask);
-				new Notice(t("dependency-deleted"));
-				// This delay is required to rescan the updated file and refresh the board.
-				window.setTimeout(() => {
-					plugin.realTimeScanner.processAllUpdatedFiles(
-						updatedTargetTask[DEFAULT_TASK_CACHE_KEYS.FilePath]
-					).catch((error) => {
-						bugReporterManagerInsatance.addToLogs(
-							217,
-							String(error),
-							"OpenModals.ts/openAddNewTaskInCurrentFileModal",
-						);
-						throw new Error(String(error));
-					});
-				}, 500);
-			} else {
-				void updateFrontmatterInMarkdownFile(plugin, updatedTargetTask).then(() => {
-					new Notice(t("dependency-deleted"));
-
-					// This delay is required to rescan the updated file and refresh the board.
-					window.setTimeout(() => {
-						plugin.realTimeScanner.processAllUpdatedFiles(
-							updatedTargetTask[DEFAULT_TASK_CACHE_KEYS.FilePath]
-						).catch((error) => {
-							bugReporterManagerInsatance.addToLogs(
-								217,
-								String(error),
-								"OpenModals.ts/openAddNewTaskInCurrentFileModal",
-							);
-							throw new Error(String(error));
-						});
-					}, 500);
-				});
-			}
+			if (await removeTaskDependency(plugin, sourceId, targetTask)) new Notice(t("dependency-deleted"));
 		} catch (err) {
-			bugReporterManagerInsatance.showNotice(20, "There was an error while updating the blocked task inside the file. Please see the below error message.", String(err), "MapView.tsx/handleEdgeClick");
+			bugReporterManagerInsatance.showNotice(20, "Could not remove the task dependency.", String(err), "MapView.tsx/deleteEdge");
 		}
 	}
 

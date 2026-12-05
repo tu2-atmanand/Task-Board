@@ -8,6 +8,8 @@ const result = await build({
     export * from "./src/core/managers/Recurrence/Rule.ts";
     export * from "./src/utils/TimeEstimate.ts";
     export * from "./src/utils/GanttDates.ts";
+    export * from "./src/utils/TaskDependencies.ts";
+    export { TFile } from "obsidian";
     export { DEFAULT_TASK_CACHE_KEYS } from "./src/interfaces/Enums.ts";
     export { DEFAULT_SETTINGS, migrateLegacyPropertySettings } from "./src/interfaces/GlobalSettings.ts";
     export { sanitizeTaskProperty } from "./src/utils/task_line/TaskContentFormatter.ts";
@@ -17,8 +19,10 @@ const result = await build({
   ` },
   bundle: true, platform: "node", format: "esm", write: false,
   plugins: [{ name: "obsidian-note-stubs", setup(builder) {
-    builder.onResolve({ filter: /^(obsidian|.*BugReporter\.js)$/ }, ({ path }) => ({ path, namespace: "stub" }));
+    builder.onResolve({ filter: /^(obsidian|.*(?:BugReporter|OpenModals|DiffContentCompareModal)\.js)$/ }, ({ path }) => ({ path, namespace: "stub" }));
     builder.onLoad({ filter: /.*/, namespace: "stub" }, () => ({ contents: `
+      export const openDiffContentCompareModal = () => { throw new Error("Unexpected diff prompt"); };
+      export const isTheContentDiffAreOnlySpaces_V2 = () => false;
       export const moment = {};
       export const Notice = class {};
       export const TFile = class {};
@@ -26,14 +30,14 @@ const result = await build({
       export const parseYaml = JSON.parse;
       export const stringifyYaml = JSON.stringify;
       export const normalizePath = (path) => path;
-      export const bugReporterManagerInsatance = { addToLogs() {} };
+      export const bugReporterManagerInsatance = { addToLogs() {}, showNotice() {} };
     ` }));
   } }],
 });
 const { initialOccurrence, completeOccurrence, applyTaskNoteRecurrence, readRecurrenceAnchor, writeRecurrenceAnchor,
   extractTaskPropertiesOfSingleFormat, extractTaskNoteProperties, updateFrontmatterInMarkdownFile,
   calendarDurationFields, withTimeEstimate, sanitizeTaskProperty, DEFAULT_TASK_CACHE_KEYS, DEFAULT_SETTINGS,
-  migrateLegacyPropertySettings, resolveGanttDateProperties, resolveGanttTaskRange, readGanttDay, writeGanttDay } =
+  addTaskDependency, removeTaskDependency, TFile, migrateLegacyPropertySettings, resolveGanttDateProperties, resolveGanttTaskRange, readGanttDay, writeGanttDay } =
   await import(`data:text/javascript;base64,${Buffer.from(result.outputFiles[0].contents).toString("base64")}`);
 
 test("weekdays start on the next matching day and retain a fixed DTSTART", () => {
@@ -305,4 +309,43 @@ test("blocked by task IDs retain their existing keys in inline tasks and task no
   await updateFrontmatterInMarkdownFile(plugin, { ...task, title: "Third", status: " ", filePath: "Third.md", dependsOn: ["468"] });
   assert.deepEqual(frontmatter.blockedByTasks, ["468"]);
   assert.equal(frontmatter.unrelated, "keep");
+});
+
+test("shared dependency writes preserve IDs on inline tasks and task notes", async () => {
+  const settings = { ...structuredClone(DEFAULT_SETTINGS.data), taskPropertyFormat: "2", autoAddUniqueID: false };
+  const field = settings.taskProperties.find(({ key }) => key === "dependsOn");
+  field.id = "predecessors";
+  const original = "- [ ] Inline target ⛔ 267";
+  let line = original;
+  const file = new TFile();
+  const frontmatter = { predecessors: ["267"], tags: [settings.taskNoteIdentifierTag], unrelated: "keep" };
+  const refreshed = [];
+  const plugin = {
+    settings: { data: settings },
+    app: {
+      vault: {
+        getAbstractFileByPath: () => file, getFileByPath: () => file,
+        process: async (_file, update) => { line = update(line); },
+      },
+      fileManager: { processFrontMatter: async (_file, update) => update(frontmatter) },
+    },
+    realTimeScanner: { processAllUpdatedFiles: async (path) => { refreshed.push(path); } },
+  };
+  const source = { id: "transient", legacyId: "468", filePath: "Source.md" };
+  const inline = {
+    id: "inline", status: " ", filePath: "Inline.md", title: original, dependsOn: ["267"],
+    taskLocation: { startLine: 1, startCharIndex: 0, endLine: 1, endCharIndex: original.length },
+  };
+  await addTaskDependency(plugin, source, inline);
+  assert.deepEqual(extractTaskPropertiesOfSingleFormat(line.trim(), settings).dependsOn, ["267", "468"]);
+  assert.equal(extractTaskPropertiesOfSingleFormat(line.trim(), settings).legacyId, undefined);
+  const note = { ...extractTaskNoteProperties(frontmatter, plugin.settings), id: "note", filePath: "Target.md" };
+  await addTaskDependency(plugin, source, note);
+  assert.deepEqual(frontmatter.predecessors, ["267", "468"]);
+  const linked = { ...note, dependsOn: [...frontmatter.predecessors] };
+  await addTaskDependency(plugin, source, linked);
+  assert.equal(await removeTaskDependency(plugin, "468", linked), true);
+  assert.deepEqual(frontmatter.predecessors, ["267"]);
+  assert.equal(frontmatter.unrelated, "keep");
+  assert.deepEqual(refreshed, ["Inline.md", "Target.md", "Target.md"]);
 });
