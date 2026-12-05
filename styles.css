@@ -10689,7 +10689,7 @@ li[data-task=b]>p>input:checked {
 .taskBoardTableChip {
 	align-items: center;
 	background: color-mix(in srgb, var(--tb-table-tone, var(--tb-table-muted)) 14%, var(--tb-table-surface));
-	border-radius: 999px;
+	border-radius: 4px;
 	color: var(--tb-table-tone, var(--tb-table-muted));
 	display: inline-flex;
 	font-size: 0.91em;
@@ -10714,11 +10714,50 @@ li[data-task=b]>p>input:checked {
 .taskBoardTableDate.is-overdue,
 .taskBoardTableDate.is-overdue svg { color: var(--text-error, #b93444); }
 
-.taskBoardTableView :is(.taskBoardTableSource, .taskBoardTableRowAction button) { color: var(--tb-table-muted); }
+.taskBoardTableView :is(.taskBoardTableSource, .taskBoardTableSerialEdit) { color: var(--tb-table-muted); }
 
 .taskBoardTableView .taskBoardTableSource { max-width: 100%; }
 
-.taskBoardTableView .taskBoardTableRowAction { padding-inline: 3px; text-align: center; }
+.taskBoardTableView .taskBoardTableSerial { padding-inline: 2px; text-align: center; }
+.taskBoardTable thead .taskBoardTableSerial { z-index: 4; }
+.taskBoardTableSummary > td.taskBoardTableSerial { background: var(--tb-table-muted-surface); }
+
+.taskBoardTableView .taskBoardTableSerialEdit {
+	position: relative;
+	display: inline-flex;
+	justify-content: center;
+	min-width: 27px;
+	padding-inline: 2px;
+	font-variant-numeric: tabular-nums;
+}
+
+.taskBoardTableSerialPencil {
+	position: absolute;
+	top: 50%;
+	left: 50%;
+	transform: translate(-50%, -50%);
+	opacity: 0;
+}
+
+.taskBoardTableSerialEdit:is(:hover, :focus-visible) .taskBoardTableSerialPencil { opacity: 1; }
+.taskBoardTableSerialEdit:is(:hover, :focus-visible) .taskBoardTableSerialNumber { opacity: 0; }
+
+.taskBoardTableView .taskBoardTableHeaderMenuButton {
+	opacity: 0;
+	padding: 0 2px;
+	flex: none;
+}
+
+.taskBoardTable th:hover .taskBoardTableHeaderMenuButton,
+.taskBoardTableHeaderMenuButton:focus-visible { opacity: 1; }
+
+.taskBoardTableView .taskItemTagFrontmatter { border-radius: 4px !important; }
+.taskBoardTableStatusIcon { display: inline-flex; flex: none; }
+.taskBoardTableStatusIcon svg { width: 13px; height: 13px; }
+
+@media (hover: none) {
+	.taskBoardTableView .taskBoardTableHeaderMenuButton { opacity: 1; }
+}
 
 .taskBoardTableEditor { display: grid; gap: 4px; }
 

@@ -1,10 +1,10 @@
 import React, { memo, useCallback, useDeferredValue, useEffect, useId, useMemo, useRef, useState } from "react";
-import { TFile, Notice } from "obsidian";
+import { TFile, Notice, setIcon } from "obsidian";
 import Sortable from "sortablejs";
-import { ArrowDown, ArrowUp, CalendarDays, Check, ChevronDown, ChevronRight, Circle, ExternalLink, FileText, GripVertical, Pencil, Plus, SearchX, Tag, Type, X } from "lucide-react";
+import { ArrowDown, ArrowUp, CalendarDays, Check, ChevronDown, ChevronRight, Circle, ExternalLink, FileText, GripVertical, MoreVertical, Pencil, Plus, SearchX, Tag, Type, X } from "lucide-react";
 import type TaskBoard from "../../../../main.js";
 import type { TaskBoardViewType, TableSortRule, TableView as TableViewConfig } from "../../../interfaces/BoardConfigs.js";
-import { DEFAULT_TASK_CACHE_KEYS, PropertyTypeConfig, statusTypeNames } from "../../../interfaces/Enums.js";
+import { DEFAULT_TASK_CACHE_KEYS, PropertyTypeConfig, statusTypeNames, taskCardStyleNames } from "../../../interfaces/Enums.js";
 import { priorityNames } from "../../../interfaces/Mapping.js";
 import { coerceCustomTaskPropertyValue, taskJsonMerged, taskItem } from "../../../interfaces/TaskItem.js";
 import { bugReporterManagerInsatance } from "../../../core/managers/BugReporter.js";
@@ -19,6 +19,7 @@ import {
 	formatDateStringAsPerSettings,
 	formatDateTimeAsPerSettings,
 	isDateOnlyEpoch,
+	getCurrentLocalDateString,
 } from "../../../utils/DateTimeCalculations.js";
 
 import { DatePickerModal } from "../../modals/date_picker/DatePickerModal.js";
@@ -35,6 +36,9 @@ import { TableGantt, type GanttRow } from "./TableGantt.js";
 import type { GanttRange } from "./TableGanttModel.js";
 import { getTableColumns, getVisibleTableColumns, setTableColumnVisible } from "./TableColumns.js";
 import { buildTableHeaderMenu } from "./TableHeaderMenu.js";
+import { RecurrencePicker } from "../../../core/managers/Recurrence/Picker.js";
+import { describeRule } from "../../../core/managers/Recurrence/Rule.js";
+import { renderTaskTagPills } from "../../components/task_card/TaskCardHeader.js";
 import { extractDescription } from "../../../utils/task_line/PropertiesParsing.js";
 
 interface TableViewProps {
@@ -51,6 +55,7 @@ const INITIAL_ROW_COUNT = 50;
 const ROWS_PER_BATCH = 50;
 const MIN_COLUMN_WIDTH = 80;
 const MAX_COLUMN_WIDTH = 900;
+const SERIAL_COLUMN_WIDTH = 42;
 const dateColumns = new Set(["createdDate", "startDate", "endDate", "scheduledDate", "dueDate", "completedDate", "cancelledDate", "reminder"]);
 const chipColors: Partial<Record<statusTypeNames, string>> = {
 	[statusTypeNames.DONE]: "green", [statusTypeNames.IN_PROGRESS]: "blue",
@@ -200,6 +205,7 @@ const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndS
 		if (column === "trackedTime" && typeof value === "number") return formatTrackedTime(value);
 		if (column === "status") return settings.customStatuses.find(({ symbol }) => symbol === value)?.name ?? String(value);
 		if (column === "priority") return settings.customPriorities.find(({ rank }) => rank === value)?.name ?? priorityNames[Number(value)] ?? String(value);
+		if (column === Key.Recurrence && typeof value === "string") return describeRule(value) + (task.recurrenceAnchor === "completion" ? " · After completion" : "");
 		if (column === "dateModified" && typeof value === "number") return new Date(value).toLocaleString();
 		const type = properties.get(column)?.type;
 		if (typeof value === "number" && (type === PropertyTypeConfig.date || (!type && dateColumns.has(column)))) {
@@ -366,7 +372,19 @@ const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndS
 			: getDisplayValue(task, column);
 		const commit = (next: string) => void saveCellEdit({ task, column, value: next, original: value });
 		const label = columnLabel(column);
-		if (column === "time") {
+		if (column === Key.Recurrence) {
+			const current = task.recurrence ? { rule: task.recurrence, anchor: task.recurrenceAnchor ?? "scheduled" as const } : undefined;
+			const date = [task.scheduledDate, task.dueDate, task.startDate]
+				.find((candidate) => typeof candidate === "number" && Number.isFinite(candidate));
+			const start = date === undefined ? getCurrentLocalDateString() : formatDateStringAsPerSettings(date, "yyyy-MM-dd");
+			new RecurrencePicker(plugin.app, current, start, (choice) => {
+				if (savingTask) return;
+				setSavingTask(task);
+				void persistTask(task, { ...task, recurrence: choice?.rule ?? "", recurrenceAnchor: choice?.anchor }, true)
+					.catch((error: unknown) => new Notice(`Could not update recurrence: ${String(error)}`))
+					.finally(() => { setSavingTask(null); endCellEdit(); });
+			}).open();
+		} else if (column === "time") {
 			const modal = new TimePickerModal(plugin, label, value, !is12HourTimeFormat(settings.dateTimeFormat), "range");
 			modal.onTimeSelected = commit;
 			modal.open();
@@ -541,7 +559,7 @@ const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndS
 		return typeof width === "number" && Number.isFinite(width) ? clampWidth(width) : defaultColumnWidth(key);
 	};
 	const pinOffsets = new Map<string, number>();
-	let pinnedWidth = 0;
+	let pinnedWidth = SERIAL_COLUMN_WIDTH;
 	for (const key of visibleColumns) {
 		if (!pinnedKeys.has(key)) continue;
 		pinOffsets.set(key, pinnedWidth);
@@ -649,6 +667,13 @@ const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndS
 	};
 
 	const renderCellContent = (task: taskItem, column: string, value: string) => {
+		if (column === Key.Tags || column === Key.FrontMatterTags) {
+			const lineTags = column === Key.Tags ? task.tags ?? [] : [];
+			const frontmatterTags = task[Key.FrontMatterTags] ?? [];
+			if (lineTags.length || frontmatterTags.length) return <span className="taskItemTags" ref={(element) => {
+				if (element) renderTaskTagPills(element, lineTags, frontmatterTags, settings, settings.taskCardStyle);
+			}} />;
+		}
 		if (value === "") return <span className="taskBoardTablePlaceholder">—</span>;
 		const style = tableViewData.columnStyles?.[column];
 		const mode = style?.colorMode ?? (column === "status" || column === "priority" ? column : "none");
@@ -658,8 +683,20 @@ const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndS
 		const tone = mode === "status" ? (status ? chipColors[status.type] : undefined)
 			: mode === "priority" ? (task.priority ? task.priority === 1 ? "orange" : "purple" : undefined)
 				: mode === "value" ? tones[Math.abs(Array.from(value).reduce((hash, char) => (hash * 31 + char.charCodeAt(0)) | 0, 0)) % tones.length] : undefined;
+		if (column === Key.Status) {
+			const showSymbol = !isTaskNoteFor(task) && settings.taskCardStyle === taskCardStyleNames.EMOJI;
+			const icon = status?.lucideIcon?.trim().replace(/^lucide-/i, "");
+			return <span className="taskBoardTableChip" data-tone={tone}
+				style={status?.color ? { "--tb-table-tone": status.color } as React.CSSProperties : undefined}>
+				{showSymbol ? task.status.trim() && <span aria-hidden="true">{task.status}</span>
+					: icon ? <span className="taskBoardTableStatusIcon" aria-hidden="true"
+						ref={(element) => { if (element) { element.replaceChildren(); setIcon(element, icon); } }} />
+						: <Circle size={8} fill="currentColor" aria-hidden="true" />}
+				{value}
+			</span>;
+		}
 		if (style?.display === "compact") {
-			const Icon = column === "status" ? Circle : column === "priority" ? ArrowUp
+			const Icon = column === "priority" ? ArrowUp
 				: dateColumns.has(column) || column === "dueCountdown" ? CalendarDays : column === "tags" ? Tag : Type;
 			return <span className="taskBoardTableChip" data-tone={tone} title={value} aria-label={value}><Icon size={14} aria-hidden="true" /></span>;
 		}
@@ -671,9 +708,6 @@ const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndS
 			}) ?? [];
 			if (sessions.length) return <span className="taskBoardTableChips">{sessions.map((duration, index) =>
 				<span className="taskBoardTableChip" key={index}>{duration}</span>)}</span>;
-		}
-		if (column === "status") {
-			return <span className="taskBoardTableChip" data-tone={tone}><Circle size={8} fill="currentColor" /> {value}</span>;
 		}
 		if (column === "priority" && task.priority !== 0) {
 			return <span className="taskBoardTableChip" data-tone={tone}>{priority?.emoji && <span aria-hidden="true">{priority.emoji}</span>}{value}</span>;
@@ -695,6 +729,7 @@ const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndS
 
 	const renderSummary = (tasks: readonly taskItem[], label: string, key: string) => (
 		<tr className="taskBoardTableSummary" key={key}>
+			<td className="taskBoardTableSerial" data-table-pin="" />
 			{visibleColumns.map((column, index) => {
 				const mode = summaryModes?.[column];
 				const result = mode ? summarizeTableColumn(tasks, (task) => getCellValue(task, column), mode) : null;
@@ -703,12 +738,12 @@ const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndS
 					{result !== null && mode && <span className="taskBoardTableSummaryValue" title={`${summaryLabels[mode]} of ${columnLabel(column)}`}>{summaryLabels[mode]} · {column === "trackedTime" && mode !== "count" ? formatTrackedTime(result) : result.toLocaleString(undefined, { maximumFractionDigits: 2 })}</span>}
 				</td>;
 			})}
-			<td />
 		</tr>
 	);
 
 	const dataWidth = visibleColumns.reduce((sum, column) => sum + columnWidth(column), 0);
 	const columnCount = visibleColumns.length + 1;
+	let serial = 0;
 	const displayedCount = visibleEntries.filter((entry) => entry.kind === "task").length;
 	return (
 		<div className={`taskBoardTableView${tableViewData.wrapText === false ? " taskBoardTableView--noWrap" : ""}${tableViewData.compact ? " taskBoardTableView--compact" : ""}${tableViewData.striped ? " taskBoardTableView--striped" : ""}`}>
@@ -718,12 +753,13 @@ const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndS
 			<div className={`taskBoardTableSplit${showGantt ? " has-gantt" : ""}`}
 				style={{ "--tb-gantt-pane-width": `${ganttWidth}%` } as React.CSSProperties}>
 				<div className="taskBoardTableViewScrollContainer" ref={tableContainerRef}>
-					<table className="taskBoardTable" data-pinned={pinOffsets.size ? "" : undefined} aria-label={currentView.viewName || "Tasks"} style={{ width: dataWidth + 42 }}>
+					<table className="taskBoardTable" data-pinned="" aria-label={currentView.viewName || "Tasks"} style={{ width: dataWidth + SERIAL_COLUMN_WIDTH }}>
 						<colgroup>
+							<col style={{ width: SERIAL_COLUMN_WIDTH }} />
 							{visibleColumns.map((column) => <col key={column} style={{ width: columnWidth(column) }} />)}
-							<col style={{ width: 42 }} />
 						</colgroup>
 						<thead><tr ref={headerRowRef}>
+							<th scope="col" data-table-pin="" className="taskBoardTableSerial" aria-label="Row number">#</th>
 							{visibleColumns.map((column) => {
 								const sortIndex = sortRules.findIndex((rule) => rule.column === column);
 								const direction = sortRules[sortIndex]?.direction;
@@ -745,13 +781,16 @@ const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndS
 											{direction && (direction === "asc" ? <ArrowUp size={13} /> : <ArrowDown size={13} />)}
 											{direction && sortRules.length > 1 && <small>{sortIndex + 1}</small>}
 										</button>
+										<button type="button" className="taskBoardTableHeaderMenuButton" aria-label={`Column options for ${columnLabel(column)}`}
+											aria-haspopup="menu" onClick={(event) => showHeaderMenu(event.currentTarget, column)}>
+											<MoreVertical size={14} aria-hidden="true" />
+										</button>
 									</div>
 									<span className="taskBoardTableResizeHandle" role="separator" aria-orientation="vertical" aria-label={`Resize ${columnLabel(column)} column`}
 										aria-valuemin={MIN_COLUMN_WIDTH} aria-valuemax={MAX_COLUMN_WIDTH} aria-valuenow={columnWidth(column)} tabIndex={0}
 										onPointerDown={(event) => handleResizeStart(column, event)} onKeyDown={(event) => handleResizeKeyDown(column, event)} />
 								</th>;
 							})}
-							<th scope="col" aria-label="Task actions" />
 						</tr></thead>
 						<tbody>
 							{visibleEntries.map((entry) => {
@@ -771,10 +810,19 @@ const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndS
 								if (entry.kind === "summary") return renderSummary(entry.rows, `${entry.label} subtotal`, `subtotal:${entry.key}`);
 								if (entry.kind !== "task") return null;
 								const task = entry.row;
+								const rowNumber = ++serial;
 								return <tr key={taskRowKey(task)} className="taskBoardTableTaskRow" onDoubleClick={(event) => {
 									const target = event.target as HTMLElement;
 									if (!target.closest("button, input, select, textarea, a, .taskBoardTableEditor")) openEditor(task);
 								}}>
+									<td className="taskBoardTableSerial" data-table-pin="">
+										<button type="button" className="taskBoardTableSerialEdit" title="Open task editor"
+											aria-label={`Row ${rowNumber}: Open task editor for ${getDisplayValue(task, "title")}`}
+											onClick={() => openEditor(task)}>
+											<span className="taskBoardTableSerialNumber" aria-hidden="true">{rowNumber}</span>
+											<Pencil size={14} className="taskBoardTableSerialPencil" aria-hidden="true" />
+										</button>
+									</td>
 									{visibleColumns.map((column) => {
 										const value = getDisplayValue(task, column);
 										const editing = editingCell?.task.id === task.id && editingCell.task.filePath === task.filePath && editingCell.column === column;
@@ -807,7 +855,6 @@ const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndS
 												</> : <span title={value}>{renderCellContent(task, column, value)}</span>}
 										</td>;
 									})}
-									<td className="taskBoardTableRowAction"><button type="button" title="Open task editor" aria-label={`Open task editor for ${getDisplayValue(task, "title")}`} onClick={() => openEditor(task)}><Pencil size={14} /></button></td>
 								</tr>;
 							})}
 						</tbody>
