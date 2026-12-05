@@ -5,6 +5,12 @@ import { taskItemKeyToNameMapping } from "../../../interfaces/Mapping.js";
 
 const extraLabels: Record<string, string> = {
 	taskType: "Task type", description: "Description", dateModified: "Last modified", dueCountdown: "Due countdown", trackedTime: "Tracked time",
+	subtasksProgress: "Subtasks progress", blockedByProgress: "Blocked by tasks progress",
+};
+const extraIcons: Record<string, string> = {
+	taskType: "list-tree", description: "align-left", dateModified: "history", dueCountdown: "timer",
+	trackedTime: "clock", subtasksProgress: "list-checks", blockedByProgress: "git-branch",
+	taskLocation: "list-ordered", frontmatterTags: "tags", body: "text",
 };
 const aliases: Record<string, readonly string[]> = {
 	body: [Key.SubTasks, Key.SubTasksMinimized],
@@ -22,6 +28,7 @@ export function getTableColumns(properties: SupportedPropertiesConfig[]) {
 	return Array.from(keys, (key) => ({
 		key,
 		label: configured.get(key)?.name || taskItemKeyToNameMapping[key] || extraLabels[key] || key,
+		icon: configured.get(key)?.icon || extraIcons[key] || "list",
 		numeric: key === "trackedTime" || (key !== "id" && configured.get(key)?.type === PropertyTypeConfig.numeric),
 	}));
 }

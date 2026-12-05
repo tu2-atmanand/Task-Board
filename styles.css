@@ -13337,3 +13337,57 @@ body .task-board-color-picker-panel button.task-board-color-picker-copy:disabled
 	.tbDropDownMenu { animation: none; }
 }
 .taskBoardTablePanelRow > .tbDropDownTrigger { flex: 1; }
+
+.taskBoardTablePropertyIcon {
+	display: inline-flex;
+	align-items: center;
+	flex: none;
+}
+
+.taskBoardTablePropertyIcon svg { width: 14px; height: 14px; }
+.taskBoardTableHeaderCell .taskBoardTableSortButton.is-icon-only { justify-content: center; }
+
+.taskBoardTablePlainValue,
+.taskBoardTableIconValue {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+}
+
+.taskBoardTableIconValue { color: var(--tb-table-tone, var(--tb-table-muted)); }
+.taskBoardTable td[data-tag-tone] {
+	background: color-mix(in srgb, var(--tb-table-tone) 13%, var(--tb-table-row, var(--tb-table-surface)));
+}
+
+.taskBoardTableProgress,
+.taskBoardTableProgressTrack {
+	display: inline-flex;
+	align-items: center;
+	gap: 3px;
+	max-width: 100%;
+	vertical-align: middle;
+}
+
+.taskBoardTableProgress {
+	--tb-progress-complete: var(--tb-table-tone, var(--color-green, #21875d));
+	--tb-progress-empty: var(--tb-table-border);
+}
+
+.taskBoardTableProgress circle {
+	fill: none;
+	stroke: var(--tb-progress-empty);
+	stroke-width: 3;
+	transform: rotate(-90deg);
+	transform-origin: center;
+}
+
+.taskBoardTableProgress .is-complete circle { stroke: var(--tb-progress-complete); }
+
+.taskBoardTableProgressTrack > span {
+	width: 6px;
+	height: 7px;
+	border-radius: 4px;
+	background: var(--tb-progress-empty);
+}
+
+.taskBoardTableProgressTrack > .is-complete { background: var(--tb-progress-complete); }

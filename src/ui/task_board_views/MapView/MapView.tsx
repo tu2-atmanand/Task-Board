@@ -43,6 +43,7 @@ type MapViewProps = {
 	currentViewIndex: number;
 	filteredTasks: taskJsonMerged;
 	focusOnTaskId?: string;
+	searchReset?: number;
 };
 
 const nodeTypes = {
@@ -52,7 +53,7 @@ const nodeTypes = {
 
 
 const MapView: React.FC<MapViewProps> = ({
-	plugin, parentComponent, activeBoardData, currentView, currentViewIndex, filteredTasks, focusOnTaskId
+	plugin, parentComponent, activeBoardData, currentView, currentViewIndex, filteredTasks, focusOnTaskId, searchReset
 }) => {
 	plugin.settings.data.lastViewHistory.taskId = ""; // Clear the taskId after focusing once
 	const mapViewSettings = plugin.settings.data.mapView;
@@ -887,7 +888,7 @@ const MapView: React.FC<MapViewProps> = ({
 						onClick={() => toggleTasksImporterPanel()} ><PanelLeftOpenIcon size={20} />
 					</button>
 
-					<TasksImporterPanel
+					<TasksImporterPanel key={searchReset}
 						plugin={plugin}
 						allTasksArranged={[allTasksFlattened]}
 						activeBoardSettings={activeBoardData}
@@ -1040,7 +1041,7 @@ const MapView: React.FC<MapViewProps> = ({
 							{/* <MapViewSelectionDebugger /> */}
 						</ReactFlow>
 
-						<TasksImporterPanel
+						<TasksImporterPanel key={searchReset}
 							plugin={plugin}
 							allTasksArranged={[allTasksFlattened]}
 							activeBoardSettings={activeBoardData}

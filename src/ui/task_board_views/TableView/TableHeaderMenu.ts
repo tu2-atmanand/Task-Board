@@ -26,7 +26,21 @@ export function buildTableHeaderMenu(options: {
 			.setChecked((style?.align ?? "left") === align).onClick(() => setStyle({ align })));
 	}
 	menu.addItem((item) => item.setTitle(pinned ? "Unpin column" : "Pin column").setIcon(pinned ? "pin-off" : "pin").onClick(options.setPinned));
-	if (key !== "title" && key !== "filePath") {
+	if (key === "status") {
+		menu.addItem((item) => item.setTitle("Show only icon").setIcon("circle-check")
+			.setChecked(!!style?.statusIconOnly).onClick(() => setStyle({ statusIconOnly: !style?.statusIconOnly })));
+	} else if (key === "priority") {
+		menu.addItem((item) => {
+			item.setTitle("Show…").setIcon("list");
+			const submenu = item.setSubmenu();
+			for (const [mode, label] of [["icon", "Only icon"], ["emoji", "Only emoji"], ["icon-name", "Icon and name"],
+				["emoji-name", "Emoji and name"], ["name", "Only name"]] as const) {
+				submenu.addItem((choice) => choice.setTitle(label)
+					.setChecked((style?.priorityDisplay ?? (style?.display === "compact" ? "icon" : "emoji-name")) === mode)
+					.onClick(() => setStyle({ priorityDisplay: mode })));
+			}
+		});
+	} else if (!["title", "filePath", "subtasksProgress", "blockedByProgress"].includes(key)) {
 		menu.addItem((item) => item.setTitle(style?.display === "compact" ? "Show detailed cells" : "Show compact cells")
 			.setIcon("text").onClick(() => setStyle({ display: style?.display === "compact" ? "details" : "compact" })));
 	}
@@ -54,7 +68,7 @@ export function buildTableHeaderMenu(options: {
 	menu.addSeparator();
 	if (!["body", "description", "filePath", "trackedTime"].includes(key)) {
 		const defaultColor = key === "status" || key === "priority" ? key : "none";
-		for (const [colorMode, label] of [["none", "No color"], ["priority", "Priority color"], ["status", "Status color"], ["value", "Color by value"]] as const) {
+		for (const [colorMode, label] of [["none", "No color"], ["priority", "Priority color"], ["status", "Status color"], ["tag", "Tag color"], ["value", "Color by value"]] as const) {
 			menu.addItem((item) => item.setTitle(label).setChecked((style?.colorMode ?? defaultColor) === colorMode)
 				.onClick(() => setStyle({ color: undefined, colorMode })));
 		}

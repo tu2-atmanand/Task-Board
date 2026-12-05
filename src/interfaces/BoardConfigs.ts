@@ -159,12 +159,14 @@ export interface MapView {
 export type TableSortRule = { column: string; direction: "asc" | "desc" };
 export type TableSummary = "count" | "sum" | "average" | "min" | "max";
 
+export type TablePriorityDisplay = "icon" | "emoji" | "icon-name" | "emoji-name" | "name";
+
 export interface TableView {
 	columnWidths?: Record<string, number>;
 	columnOrder?: string[];
 	columnVisibility?: Record<string, boolean>; // Legacy column overrides
 	explicitColumnVisibility?: boolean;
-	columnStyles?: Record<string, { label?: string; align?: "left" | "center" | "right"; color?: string; display?: "compact" | "details"; colorMode?: "none" | "status" | "priority" | "value" }>;
+	columnStyles?: Record<string, { label?: string; align?: "left" | "center" | "right"; color?: string; display?: "compact" | "details"; statusIconOnly?: boolean; priorityDisplay?: TablePriorityDisplay; colorMode?: "none" | "status" | "priority" | "tag" | "value" }>;
 	sortColumn?: string;
 	sortDirection?: "asc" | "desc";
 	sortRules?: TableSortRule[];

@@ -62,6 +62,7 @@ const TaskBoardViewContainer: React.FC<{ plugin: TaskBoard, currentBoardData: Bo
 	const [softRefreshCount, setSoftRefreshCount] = useState(0);
 	const [freshInstall, setFreshInstall] = useState(false);
 	const [searchQuery, setSearchQuery] = useState(plugin.settings.data.searchQuery ?? "");
+	const [searchReset, setSearchReset] = useState(0);
 	const [showAllElements, setShowAllElements] = useState(true); // show elements for screens larger than 1000px
 	const [isSmallWidthScreen, setIsSmallWidthScreen] = useState(false); // show elements for screens smaller than 800px
 	const [boardDrawerVisible, setboardDrawerVisible] = useState(boardData.viewsPanel.isOpen);
@@ -337,6 +338,7 @@ const TaskBoardViewContainer: React.FC<{ plugin: TaskBoard, currentBoardData: Bo
 		void saveMapViewIfNeeded();
 
 		if (showSearchInput) {
+			setSearchReset((reset) => reset + 1);
 			setSearchQuery("");
 			// el.currentTarget.focus();
 			plugin.settings.data.searchQuery = "";
@@ -373,6 +375,7 @@ const TaskBoardViewContainer: React.FC<{ plugin: TaskBoard, currentBoardData: Bo
 		}, 100);
 
 		if (!lowerQuery.trim()) {
+			if (!fileteredAllTasks && showSearchInput) setSearchReset((reset) => reset + 1);
 			eventEmitter.emit("REFRESH_COLUMN");
 
 			window.setTimeout(() => {
@@ -1484,6 +1487,7 @@ const TaskBoardViewContainer: React.FC<{ plugin: TaskBoard, currentBoardData: Bo
 						{boardData && currentView ? (
 							currentView.viewType === viewTypeNames.kanban ? (
 								<KanbanBoardView
+									key={searchReset}
 									plugin={plugin}
 									parentComponent={currentLeaf ? currentLeaf.view : new Component()}
 									currentBoardData={boardData}
@@ -1494,7 +1498,7 @@ const TaskBoardViewContainer: React.FC<{ plugin: TaskBoard, currentBoardData: Bo
 								/>
 							) : currentView.viewType === viewTypeNames.table ? (
 								<TableView
-									key={`${boardData.id}:${currentView.viewId}`}
+									key={`${boardData.id}:${currentView.viewId}:${searchReset}`}
 									plugin={plugin}
 									currentView={currentView}
 									filteredAndSearchedTasks={filteredAndSearchedTasks}
@@ -1503,6 +1507,7 @@ const TaskBoardViewContainer: React.FC<{ plugin: TaskBoard, currentBoardData: Bo
 								/>
 							) : currentView.viewType === viewTypeNames.inbox ? (
 								<InboxView
+									key={searchReset}
 									plugin={plugin}
 									parentComponent={currentLeaf ? currentLeaf.view : new Component()}
 									currentBoardData={boardData}
@@ -1512,6 +1517,7 @@ const TaskBoardViewContainer: React.FC<{ plugin: TaskBoard, currentBoardData: Bo
 								/>
 							) : currentView.viewType === viewTypeNames.calendar ? (
 								<CalendarView
+									searchReset={searchReset}
 									plugin={plugin}
 									tasks={filteredAndSearchedTasks}
 									dateFormat={plugin.settings.data.dateFormat || DEFAULT_DATE_FORMAT}
@@ -1538,6 +1544,7 @@ const TaskBoardViewContainer: React.FC<{ plugin: TaskBoard, currentBoardData: Bo
 									</div>
 								) : (
 									<MapView
+										searchReset={searchReset}
 										plugin={plugin}
 										parentComponent={currentLeaf ? currentLeaf.view : new Component()}
 										activeBoardData={boardData}
@@ -1549,6 +1556,7 @@ const TaskBoardViewContainer: React.FC<{ plugin: TaskBoard, currentBoardData: Bo
 								)
 							) : currentView.viewType === viewTypeNames.list ? (
 								<ListView
+									key={searchReset}
 									plugin={plugin}
 									parentComponent={currentLeaf ? currentLeaf.view : new Component()}
 									currentBoardData={boardData}

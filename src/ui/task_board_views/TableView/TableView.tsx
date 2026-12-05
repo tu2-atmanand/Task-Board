@@ -40,6 +40,9 @@ import { buildTableHeaderMenu } from "./TableHeaderMenu.js";
 import { RecurrencePicker } from "../../../core/managers/Recurrence/Picker.js";
 import { describeRule } from "../../../core/managers/Recurrence/Rule.js";
 import { renderTaskTagPills } from "../../components/task_card/TaskCardHeader.js";
+import { compareTwoTags } from "../../../core/algorithms/ScanningFilterer.js";
+import { isTaskCompleted, isTaskLine } from "../../../utils/CheckBoxUtils.js";
+import { TableProgress, type TableProgressValue } from "./TableProgress.js";
 import { extractDescription } from "../../../utils/task_line/PropertiesParsing.js";
 
 interface TableViewProps {
@@ -58,11 +61,22 @@ const ROWS_PER_BATCH = 50;
 const MIN_COLUMN_WIDTH = 80;
 const MAX_COLUMN_WIDTH = 900;
 const SERIAL_COLUMN_WIDTH = 42;
+const ICON_COLUMN_WIDTH = 52;
+const progressColumn = (key: string) => key === "subtasksProgress" || key === "blockedByProgress";
+const minimumWidth = (key: string) => progressColumn(key) ? 48 : MIN_COLUMN_WIDTH;
+const TableIcon = memo(({ icon }: { icon: string }) => <span aria-hidden="true" className="taskBoardTablePropertyIcon"
+	ref={(element) => { if (element) { element.replaceChildren(); setIcon(element, icon.trim().replace(/^lucide-/i, "")); } }} />);
 const dateColumns = new Set(["createdDate", "startDate", "endDate", "scheduledDate", "dueDate", "completedDate", "cancelledDate", "reminder"]);
 const chipColors: Partial<Record<statusTypeNames, string>> = {
 	[statusTypeNames.DONE]: "green", [statusTypeNames.IN_PROGRESS]: "blue",
 	[statusTypeNames.ON_HOLD]: "orange", [statusTypeNames.CANCELLED]: "purple",
 };
+
+const statusIcons: Partial<Record<statusTypeNames, string>> = {
+	[statusTypeNames.DONE]: "circle-check", [statusTypeNames.IN_PROGRESS]: "circle-dashed",
+	[statusTypeNames.ON_HOLD]: "circle-pause", [statusTypeNames.CANCELLED]: "circle-x",
+};
+const priorityIcons = ["minus", "chevrons-up", "arrow-up", "equal", "arrow-down", "chevrons-down"];
 
 const editableColumns = new Set<TableColumnKey>([
 	DEFAULT_TASK_CACHE_KEYS.Title,
@@ -75,7 +89,7 @@ const editableColumns = new Set<TableColumnKey>([
 
 const taskRowKey = (task: taskItem) => JSON.stringify([task.filePath, task.id, task.taskLocation?.startLine]);
 
-const clampWidth = (width: number) => Math.max(MIN_COLUMN_WIDTH, Math.min(MAX_COLUMN_WIDTH, width));
+const clampWidth = (width: number, column: string) => Math.max(minimumWidth(column), Math.min(MAX_COLUMN_WIDTH, width));
 
 const defaultColumnWidth = (column: TableColumnKey): number => {
 	if (column === "title") return 260;
@@ -162,6 +176,29 @@ const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndS
 	const isTaskNoteFor = useCallback((task: taskItem) =>
 		isTaskNotePresentInTags(settings.taskNoteIdentifierTag, task.tags ?? []), [settings.taskNoteIdentifierTag]);
 
+	const getProgress = useMemo(() => {
+		const subtasks = new WeakMap<taskItem, TableProgressValue>();
+		const blockers = new WeakMap<taskItem, TableProgressValue>();
+		return (task: taskItem, column: string): TableProgressValue => {
+			const counts = column === "subtasksProgress" ? subtasks : blockers;
+			const existing = counts.get(task);
+			if (existing) return existing;
+			let result: TableProgressValue;
+			if (column === "subtasksProgress") {
+				const lines = (task.body ?? []).filter((line) => isTaskLine(line.trim()));
+				result = { total: lines.length, completed: lines.filter((line) => isTaskCompleted(line, false, plugin.settings)).length };
+			} else {
+				const blockers = [...new Set(task[Key.BlockedByTasks] ?? [])];
+				result = { total: blockers.length, completed: blockers.filter((id) => {
+					const blocker = cachedTasksById.get(id);
+					return !!blocker && isTaskCompleted(blocker.status, true, plugin.settings);
+				}).length };
+			}
+			counts.set(task, result);
+			return result;
+		};
+	}, [cachedTasksById, plugin.settings, settings.customStatuses]);
+
 	const getCellValue = useCallback((task: taskItem, column: TableColumnKey): TableValue => {
 		if (column === "dateModified") {
 			const file = plugin.app.vault.getAbstractFileByPath(task[DEFAULT_TASK_CACHE_KEYS.FilePath]);
@@ -182,6 +219,10 @@ const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndS
 			return typeof total === "number" && Number.isFinite(total) ? total : "";
 		}
 
+		if (progressColumn(column)) {
+			const { completed, total } = getProgress(task, column);
+			return total ? completed / total : "";
+		}
 		if (column === "taskType") return isTaskNoteFor(task) ? "Task note" : "Inline task";
 		if (column === "title") return cleanTaskTitleLegacy(task, true, settings);
 		if (column === "description") return extractDescription(task.body ?? []).join("\n");
@@ -195,11 +236,15 @@ const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndS
 			return JSON.stringify(value);
 		}
 		return typeof value === "number" && !Number.isFinite(value) ? "" : value;
-	}, [plugin, finished, properties, today, settings, tableViewData.countdownTarget, isTaskNoteFor]);
+	}, [plugin, finished, properties, today, settings, tableViewData.countdownTarget, isTaskNoteFor, getProgress]);
 
 	const getDisplayValue = useCallback((task: taskItem, column: TableColumnKey): string => {
 		const value = getCellValue(task, column);
 		if (value === "") return "";
+		if (progressColumn(column)) {
+			const { completed, total } = getProgress(task, column);
+			return `${completed} / ${total}`;
+		}
 		if (column === "dueCountdown" && typeof value === "number") return value === 0 ? "Due today" : value < 0 ? `${-value}d overdue` : `In ${value}d`;
 		if (column === "trackedTime" && typeof value === "number") return formatTrackedTime(value);
 		if (column === "status") return settings.customStatuses.find(({ symbol }) => symbol === value)?.name ?? String(value);
@@ -212,7 +257,7 @@ const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndS
 		}
 		if (typeof value === "number" && type === PropertyTypeConfig.dateTime) return formatDateTimeAsPerSettings(value, settings.dateTimeFormat);
 		return String(value);
-	}, [getCellValue, settings.customStatuses, settings.customPriorities, settings.dateFormat, settings.dateTimeFormat, properties]);
+	}, [getCellValue, settings.customStatuses, settings.customPriorities, settings.dateFormat, settings.dateTimeFormat, properties, getProgress]);
 
 	const sortedTasks = useMemo(() => sortTableRows(allTasks, sortRules, getCellValue), [allTasks, sortRules, getCellValue]);
 	const summaryModes = tableViewData.summaries;
@@ -269,7 +314,7 @@ const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndS
 		const startWidth = columnWidth(column);
 		let nextWidth = startWidth;
 		const handlePointerMove = (moveEvent: PointerEvent) => {
-			nextWidth = clampWidth(startWidth + moveEvent.clientX - startX);
+			nextWidth = clampWidth(startWidth + moveEvent.clientX - startX, column);
 			const columnWidths = {
 				...tableViewDataRef.current.columnWidths,
 				[column]: nextWidth,
@@ -308,7 +353,7 @@ const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndS
 		updateTableViewData({
 			columnWidths: {
 				...tableViewDataRef.current.columnWidths,
-				[column]: clampWidth(currentWidth + widthAdjustment),
+				[column]: clampWidth(currentWidth + widthAdjustment, column),
 			},
 		}, true);
 	};
@@ -550,9 +595,15 @@ const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndS
 	};
 
 	const columnLabel = (key: string) => tableViewData.columnStyles?.[key]?.label || columns.find((column) => column.key === key)?.label || key;
+	const priorityDisplay = tableViewData.columnStyles?.[Key.Priority]?.priorityDisplay
+		?? (tableViewData.columnStyles?.[Key.Priority]?.display === "compact" ? "icon" : "emoji-name");
+	const iconOnly = (key: string) => (key === Key.Status && !!tableViewData.columnStyles?.[key]?.statusIconOnly)
+		|| (key === Key.Priority && (priorityDisplay === "icon" || priorityDisplay === "emoji"));
+
 	const columnWidth = (key: string) => {
+		if (iconOnly(key)) return ICON_COLUMN_WIDTH;
 		const width = tableViewData.columnWidths?.[key];
-		return typeof width === "number" && Number.isFinite(width) ? clampWidth(width) : defaultColumnWidth(key);
+		return typeof width === "number" && Number.isFinite(width) ? clampWidth(width, key) : defaultColumnWidth(key);
 	};
 	const pinOffsets = new Map<string, number>();
 	let pinnedWidth = SERIAL_COLUMN_WIDTH;
@@ -562,7 +613,7 @@ const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndS
 		pinnedWidth += columnWidth(key);
 	}
 	const columnStyle = (key: string): React.CSSProperties => ({
-		textAlign: tableViewData.columnStyles?.[key]?.align,
+		textAlign: iconOnly(key) ? "center" : tableViewData.columnStyles?.[key]?.align,
 		left: pinOffsets.get(key),
 	});
 	const showHeaderMenu = (anchor: HTMLElement, key: string, event?: MouseEvent) => {
@@ -662,6 +713,7 @@ const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndS
 	};
 
 	const renderCellContent = (task: taskItem, column: string, value: string) => {
+		if (progressColumn(column)) return <TableProgress {...getProgress(task, column)} width={columnWidth(column)} />;
 		if (column === Key.Tags || column === Key.FrontMatterTags) {
 			const lineTags = column === Key.Tags ? task.tags ?? [] : [];
 			const frontmatterTags = task[Key.FrontMatterTags] ?? [];
@@ -679,15 +731,23 @@ const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndS
 			: mode === "priority" ? (task.priority ? task.priority === 1 ? "orange" : "purple" : undefined)
 				: mode === "value" ? tones[Math.abs(Array.from(value).reduce((hash, char) => (hash * 31 + char.charCodeAt(0)) | 0, 0)) % tones.length] : undefined;
 		if (column === Key.Status) {
-			const showSymbol = !isTaskNoteFor(task) && settings.taskCardStyle === taskCardStyleNames.EMOJI;
-			const icon = status?.lucideIcon?.trim().replace(/^lucide-/i, "");
-			return <span className="taskBoardTableChip" data-tone={tone}
-				style={status?.color ? { "--tb-table-tone": status.color } as React.CSSProperties : undefined}>
+			const compact = iconOnly(column);
+			const showSymbol = !compact && !isTaskNoteFor(task) && settings.taskCardStyle === taskCardStyleNames.EMOJI;
+			return <span className={compact ? "taskBoardTableIconValue" : "taskBoardTableChip"} data-tone={tone}
+				style={mode === "status" && status?.color ? { "--tb-table-tone": status.color } as React.CSSProperties : undefined}>
 				{showSymbol ? task.status.trim() && <span aria-hidden="true">{task.status}</span>
-					: icon ? <span className="taskBoardTableStatusIcon" aria-hidden="true"
-						ref={(element) => { if (element) { element.replaceChildren(); setIcon(element, icon); } }} />
-						: <Circle size={8} fill="currentColor" aria-hidden="true" />}
-				{value}
+					: <TableIcon icon={status?.lucideIcon || (status && statusIcons[status.type]) || "circle"} />}
+				{!compact && value}
+			</span>;
+		}
+		if (column === Key.Priority) {
+			const icon = <TableIcon icon={priority?.lucideIcon || priorityIcons[task.priority ?? 0] || "flag"} />;
+			const emoji = priority?.emoji && <span aria-hidden="true">{priority.emoji}</span>;
+			if (priorityDisplay === "emoji-name") return <span className="taskBoardTablePlainValue">{emoji}{value}</span>;
+			if (priorityDisplay === "emoji") return <span className="taskBoardTablePlainValue">{emoji || "—"}</span>;
+			return <span className={priorityDisplay === "icon" ? "taskBoardTableIconValue" : "taskBoardTableChip"} data-tone={tone}
+				style={mode === "priority" && priority?.color ? { "--tb-table-tone": priority.color } as React.CSSProperties : undefined}>
+				{priorityDisplay !== "name" && icon}{priorityDisplay !== "icon" && value}
 			</span>;
 		}
 		if (style?.display === "compact") {
@@ -703,9 +763,6 @@ const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndS
 			}) ?? [];
 			if (sessions.length) return <span className="taskBoardTableChips">{sessions.map((duration, index) =>
 				<span className="taskBoardTableChip" key={index}>{duration}</span>)}</span>;
-		}
-		if (column === "priority" && task.priority !== 0) {
-			return <span className="taskBoardTableChip" data-tone={tone}>{priority?.emoji && <span aria-hidden="true">{priority.emoji}</span>}{value}</span>;
 		}
 		const values = task[column];
 		if ((properties.get(column)?.type === PropertyTypeConfig.list || column === "frontmatterTags") && Array.isArray(values)) {
@@ -736,6 +793,7 @@ const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndS
 		</tr>
 	);
 
+	const usesTagColor = visibleColumns.some((key) => tableViewData.columnStyles?.[key]?.colorMode === "tag");
 	const dataWidth = visibleColumns.reduce((sum, column) => sum + columnWidth(column), 0);
 	const columnCount = visibleColumns.length + 1;
 	let serial = 0;
@@ -769,20 +827,21 @@ const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndS
 									aria-sort={sortIndex === 0 ? direction === "desc" ? "descending" : "ascending" : undefined}>
 									<div className="taskBoardTableHeaderCell" data-align={tableViewData.columnStyles?.[column]?.align}>
 										<GripVertical className="taskBoardTableDragHandle" size={14} aria-hidden="true" />
-										<button type="button" className="taskBoardTableSortButton" aria-keyshortcuts="Shift+F10" onClick={(event) => handleSort(column, event.shiftKey)}
+										<button type="button" className={`taskBoardTableSortButton${iconOnly(column) ? " is-icon-only" : ""}`} aria-keyshortcuts="Shift+F10" onClick={(event) => handleSort(column, event.shiftKey)}
 											aria-label={`Sort by ${columnLabel(column)} (Shift-click to add a sort rule)`}>
-											<span>{columnLabel(column)}</span>
-											{direction && (direction === "asc" ? <ArrowUp size={13} /> : <ArrowDown size={13} />)}
-											{direction && sortRules.length > 1 && <small>{sortIndex + 1}</small>}
+											<TableIcon icon={catalog.find((field) => field.key === column)?.icon ?? "list"} />
+											{!iconOnly(column) && <span>{columnLabel(column)}</span>}
+											{!iconOnly(column) && direction && (direction === "asc" ? <ArrowUp size={13} /> : <ArrowDown size={13} />)}
+											{!iconOnly(column) && direction && sortRules.length > 1 && <small>{sortIndex + 1}</small>}
 										</button>
 										<button type="button" className="taskBoardTableHeaderMenuButton" aria-label={`Column options for ${columnLabel(column)}`}
 											aria-haspopup="menu" onClick={(event) => showHeaderMenu(event.currentTarget, column)}>
 											<MoreVertical size={14} aria-hidden="true" />
 										</button>
 									</div>
-									<span className="taskBoardTableResizeHandle" role="separator" aria-orientation="vertical" aria-label={`Resize ${columnLabel(column)} column`}
-										aria-valuemin={MIN_COLUMN_WIDTH} aria-valuemax={MAX_COLUMN_WIDTH} aria-valuenow={columnWidth(column)} tabIndex={0}
-										onPointerDown={(event) => handleResizeStart(column, event)} onKeyDown={(event) => handleResizeKeyDown(column, event)} />
+									{!iconOnly(column) && <span className="taskBoardTableResizeHandle" role="separator" aria-orientation="vertical" aria-label={`Resize ${columnLabel(column)} column`}
+										aria-valuemin={minimumWidth(column)} aria-valuemax={MAX_COLUMN_WIDTH} aria-valuenow={columnWidth(column)} tabIndex={0}
+										onPointerDown={(event) => handleResizeStart(column, event)} onKeyDown={(event) => handleResizeKeyDown(column, event)} />}
 								</th>;
 							})}
 						</tr></thead>
@@ -805,6 +864,9 @@ const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndS
 								if (entry.kind !== "task") return null;
 								const task = entry.row;
 								const rowNumber = ++serial;
+								const tags = usesTagColor ? [...(task.tags ?? []), ...(task[Key.FrontMatterTags] ?? [])] : [];
+								const tagColor = tags.length ? settings.tagColors.find(({ name }) =>
+									tags.some((tag) => compareTwoTags(name, tag)))?.color : undefined;
 								return <tr key={taskRowKey(task)} className="taskBoardTableTaskRow" onDoubleClick={(event) => {
 									const target = event.target as HTMLElement;
 									if (!target.closest("button, input, select, textarea, a, .taskBoardTableEditor")) openEditor(task);
@@ -821,8 +883,11 @@ const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndS
 										const value = getDisplayValue(task, column);
 										const editing = editingCell?.task.id === task.id && editingCell.task.filePath === task.filePath && editingCell.column === column;
 										const editable = isEditable(task, column);
-										return <td key={column} data-tone={tableViewData.columnStyles?.[column]?.color}
-											data-table-pin={pinOffsets.has(column) ? "" : undefined} style={columnStyle(column)}>
+										const tagTone = tableViewData.columnStyles?.[column]?.colorMode === "tag" &&
+											(column !== Key.Priority || priorityDisplay !== "emoji-name") ? tagColor : undefined;
+										return <td key={column} data-tag-tone={tagTone ? "" : undefined} data-tone={tableViewData.columnStyles?.[column]?.color}
+											data-table-pin={pinOffsets.has(column) ? "" : undefined}
+											style={tagTone ? { ...columnStyle(column), "--tb-table-tone": tagTone } as React.CSSProperties : columnStyle(column)}>
 											{column === "filePath" ? <button type="button" className="taskBoardTableSource" aria-label={`Open source for ${getDisplayValue(task, "title")}`}
 												onClick={(event) => void openSource(task, event.ctrlKey || event.metaKey)}><FileText size={14} /><span>{task.filePath.split("/").pop()?.replace(/\.md$/i, "") || "Open source"}</span><ExternalLink size={12} /></button>
 												: column === Key.TaskLocation && value ? <button type="button" className="taskBoardTableSource"
