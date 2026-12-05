@@ -753,7 +753,7 @@ const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndS
 			<div className={`taskBoardTableSplit${showGantt ? " has-gantt" : ""}`}
 				style={{ "--tb-gantt-pane-width": `${ganttWidth}%` } as React.CSSProperties}>
 				<div className="taskBoardTableViewScrollContainer" ref={tableContainerRef}>
-					<table className="taskBoardTable" data-pinned="" style={{ width: dataWidth + SERIAL_COLUMN_WIDTH }}>
+					<table className="taskBoardTable" data-pinned="" aria-label={currentView.viewName || "Tasks"} style={{ width: dataWidth + SERIAL_COLUMN_WIDTH }}>
 						<colgroup>
 							<col style={{ width: SERIAL_COLUMN_WIDTH }} />
 							{visibleColumns.map((column) => <col key={column} style={{ width: columnWidth(column) }} />)}
@@ -817,6 +817,7 @@ const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndS
 								}}>
 									<td className="taskBoardTableSerial" data-table-pin="">
 										<button type="button" className="taskBoardTableSerialEdit"
+											aria-label={`Row ${rowNumber}: Open task editor for ${getDisplayValue(task, "title")}`}
 											onClick={() => openEditor(task)}>
 											<span className="taskBoardTableSerialNumber" aria-hidden="true">{rowNumber}</span>
 											<Pencil size={14} className="taskBoardTableSerialPencil" aria-hidden="true" />
@@ -850,6 +851,7 @@ const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndS
 													</div>
 														: editable ? <>
 															<button type="button" className={`taskBoardTableCellButton${column === "title" ? " is-title" : ""}`} hidden={editing}
+																aria-label={`Edit ${columnLabel(column)} for ${getDisplayValue(task, "title")}${value && column !== "title" ? `: ${value}` : ""}`}
 																onClick={(event) => beginCellEdit(task, column, event.currentTarget)}>{renderCellContent(task, column, value)}</button>
 															{editing && renderCellEditor(task, column)}
 														</> : <span>{renderCellContent(task, column, value)}</span>}

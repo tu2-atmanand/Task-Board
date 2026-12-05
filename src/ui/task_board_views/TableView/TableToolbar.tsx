@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { ArrowDown, ArrowDownUp, ArrowUp, Columns3, Download, GanttChartSquare, Search, SlidersHorizontal, X } from "lucide-react";
+import { ArrowDown, ArrowDownUp, ArrowUp, Download, GanttChartSquare, Search, SlidersHorizontal, X } from "lucide-react";
 import { DropDown } from "../../modals/drop_down/DropDown.js";
 import type { TableSortRule, TableSummary, TableView } from "../../../interfaces/BoardConfigs.js";
 
@@ -63,19 +63,19 @@ export function TableToolbar(props: ToolbarProps) {
 
 	const showGantt = config.showGantt ?? config.showTimeline ?? false;
 	return (
-		<div className="taskBoardTableToolbar">
+		<div className="taskBoardTableToolbar" ref={controlsRef}>
 			<div className="taskBoardTableToolbarLeft">
 				<label className="taskBoardTableSearch">
 					<Search size={15} aria-hidden="true" />
 					<input type="search" aria-label="Search table" placeholder="Search table…" value={props.query} onChange={(event) => props.onQuery(event.target.value)} />
 				</label>
-				<button type="button" aria-expanded={panel === "display"} onClick={(event) => toggle(event, "display")}><SlidersHorizontal size={15} /></button>
-				<button type="button" aria-expanded={panel === "arrange"} className={groups.length || rules.length ? "is-active" : ""} onClick={(event) => toggle(event, "arrange")}><ArrowDownUp size={15} /></button>
-				<button type="button" aria-expanded={panel === "export"} onClick={(event) => toggle(event, "export")}><Download size={15} /></button>
+				<button type="button" aria-label="Display options" aria-expanded={panel === "display"} onClick={(event) => toggle(event, "display")}><SlidersHorizontal size={15} /></button>
+				<button type="button" aria-label="Group and sort" aria-expanded={panel === "arrange"} className={groups.length || rules.length ? "is-active" : ""} onClick={(event) => toggle(event, "arrange")}><ArrowDownUp size={15} /></button>
+				<button type="button" aria-label="Export table" aria-expanded={panel === "export"} onClick={(event) => toggle(event, "export")}><Download size={15} /></button>
 			</div>
 
 			<div className="taskBoardTableToolbarLeft">
-				<div className="taskBoardTableControls" ref={controlsRef}>
+				<div className="taskBoardTableControls">
 					<button type="button" aria-pressed={showGantt} className={showGantt ? "is-active" : ""} onClick={() => { setPanel(null); onConfig({ showGantt: !showGantt, showTimeline: undefined }); }}><GanttChartSquare size={15} /> Gantt chart</button>
 					{panel && <section className="taskBoardTablePanel" aria-label={panel === "arrange" ? "Grouping and sorting" : panel}>
 						{panel === "arrange" && <>

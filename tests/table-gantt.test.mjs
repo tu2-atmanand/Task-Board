@@ -6,7 +6,7 @@ const { outputFiles } = await build({
   entryPoints: ["src/ui/task_board_views/TableView/TableGanttModel.ts"],
   bundle: true, platform: "node", format: "esm", write: false,
 });
-const { initialDayWindow, extendDayWindow, ganttDragRange, zoomDayWidth } =
+const { initialDayWindow, extendDayWindow, ganttDependencyPath, ganttDragRange, zoomDayWidth } =
   await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString("base64")}`);
 
 test("incremental navigation extends in either direction and bounds the number of columns", () => {
@@ -32,4 +32,11 @@ test("cursor zoom grows and shrinks day columns within the supported bounds", ()
   assert.ok(zoomDayWidth(30, 50) < 30);
   assert.equal(zoomDayWidth(89, -100), 90);
   assert.equal(zoomDayWidth(15, 100), 14);
+});
+
+test("stepped dependencies approach a backward target from its left, including on the same row", () => {
+  const route = ganttDependencyPath({ x: 100, y: 40 }, { x: 60, y: 40 });
+  assert.match(route, /^M 100 40 H (\d+) V (\d+) H (\d+) V 40 H 60$/);
+  const [, exit, lane, approach] = route.match(/^M 100 40 H (\d+) V (\d+) H (\d+)/);
+  assert.ok(Number(exit) > 100 && Number(lane) !== 40 && Number(approach) < 60);
 });

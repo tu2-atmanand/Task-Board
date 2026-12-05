@@ -43,7 +43,6 @@ const TaskBoardViewContainer: React.FC<{ plugin: TaskBoard, currentBoardData: Bo
 
 		// Clamp lastViewIndex to valid range
 		const validIndex = Math.max(0, Math.min(currentBoardData.lastViewIndex, currentBoardData.views.length - 1));
-		console.log("Current view: ", currentBoardData.views[validIndex].viewType)
 		return currentBoardData.views[validIndex];
 	});
 
@@ -52,7 +51,9 @@ const TaskBoardViewContainer: React.FC<{ plugin: TaskBoard, currentBoardData: Bo
 	const drawerRef = useRef<HTMLDivElement>(null);
 	const filterPopoverRef = useRef<AdvancedFilterPopover | null>(null);
 	const [loading, setLoading] = useState(true);
-	const [showSearchInput, setShowSearchInput] = useState(currentView?.viewType !== viewTypeNames.table && plugin.settings.data.searchQuery ? true : false);
+	const isTableView = currentView?.viewType === viewTypeNames.table;
+	const [boardSearchOpen, setShowSearchInput] = useState(Boolean(plugin.settings.data.searchQuery));
+	const showSearchInput = !isTableView && boardSearchOpen;
 	const [viewWidth, setviewWidth] = useState<number>(currentLeaf ? currentLeaf.width : 800);
 	const [sidebarAnimating, setSidebarAnimating] = useState(false);
 
@@ -206,7 +207,7 @@ const TaskBoardViewContainer: React.FC<{ plugin: TaskBoard, currentBoardData: Bo
 			setFilteredTasks(viewLevelFilterTasks);
 
 			// Apply search filter if search query exists
-			if (searchQuery.trim() !== "") {
+			if (!isTableView && searchQuery.trim() !== "") {
 				const searchFiltered = handleSearchSubmit(viewLevelFilterTasks);
 				// setLoading(false);
 				return searchFiltered || viewLevelFilterTasks;
@@ -1374,7 +1375,7 @@ const TaskBoardViewContainer: React.FC<{ plugin: TaskBoard, currentBoardData: Bo
 										ref={searchInputElement}
 									/>
 								)}
-								{currentView?.viewType !== viewTypeNames.table && (
+								{!isTableView && (
 									<button
 										className="searchTaskBtn"
 										onClick={() => handleSearchButtonClick()}

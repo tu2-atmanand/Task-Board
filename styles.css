@@ -10406,9 +10406,6 @@ li[data-task=b]>p>input:checked {
 	flex-direction: row;
 }
 
-.taskBoardTableToolbarLeft {
-
-}
 
 .taskBoardTableHeading,
 .taskBoardTableSearch,
@@ -10867,10 +10864,8 @@ li[data-task=b]>p>input:checked {
 }
 
 .taskBoardGanttCanvas {
-	background-image:
-		repeating-linear-gradient(to right, transparent 0 calc(var(--tb-gantt-day-width) - 1px), var(--tb-table-border) calc(var(--tb-gantt-day-width) - 1px) var(--tb-gantt-day-width)),
-		repeating-linear-gradient(to right, transparent 0 calc(5 * var(--tb-gantt-day-width)), color-mix(in srgb, var(--tb-table-muted-surface) 70%, transparent) calc(5 * var(--tb-gantt-day-width)) calc(7 * var(--tb-gantt-day-width)));
-	background-position: 0 0, var(--tb-gantt-week-offset) 0;
+	background-image: repeating-linear-gradient(to right, transparent 0 calc(5 * var(--tb-gantt-day-width)), color-mix(in srgb, var(--tb-table-muted-surface) 70%, transparent) calc(5 * var(--tb-gantt-day-width)) calc(7 * var(--tb-gantt-day-width)));
+	background-position: var(--tb-gantt-week-offset) 0;
 	box-sizing: border-box;
 	isolation: isolate;
 	position: relative;
@@ -13185,6 +13180,7 @@ body .task-board-color-picker-panel button.task-board-color-picker-copy:disabled
 
 .taskBoardGanttBar:has(.taskBoardGanttPort) { overflow: visible; }
 
+.taskBoardGanttGrid,
 .taskBoardGanttLinks {
 	position: absolute;
 	inset: 0;
@@ -13192,6 +13188,15 @@ body .task-board-color-picker-panel button.task-board-color-picker-copy:disabled
 	height: 100%;
 	pointer-events: none;
 	fill: none;
+}
+
+.taskBoardGanttGrid {
+	stroke: var(--tb-table-border);
+	stroke-width: 1;
+	shape-rendering: crispEdges;
+}
+
+.taskBoardGanttLinks {
 	stroke: var(--tb-table-accent);
 	stroke-width: 1.25;
 	z-index: 1;
@@ -13219,24 +13224,37 @@ body .task-board-color-picker-panel button.task-board-color-picker-copy:disabled
 .taskBoardGanttPort.is-incoming { left: -8px; }
 .taskBoardGanttPort.is-incoming:hover { background: var(--tb-table-accent); }
 
+.taskBoardGanttNavigation {
+	position: sticky;
+	left: 0;
+	width: var(--tb-gantt-viewport-width);
+	height: 100%;
+	pointer-events: none;
+	z-index: 1;
+}
+
 .taskBoardGanttRow .taskBoardGanttNavigate {
 	position: absolute;
 	top: 50%;
 	transform: translateY(-50%);
-	z-index: 1;
+	pointer-events: auto;
 	width: 24px;
 	height: min(22px, 90%);
 	padding: 0;
 	color: var(--tb-table-accent);
 	cursor: pointer;
-		background: var(--background-modifier-border);
-			border: 1px solid var(--background-modifier-border-focus);
+	justify-content: center;
+	background: var(--background-modifier-border);
+	border: 1px solid var(--background-modifier-border-focus);
 }
 
 .taskBoardGanttRow .taskBoardGanttNavigate svg {
-		width: 16px;
-			height: 16px;
+	width: 16px;
+	height: 16px;
 }
+
+.taskBoardGanttNavigate[data-side="left"] { left: 3px; }
+.taskBoardGanttNavigate[data-side="right"] { right: 3px; }
 
 .tbDropDownTrigger {
 	display: inline-flex;

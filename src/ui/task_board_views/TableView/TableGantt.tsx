@@ -1,8 +1,8 @@
 import React, { useLayoutEffect, useRef, useState } from "react";
+import { ArrowLeft, ArrowRight } from "lucide-react";
 import type { taskItem } from "../../../interfaces/TaskItem.js";
 import { GANTT_DAY_MS, resolveGanttTaskRange, type resolveGanttDateProperties } from "../../../utils/GanttDates.js";
-import { extendDayWindow, ganttDragRange, GANTT_DAY_WIDTH, initialDayWindow, zoomDayWidth, type GanttDragMode, type GanttRange } from "./TableGanttModel.js";
-import { ArrowLeft, ArrowRight } from "lucide-react";
+import { extendDayWindow, ganttDependencyPath, ganttDragRange, GANTT_DAY_WIDTH, initialDayWindow, zoomDayWidth, type GanttDragMode, type GanttRange } from "./TableGanttModel.js";
 
 type Fields = ReturnType<typeof resolveGanttDateProperties>;
 export type GanttRow = { key: string; kind: "group" | "summary"; label: string }
@@ -32,6 +32,7 @@ interface Drag {
 const utc = { timeZone: "UTC" } as const;
 const monthLabel = new Intl.DateTimeFormat(undefined, { ...utc, month: "long", year: "numeric" });
 const dateLabel = new Intl.DateTimeFormat(undefined, { ...utc, dateStyle: "medium" });
+const arrow = ({ x, y }: { x: number; y: number }) => `M ${x - 4} ${y - 3} L ${x} ${y} L ${x - 4} ${y + 3}`;
 const formatDay = (day: number) => dateLabel.format(day * GANTT_DAY_MS);
 
 export function TableGantt({ rows, paneId, tableRef, fields, today, disabled, onLink, onSchedule, onOpenEditor }: Props) {
@@ -235,9 +236,9 @@ export function TableGantt({ rows, paneId, tableRef, fields, today, disabled, on
 		return (row.task.dependsOn ?? []).flatMap(id => {
 			const from = bars.get(byId.get(id) ?? "");
 			if (!from || from.right < 0 || to.left < 0 || from.right > days.count * width || to.left > days.count * width) return [];
-			const bend = Math.max(from.right + 12, (from.right + to.left) / 2);
+			const endpoint = { x: to.left, y: to.y };
 			return [<path key={JSON.stringify([row.key, id])}
-				d={`M ${from.right} ${from.y} C ${bend} ${from.y}, ${to.left - 12} ${to.y}, ${to.left} ${to.y} m -4 -3 l 4 3 -4 3`} />];
+				d={`${ganttDependencyPath({ x: from.right, y: from.y }, endpoint)} ${arrow(endpoint)}`} />];
 		});
 	});
 	const origin = link && bars.get(link.key);
@@ -252,8 +253,13 @@ export function TableGantt({ rows, paneId, tableRef, fields, today, disabled, on
 	}
 	const todayOffset = (today - days.start) * width;
 	const weekOffset = (new Date(days.start * GANTT_DAY_MS).getUTCDay() + 6) % 7;
+	const gridPath = daysInWindow.map((_, index) => {
+		const x = Math.round((index + 1) * width) - 0.5;
+		return `M ${x} 0 V ${Math.max(size.total, y)}`;
+	}).join(" ");
 	const chartStyle = {
-		width: days.count * width, minHeight: size.total,
+		width: days.count * width, minWidth: viewport.width, minHeight: size.total,
+		"--tb-gantt-viewport-width": `${viewport.width}px`,
 		"--tb-gantt-day-width": `${width}px`,
 		"--tb-gantt-week-offset": `${-weekOffset * width}px`,
 	} as React.CSSProperties;
@@ -278,10 +284,13 @@ export function TableGantt({ rows, paneId, tableRef, fields, today, disabled, on
 				extend(scroll);
 			}}>
 			<div className={`taskBoardGanttCanvas${link ? " is-linking" : ""}`} ref={canvasRef} style={chartStyle}>
+				<svg className="taskBoardGanttGrid" aria-hidden="true"><path d={gridPath} /></svg>
 				<svg className="taskBoardGanttLinks" aria-hidden="true">
 					{links}
-					{origin && link?.point && <path className="is-draft"
-						d={`M ${origin.right} ${origin.y} L ${link.point.x} ${link.point.y}`} />}
+					{origin && link?.point && <>
+						<path className="is-draft" d={ganttDependencyPath({ x: origin.right, y: origin.y }, link.point)} />
+						<path d={arrow(link.point)} />
+					</>}
 				</svg>
 				{today >= days.start && today < days.start + days.count &&
 					<div className="taskBoardGanttTodayLine" style={{ left: todayOffset, width }} aria-hidden="true" />}
@@ -311,9 +320,10 @@ export function TableGantt({ rows, paneId, tableRef, fields, today, disabled, on
 						onPointerDown={(event) => startDrag(event, row.key, saved)} onPointerMove={updateDrag}
 						onPointerUp={(event) => endDrag(event, row.task)} onPointerCancel={(event) => cancelDrag(event.pointerId)}
 						onLostPointerCapture={(event) => cancelDrag(event.pointerId)} onDoubleClick={(event) => { if (!(event.target as Element).closest("button")) onOpenEditor(row.task); }}>
-						{saved && side && <button type="button" className="taskBoardGanttNavigate"
-							style={{ left: viewport.left + (side === "left" ? 3 : viewport.width - 27) }}
-							aria-label={`Reveal ${row.label} to the ${side}`} onClick={() => reveal(saved, side)}>{side === "left" ? <ArrowLeft /> : <ArrowRight />}</button>}
+						{saved && side && <div className="taskBoardGanttNavigation">
+							<button type="button" className="taskBoardGanttNavigate" data-side={side}
+								aria-label={`Reveal ${row.label} to the ${side}`} onClick={() => reveal(saved, side)}>{side === "left" ? <ArrowLeft aria-hidden="true" /> : <ArrowRight aria-hidden="true" />}</button>
+						</div>}
 						{range && left <= right && <div className={`taskBoardGanttBar${active ? " is-preview" : ""}${row.completed ? " is-completed" : ""}`}
 							data-gantt-drag="move" title={caption} style={{ left: (left - days.start) * width + 2, width: (right - left + 1) * width - 4 }}>
 							{left === range[0] && <span className="taskBoardGanttHandle is-start" data-gantt-drag="start" />}

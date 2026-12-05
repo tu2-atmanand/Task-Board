@@ -30,3 +30,16 @@ export function ganttDragRange(mode: GanttDragMode, anchor: number, current: num
 		default: return [Math.min(anchor, current), Math.max(anchor, current)];
 	}
 }
+
+type GanttPoint = { x: number; y: number };
+
+/** Leave the source to the right and approach the target from the left. */
+export function ganttDependencyPath(from: GanttPoint, to: GanttPoint) {
+	const clearance = 12;
+	const start = `M ${from.x} ${from.y}`;
+	if (to.x - from.x >= 2 * clearance) {
+		return `${start} H ${(from.x + to.x) / 2} V ${to.y} H ${to.x}`;
+	}
+	const lane = from.y === to.y ? from.y + clearance : (from.y + to.y) / 2;
+	return `${start} H ${from.x + clearance} V ${lane} H ${to.x - clearance} V ${to.y} H ${to.x}`;
+}
