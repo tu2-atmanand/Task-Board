@@ -11,7 +11,14 @@ export interface TableColumn {
 
 export const summaryLabels: Record<TableSummary, string> = { count: "Filled", sum: "Sum", average: "Average", min: "Min", max: "Max" };
 
+const ganttColors = [
+	{ value: "priority", label: "Priority color" },
+	{ value: "status", label: "Status color" },
+	{ value: "tag", label: "Tag color" },
+] as const;
+
 interface ToolbarProps {
+	ganttDates: { key: string; name: string }[];
 	columns: TableColumn[];
 	rules: TableSortRule[];
 	groups: string[];
@@ -95,6 +102,16 @@ export function TableToolbar(props: ToolbarProps) {
 						["striped", "Alternate row shading", !!config.striped],
 						["showTotals", "Show summary dock", config.showTotals !== false],
 					] as const).map(([key, label, checked]) => <label key={key}><input type="checkbox" checked={checked} onChange={(event) => onConfig({ [key]: event.target.checked })} /> {label}</label>)}
+					<h3 className="taskBoardTablePanelDivider">Gantt chart</h3>
+					<div className="taskBoardTablePanelRow">Single-day date
+						<DropDown label="Gantt chart date" value={props.ganttDates.find(({ key }) => key === config.ganttDateProperty)?.key ?? ""}
+							options={[{ value: "", label: "Universal date" }, ...props.ganttDates.map(({ key, name }) => ({ value: key, label: name }))]}
+							onChange={(key) => onConfig({ ganttDateProperty: key || undefined })} />
+					</div>
+					<div className="taskBoardTablePanelRow">Bar color
+						<DropDown label="Gantt chart bar color" value={config.ganttColorMode ?? "priority"} options={ganttColors}
+							onChange={(value) => onConfig({ ganttColorMode: ganttColors.find(({ value: mode }) => mode === value)?.value })} />
+					</div>
 				</>}
 				{panel === "export" && <>
 					<h3>Export filtered tasks</h3>

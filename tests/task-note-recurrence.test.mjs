@@ -37,7 +37,7 @@ const result = await build({
 const { initialOccurrence, completeOccurrence, applyTaskNoteRecurrence, readRecurrenceAnchor, writeRecurrenceAnchor,
   extractTaskPropertiesOfSingleFormat, extractTaskNoteProperties, updateFrontmatterInMarkdownFile,
   calendarDurationFields, withTimeEstimate, sanitizeTaskProperty, DEFAULT_TASK_CACHE_KEYS, DEFAULT_SETTINGS,
-  addTaskDependency, removeTaskDependency, TFile, migrateLegacyPropertySettings, resolveGanttDateProperties, resolveGanttTaskRange, readGanttDay, writeGanttDay } =
+  addTaskDependency, removeTaskDependency, TFile, migrateLegacyPropertySettings, resolveGanttDateProperties, resolveGanttTaskRange, projectGanttTask, readGanttDay, writeGanttDay } =
   await import(`data:text/javascript;base64,${Buffer.from(result.outputFiles[0].contents).toString("base64")}`);
 
 test("weekdays start on the next matching day and retain a fixed DTSTART", () => {
@@ -266,6 +266,25 @@ test("Gantt shows the configured universal date only until there is an explicit 
   });
   const localEvening = +new Date(2026, 11, 5, 22);
   assert.deepEqual(resolveGanttTaskRange({ review: localEvening }, customFields), [day, day]);
+});
+
+test("Gantt date overrides choose the single day and its icon field while preserving ranges", () => {
+  const settings = {
+    ...DEFAULT_SETTINGS.data, universalDate: "scheduledDate",
+    taskProperties: [...DEFAULT_SETTINGS.data.taskProperties, { key: "prepared", type: "date-time", icon: "calendar-check" }],
+  };
+  const localEvening = +new Date(2026, 11, 8, 22);
+  const scheduledDate = Date.UTC(2026, 11, 5, 12);
+  const task = { scheduledDate, prepared: localEvening };
+  const fields = resolveGanttDateProperties(settings, "prepared");
+  const oneDay = projectGanttTask(task, fields);
+  assert.deepEqual(oneDay.range, [readGanttDay(localEvening, "date-time"), readGanttDay(localEvening, "date-time")]);
+  assert.equal(oneDay.dateProperty.icon, "calendar-check");
+  assert.equal(projectGanttTask({ scheduledDate }, fields), undefined);
+  assert.equal(projectGanttTask(task, resolveGanttDateProperties(settings, "removed")).dateProperty.key, "scheduledDate");
+  const spanning = projectGanttTask({ ...task, startDate: scheduledDate, endDate: scheduledDate + 2 * 86400000 }, fields);
+  assert.deepEqual(spanning.range, [readGanttDay(scheduledDate, "date"), readGanttDay(scheduledDate, "date") + 2]);
+  assert.equal(spanning.dateProperty, undefined);
 });
 
 

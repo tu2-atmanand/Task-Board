@@ -1,15 +1,20 @@
-import React, { useLayoutEffect, useRef, useState } from "react";
+import React, { useId, useLayoutEffect, useRef, useState } from "react";
+import { setIcon } from "obsidian";
+import { GanttBarTooltip } from "./GanttBarTooltip.js";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import type { taskItem } from "../../../interfaces/TaskItem.js";
-import { GANTT_DAY_MS, resolveGanttTaskRange, type resolveGanttDateProperties } from "../../../utils/GanttDates.js";
+import { GANTT_DAY_MS, projectGanttTask, type resolveGanttDateProperties } from "../../../utils/GanttDates.js";
 import { extendDayWindow, ganttDependencyPath, ganttDragRange, GANTT_DAY_WIDTH, initialDayWindow, zoomDayWidth, type GanttDragMode, type GanttRange } from "./TableGanttModel.js";
 
 type Fields = ReturnType<typeof resolveGanttDateProperties>;
 export type GanttRow = { key: string; kind: "group"; label: string }
-	| { key: string; kind: "task"; label: string; task: taskItem; completed: boolean };
+	| { key: string; kind: "task"; label: string; task: taskItem; completed: boolean; color?: string };
 
 interface Props {
 	rows: GanttRow[];
+	hoveredTask: string | null;
+	onHoverTask: (key: string) => void;
+	onLeaveTask: (key: string) => void;
 	paneId: string;
 	tableRef: React.RefObject<HTMLDivElement>;
 	fields: Fields;
@@ -35,12 +40,14 @@ const dateLabel = new Intl.DateTimeFormat(undefined, { ...utc, dateStyle: "mediu
 const arrow = ({ x, y }: { x: number; y: number }) => `M ${x - 4} ${y - 3} L ${x} ${y} L ${x - 4} ${y + 3}`;
 const formatDay = (day: number) => dateLabel.format(day * GANTT_DAY_MS);
 
-export function TableGantt({ rows, paneId, tableRef, fields, today, disabled, onLink, onSchedule, onOpenEditor }: Props) {
+export function TableGantt({ rows, paneId, tableRef, fields, today, disabled, onLink, onSchedule, onOpenEditor, hoveredTask, onHoverTask, onLeaveTask }: Props) {
 	const [days, setDays] = useState(() => initialDayWindow(today));
 	const [width, setWidth] = useState(GANTT_DAY_WIDTH);
 	const [size, setSize] = useState({ header: 48, total: 0, rows: [] as number[] });
 	const [preview, setPreview] = useState<Drag | null>(null);
 	const drag = useRef<Drag | null>(null);
+	const tooltipId = useId();
+	const [tooltip, setTooltip] = useState<{ key: string; anchor: HTMLElement; pointerX?: number } | null>(null);
 	const [viewport, setViewport] = useState({ left: 0, width: 0 });
 	const [link, setLink] = useState<{ key: string; pointer: number | null; point?: { x: number; y: number } } | null>(null);
 	const canvasRef = useRef<HTMLDivElement>(null);
@@ -160,10 +167,11 @@ export function TableGantt({ rows, paneId, tableRef, fields, today, disabled, on
 		const mode = (target.closest<HTMLElement>("[data-gantt-drag]")?.dataset.ganttDrag as GanttDragMode | undefined) ?? "draw";
 		if (link || target.closest("button") || (range && mode === "draw")) return;
 		const anchor = dayAt(event);
-		event.currentTarget.setPointerCapture(event.pointerId);
+		// Capture on the bar so native double-clicks are delivered to it.
+		(target.closest(".taskBoardGanttBar") ?? event.currentTarget).setPointerCapture(event.pointerId);
+		setTooltip(null);
 		const next = { key, pointer: event.pointerId, mode, anchor, original: range ?? [anchor, anchor] as const, range: mode === "draw" || !range ? [anchor, anchor] as const : range };
 		drag.current = next;
-		setPreview(next);
 	};
 
 	const updateDrag = (event: React.PointerEvent<HTMLDivElement>) => {
@@ -220,11 +228,14 @@ export function TableGantt({ rows, paneId, tableRef, fields, today, disabled, on
 	};
 
 	let y = size.header;
+	const projections = new Map<string, ReturnType<typeof projectGanttTask>>();
 	const bars = new Map<string, { left: number; right: number; y: number }>();
 	for (const [index, row] of rows.entries()) {
 		const height = size.rows[index] ?? 32;
 		if (row.kind === "task") {
-			const range = preview?.key === row.key ? preview.range : resolveGanttTaskRange(row.task, fields);
+			const projection = projectGanttTask(row.task, fields);
+			projections.set(row.key, projection);
+			const range = preview?.key === row.key ? preview.range : projection?.range;
 			if (range) bars.set(row.key, { left: (range[0] - days.start) * width + 2, right: (range[1] + 1 - days.start) * width - 2, y: y + height / 2 });
 		}
 		y += height;
@@ -268,7 +279,7 @@ export function TableGantt({ rows, paneId, tableRef, fields, today, disabled, on
 		<div className="taskBoardGanttScroller" ref={scrollRef} tabIndex={0}
 			onKeyDown={(event) => {
 				if (event.defaultPrevented) return;
-				if (event.key === "Escape") setLink(null);
+				if (event.key === "Escape") { setLink(null); setTooltip(null); }
 				if (event.key === "Home" && !event.ctrlKey) { event.preventDefault(); goToday(); }
 				else if (event.ctrlKey && ["+", "=", "-"].includes(event.key)) {
 					event.preventDefault();
@@ -278,6 +289,7 @@ export function TableGantt({ rows, paneId, tableRef, fields, today, disabled, on
 			}}
 			onScroll={(event) => {
 				const scroll = event.currentTarget;
+				setTooltip(null);
 				const table = tableRef.current;
 				if (table && Math.abs(table.scrollTop - scroll.scrollTop) > 0.5) table.scrollTop = scroll.scrollTop;
 				measureViewport(scroll);
@@ -306,7 +318,8 @@ export function TableGantt({ rows, paneId, tableRef, fields, today, disabled, on
 				{rows.map((row, index) => {
 					const height = size.rows[index] ?? 32;
 					if (row.kind !== "task") return <div key={row.key} className={`taskBoardGanttRow is-${row.kind}`} style={{ height }} aria-hidden="true" />;
-					const saved = resolveGanttTaskRange(row.task, fields);
+					const projection = projections.get(row.key);
+					const saved = projection?.range;
 					const active = preview?.key === row.key;
 					const bounds = bars.get(row.key);
 					const side = !active && bounds && viewport.width > 0
@@ -315,8 +328,13 @@ export function TableGantt({ rows, paneId, tableRef, fields, today, disabled, on
 					const range = active ? preview.range : saved;
 					const left = range ? Math.max(range[0], days.start) : 0;
 					const right = range ? Math.min(range[1], days.start + days.count - 1) : -1;
-					const caption = range && `${row.label} · ${formatDay(range[0])} – ${formatDay(range[1])}`;
+					const dateProperty = !active && projection?.dateProperty;
+					const dateText = range && (range[0] === range[1] ? formatDay(range[0]) : `${formatDay(range[0])} – ${formatDay(range[1])}`);
+					const detail = dateProperty ? `${dateProperty.name}: ${dateText}` : dateText;
+					const tooltipVisible = !active && !link && tooltip?.key === row.key;
 					return <div key={row.key} className="taskBoardGanttRow is-task" style={{ height }}
+						data-hovered={hoveredTask === row.key ? "" : undefined}
+						onPointerEnter={() => onHoverTask(row.key)} onPointerLeave={() => onLeaveTask(row.key)}
 						onPointerDown={(event) => startDrag(event, row.key, saved)} onPointerMove={updateDrag}
 						onPointerUp={(event) => endDrag(event, row.task)} onPointerCancel={(event) => cancelDrag(event.pointerId)}
 						onLostPointerCapture={(event) => cancelDrag(event.pointerId)} onDoubleClick={(event) => { if (!(event.target as Element).closest("button")) onOpenEditor(row.task); }}>
@@ -325,19 +343,37 @@ export function TableGantt({ rows, paneId, tableRef, fields, today, disabled, on
 								aria-label={`Reveal ${row.label} to the ${side}`} onClick={() => reveal(saved, side)}>{side === "left" ? <ArrowLeft aria-hidden="true" /> : <ArrowRight aria-hidden="true" />}</button>
 						</div>}
 						{range && left <= right && <div className={`taskBoardGanttBar${active ? " is-preview" : ""}${row.completed ? " is-completed" : ""}`}
-							data-gantt-drag="move" title={caption} style={{ left: (left - days.start) * width + 2, width: (right - left + 1) * width - 4 }}>
+							data-gantt-drag="move" style={{ left: (left - days.start) * width + 2, width: (right - left + 1) * width - 4,
+								"--tb-gantt-bar-color": row.color } as React.CSSProperties}
+							onPointerEnter={(event) => { if (event.pointerType !== "touch" && !drag.current && !link) setTooltip({ key: row.key, anchor: event.currentTarget, pointerX: event.clientX }); }}
+							onPointerLeave={() => setTooltip((current) => current?.key === row.key ? null : current)}
+							onDoubleClick={(event) => {
+								event.stopPropagation();
+								if (!(event.target as Element).closest("button")) { setTooltip(null); onOpenEditor(row.task); }
+							}}>
 							{left === range[0] && <span className="taskBoardGanttHandle is-start" data-gantt-drag="start" />}
-							<span className="taskBoardGanttBarLabel">{row.label}</span>
+							{dateProperty && <span className="taskBoardGanttBarDateIcon" aria-hidden="true" ref={(element) => {
+								if (element) { element.replaceChildren(); setIcon(element, dateProperty.icon?.trim().replace(/^lucide-/i, "") || "calendar"); }
+							}} />}
+							<span className="taskBoardGanttBarLabel" role="button" tabIndex={0} aria-describedby={tooltipVisible ? tooltipId : undefined}
+								onFocus={(event) => { if (!drag.current && !link) setTooltip({ key: row.key, anchor: event.currentTarget.parentElement! }); }}
+								onBlur={() => setTooltip(null)}
+								onKeyDown={(event) => {
+									if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setTooltip(null); onOpenEditor(row.task); }
+								}}>{row.label}</span>
+							{tooltipVisible && detail && <GanttBarTooltip id={tooltipId} anchor={tooltip.anchor}
+								pointerX={tooltip.pointerX} title={row.label} detail={detail} color={row.color} />}
 							{right === range[1] && <span className="taskBoardGanttHandle is-end" data-gantt-drag="end" />}
 							{!active && left === range[0] && link && link.key !== row.key &&
 								<button type="button" className="taskBoardGanttPort is-incoming" data-gantt-target={row.key}
 									aria-label={`Connect to ${row.label}`} onClick={() => finishLink(row.key)} />}
 							{!active && right === range[1] && !disabled &&
 								<button type="button" className="taskBoardGanttPort is-outgoing" aria-label={`Link from ${row.label}`}
-									onClick={(event) => { if (event.detail === 0) setLink({ key: row.key, pointer: null }); }}
+									onClick={(event) => { if (event.detail === 0) { setTooltip(null); setLink({ key: row.key, pointer: null }); } }}
 									onPointerDown={(event) => {
 										if (event.button !== 0 || !event.isPrimary || drag.current) return;
 										event.stopPropagation();
+										setTooltip(null);
 										event.currentTarget.setPointerCapture(event.pointerId);
 										setLink({ key: row.key, pointer: event.pointerId, point: pointAt(event) });
 									}}

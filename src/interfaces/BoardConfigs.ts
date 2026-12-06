@@ -184,6 +184,8 @@ export interface TableView {
 	showGantt?: boolean;
 	/** Gantt pane width as a percentage of the split view. */
 	ganttWidthPercent?: number;
+	ganttDateProperty?: string;
+	ganttColorMode?: "priority" | "status" | "tag";
 }
 
 export interface KanbanView {

@@ -22,13 +22,13 @@ export function getGanttDateProperties(settings: Pick<globalSettingsData, "taskP
 	return settings.taskProperties.filter(({ type }) => type === PropertyTypeConfig.date || type === PropertyTypeConfig.dateTime);
 }
 
-export function resolveGanttDateProperties(settings: Pick<globalSettingsData, "taskProperties" | "ganttStartProperty" | "ganttEndProperty" | "universalDate">) {
+export function resolveGanttDateProperties(settings: Pick<globalSettingsData, "taskProperties" | "ganttStartProperty" | "ganttEndProperty" | "universalDate">, dateProperty?: string) {
 	const properties = getGanttDateProperties(settings);
 	const start = properties.find(({ key }) => key === settings.ganttStartProperty) ?? properties.find(({ key }) => key === String(Key.StartDate));
 	const end = properties.find(({ key }) => key === settings.ganttEndProperty && key !== start?.key)
 		?? [Key.EndDate, Key.StartDate].flatMap((fallback) => properties.filter(({ key }) => key === String(fallback) && key !== start?.key))[0];
 	const universal = properties.find(({ key }) => key === settings.universalDate);
-	return { start, end, universal };
+	return { start, end, universal, singleDay: properties.find(({ key }) => key === dateProperty) ?? universal };
 }
 
 export function readGanttDay(value: unknown, type: PropertyTypeConfig): number | undefined {
@@ -37,16 +37,21 @@ export function readGanttDay(value: unknown, type: PropertyTypeConfig): number |
 	return Number.isFinite(day) ? day : undefined;
 }
 
-export function resolveGanttTaskRange(task: taskItem, { start, end, universal }: ReturnType<typeof resolveGanttDateProperties>): readonly [number, number] | undefined {
+export function projectGanttTask(task: taskItem, { start, end, singleDay }: ReturnType<typeof resolveGanttDateProperties>) {
 	const from = start && readGanttDay(task[start.key], start.type);
 	const to = end && readGanttDay(task[end.key], end.type);
 	const first = from ?? to;
 	if (first !== undefined) {
 		const last = to ?? first;
-		return [Math.min(first, last), Math.max(first, last)];
+		const range = [Math.min(first, last), Math.max(first, last)] as const;
+		return { range, dateProperty: first === last ? (from !== undefined ? start : end) : undefined };
 	}
-	const day = universal && readGanttDay(task[universal.key], universal.type);
-	return day === undefined ? undefined : [day, day];
+	const day = singleDay && readGanttDay(task[singleDay.key], singleDay.type);
+	return day === undefined ? undefined : { range: [day, day] as const, dateProperty: singleDay };
+}
+
+export function resolveGanttTaskRange(task: taskItem, fields: ReturnType<typeof resolveGanttDateProperties>) {
+	return projectGanttTask(task, fields)?.range;
 }
 
 /** Use the existing local time of a timed property; otherwise retain the date-only convention. */
