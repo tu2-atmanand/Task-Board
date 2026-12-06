@@ -921,7 +921,7 @@ export default class VaultScanner {
 				newId = this.generateTaskId();
 				task[DEFAULT_TASK_CACHE_KEYS.LegacyID] = newId;
 			}
-			void updateFrontmatterInMarkdownFile(this.plugin, task, true);
+			if (!await updateFrontmatterInMarkdownFile(this.plugin, task, true)) return undefined;
 
 			return newId;
 		}

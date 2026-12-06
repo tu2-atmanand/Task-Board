@@ -7,6 +7,11 @@ const result = await build({
   stdin: { resolveDir: process.cwd(), contents: `
     export * from "./src/core/managers/Recurrence/Rule.ts";
     export * from "./src/utils/TimeEstimate.ts";
+    export * from "./src/utils/GanttDates.ts";
+    export * from "./src/utils/TaskDependencies.ts";
+    export { TFile } from "obsidian";
+    export { DEFAULT_TASK_CACHE_KEYS } from "./src/interfaces/Enums.ts";
+    export { DEFAULT_SETTINGS, migrateLegacyPropertySettings } from "./src/interfaces/GlobalSettings.ts";
     export { sanitizeTaskProperty } from "./src/utils/task_line/TaskContentFormatter.ts";
     export * from "./src/core/managers/Recurrence/TaskNoteRecurrence.ts";
     export { extractTaskPropertiesOfSingleFormat } from "./src/utils/task_line/PropertiesParsing.ts";
@@ -14,8 +19,10 @@ const result = await build({
   ` },
   bundle: true, platform: "node", format: "esm", write: false,
   plugins: [{ name: "obsidian-note-stubs", setup(builder) {
-    builder.onResolve({ filter: /^(obsidian|.*BugReporter\.js)$/ }, ({ path }) => ({ path, namespace: "stub" }));
+    builder.onResolve({ filter: /^(obsidian|.*(?:BugReporter|OpenModals|DiffContentCompareModal)\.js)$/ }, ({ path }) => ({ path, namespace: "stub" }));
     builder.onLoad({ filter: /.*/, namespace: "stub" }, () => ({ contents: `
+      export const openDiffContentCompareModal = () => { throw new Error("Unexpected diff prompt"); };
+      export const isTheContentDiffAreOnlySpaces_V2 = () => false;
       export const moment = {};
       export const Notice = class {};
       export const TFile = class {};
@@ -23,13 +30,14 @@ const result = await build({
       export const parseYaml = JSON.parse;
       export const stringifyYaml = JSON.stringify;
       export const normalizePath = (path) => path;
-      export const bugReporterManagerInsatance = { addToLogs() {} };
+      export const bugReporterManagerInsatance = { addToLogs() {}, showNotice() {} };
     ` }));
   } }],
 });
 const { initialOccurrence, completeOccurrence, applyTaskNoteRecurrence, readRecurrenceAnchor, writeRecurrenceAnchor,
   extractTaskPropertiesOfSingleFormat, extractTaskNoteProperties, updateFrontmatterInMarkdownFile,
-  calendarDurationFields, withTimeEstimate, sanitizeTaskProperty } =
+  calendarDurationFields, withTimeEstimate, sanitizeTaskProperty, DEFAULT_TASK_CACHE_KEYS, DEFAULT_SETTINGS,
+  addTaskDependency, removeTaskDependency, TFile, migrateLegacyPropertySettings, resolveGanttDateProperties, resolveGanttTaskRange, projectGanttTask, readGanttDay, writeGanttDay } =
   await import(`data:text/javascript;base64,${Buffer.from(result.outputFiles[0].contents).toString("base64")}`);
 
 test("weekdays start on the next matching day and retain a fixed DTSTART", () => {
@@ -199,4 +207,184 @@ test("task-note scans expose structured tracked history without a configured cus
  const legacy = { timeEntries: [{ startTime: "2026-12-02T05:13:49.830Z", endTime: "2026-12-02T05:43:54.651Z" }] };
  assert.deepEqual(extractTaskNoteProperties(legacy, settings).timeEntries, [{ totalTimeSpent: 1804 }, ...legacy.timeEntries]);
  assert.equal(extractTaskNoteProperties({}, settings).timeEntries, undefined);
+});
+
+test("Gantt dates round-trip for migrated boards, custom fields, and task-note frontmatter", async () => {
+  const data = structuredClone(DEFAULT_SETTINGS.data);
+  const stored = { taskProperties: data.taskProperties.filter(({ key }) => key !== "endDate") };
+  stored.taskProperties.push({
+    key: "campaignFinish", id: "campaign-finish", name: "Campaign finish", type: "date-time", default: false, rank: 30,
+  });
+  migrateLegacyPropertySettings(data, stored);
+  assert.equal(resolveGanttDateProperties(data).start.key, "startDate");
+  assert.equal(resolveGanttDateProperties(data).end.key, "endDate");
+  data.ganttEndProperty = "campaignFinish";
+  const mapped = resolveGanttDateProperties(data);
+  assert.equal(mapped.end.key, "campaignFinish");
+
+  const start = Date.UTC(2026, 11, 4, 12);
+  const end = Date.UTC(2026, 11, 7, 12);
+  const oldClock = +new Date(2026, 10, 1, 15, 45);
+  const customEnd = writeGanttDay(readGanttDay(end, "date"), mapped.end.type, oldClock);
+  assert.equal(customEnd, +new Date(2026, 11, 7, 15, 45));
+  assert.equal(writeGanttDay(readGanttDay(end, "date"), mapped.end.type, undefined), end);
+
+  const range = { startDate: start, endDate: end, campaignFinish: customEnd };
+  for (const taskPropertyFormat of ["1", "2", "3", "4"]) {
+    const settings = { ...data, taskPropertyFormat };
+    const line = Object.entries(range).reduce((title, [key, value]) => sanitizeTaskProperty(settings, title, key, value), "- [ ] Campaign");
+    assert.deepEqual(extractTaskPropertiesOfSingleFormat(line, settings), range);
+  }
+
+  const frontmatter = { unrelated: "keep" };
+  const plugin = {
+    settings: { data },
+    app: {
+      vault: { getFileByPath: () => ({}) },
+      fileManager: { processFrontMatter: async (_file, update) => update(frontmatter) },
+    },
+  };
+  await updateFrontmatterInMarkdownFile(plugin, { ...range, status: " ", title: "Campaign", filePath: "Campaign.md" });
+  const scanned = extractTaskNoteProperties(frontmatter, plugin.settings);
+  for (const [key, value] of Object.entries(range)) assert.equal(scanned[key], value);
+  assert.equal(frontmatter.unrelated, "keep");
+});
+
+test("Gantt shows the configured universal date only until there is an explicit range", () => {
+  const settings = { ...DEFAULT_SETTINGS.data, universalDate: "scheduledDate" };
+  const fields = resolveGanttDateProperties(settings);
+  const scheduledDate = Date.UTC(2026, 11, 5, 12);
+  const day = readGanttDay(scheduledDate, "date");
+  const task = { scheduledDate, dueDate: Date.UTC(2026, 11, 11, 12) };
+  assert.deepEqual(resolveGanttTaskRange(task, fields), [day, day]);
+  assert.deepEqual(resolveGanttTaskRange({ ...task, startDate: scheduledDate, endDate: scheduledDate + 2 * 86400000 }, fields), [day, day + 2]);
+  assert.equal(resolveGanttTaskRange({ dueDate: task.dueDate }, fields), undefined);
+
+  const customFields = resolveGanttDateProperties({
+    ...settings, universalDate: "review",
+    taskProperties: [...settings.taskProperties, { key: "review", type: "date-time" }],
+  });
+  const localEvening = +new Date(2026, 11, 5, 22);
+  assert.deepEqual(resolveGanttTaskRange({ review: localEvening }, customFields), [day, day]);
+});
+
+test("Gantt date overrides choose the single day and its icon field while preserving ranges", () => {
+  const settings = {
+    ...DEFAULT_SETTINGS.data, universalDate: "scheduledDate",
+    taskProperties: [...DEFAULT_SETTINGS.data.taskProperties, { key: "prepared", type: "date-time", icon: "calendar-check" }],
+  };
+  const localEvening = +new Date(2026, 11, 8, 22);
+  const scheduledDate = Date.UTC(2026, 11, 5, 12);
+  const task = { scheduledDate, prepared: localEvening };
+  const fields = resolveGanttDateProperties(settings, "prepared");
+  const oneDay = projectGanttTask(task, fields);
+  assert.deepEqual(oneDay.range, [readGanttDay(localEvening, "date-time"), readGanttDay(localEvening, "date-time")]);
+  assert.equal(oneDay.dateProperty.icon, "calendar-check");
+  assert.equal(projectGanttTask({ scheduledDate }, fields), undefined);
+  assert.equal(projectGanttTask(task, resolveGanttDateProperties(settings, "removed")).dateProperty.key, "scheduledDate");
+  const spanning = projectGanttTask({ ...task, startDate: scheduledDate, endDate: scheduledDate + 2 * 86400000 }, fields);
+  assert.deepEqual(spanning.range, [readGanttDay(scheduledDate, "date"), readGanttDay(scheduledDate, "date") + 2]);
+  assert.equal(spanning.dateProperty, undefined);
+});
+
+
+test("blocked by task IDs retain their existing keys in inline tasks and task notes", async () => {
+  const settings = structuredClone(DEFAULT_SETTINGS.data);
+  assert.equal(DEFAULT_TASK_CACHE_KEYS.BlockedByTasks, "dependsOn");
+  assert.equal(DEFAULT_TASK_CACHE_KEYS.BlockingTasks, "parentTasks");
+  const field = settings.taskProperties.find((property) => property.key === "dependsOn");
+  assert.equal(field.name, "Blocked by tasks");
+  const ids = ["468", "267"];
+  for (const format of ["1", "2", "3", "4"]) {
+    const current = { ...settings, taskPropertyFormat: format };
+    const line = sanitizeTaskProperty(current, "- [ ] Third task", "dependsOn", ids);
+    assert.deepEqual(extractTaskPropertiesOfSingleFormat(line, current).dependsOn, ids, line);
+  }
+  const example = "- [ ] Third task 🆔 343 🔺 ⛔ 468, 267 📅 2026-12-10";
+  const emojiSettings = { ...settings, taskPropertyFormat: "2" };
+  assert.deepEqual(extractTaskPropertiesOfSingleFormat(example, emojiSettings).dependsOn, ids);
+  const edited = sanitizeTaskProperty(emojiSettings, example, "dependsOn", ["267"]);
+  assert.deepEqual(extractTaskPropertiesOfSingleFormat(edited, emojiSettings).dependsOn, ["267"]);
+  assert.ok(edited.includes("📅 2026-12-10"));
+  assert.ok(!edited.includes("468"));
+  const original = { ...field, name: "Depends on", id: "predecessors" };
+  migrateLegacyPropertySettings(settings, { taskProperties: [original] });
+  const migrated = settings.taskProperties.find((property) => property.key === "dependsOn");
+  assert.equal(migrated.name, "Blocked by tasks");
+  assert.equal(migrated.id, "predecessors");
+  migrateLegacyPropertySettings(settings, { taskProperties: [{ ...original, name: "Prerequisites" }] });
+  assert.equal(settings.taskProperties.find((property) => property.key === "dependsOn").name, "Prerequisites");
+  const renamed = { ...original, key: "blockedByTasks", id: "blockedByTasks" };
+  migrateLegacyPropertySettings(settings, { taskProperties: [renamed] });
+  const migratedNew = settings.taskProperties.filter((property) => property.key === "dependsOn");
+  assert.equal(migratedNew.length, 1);
+  assert.equal(migratedNew[0].id, "blockedByTasks");
+  const frontmatter = { blockedByTasks: ids, unrelated: "keep" };
+  const plugin = { settings: { data: settings }, app: { vault: { getFileByPath: () => ({}) }, fileManager: {
+    processFrontMatter: async (_file, update) => update(frontmatter),
+  } } };
+  const task = extractTaskNoteProperties(frontmatter, plugin.settings);
+  assert.deepEqual(task.dependsOn, ids);
+  await updateFrontmatterInMarkdownFile(plugin, { ...task, title: "Third", status: " ", filePath: "Third.md", dependsOn: ["468"] });
+  assert.deepEqual(frontmatter.blockedByTasks, ["468"]);
+  assert.equal(frontmatter.unrelated, "keep");
+});
+
+test("shared dependency writes preserve IDs on inline tasks and task notes", async () => {
+  const settings = { ...structuredClone(DEFAULT_SETTINGS.data), taskPropertyFormat: "2", autoAddUniqueID: false };
+  const field = settings.taskProperties.find(({ key }) => key === "dependsOn");
+  field.id = "predecessors";
+  const original = "- [ ] Inline target ⛔ 267";
+  let line = original;
+  const file = new TFile();
+  const frontmatter = { predecessors: ["267"], tags: [settings.taskNoteIdentifierTag], unrelated: "keep" };
+  const refreshed = [];
+  const plugin = {
+    settings: { data: settings },
+    app: {
+      vault: {
+        getAbstractFileByPath: () => file, getFileByPath: () => file,
+        process: async (_file, update) => { line = update(line); },
+      },
+      fileManager: { processFrontMatter: async (_file, update) => update(frontmatter) },
+    },
+    realTimeScanner: { processAllUpdatedFiles: async (path) => { refreshed.push(path); } },
+  };
+  const source = { id: "transient", legacyId: "468", filePath: "Source.md" };
+  const inline = {
+    id: "inline", status: " ", filePath: "Inline.md", title: original, dependsOn: ["267"],
+    taskLocation: { startLine: 1, startCharIndex: 0, endLine: 1, endCharIndex: original.length },
+  };
+  await addTaskDependency(plugin, source, inline);
+  assert.deepEqual(extractTaskPropertiesOfSingleFormat(line.trim(), settings).dependsOn, ["267", "468"]);
+  assert.equal(extractTaskPropertiesOfSingleFormat(line.trim(), settings).legacyId, undefined);
+  const note = { ...extractTaskNoteProperties(frontmatter, plugin.settings), id: "note", filePath: "Target.md" };
+  await addTaskDependency(plugin, source, note);
+  assert.deepEqual(frontmatter.predecessors, ["267", "468"]);
+  const linked = { ...note, dependsOn: [...frontmatter.predecessors] };
+  await addTaskDependency(plugin, source, linked);
+  assert.equal(await removeTaskDependency(plugin, "468", linked), true);
+  assert.deepEqual(frontmatter.predecessors, ["267"]);
+  assert.equal(frontmatter.unrelated, "keep");
+  assert.deepEqual(refreshed, ["Inline.md", "Target.md", "Target.md"]);
+});
+
+test("configured text, numeric, list and boolean fields round-trip in all inline task formats", () => {
+  for (const format of ["1", "2", "3", "4"]) {
+    const fields = [
+      { key: "assignee", id: "assignee", type: "text", emoji: "" },
+      { key: "points", id: "points", type: "numeric", emoji: "🔢" },
+      { key: "reviewers", id: "reviewers", type: "list", emoji: "👥" },
+      { key: "approved", id: "approved", type: "boolean", emoji: "" },
+    ];
+    const settings = { ...DEFAULT_SETTINGS.data, taskPropertyFormat: format, taskProperties: fields };
+    const values = ["Ada Lovelace (on call) [EU]", 0, ["Grace Hopper", "Lin"], false];
+    let line = fields.reduce((title, field, index) => sanitizeTaskProperty(settings, title, field.key, values[index]), "- [ ] Example task");
+    let data = extractTaskPropertiesOfSingleFormat(line, settings);
+    assert.deepEqual(fields.map(({ key }) => data[key]), values, line);
+    line = sanitizeTaskProperty(settings, line, "assignee", undefined);
+    data = extractTaskPropertiesOfSingleFormat(line, settings);
+    assert.equal(data.assignee, undefined);
+    assert.deepEqual(data.reviewers, values[2]);
+  }
 });

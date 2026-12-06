@@ -56,26 +56,27 @@ export enum DEFAULT_TASK_CACHE_KEYS {
 	TimeEntries = "timeEntries",
 	CreatedDate = "createdDate",
 	StartDate = "startDate",
+	EndDate = "endDate",
 	ScheduledDate = "scheduledDate",
 	DueDate = "dueDate",
 	CompletedDate = "completedDate",
 	CancelledDate = "cancelledDate",
-	Dependencies = "dependsOn", // TODO : rename this to "childTasks"
+	BlockedByTasks = "dependsOn",
 	Reminder = "reminder",
 	FilePath = "filePath",
 	TaskLocation = "taskLocation", // This value is not user configurable, they will be stored for internal purposes.
+	Recurrence = "recurrence",
+	Duration = "duration", // duration in minutes - User can decide whether they want to enter end time or {startTime + Duration}. Also work for {startDate + Duration}, if startDate is stored as date-time.
 
 	// Below 4 properties are not supported yet but will be implemented soon.
 	LastModified = "lastModified",
 	OnCompletion = "onCompletion",
-	Recurrence = "recurrence",
-	Duration = "duration", // duration in minutes - User can decide whether they want to enter end time or {startTime + Duration}. Also work for {startDate + Duration}, if startDate is stored as date-time.
 
 	// ALl below properties are not stored in cache, but this same enum is used at other places hence placing them here.
 	Content = "content",
 	SubTasks = "subTasks",
 	Description = "description",
-	ParentTasks = "parentTasks",
+	BlockingTasks = "blockingTasks",
 	Checkbox = "checkbox",
 	CheckboxIcon = "checkboxIcon",
 	SubTasksMinimized = "subTasksMinimized",
@@ -85,6 +86,7 @@ export enum DEFAULT_TASK_CACHE_KEYS {
 	FullPath = "fullPath",
 	StartTime = "startTime",
 	EndTime = "endTime",
+	SubTasksProgress= "subTaskProgress"
 }
 
 export const getAllUIVisibleTaskProperties = (
@@ -110,7 +112,7 @@ export enum DEFAULT_TASK_NOTE_FRONTMATTER_KEYS {
 	startDate = "start-date",
 	scheduledDate = "scheduled-date",
 	due = "due-date",
-	dependsOn = "depends-on",
+	blockedByTasks = "depends-on",
 	cancelledDate = "cancelled-date",
 	completedDate = "completed-date",
 	dateModified = "last-modified",

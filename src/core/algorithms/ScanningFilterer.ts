@@ -351,13 +351,13 @@ export function scanFilterForTags(
 }
 
 /**
- * Verifies that all sub-tasks in the task body and all child-tasks (dependsOn)
+ * Verifies that all sub-tasks in the task body and all tasks this task is blocked by
  * are completed.
  * @param plugin - The TaskBoard plugin instance
  * @param task - The task item to verify
- * @returns A promise that resolves to true if all sub-tasks and child-tasks are completed, false otherwise
+ * @returns A promise that resolves to true if all sub-tasks and blocked by tasks are completed, false otherwise
  */
-export async function verifySubtasksAndChildtasksAreComplete(
+export async function verifySubtasksAndBlockedByTasksAreComplete(
 	plugin: TaskBoard,
 	task: taskItem,
 ): Promise<boolean> {
@@ -375,13 +375,13 @@ export async function verifySubtasksAndChildtasksAreComplete(
 		if (!allSubTasksCompleted) flag = false;
 	}
 
-	// Check if all child-tasks (dependsOn) are completed
-	if (task?.[DEFAULT_TASK_CACHE_KEYS.Dependencies] && (task?.[DEFAULT_TASK_CACHE_KEYS.Dependencies]?.length ?? 0) > 0) {
-		for (const childId of task?.[DEFAULT_TASK_CACHE_KEYS.Dependencies] ?? []) {
-			const childTask = await plugin.vaultScanner.getTaskFromID(childId);
+	// Check if all tasks this task is blocked by are completed
+	if (task?.[DEFAULT_TASK_CACHE_KEYS.BlockedByTasks] && (task?.[DEFAULT_TASK_CACHE_KEYS.BlockedByTasks]?.length ?? 0) > 0) {
+		for (const blockedById of task?.[DEFAULT_TASK_CACHE_KEYS.BlockedByTasks] ?? []) {
+			const blockedByTask = await plugin.vaultScanner.getTaskFromID(blockedById);
 			if (
-				!childTask ||
-				!(childTask[DEFAULT_TASK_CACHE_KEYS.Status] === "X" || childTask[DEFAULT_TASK_CACHE_KEYS.Status] === "x")
+				!blockedByTask ||
+				!(blockedByTask[DEFAULT_TASK_CACHE_KEYS.Status] === "X" || blockedByTask[DEFAULT_TASK_CACHE_KEYS.Status] === "x")
 			) {
 				flag = false;
 			}

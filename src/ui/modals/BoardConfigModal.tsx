@@ -1,3 +1,5 @@
+import { DropDown } from "./drop_down/DropDown.js";
+import { priorityOptions, statusOption } from "./drop_down/TaskFieldOptions.js";
 // /src/modal/BoardConfigModal.tsx
 
 import { Modal, normalizePath, Notice } from "obsidian";
@@ -13,7 +15,7 @@ import { Board, TaskBoardViewType, ColumnData, swimlaneConfigs } from "../../int
 import { viewTypeNames, colTypeNames, DEFAULT_TASK_CACHE_KEYS, HeaderTruncationOptions, getAllUIVisibleTaskProperties, PropertyTypeConfig } from "../../interfaces/Enums.js";
 import { bugReporterManagerInsatance } from "../../core/managers/BugReporter.js";
 import { getFileSuggestions, MultiSuggest, getTagSuggestions, getFolderSuggestions } from "../../services/MultiSuggest.js";
-import { generateRandomNumber, generateRandomStringId, getCustomStatusOptionsForDropdown, getPriorityOptionsForDropdown } from "../../utils/TaskItemUtils.js";
+import { generateRandomNumber, generateRandomStringId, getCustomStatusOptionsForDropdown } from "../../utils/TaskItemUtils.js";
 import { AddColumnModal } from "./AddColumnModal.js";
 import { AddViewModal } from "./AddViewModal.js";
 import { ClosePopupConfrimationModal } from "./ClosePopupConfrimationModal.js";
@@ -709,29 +711,14 @@ const ConfigModalContent: React.FC<ConfigModalProps> = ({
 		}
 
 		return (
-			<select
-				aria-label="Select date type"
-				value={selectedDateType}
-				onChange={(event) =>
-					handleColumnChange(
-						viewIndex,
-						columnIndex,
-						"datedBasedColumn",
-						{
-							from: resetDateRange ? 0 : (column.datedBasedColumn?.from ?? 0),
-							to: resetDateRange ? 0 : (column.datedBasedColumn?.to ?? 0),
-							dateType: event.target.value,
-						}
-					)
-				}
+			<DropDown label="Select date type" value={selectedDateType}
 				className="boardConfigModalColumnRowContentColName"
-			>
-				{dateTypeOptions.map((option) => (
-					<option key={option.key} value={option.key}>
-						{option.name}
-					</option>
-				))}
-			</select>
+				options={dateTypeOptions.map(({ key, name }) => ({ value: key, label: name }))}
+				onChange={(dateType) => handleColumnChange(viewIndex, columnIndex, "datedBasedColumn", {
+					from: resetDateRange ? 0 : (column.datedBasedColumn?.from ?? 0),
+					to: resetDateRange ? 0 : (column.datedBasedColumn?.to ?? 0),
+					dateType,
+				})} />
 		);
 	};
 
@@ -1012,34 +999,13 @@ const ConfigModalContent: React.FC<ConfigModalProps> = ({
 																<div className="boardConfigModalColumnRowContentPropertyLabel">
 																	{t("status")} :
 																</div>
-																<select
-																	aria-label={t("task-status")}
-																	value={column.taskStatus || " "}
-																	onChange={(e) => {
-																		handleColumnChange(
-																			viewIndex,
-																			columnIndex,
-																			colTypeNames.taskStatus,
-																			e.target.value
-																		)
-																	}
-																	}
+																<DropDown label={t("task-status")} value={column.taskStatus || " "}
 																	className="boardConfigModalColumnRowContentColName"
-																>
-																	{statusOptions.type === 'grouped' && statusOptions.groups.map((group) => (
-																		<optgroup key={group.type} label={group.label}>
-																			{group.options.map((opt) => (
-																				<option
-																					key={`${opt.value}-${group.type}`}
-																					value={opt.value}
-																					aria-label={opt.tooltip}
-																				>
-																					{opt.label}
-																				</option>
-																			))}
-																		</optgroup>
-																	))}
-																</select>
+																	options={statusOptions.type === "grouped" ? statusOptions.groups.flatMap((group) => group.options.map((option) => {
+																		const status = plugin.settings.data.customStatuses.find(({ symbol }) => symbol === option.value);
+																		return status ? statusOption(status, group.label) : { value: option.value, label: option.label, title: option.tooltip, group: group.label };
+																	})) : []}
+																	onChange={(next) => handleColumnChange(viewIndex, columnIndex, colTypeNames.taskStatus, next)} />
 															</div>
 															<div className="boardConfigModalColumnRowContentProperty">
 																<div className="boardConfigModalColumnRowContentPropertyLabel">
@@ -1081,23 +1047,10 @@ const ConfigModalContent: React.FC<ConfigModalProps> = ({
 																<div className="boardConfigModalColumnRowContentPropertyLabel">
 																	{t("priority")} :
 																</div>
-																<select
-																	aria-label="Select priority"
-																	value={column.taskPriority || getPriorityOptionsForDropdown(plugin.settings.data.customPriorities)[0].value}
-																	onChange={(e) =>
-																		handleColumnChange(
-																			viewIndex,
-																			columnIndex,
-																			colTypeNames.taskPriority,
-																			Number(e.target.value)
-																		)
-																	}
+																<DropDown label="Select priority" value={String(column.taskPriority ?? 0)}
 																	className="boardConfigModalColumnRowContentPriorityDropdown"
-																>
-																	{getPriorityOptionsForDropdown(plugin.settings.data.customPriorities).map((option) => (
-																		<option key={option.value} value={option.value}>{option.text}</option>
-																	))}
-																</select>
+																	options={priorityOptions(plugin.settings.data.customPriorities, t("none"))}
+																	onChange={(next) => handleColumnChange(viewIndex, columnIndex, colTypeNames.taskPriority, Number(next))} />
 															</div>
 															<div className="boardConfigModalColumnRowContentProperty">
 																<div className="boardConfigModalColumnRowContentPropertyLabel">
