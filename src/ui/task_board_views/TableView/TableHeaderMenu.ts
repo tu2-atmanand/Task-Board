@@ -1,7 +1,6 @@
 import { Menu } from "obsidian";
-import type { TableSummary, TableView } from "../../../interfaces/BoardConfigs.js";
+import type { TableView } from "../../../interfaces/BoardConfigs.js";
 import type { TableColumn } from "./TableToolbar.js";
-import { summaryLabels } from "./TableToolbar.js";
 
 type Style = NonNullable<TableView["columnStyles"]>[string];
 
@@ -73,21 +72,14 @@ export function buildTableHeaderMenu(options: {
 				.onClick(() => setStyle({ color: undefined, colorMode })));
 		}
 	}
-	menu.addItem((item) => {
-		const current = config.summaries?.[key];
-		item.setTitle(current ? "Edit summary" : "Summarize column").setIcon("sigma");
-		const submenu = item.setSubmenu();
-		const choices: TableSummary[] = column.numeric ? ["count", "sum", "average", "min", "max"] : ["count"];
-		const selectSummary = (mode?: TableSummary) => {
+	const showingSummary = !!config.summaries?.[key] && config.showTotals !== false;
+	menu.addItem((item) => item.setTitle(showingSummary ? "Hide column summary" : "Summarize column")
+		.setIcon("sigma").onClick(() => {
 			const summaries = { ...config.summaries };
-			if (mode) summaries[key] = mode;
-			else delete summaries[key];
-			update({ summaries, ...(mode ? { showTotals: true } : {}) });
-		};
-		for (const mode of choices) submenu.addItem((choice) => choice.setTitle(summaryLabels[mode])
-			.setChecked(current === mode).onClick(() => selectSummary(mode)));
-		if (current) submenu.addItem((choice) => choice.setTitle("Remove summary").onClick(() => selectSummary()));
-	});
+			if (showingSummary) delete summaries[key];
+			else summaries[key] = summaries[key] ?? (column.numeric ? "sum" : "count");
+			update({ summaries, showTotals: Object.keys(summaries).length > 0 });
+		}));
 	menu.addItem((item) => item.setTitle("Hide column").setIcon("eye-off").setDisabled(!canHide).onClick(options.hide));
 	return menu;
 }

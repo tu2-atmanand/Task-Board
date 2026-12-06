@@ -13,7 +13,7 @@ import { sanitizeTags, sanitizeStatus, sanitizePriority, sanitizeTime, sanitizeT
 import { saveTaskInFile } from "../../../utils/task_line/TaskLineUtils.js";
 import { handleTaskNoteBodyChange } from "../../../utils/task_note/TaskNoteEventHandlers.js";
 import { isTaskNotePresentInTags, updateFrontmatterInMarkdownFile } from "../../../utils/task_note/TaskNoteUtils.js";
-import { DropDown } from "../../modals/drop_down/DropDown.js";
+import { TableCellEditor } from "./TableCellEditor.js";
 import { booleanOptions, priorityOptions, statusOption } from "../../modals/drop_down/TaskFieldOptions.js";
 import { openTaskSelector } from "../../modals/TaskSelectorWithCreateModal.js";
 import {
@@ -110,7 +110,6 @@ const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndS
 	const [savingTask, setSavingTask] = useState<taskItem | null>(null);
 	const editTriggerRef = useRef<HTMLButtonElement | null>(null);
 	const tableContainerRef = useRef<HTMLDivElement>(null);
-	const summaryToggleRef = useRef<HTMLButtonElement>(null);
 	const headerRowRef = useRef<HTMLTableRowElement>(null);
 	const tableViewDataRef = useRef(tableViewData);
 	const resizeCleanupRef = useRef<(() => void) | null>(null);
@@ -687,41 +686,6 @@ const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndS
 		}
 	};
 
-	const renderCellEditor = (task: taskItem, column: string) => {
-		if (!editingCell) return null;
-		const value = editingCell.value;
-		const updateValue = (event: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
-			const next = event.target.value;
-			setEditingCell((current) => current ? { ...current, value: next } : current);
-		};
-		const common = { autoFocus: true, value, onChange: updateValue, readOnly: !!savingTask };
-		return <form className="taskBoardTableEditor" onSubmit={(event) => { event.preventDefault(); void saveCellEdit(); }} onKeyDown={(event) => {
-			if (event.key === "Escape" && !savingTask) {
-				event.stopPropagation();
-				endCellEdit();
-			}
-			if (event.key === "Enter" && column === "body" && !event.shiftKey && !event.nativeEvent.isComposing) {
-				event.preventDefault();
-				void saveCellEdit();
-			}
-		}}>
-			{column === "priority" || column === "status" || properties.get(column)?.type === PropertyTypeConfig.boolean
-				? <DropDown label={""} value={value} autoFocus disabled={!!savingTask}
-					options={column === "priority" ? priorityOptions(settings.customPriorities, "None")
-						: column === "status" ? settings.customStatuses.map((status) => statusOption(status)) : booleanOptions}
-					onChange={(next) => void saveCellEdit({ ...editingCell, value: next })} />
-				: column === "body" ? <textarea {...common} className="taskBoardEditableCellInput" rows={3} />
-					: <input {...common} className="taskBoardEditableCellInput"
-						type={properties.get(column)?.type === PropertyTypeConfig.time ? "time" : properties.get(column)?.type === PropertyTypeConfig.numeric && column !== Key.Duration ? "number" : "text"}
-						step={properties.get(column)?.type === PropertyTypeConfig.numeric ? "any" : undefined}
-						inputMode={column === Key.Duration ? "decimal" : undefined}
-						placeholder={column === Key.Duration ? "Minutes" : properties.get(column)?.type === PropertyTypeConfig.list ? "Comma-separated values" : undefined} />}
-			<div className="taskBoardTableEditorActions">
-				<button type="submit" aria-label="Save cell edit" disabled={!!savingTask}><Check size={14} /></button>
-				<button type="button" aria-label="Cancel cell edit" disabled={!!savingTask} onClick={endCellEdit}><X size={14} /></button>
-			</div>
-		</form>;
-	};
 
 	const renderCellContent = (task: taskItem, column: string, value: string) => {
 		if (progressColumn(column)) return <TableProgress {...getProgress(task, column)} width={columnWidth(column)} />;
@@ -878,7 +842,6 @@ const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndS
 									</td>
 									{visibleColumns.map((column) => {
 										const value = getDisplayValue(task, column);
-										const editing = editingCell?.task.id === task.id && editingCell.task.filePath === task.filePath && editingCell.column === column;
 										const editable = isEditable(task, column);
 										const tagTone = tableViewData.columnStyles?.[column]?.colorMode === "tag" &&
 											(column !== Key.Priority || priorityDisplay !== "emoji-name") ? tagColor : undefined;
@@ -906,9 +869,8 @@ const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndS
 															disabled={!!savingTask} onClick={() => selectDependency(task)}><Plus size={14} /></button>
 													</div>
 														: editable ? <>
-															<button type="button" className={`taskBoardTableCellButton${column === "title" ? " is-title" : ""}`} hidden={editing}
+															<button type="button" className={`taskBoardTableCellButton${column === "title" ? " is-title" : ""}`}
 																onClick={(event) => beginCellEdit(task, column, event.currentTarget)}>{renderCellContent(task, column, value)}</button>
-															{editing && renderCellEditor(task, column)}
 														</> : <span>{renderCellContent(task, column, value)}</span>}
 										</td>;
 									})}
@@ -932,10 +894,29 @@ const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndS
 						}} onSchedule={(task, range) => void saveGanttRange(task, range)} onOpenEditor={openEditor} />
 				</>}
 			</div>
+			{editingCell && editTriggerRef.current && <TableCellEditor
+				anchor={editTriggerRef.current}
+				label={`Edit ${columnLabel(editingCell.column)} for ${getDisplayValue(editingCell.task, "title")}`}
+				value={editingCell.value}
+				column={editingCell.column}
+				type={properties.get(editingCell.column)?.type}
+				options={editingCell.column === "priority" ? priorityOptions(settings.customPriorities, "None")
+					: editingCell.column === "status" ? settings.customStatuses.map((status) => statusOption(status))
+						: properties.get(editingCell.column)?.type === PropertyTypeConfig.boolean ? booleanOptions : undefined}
+				saving={!!savingTask}
+				onChange={(value) => setEditingCell((current) => current ? { ...current, value } : current)}
+				onSave={() => void saveCellEdit()}
+				onCancel={endCellEdit}
+				onDismiss={() => setEditingCell(null)} />}
 			{hasSummaries && <TableSummaryDock rows={sortedTasks} entries={summaryEntries} columns={summaryColumns}
-				read={getCellValue} onClose={() => { updateTableViewData({ showTotals: false }); summaryToggleRef.current?.focus(); }} />}
+				read={getCellValue} onClose={() => {
+					const header = Array.from(headerRowRef.current?.querySelectorAll<HTMLTableCellElement>("th[data-column-key]") ?? [])
+						.find((cell) => cell.dataset.columnKey === summaryColumns[0]?.key);
+					updateTableViewData({ summaries: {}, showTotals: false });
+					header?.querySelector<HTMLButtonElement>(".taskBoardTableHeaderMenuButton")?.focus();
+				}} />}
 			<div className="taskBoardTableFooter">
-				{summaryColumns.length > 0 && <button type="button" ref={summaryToggleRef} aria-expanded={hasSummaries}
+				{summaryColumns.length > 0 && <button type="button" aria-expanded={hasSummaries}
 					onClick={() => updateTableViewData({ showTotals: !hasSummaries })}>Summaries</button>}
 				<span aria-live="polite">{sortedTasks.length} {sortedTasks.length === 1 ? "task" : "tasks"} <span aria-hidden="true">·</span> {completedCount} completed</span>
 				{entries.length > rowLimit && <button type="button" onClick={() => setRowLimit((limit) => limit + ROWS_PER_BATCH)}>Load more <small>({displayedCount} tasks shown)</small></button>}

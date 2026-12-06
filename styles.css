@@ -13452,3 +13452,61 @@ body .task-board-color-picker-panel button.task-board-color-picker-copy:disabled
 .taskBoardSummaryColumn dl > .is-preferred { border-color: var(--tb-table-accent); }
 .taskBoardSummaryColumn dt { color: var(--tb-table-muted); font-size: 0.86em; }
 .taskBoardSummaryColumn dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+.task-board-floating-panel.taskBoardTableEditorPanel {
+	width: min(300px, calc(100vw - 16px));
+	max-width: calc(100vw - 16px);
+	z-index: 10000;
+	color: var(--text-normal);
+}
+
+.taskBoardTableEditorPanel .taskBoardTableEditor {
+	display: grid;
+	gap: 8px;
+	min-width: 0;
+}
+
+.taskBoardTableEditorOptions {
+	display: grid;
+	gap: 2px;
+	max-height: min(260px, 40vh);
+	overflow-y: auto;
+}
+
+.taskBoardTableEditorPanel .tbDropDownOption {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	justify-content: flex-start;
+	text-align: left;
+	height: auto;
+	min-height: 32px;
+	box-shadow: none;
+	background: transparent;
+	padding: 5px 8px;
+}
+
+.taskBoardTableEditorPanel .tbDropDownOption small {
+	color: var(--text-muted);
+	margin-inline-start: auto;
+	white-space: pre;
+}
+
+.taskBoardTableEditorPanel .tbDropDownOption:is(:hover, :focus-visible, [aria-selected="true"]) {
+	background: var(--background-modifier-hover);
+	color: var(--text-accent);
+}
+
+.taskBoardTableEditorPanel .taskBoardTableEditorActions {
+	display: flex;
+	gap: 6px;
+	justify-content: flex-end;
+	border-top: 1px solid var(--background-modifier-border);
+	padding-top: 6px;
+}
+
+.taskBoardTableEditorPanel .taskBoardTableEditorActions button {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+}
