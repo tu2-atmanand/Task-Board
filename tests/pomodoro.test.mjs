@@ -2,12 +2,12 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { build } from "esbuild";
 process.env.TZ = "America/New_York";
-const result = await build({ stdin: { resolveDir: process.cwd(), contents: `export * from "./src/core/managers/Pomodoro/PomodoroManager.ts"; export * from "./src/ui/task_board_views/CalendarView/ActualTime.ts"; export * from "./src/core/managers/Pomodoro/TimeEntries.ts"; export * from "./src/core/managers/Pomodoro/Selection.ts"; export { DEFAULT_SETTINGS } from "./src/interfaces/GlobalSettings.ts"; export { TFile, notices } from "obsidian";` }, bundle: true, platform: "node", format: "esm", write: false,
+const result = await build({ stdin: { resolveDir: process.cwd(), contents: `export * from "./src/core/managers/Pomodoro/PomodoroManager.ts"; export * from "./src/core/managers/Pomodoro/Sessions.ts"; export * from "./src/ui/task_board_views/CalendarView/ActualTime.ts"; export * from "./src/core/managers/Pomodoro/TimeEntries.ts"; export * from "./src/core/managers/Pomodoro/Selection.ts"; export { DEFAULT_SETTINGS } from "./src/interfaces/GlobalSettings.ts"; export { TFile, notices } from "obsidian";` }, bundle: true, platform: "node", format: "esm", write: false,
  plugins: [{ name: "stubs", setup(builder) {
   builder.onResolve({ filter: /^(obsidian|.*TaskNoteUtils\.js|.*BugReporter\.js)$/ }, ({ path }) => ({ path, namespace: "stub" }));
   builder.onLoad({ filter: /.*/, namespace: "stub" }, ({ path }) => ({ contents: path === "obsidian" ? `export class TFile { constructor(path) { this.path = path; } } export const notices = []; export class Notice { constructor(message) { notices.push(message); } } export const moment = {}; export const Platform = {};` : path.includes("TaskNoteUtils") ? `export function isTaskNotePresentInFrontmatter(tag, fm, key = "tags") { return (fm?.[key] || []).includes(tag); } export function isTaskNotePresentInTags(tag, tags) { return tags.includes(tag); }` : `export const bugReporterManagerInsatance = { addToLogs() {} };` }));
  } }] });
-const { DEFAULT_SETTINGS, PomodoroManager, actualTimeByDay, readTimeEntries, focusMinutes, taskNotes, TFile, notices } = await import(`data:text/javascript;base64,${Buffer.from(result.outputFiles[0].contents).toString("base64")}`);
+const { DEFAULT_SETTINGS, PomodoroManager, PomodoroSessions, actualTimeByDay, readTimeEntries, focusMinutes, taskNotes, TFile, notices } = await import(`data:text/javascript;base64,${Buffer.from(result.outputFiles[0].contents).toString("base64")}`);
 globalThis.window = { setTimeout: () => 1, clearTimeout: () => {} };
 function fixture() {
  const file = new TFile("note.md"); const fm = { tags: ["taskNote"] }; const saved = new Map();
@@ -414,4 +414,46 @@ test("duration notification excludes pauses, ignores local adjustments, and cann
   now += 60_000; await manager.start("note.md");
   assert.equal(await sent[0][3](), true); assert.equal(manager.state.active, true);
  } finally { Date.now = original; }
+});
+
+test("concurrent task sessions restore independently and stopping one leaves the other open", async () => {
+ const f = fixture();
+ f.plugin.saveSettings = async () => {};
+ f.plugin.settings.data.pomodoroStoreNewEntryForPause = false;
+ const second = new TFile("second.md");
+ const secondFm = { tags: ["taskNote"] };
+ const fmFor = file => file === second ? secondFm : f.fm;
+ const { vault, metadataCache, fileManager } = f.plugin.app;
+ vault.getAbstractFileByPath = vault.getFileByPath = path => path === f.file.path ? f.file : path === second.path ? second : null;
+ metadataCache.getFileCache = file => ({ frontmatter: fmFor(file) });
+ fileManager.processFrontMatter = async (file, update) => update(fmFor(file));
+ const secondTask = { id: "2", legacyId: "second", filePath: second.path, title: "Second" };
+ f.task.legacyId = "first";
+ f.plugin.vaultScanner.tasksCache.Pending[second.path] = [secondTask];
+ const original = Date.now; let now = Date.parse("2026-12-01T07:00:00Z"); Date.now = () => now;
+ let sessions;
+ try {
+  sessions = new PomodoroSessions(f.plugin);
+  await sessions.primary.start(f.file.path);
+  now += 10_000;
+  const secondManager = sessions.forTask(second.path);
+  await secondManager.start(second.path);
+  assert.deepEqual(sessions.entries.map(({ taskId, filePath }) => [taskId, filePath]), [["first", f.file.path], ["second", second.path]]);
+  now += 60_000; await secondManager.pause();
+  sessions.destroy(); sessions = new PomodoroSessions(f.plugin);
+  assert.ok(sessions.active(f.file.path)?.state.runningSince);
+  assert.equal(sessions.active(second.path)?.state.runningSince, undefined);
+  assert.equal(sessions.task(sessions.entries[1]), secondTask);
+  now += 20_000; await sessions.active(second.path).stop();
+  assert.equal(secondFm.timeEntries[1].pauseTotal, 20);
+  assert.equal(secondFm.timeEntries[1].endTime, new Date(now).toISOString());
+  assert.equal(f.fm.timeEntries[1].endTime, undefined);
+  assert.deepEqual(sessions.entries.map(entry => entry.taskId), ["first"]);
+  const missing = sessions.entries[0];
+  f.task.legacyId = "replacement";
+  assert.equal(sessions.task(missing), undefined);
+  await sessions.removeMissing(missing);
+  assert.ok(f.fm.timeEntries[1].endTime);
+  assert.equal(sessions.entries.length, 0);
+ } finally { sessions?.destroy(); Date.now = original; }
 });

@@ -22,7 +22,8 @@
  */
 
 import { around } from "monkey-around";
-import { registerPomodoro } from "./src/core/managers/Pomodoro/index.js";
+import type { PomodoroSessions } from "./src/core/managers/Pomodoro/Sessions.js";
+import { openPomodoro, openPomodoroSessions, registerPomodoro } from "./src/core/managers/Pomodoro/index.js";
 import {
 	type App,
 	Menu,
@@ -364,6 +365,8 @@ export default class TaskBoard extends Plugin {
 		}
 	}
 
+	pomodoroSessions?: PomodoroSessions;
+	openPomodoro(path: string) { return openPomodoro(this, path); }
 	async getRibbonIcon() {
 		// Create a ribbon icon to open the Kanban board view
 		this.ribbonIconEl = this.addRibbonIcon(
@@ -388,12 +391,17 @@ export default class TaskBoard extends Plugin {
 					}
 				};
 				const hasReminders = this.sessionReminders.pending.size > 0;
-				if (!hasReminders && !showBoards) {
+				const pomodoros = this.pomodoroSessions?.entries.length ?? 0;
+				if (!hasReminders && !showBoards && pomodoros < 2) {
 					openDefault();
 					return;
 				}
 
 				const menu = new Menu();
+				if (pomodoros > 1) {
+					menu.addItem(item => item.setTitle(`${pomodoros} pomodoro`).setIcon("timer").onClick(() => openPomodoroSessions(this)));
+					menu.addSeparator();
+				}
 				if (hasReminders) {
 					menu.addItem((item) => item.setTitle(t("reminder-list")).setIcon("bell").onClick(() => this.openReminderList()));
 					menu.addSeparator();
