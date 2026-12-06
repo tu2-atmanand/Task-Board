@@ -272,7 +272,6 @@ export interface globalSettingsData {
 	taskBoardFilesRegistry: taskBoardFilesRegistryType;
 	enableDragnDropTouch: boolean;
 	filtersWarehouse: Filter[];
-	activePomodoroSessions: pomodoroSessionsEntry[];
 	// scanVaultAtStartup: boolean; - @deprecated v1.9.0 - A better approach has been used using showModifiedFilesNotice feature.
 }
 
