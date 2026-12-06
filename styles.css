@@ -13537,3 +13537,9 @@ body .task-board-color-picker-panel button.task-board-color-picker-copy:disabled
 	align-items: center;
 	gap: 4px;
 }
+
+.tb-pomodoro-assigned { font-size: .65em; margin-inline-end: .35em; }
+.tb-pomodoro-circle.is-rectangle.tb-task-focus { margin: 6px 0 0; max-width: none; padding: 3px 6px; font-size: var(--font-ui-smaller); text-align: center; }
+.tb-pomodoro-session-card { display: grid; gap: 5px; margin-block: 8px; padding: 12px; border: 1px solid var(--background-modifier-border); border-radius: 8px; background: var(--background-secondary); }
+.tb-pomodoro-session-card h3 { margin: 0; }
+.tb-pomodoro-remove { justify-self: end; }

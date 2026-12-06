@@ -1,7 +1,7 @@
 // Shared task-card component.
 
 import { FaEdit, FaTrash } from 'react-icons/fa';
-import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { memo, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Component, Notice, Platform, Menu, TFile, MenuItem, setIcon } from 'obsidian';
 import { ChevronDown, EllipsisVertical, Grip } from 'lucide-react';
 import { isToday, isBefore, isAfter, startOfDay, compareAsc } from 'date-fns';
@@ -69,6 +69,26 @@ const shouldExpandTaskDescription = (
 	);
 };
 
+
+const noFocusSubscription = () => () => {};
+
+function TaskFocusProgress({ plugin, path }: { plugin: TaskCardProps["plugin"]; path: string }) {
+ const sessions = plugin.pomodoroSessions;
+ const snapshot = () => {
+  const manager = sessions?.active(path);
+  if (!manager) return "";
+  const remaining = manager.remaining();
+  const minutes = Math.ceil(remaining / 60);
+  return `${minutes}:${manager.state.duration}:${manager.state.runningSince === undefined}:${remaining < 0}`;
+ };
+ const value = useSyncExternalStore(sessions?.subscribe ?? noFocusSubscription, snapshot);
+ if (!value) return null;
+ const [minutes, duration, paused, overtime] = value.split(":");
+ const progress = overtime === "true" ? 100 : Math.max(0, Math.min(100, (1 - Number(minutes) * 60 / Number(duration)) * 100));
+ return <div className="tb-pomodoro-circle is-rectangle tb-task-focus" style={{ "--progress": progress } as React.CSSProperties}>
+  <span>{overtime === "true" ? `+ ${Math.abs(Number(minutes))} min` : `${minutes} min left`}{paused === "true" ? " · Paused" : ""}</span>
+ </div>;
+}
 
 const TaskCardParent: React.FC<TaskCardProps> = (props) => {
 	const {
@@ -707,6 +727,25 @@ const TaskCardParent: React.FC<TaskCardProps> = (props) => {
 		event.stopPropagation();
 
 		const taskItemMenu = new Menu();
+		const sessions = plugin.pomodoroSessions;
+		if (isTaskNote && sessions) {
+			const focus = sessions.active(task.filePath);
+			taskItemMenu.addItem(item => item.setTitle(focus ? "Stop focus" : "Start focus").setIcon(focus ? "square" : "play").onClick(async () => {
+				const active = sessions.active(task.filePath);
+				if (focus) await focus.stop();
+				else if (!active) {
+					const manager = sessions.forTask(task.filePath);
+					await manager.start(task.filePath);
+					sessions.release(manager);
+				}
+			}));
+			if (focus) {
+				const running = focus.state.runningSince !== undefined;
+				taskItemMenu.addItem(item => item.setTitle(running ? "Pause focus" : "Resume focus").setIcon(running ? "pause" : "play").onClick(() => running ? focus.pause() : focus.resume()));
+			}
+			taskItemMenu.addItem(item => item.setTitle("Open in Pomodoro").setIcon("timer").onClick(() => plugin.openPomodoro(task.filePath)));
+			taskItemMenu.addSeparator();
+		}
 
 		taskItemMenu.addItem((item) => {
 			item.setTitle(t("properties"));
@@ -1509,6 +1548,7 @@ const TaskCardParent: React.FC<TaskCardProps> = (props) => {
 						</div>
 					</div>
 
+					{isTaskNote && <TaskFocusProgress plugin={plugin} path={task.filePath} />}
 				</div>
 			</div>
 		</div>

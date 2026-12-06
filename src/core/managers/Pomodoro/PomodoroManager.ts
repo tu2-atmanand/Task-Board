@@ -14,6 +14,7 @@ export interface PomodoroState {
  duration: number;
  remaining: number;
  runningSince?: number;
+ startedAt?: number;
  taskPath?: string;
  selectedTaskPath?: string;
  entryStart?: string;
@@ -41,27 +42,34 @@ export class PomodoroManager {
  private lastWorkEstimate?: number;
  private notifiedStarts = new Set<string>();
  private notificationDay?: string;
- constructor(private plugin: TaskBoard, private notify?: PomodoroNotify) {}
+ pendingTaskPath?: string;
+ constructor(private plugin: TaskBoard, private notify?: PomodoroNotify, private options?: {
+  storageKey: string;
+  dedicated: boolean;
+  canStart: (path: string) => boolean;
+ }) {}
+ private get storageKey() { return this.options?.storageKey ?? "task-board-pomodoro-state"; }
  initialize() {
-  const saved = this.plugin.app.loadLocalStorage("task-board-pomodoro-state") as (PomodoroState & { phase?: string }) | null;
+  const saved = this.plugin.app.loadLocalStorage(this.storageKey) as (PomodoroState & { phase?: string }) | null;
   if (saved && Number.isFinite(saved.duration) && saved.duration > 0 && Number.isFinite(saved.remaining) && typeof saved.active === "boolean" && (saved.runningSince === undefined || Number.isFinite(saved.runningSince))) {
    const { phase, ...state } = saved;
    this.state = state;
    if (phase === "short-break" || phase === "long-break") this.prepare();
   }
+  if (this.state.active && this.state.startedAt === undefined) this.state.startedAt = this.state.entryStart ? Date.parse(this.state.entryStart) : this.state.runningSince;
   if (!this.state.selectedTaskPath && this.state.taskPath) this.state.selectedTaskPath = this.state.taskPath;
   if (!this.state.active) this.refreshWorkDuration(true);
   void this.tick();
  }
  destroy() { this.destroyed = true; if (this.timer !== undefined) window.clearTimeout(this.timer); }
- get autoSelect() { return this.plugin.settings.data.pomodoroAutoSelectNextTask; }
+ get autoSelect() { return !this.options?.dedicated && this.plugin.settings.data.pomodoroAutoSelectNextTask; }
  refreshSchedule() {
   this.refreshWorkDuration();
   void this.tick();
  }
  private scheduleTick() {
   if (this.timer !== undefined) window.clearTimeout(this.timer);
-  if (this.destroyed) return;
+  if (this.destroyed || (this.options?.dedicated && !this.state.active && this.state.autoClearAt === undefined)) return;
   const now = Date.now();
   const cadence = this.state.runningSince !== undefined ? 1000 : 60_000;
   const deadline = Math.min(
@@ -73,7 +81,7 @@ export class PomodoroManager {
  }
  get isBusy() { return this.busy; }
  subscribe(listener: () => void) { this.listeners.add(listener); return () => this.listeners.delete(listener); }
- private save() { this.plugin.app.saveLocalStorage("task-board-pomodoro-state", this.state); this.emit(); }
+ private save() { this.plugin.app.saveLocalStorage(this.storageKey, this.state); this.emit(); }
  private emit() { this.listeners.forEach(listener => listener()); }
  remaining(now = Date.now()) { return this.state.remaining - (this.state.runningSince === undefined ? 0 : (now - this.state.runningSince) / 1000); }
  private stopDeadline() {
@@ -135,8 +143,13 @@ export class PomodoroManager {
   const task = taskPath ? taskNotes(this.plugin).find(task => task.filePath === taskPath) : undefined;
   const scheduledEnd = task && scheduledTasks(this.plugin, now, task)[0]?.assignedEnd;
   if (this.plugin.settings.data.pomodoroAutoStopTaskOnEndTime && scheduledEnd !== undefined && scheduledEnd <= now) throw new Error("The scheduled interval has already ended.");
-  if (taskPath) await this.entry(taskPath, start);
-  this.state = { ...this.state, active: true, runningSince: now, scheduledEnd, completionNotified: false, taskPath, entryStart: taskPath ? start : undefined, pauseStarted: undefined, stopped: false, autoClearAt: undefined };
+  if (taskPath) {
+   if (this.options && !this.options.canStart(taskPath)) throw new Error("This task already has a focus session.");
+   this.pendingTaskPath = taskPath;
+   try { await this.entry(taskPath, start); }
+   finally { this.pendingTaskPath = undefined; }
+  }
+  this.state = { ...this.state, active: true, startedAt: now, runningSince: now, scheduledEnd, completionNotified: false, taskPath, entryStart: taskPath ? start : undefined, pauseStarted: undefined, stopped: false, autoClearAt: undefined };
   this.save();
  }); }
  async pause() { await this.exclusive(async () => {
@@ -202,9 +215,10 @@ export class PomodoroManager {
   this.completionFailed = false;
   const minutes = this.workMinutes();
   this.lastWorkEstimate = minutes;
-  this.state = { ...this.state, duration: minutes * 60, remaining: minutes * 60, active: false, runningSince: undefined, taskPath: undefined, entryStart: undefined, pauseStarted: undefined, scheduledEnd: undefined, stopped, autoClearAt };
+  this.state = { ...this.state, duration: minutes * 60, remaining: minutes * 60, active: false, startedAt: undefined, runningSince: undefined, taskPath: undefined, entryStart: undefined, pauseStarted: undefined, scheduledEnd: undefined, stopped, autoClearAt };
   this.save();
  }
+ discard() { if (!this.busy && this.state.active) this.prepare(); }
  private async finish(at: number, allowAutoClear: boolean) {
   const { taskPath, entryStart, selectedTaskPath } = this.state;
   if (taskPath && entryStart) await this.closeEntry(at);
@@ -255,7 +269,7 @@ export class PomodoroManager {
   const settings = this.plugin.settings.data;
   if (!this.notify || !settings.reminderDelivery) return;
 
-  if (settings.pomodoroNotifyOnTaskStart) {
+  if (!this.options?.dedicated && settings.pomodoroNotifyOnTaskStart) {
    const day = localDay(new Date(now));
    const storageKey = "task-board-pomodoro-start-notifications";
    if (this.notificationDay !== day) {

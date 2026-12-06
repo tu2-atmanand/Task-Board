@@ -184,6 +184,7 @@ export interface globalSettingsData {
 	pomodoroNotifyOnDurationComplete: boolean;
 	pomodoroTimerStyle: "circle" | "rectangle";
 	pomodoroTaskVisibleProperties: string[];
+	activePomodoroSessions: ActivePomodoroSession[];
 	pomodoroStoreNewEntryForPause: boolean;
 
 	// Inline Tasks Tab
@@ -985,6 +986,7 @@ export const DEFAULT_SETTINGS: PluginDataJson = {
 		pomodoroTimerStyle: "circle",
 		pomodoroTaskVisibleProperties: ESSENTIAL_VISIBLE_TASK_PROPERTIES,
 		pomodoroStoreNewEntryForPause: false,
+		activePomodoroSessions: [],
 	},
 };
 
@@ -1120,4 +1122,12 @@ export function getDefaultPropertyFrontmatterFormatting(
 			key: property.id,
 			taskItemKey: property.key,
 		}));
+}
+
+export interface ActivePomodoroSession {
+	taskId: string;
+	filePath: string;
+	sessionKey: string;
+	allowPathFallback?: boolean;
+	startedAt?: number;
 }
