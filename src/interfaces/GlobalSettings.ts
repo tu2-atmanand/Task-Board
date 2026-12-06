@@ -123,6 +123,11 @@ export interface taskBoardFilesRegistryType {
 	};
 }
 
+export interface pomodoroSessionsEntry {
+	taskId: string;
+	filepath: string;
+}
+
 export interface globalSettingsData {
 	// General Tab
 	scanFilters: VaultScannnerFilters;
@@ -266,6 +271,7 @@ export interface globalSettingsData {
 	taskBoardFilesRegistry: taskBoardFilesRegistryType;
 	enableDragnDropTouch: boolean;
 	filtersWarehouse: Filter[];
+	activePomodoroSessions: pomodoroSessionsEntry[];
 	// scanVaultAtStartup: boolean; - @deprecated v1.9.0 - A better approach has been used using showModifiedFilesNotice feature.
 }
 
@@ -985,6 +991,7 @@ export const DEFAULT_SETTINGS: PluginDataJson = {
 		pomodoroTimerStyle: "circle",
 		pomodoroTaskVisibleProperties: ESSENTIAL_VISIBLE_TASK_PROPERTIES,
 		pomodoroStoreNewEntryForPause: false,
+		activePomodoroSessions: [],
 	},
 };
 
