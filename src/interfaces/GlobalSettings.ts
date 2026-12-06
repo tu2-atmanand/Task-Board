@@ -184,6 +184,7 @@ export interface globalSettingsData {
 	pomodoroNotifyOnDurationComplete: boolean;
 	pomodoroTimerStyle: "circle" | "rectangle";
 	pomodoroTaskVisibleProperties: string[];
+	pomodoroStoreNewEntryForPause: boolean;
 
 	// Inline Tasks Tab
 	taskPropertyFormat: taskPropertyFormatOptions;
@@ -683,16 +684,25 @@ export function migrateLegacyPropertySettings(
 	}
 	const configuredProperties = savedProperties.map((property) => {
 		// A short-lived version renamed the cache key; retain its configured YAML key.
-		const key = property.key === "blockedByTasks" && property.default !== false
-			? DEFAULT_TASK_CACHE_KEYS.BlockedByTasks : property.key;
-		const oldLabel = ["Depends on", "Child tasks", "Blocked by tasks"].includes(property.name);
+		const key =
+			property.key === "blockedByTasks" && property.default !== false
+				? DEFAULT_TASK_CACHE_KEYS.BlockedByTasks
+				: property.key;
+		const oldLabel = [
+			"Depends on",
+			"Child tasks",
+			"Blocked by tasks",
+		].includes(property.name);
 		return {
 			...property,
 			key,
-			...(key === String(DEFAULT_TASK_CACHE_KEYS.BlockedByTasks) && oldLabel && {
-				name: taskItemKeyToNameMapping[DEFAULT_TASK_CACHE_KEYS.BlockedByTasks],
-				desc: "Task IDs that must be completed before this task.",
-			}),
+			...(key === String(DEFAULT_TASK_CACHE_KEYS.BlockedByTasks) &&
+				oldLabel && {
+					name: taskItemKeyToNameMapping[
+						DEFAULT_TASK_CACHE_KEYS.BlockedByTasks
+					],
+					desc: "Task IDs that must be completed before this task.",
+				}),
 			default: property.default ?? builtInKeys.has(key),
 		};
 	});
@@ -710,9 +720,12 @@ export function migrateLegacyPropertySettings(
 			);
 			const configured = savedByKey.get(defaultProperty.key);
 			const legacyName = legacy?.property;
-			const propertyName = defaultProperty.key === String(DEFAULT_TASK_CACHE_KEYS.BlockedByTasks) &&
+			const propertyName =
+				defaultProperty.key ===
+					String(DEFAULT_TASK_CACHE_KEYS.BlockedByTasks) &&
 				["Depends on", "Child tasks"].includes(legacyName ?? "")
-				? defaultProperty.name : legacyName;
+					? defaultProperty.name
+					: legacyName;
 			return {
 				...defaultProperty,
 				...(legacy && {
@@ -971,6 +984,7 @@ export const DEFAULT_SETTINGS: PluginDataJson = {
 		pomodoroNotifyOnDurationComplete: false,
 		pomodoroTimerStyle: "circle",
 		pomodoroTaskVisibleProperties: ESSENTIAL_VISIBLE_TASK_PROPERTIES,
+		pomodoroStoreNewEntryForPause: false,
 	},
 };
 
@@ -1052,7 +1066,8 @@ const DEFAULT_FRONTMATTER_FORMATTING: FrontmatterFormattingInterface[] = [
 	},
 	{
 		index: 11,
-		property: taskItemKeyToNameMapping[DEFAULT_TASK_CACHE_KEYS.BlockedByTasks],
+		property:
+			taskItemKeyToNameMapping[DEFAULT_TASK_CACHE_KEYS.BlockedByTasks],
 		key: DEFAULT_TASK_NOTE_FRONTMATTER_KEYS.blockedByTasks,
 		taskItemKey: DEFAULT_TASK_CACHE_KEYS.BlockedByTasks,
 	},
