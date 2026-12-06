@@ -1,6 +1,6 @@
 // /src/utils/ScanningVaults.ts
 
-import { App, Notice, TAbstractFile, TFile, TFolder } from "obsidian";
+import { App, Notice, TAbstractFile, TFile, TFolder, getFrontMatterInfo, parseYaml } from "obsidian";
 import { t } from "i18next";
 import type TaskBoard from "../../../main.js";
 import {
@@ -9,6 +9,7 @@ import {
 } from "../../interfaces/Enums.js";
 import { globalSettingsData } from "../../interfaces/GlobalSettings.js";
 import {
+	type customFrontmatterCache,
 	jsonCacheData,
 	taskItem,
 	taskItemWithCustomProperties,
@@ -237,8 +238,20 @@ export default class VaultScanner {
 				)
 			) {
 				// Extract properties from frontmatter
+				// The vault modify event can arrive before Obsidian updates its metadata cache.
+				// Use the contents already read above for the tracked sessions.
+				let timeEntries = frontmatter.timeEntries;
+				if (timeEntries !== undefined || fileContent.includes(DEFAULT_TASK_CACHE_KEYS.TimeEntries)) {
+					const info = getFrontMatterInfo(fileContent);
+					try {
+						const current = info.exists ? parseYaml(info.frontmatter) as customFrontmatterCache | null : null;
+						timeEntries = current?.timeEntries;
+					} catch {
+						// Keep the last indexed value while the note's frontmatter is invalid.
+					}
+				}
 				const taskNoteProperties = extractTaskNoteProperties(
-					frontmatter,
+					{ ...frontmatter, timeEntries },
 					this.plugin.settings,
 				);
 				if (
@@ -908,7 +921,7 @@ export default class VaultScanner {
 				newId = this.generateTaskId();
 				task[DEFAULT_TASK_CACHE_KEYS.LegacyID] = newId;
 			}
-			void updateFrontmatterInMarkdownFile(this.plugin, task, true);
+			if (!await updateFrontmatterInMarkdownFile(this.plugin, task, true)) return undefined;
 
 			return newId;
 		}

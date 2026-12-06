@@ -1,3 +1,4 @@
+import { readTimeEntries } from "../../core/managers/Pomodoro/TimeEntries.js";
 // /src/utils/TaskNoteUtils.ts
 
 import {
@@ -110,7 +111,7 @@ export function extractTaskNoteProperties(
 
 	const taskPropertiesByKey = taskItemData as Record<string, unknown>;
 	for (const property of taskProperties) {
-		if (!property.id || !property.key) continue;
+		if (!property.id || !property.key || property.key === String(DEFAULT_TASK_CACHE_KEYS.TimeEntries)) continue;
 		const rawValue = frontmatter[property.id];
 		if (rawValue === undefined || rawValue === null) continue;
 
@@ -144,7 +145,7 @@ export function extractTaskNoteProperties(
 					taskItemData[DEFAULT_TASK_CACHE_KEYS.Recurrence] = rawValue.trim();
 				}
 				break;
-			case DEFAULT_TASK_CACHE_KEYS.Dependencies:
+			case DEFAULT_TASK_CACHE_KEYS.BlockedByTasks:
 				taskPropertiesByKey[property.key] =
 					coerceCustomTaskPropertyValue(
 						rawValue,
@@ -173,6 +174,8 @@ export function extractTaskNoteProperties(
 		}
 	}
 
+	const timeEntries = readTimeEntries(frontmatter.timeEntries);
+	if (timeEntries) taskItemData.timeEntries = timeEntries;
 	if (taskItemData[DEFAULT_TASK_CACHE_KEYS.Recurrence]) {
 		taskItemData.recurrenceAnchor = readRecurrenceAnchor(frontmatter) ?? "scheduled";
 	}

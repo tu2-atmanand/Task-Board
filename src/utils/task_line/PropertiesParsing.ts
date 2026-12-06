@@ -15,7 +15,7 @@ import {
 	coerceCustomTaskPropertyValue,
 	taskItemWithCustomProperties,
 } from "../../interfaces/TaskItem.js";
-import { extractCheckboxSymbol } from "../CheckBoxUtils.js";
+import { extractCheckboxSymbol, isTaskLine } from "../CheckBoxUtils.js";
 import { DATAVIEW_PLUGIN_DEFAULT_SYMBOLS } from "../regular_expressions/DataviewPluginRegularExpr.js";
 import {
 	TASKS_PLUGIN_DEFAULT_SYMBOLS,
@@ -137,8 +137,11 @@ function extractConfiguredTaskProperties(
 	}
 
 	for (const property of settings.taskProperties) {
-		if (!property.id || property.key === DEFAULT_TASK_CACHE_KEYS.Recurrence ||
-			SPECIAL_TASK_PROPERTY_KEYS.has(property.key)) {
+		if (
+			!property.id ||
+			property.key === DEFAULT_TASK_CACHE_KEYS.Recurrence ||
+			SPECIAL_TASK_PROPERTY_KEYS.has(property.key)
+		) {
 			continue;
 		}
 		try {
@@ -211,7 +214,10 @@ function matchTaskProperty(
 	format?: taskPropertyFormatOptions,
 ): RegExpMatchArray | null {
 	if (!property.id) return null;
-	for (const currentFormat of getPropertyFormatOrder(format)) {
+	const formats = getPropertyFormatOrder(format);
+	if (!property.default && (format === taskPropertyFormatOptions.default || format === taskPropertyFormatOptions.tasksPlugin))
+		formats.push(taskPropertyFormatOptions.obsidianNative);
+	for (const currentFormat of formats) {
 		let expression: RegExp | undefined;
 		switch (currentFormat) {
 			case taskPropertyFormatOptions.dataviewPlugin:
@@ -226,12 +232,23 @@ function matchTaskProperty(
 				break;
 			default:
 				if (property.emoji) {
-					const usesTimeEstimate = property.key === DEFAULT_TASK_CACHE_KEYS.Duration ||
+					if (property.key === String(DEFAULT_TASK_CACHE_KEYS.BlockedByTasks)) {
+						expression = new RegExp(
+							`(?<=^|\\s)${escapeRegExp(property.emoji)}\\uFE0F?[ \t]*([a-zA-Z0-9_-]+(?:[ \t]*,[ \t]*[a-zA-Z0-9_-]+)*)`,
+							"u",
+						);
+						break;
+					}
+					const optionalSeparator =
+						!property.default ||
+						property.key === DEFAULT_TASK_CACHE_KEYS.Duration ||
+						property.type === PropertyTypeConfig.date ||
 						property.type === PropertyTypeConfig.dateTime;
-					const separator = usesTimeEstimate ? "[ \t]?" : " ";
-					const clock = property.type === PropertyTypeConfig.dateTime
-						? "(?:[ \t]+\\d{1,2}:\\d{2}(?::\\d{2})?(?:[ \t]*[aApP][mM])?)?"
-						: "";
+					const separator = optionalSeparator ? "[ \t]?" : " ";
+					const clock =
+						property.type === PropertyTypeConfig.dateTime
+							? "(?:[ \t]+\\d{1,2}:\\d{2}(?::\\d{2})?(?:[ \t]*[aApP][mM])?)?"
+							: "";
 					expression = RegExp(
 						`(?<=^|\\s)${escapeRegExp(property.emoji)}${separator}([^\\s]+${clock})`,
 						"u",
@@ -426,6 +443,14 @@ export function extractBody(
 	// Ignore an all-blank body, but keep leading blank lines so that the number
 	// of body lines stays in sync with the physical lines of the file.
 	return bodyLines.some((line) => line.trim() !== "") ? bodyLines : [];
+}
+
+export function extractDescription(body: string[]): string[] {
+	return body.filter((line) => !isTaskLine(line.trim()));
+}
+
+export function extractSubTasks(body: string[]): string[] {
+	return body.filter((line) => isTaskLine(line.trim()));
 }
 
 /**
@@ -767,13 +792,13 @@ export function extractReminder(
 }
 
 /**
- * Extract the dependsOn value from the task title.
+ * Extract the blockedByTasks value from the task title.
  * It will first try to match the regex defined in the Tasks plugin.
- * If not found, it will try to match the [dependsOn:: ...] format.
- * If not found, it will try to match the @dependsOn ... format.
+ * If not found, it will try to match the [blockedByTasks:: ...] format.
+ * If not found, it will try to match the @blockedByTasks ... format.
  * If none of the above are found, it will return null.
- * @param {string} text - The task title from which to extract the dependsOn value.
- * @returns {RegExpMatchArray | null} - The extracted dependsOn value, or null if not found.
+ * @param {string} text - The task title from which to extract the blockedByTasks value.
+ * @returns {RegExpMatchArray | null} - The extracted blockedByTasks value, or null if not found.
  */
 export function extractDependsOn(
 	text: string,
@@ -782,7 +807,7 @@ export function extractDependsOn(
 ): RegExpMatchArray | null {
 	const property = getTaskProperty(
 		taskProperties,
-		DEFAULT_TASK_CACHE_KEYS.Dependencies,
+		DEFAULT_TASK_CACHE_KEYS.BlockedByTasks,
 	);
 	if (property) return matchTaskProperty(text, property, format);
 	return (
@@ -791,7 +816,9 @@ export function extractDependsOn(
 				.dependsOnRegex,
 		) ??
 		text.match(/\[dependsOn::\s*(.*?)\]/) ??
-		text.match(/@dependsOn\(\s*(.*?)\s*\)/)
+		text.match(/\[blockedByTasks::\s*(.*?)\]/) ??
+		text.match(/@dependsOn\(\s*(.*?)\s*\)/) ??
+		text.match(/@blockedByTasks\(\s*(.*?)\s*\)/)
 	);
 }
 

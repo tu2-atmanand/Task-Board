@@ -276,7 +276,7 @@ export const writeJsonCacheDataToDisk = async (
 			DEFAULT_TASK_CACHE_KEYS.StartDate,
 			DEFAULT_TASK_CACHE_KEYS.ScheduledDate,
 			DEFAULT_TASK_CACHE_KEYS.DueDate,
-			DEFAULT_TASK_CACHE_KEYS.Dependencies,
+			DEFAULT_TASK_CACHE_KEYS.BlockedByTasks,
 			DEFAULT_TASK_CACHE_KEYS.Reminder,
 			DEFAULT_TASK_CACHE_KEYS.CompletedDate,
 			DEFAULT_TASK_CACHE_KEYS.CancelledDate,

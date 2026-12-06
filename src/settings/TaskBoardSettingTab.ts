@@ -1,3 +1,5 @@
+import { pomodoroAutomationSettings, renderPomodoroSettings, renderPomodoroTimerStyle } from "../core/managers/Pomodoro/Settings.js";
+import { getGanttDateProperties, resolveGanttDateProperties } from "../utils/GanttDates.js";
 import { eventEmitter } from "../services/EventEmitter.js";
 // src/views/TaskBoardSettingTab.ts
 
@@ -281,7 +283,7 @@ export class TaskBoardSettingTab extends PluginSettingTab {
 	private renderTaskEditorPopertiesConfiguration(): SettingDefinitionList {
 		const notAllowedPropertiesInSidebar: string[] = [
 			DEFAULT_TASK_CACHE_KEYS.Title,
-			DEFAULT_TASK_CACHE_KEYS.Dependencies,
+			DEFAULT_TASK_CACHE_KEYS.BlockedByTasks,
 			DEFAULT_TASK_CACHE_KEYS.FilePath,
 			DEFAULT_TASK_CACHE_KEYS.ID,
 		];
@@ -1296,6 +1298,36 @@ export class TaskBoardSettingTab extends PluginSettingTab {
 						items: [
 							{
 								type: "page",
+								name: t("gantt-chart"),
+								items: [{
+									type: "group",
+									items: (["start", "end"] as const).map<SettingDefinition>((endpoint) => ({
+										name: t(endpoint === "start" ? "gantt-start-property" : "gantt-end-property"),
+										render: (setting) => {
+											setting.addDropdown((dropdown) => {
+												const key = endpoint === "start" ? "ganttStartProperty" : "ganttEndProperty";
+												for (const property of getGanttDateProperties(this.globalSettings).sort((a, b) => a.rank - b.rank)) {
+													dropdown.addOption(property.key, property.name);
+												}
+												dropdown.setValue(resolveGanttDateProperties(this.globalSettings)[endpoint]?.key ?? "");
+												dropdown.onChange(async (value) => {
+													const current = resolveGanttDateProperties(this.globalSettings);
+													if (value === current[endpoint === "start" ? "end" : "start"]?.key) {
+														dropdown.setValue(current[endpoint]?.key ?? "");
+														new Notice(t("gantt-distinct-properties"));
+														return;
+													}
+													this.globalSettings[key] = value;
+													await this.saveSettings();
+													eventEmitter.emit("SOFT_REFRESH");
+												});
+											});
+										},
+									})),
+								}],
+							},
+							{
+								type: "page",
 								name: t("dependency-map-view"),
 								desc: t("map-view-tab-info"),
 								items: [
@@ -1954,6 +1986,20 @@ export class TaskBoardSettingTab extends PluginSettingTab {
 							},
 						],
 					},
+					{
+						type: "group",
+						items: [
+							{
+								type: "page",
+								name: t("pomodoro"),
+								items: [
+									...pomodoroAutomationSettings(this.plugin),
+									{ name: "Timer style", render: (setting) => renderPomodoroTimerStyle(setting, this.plugin) },
+									{ name: t("default-pomodoro-interval"), render: (setting) => renderPomodoroSettings(setting, this.plugin) },
+								],
+							},
+						],
+					},
 				],
 			},
 			// Task properties page
@@ -2091,6 +2137,7 @@ export class TaskBoardSettingTab extends PluginSettingTab {
 							},
 						],
 					},
+
 					{
 						type: "group",
 						heading: t("time-estimate"),
@@ -2687,21 +2734,21 @@ export class TaskBoardSettingTab extends PluginSettingTab {
 							},
 							{
 								name: t(
-									"restrict-task-completion-to-child-tasks-and-sub-tasks",
+									"restrict-completion-to-blocked-by-tasks-and-subtasks",
 								),
 								desc: t(
-									"restrict-task-completion-to-child-tasks-info",
+									"restrict-completion-to-blocked-by-tasks-info",
 								),
 								render: (setting) => {
 									setting
 										.setName(
 											t(
-												"restrict-task-completion-to-child-tasks-and-sub-tasks",
+												"restrict-completion-to-blocked-by-tasks-and-subtasks",
 											),
 										)
 										.setDesc(
 											t(
-												"restrict-task-completion-to-child-tasks-info",
+												"restrict-completion-to-blocked-by-tasks-info",
 											),
 										)
 										.addToggle((toggle) =>

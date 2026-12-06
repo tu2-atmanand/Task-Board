@@ -117,6 +117,14 @@ export function coerceCustomTaskPropertyValue(
 	}
 }
 
+export interface TaskTimeSession {
+	startTime: string;
+	endTime?: string;
+}
+
+/** Summary in whole seconds, followed by the task note’s recorded sessions. */
+export type TaskTimeEntries = [{ totalTimeSpent: number }, ...TaskTimeSession[]];
+
 export interface oldTaskItem {
 	// Essential properties
 	[DEFAULT_TASK_CACHE_KEYS.ID]: string; // This is a temporary random generated number only used for rendering purposes. This should not be used as an unique identifier.
@@ -132,15 +140,17 @@ export interface oldTaskItem {
 	[DEFAULT_TASK_CACHE_KEYS.Tags]?: string[];
 	[DEFAULT_TASK_CACHE_KEYS.FrontMatterTags]?: string[]; // Tags extracted from frontmatter
 	[DEFAULT_TASK_CACHE_KEYS.Time]?: string;
+	[DEFAULT_TASK_CACHE_KEYS.TimeEntries]?: TaskTimeEntries;
 	[DEFAULT_TASK_CACHE_KEYS.Duration]?: number;
 	[DEFAULT_TASK_CACHE_KEYS.CreatedDate]?: number;
 	[DEFAULT_TASK_CACHE_KEYS.StartDate]?: number;
+	[DEFAULT_TASK_CACHE_KEYS.EndDate]?: number;
 	[DEFAULT_TASK_CACHE_KEYS.ScheduledDate]?: number;
 	[DEFAULT_TASK_CACHE_KEYS.DueDate]?: number;
 	[DEFAULT_TASK_CACHE_KEYS.CompletedDate]?: number;
 	[DEFAULT_TASK_CACHE_KEYS.CancelledDate]?: number;
 	[DEFAULT_TASK_CACHE_KEYS.Reminder]?: number; // Epoch milliseconds.
-	[DEFAULT_TASK_CACHE_KEYS.Dependencies]?: string[]; // Array of task IDs that this task depends on
+	[DEFAULT_TASK_CACHE_KEYS.BlockedByTasks]?: string[]; // Array of task IDs that this task depends on
 	[DEFAULT_TASK_CACHE_KEYS.Recurrence]?: string;
 	recurrenceAnchor?: "scheduled" | "completion";
 	// onCompletion?: number;
@@ -153,16 +163,17 @@ export interface oldTaskItem {
  * Date and date-time cache fields use epoch milliseconds.
  */
 export type taskItem = oldTaskItem &
-	Record<string, CustomTaskPropertyValueType | taskLocation | undefined>;
+	Record<string, CustomTaskPropertyValueType | taskLocation | TaskTimeEntries | undefined>;
 
 /**
  * An interface to build a cache for a task object with default
  * properties as well as user's custom properties.
  */
 export type taskItemWithCustomProperties = oldTaskItem &
-	Record<string, CustomTaskPropertyValueType | taskLocation | undefined>;
+	Record<string, CustomTaskPropertyValueType | taskLocation | TaskTimeEntries | undefined>;
 
 export interface customFrontmatterCache extends FrontMatterCache {
+	timeEntries?: unknown;
 	title?: string;
 	status?: string;
 	priority?: string | number;

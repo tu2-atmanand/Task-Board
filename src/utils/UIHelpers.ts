@@ -126,7 +126,7 @@ export function getHideClassForProperty(
 			return "hide-task-priority";
 		case DEFAULT_TASK_CACHE_KEYS.Time:
 			return "hide-task-time";
-		case DEFAULT_TASK_CACHE_KEYS.Dependencies:
+		case DEFAULT_TASK_CACHE_KEYS.BlockedByTasks:
 			return "hide-task-dependsOn";
 		case DEFAULT_TASK_CACHE_KEYS.OnCompletion:
 			return "hide-task-onCompletion";

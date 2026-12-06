@@ -22,6 +22,7 @@
  */
 
 import { around } from "monkey-around";
+import { registerPomodoro } from "./src/core/managers/Pomodoro/index.js";
 import {
 	type App,
 	Menu,
@@ -205,6 +206,7 @@ export default class TaskBoard extends Plugin {
 
 		// Register the Kanban view
 		this.registerTaskBoardView();
+		registerPomodoro(this);
 		this.registerView(VIEW_TYPE_REMINDER_LIST, (leaf) => new ReminderListView(leaf, this, this.sessionReminders));
 		this.registerEmbedRegistry();
 

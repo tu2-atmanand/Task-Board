@@ -178,7 +178,16 @@ export const updateTaskInFile = async (
 	updatedTask: taskItem,
 	oldTask: taskItem,
 	forceAddId?: boolean,
-): Promise<string | undefined> => {
+): Promise<string | undefined> =>
+	(await saveTaskInFile(plugin, updatedTask, oldTask, forceAddId))?.id;
+
+/** Returns a result for successful writes, including tasks without a persistent ID. */
+export const saveTaskInFile = async (
+	plugin: TaskBoard,
+	updatedTask: taskItem,
+	oldTask: taskItem,
+	forceAddId?: boolean,
+): Promise<{ id: string | undefined } | undefined> => {
 	try {
 		const oldTaskContent = await getFormattedTaskContent(oldTask);
 		if (oldTaskContent === "")
@@ -211,11 +220,7 @@ export const updateTaskInFile = async (
 			updatedTaskContent,
 		);
 
-		if (result) {
-			return newId;
-		} else {
-			return undefined;
-		}
+		return result ? { id: newId } : undefined;
 
 		// // Step 1: Read the file content
 		// const fileContent = await readDataOfVaultFile(plugin, filePath);

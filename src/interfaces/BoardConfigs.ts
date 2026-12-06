@@ -156,12 +156,36 @@ export interface MapView {
 	nodesData: nodeDataType;
 }
 
+export type TableSortRule = { column: string; direction: "asc" | "desc" };
+export type TableSummary = "count" | "sum" | "average" | "min" | "max";
+
+export type TablePriorityDisplay = "icon" | "emoji" | "icon-name" | "emoji-name" | "name";
+
 export interface TableView {
 	columnWidths?: Record<string, number>;
 	columnOrder?: string[];
+	columnVisibility?: Record<string, boolean>; // Legacy column overrides
+	explicitColumnVisibility?: boolean;
+	columnStyles?: Record<string, { label?: string; align?: "left" | "center" | "right"; color?: string; display?: "compact" | "details"; statusIconOnly?: boolean; priorityDisplay?: TablePriorityDisplay; colorMode?: "none" | "status" | "priority" | "tag" | "value" }>;
 	sortColumn?: string;
 	sortDirection?: "asc" | "desc";
+	sortRules?: TableSortRule[];
+	groupBy?: string[];
+	summaries?: Record<string, TableSummary>;
+	showTotals?: boolean;
 	wrapText?: boolean;
+	compact?: boolean;
+	striped?: boolean;
+	pinFirstColumn?: boolean;
+	pinnedColumns?: string[];
+	trackedTimeDisplay?: "total" | "sessions";
+	countdownTarget?: "earlier" | "scheduled" | "due";
+	showTimeline?: boolean;
+	showGantt?: boolean;
+	/** Gantt pane width as a percentage of the split view. */
+	ganttWidthPercent?: number;
+	ganttDateProperty?: string;
+	ganttColorMode?: "priority" | "status" | "tag";
 }
 
 export interface KanbanView {
