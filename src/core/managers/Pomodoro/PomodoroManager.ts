@@ -17,6 +17,7 @@ export interface PomodoroState {
  taskPath?: string;
  selectedTaskPath?: string;
  entryStart?: string;
+ pauseStarted?: number;
  scheduledEnd?: number;
  completionNotified?: boolean;
  lastAutoSlot?: string;
@@ -99,21 +100,26 @@ export class PomodoroManager {
   try { await action(); return true; } catch (error) { new Notice(`Pomodoro: ${error instanceof Error ? error.message : String(error)}`); return false; }
   finally { this.busy = false; this.emit(); this.scheduleTick(); }
  }
- private async entry(path: string, start: string, end?: string) {
+ private async entry(path: string, start: string, end?: string, pauseToAdd?: number) {
   const file = this.plugin.app.vault.getAbstractFileByPath(path);
   if (!(file instanceof TFile)) throw new Error("Task note not found. Restore it before continuing.");
   await this.plugin.app.fileManager.processFrontMatter(file, (fm: customFrontmatterCache) => {
-   if (!end) {
+   if (!end && pauseToAdd === undefined) {
     const tagKey = this.plugin.settings.data.taskProperties.find(p => p.key === String(Key.Tags))?.id;
     if (!isTaskNotePresentInFrontmatter(this.plugin.settings.data.taskNoteIdentifierTag, fm, tagKey)) throw new Error("Only task notes can be tracked.");
    }
    if (fm.timeEntries != null && !Array.isArray(fm.timeEntries)) throw new Error("The task's timeEntries property is not a list.");
    const entries: unknown[] = Array.isArray(fm.timeEntries) ? fm.timeEntries : [];
-   if (end) {
-    const found = entries.map(entryRecord).find(e => entryTimestamp(e?.startTime) === start);
+   if (end || pauseToAdd !== undefined) {
+    const records = entries.map(entryRecord);
+    const found = records.find(e => entryTimestamp(e?.startTime) === start && e?.endTime == null)
+     ?? (end && pauseToAdd === undefined ? records.find(e => entryTimestamp(e?.startTime) === start && entryTimestamp(e?.endTime) === end) : undefined);
     if (!found) throw new Error("The active time entry is missing from the task note.");
-    if (found.endTime && entryTimestamp(found.endTime) !== end) throw new Error("The active time entry was already changed.");
-    found.endTime = end;
+    if (pauseToAdd !== undefined) {
+     if (found.pauseTotal != null && (typeof found.pauseTotal !== "number" || !Number.isFinite(found.pauseTotal) || found.pauseTotal < 0)) throw new Error("The active time entry has an invalid pause total.");
+     found.pauseTotal = (found.pauseTotal as number | undefined ?? 0) + pauseToAdd;
+    }
+    if (end) found.endTime = end;
    } else {
     if (entries.map(entryRecord).some(e => e?.startTime != null && e.endTime == null)) throw new Error("This task already has an active time entry.");
     entries.push({ startTime: start });
@@ -130,27 +136,35 @@ export class PomodoroManager {
   const scheduledEnd = task && scheduledTasks(this.plugin, now, task)[0]?.assignedEnd;
   if (this.plugin.settings.data.pomodoroAutoStopTaskOnEndTime && scheduledEnd !== undefined && scheduledEnd <= now) throw new Error("The scheduled interval has already ended.");
   if (taskPath) await this.entry(taskPath, start);
-  this.state = { ...this.state, active: true, runningSince: now, scheduledEnd, completionNotified: false, taskPath, entryStart: taskPath ? start : undefined, stopped: false, autoClearAt: undefined };
+  this.state = { ...this.state, active: true, runningSince: now, scheduledEnd, completionNotified: false, taskPath, entryStart: taskPath ? start : undefined, pauseStarted: undefined, stopped: false, autoClearAt: undefined };
   this.save();
  }); }
  async pause() { await this.exclusive(async () => {
   if (this.state.runningSince === undefined) return;
   const now = Date.now();
   if (await this.finishIfDue(now)) return;
-  if (this.state.taskPath && this.state.entryStart) await this.entry(this.state.taskPath, this.state.entryStart, new Date(now).toISOString());
-  this.state.remaining = this.remaining(now); this.state.runningSince = undefined; this.state.entryStart = undefined; this.save();
+  const consolidate = this.plugin.settings.data.pomodoroStoreNewEntryForPause === false && this.state.taskPath && this.state.entryStart;
+  if (!consolidate && this.state.taskPath && this.state.entryStart) await this.entry(this.state.taskPath, this.state.entryStart, new Date(now).toISOString());
+  this.state.remaining = this.remaining(now); this.state.runningSince = undefined;
+  if (consolidate) this.state.pauseStarted = now; else this.state.entryStart = undefined;
+  this.save();
  }); }
  async resume() { await this.exclusive(async () => {
   if (!this.state.active || this.state.runningSince !== undefined) return;
   const now = Date.now(); const start = new Date(now).toISOString();
   if (await this.finishIfDue(now)) return;
-  if (this.state.taskPath) await this.entry(this.state.taskPath, start);
-  this.state.runningSince = now; this.state.entryStart = this.state.taskPath ? start : undefined; this.save();
+  if (this.state.taskPath && this.state.entryStart && this.state.pauseStarted !== undefined) {
+   await this.entry(this.state.taskPath, this.state.entryStart, undefined, Math.max(0, Math.floor((now - this.state.pauseStarted) / 1000)));
+  } else if (this.state.taskPath) {
+   await this.entry(this.state.taskPath, start);
+   this.state.entryStart = start;
+  }
+  this.state.pauseStarted = undefined; this.state.runningSince = now; this.save();
  }); }
  async stop() { await this.exclusive(async () => {
   const now = Date.now();
   if (!this.state.active || await this.finishIfDue(now, false)) return;
-  if (this.state.runningSince !== undefined && this.state.taskPath && this.state.entryStart) await this.entry(this.state.taskPath, this.state.entryStart, new Date(now).toISOString());
+  if (this.state.taskPath && this.state.entryStart) await this.closeEntry(now);
   this.prepare(true);
   this.updateSchedule(now, false);
  }); }
@@ -188,12 +202,12 @@ export class PomodoroManager {
   this.completionFailed = false;
   const minutes = this.workMinutes();
   this.lastWorkEstimate = minutes;
-  this.state = { ...this.state, duration: minutes * 60, remaining: minutes * 60, active: false, runningSince: undefined, taskPath: undefined, entryStart: undefined, scheduledEnd: undefined, stopped, autoClearAt };
+  this.state = { ...this.state, duration: minutes * 60, remaining: minutes * 60, active: false, runningSince: undefined, taskPath: undefined, entryStart: undefined, pauseStarted: undefined, scheduledEnd: undefined, stopped, autoClearAt };
   this.save();
  }
  private async finish(at: number, allowAutoClear: boolean) {
   const { taskPath, entryStart, selectedTaskPath } = this.state;
-  if (taskPath && entryStart) await this.entry(taskPath, entryStart, new Date(at).toISOString());
+  if (taskPath && entryStart) await this.closeEntry(at);
   const day = localDay(new Date(at));
   this.state.completed = (this.state.completedDay === day ? this.state.completed : 0) + 1;
   this.state.completedDay = day;
@@ -201,6 +215,12 @@ export class PomodoroManager {
   this.prepare(true, clear ? Date.now() + AUTO_CLEAR_DELAY : undefined);
   this.updateSchedule(Date.now(), false);
   new Notice("Focus session completed.");
+ }
+ private async closeEntry(at: number) {
+  const { taskPath, entryStart, pauseStarted } = this.state;
+  if (!taskPath || !entryStart) return;
+  const pause = pauseStarted === undefined ? undefined : Math.max(0, Math.floor((at - pauseStarted) / 1000));
+  await this.entry(taskPath, entryStart, new Date(at).toISOString(), pause);
  }
  private updateSchedule(now: number, select = true) {
   this.nextTaskMinutes = undefined;

@@ -9,6 +9,7 @@ import { DEFAULT_TASK_CACHE_KEYS, PropertyTypeConfig, statusTypeNames, taskCardS
 import { priorityNames } from "../../../interfaces/Mapping.js";
 import { coerceCustomTaskPropertyValue, taskJsonMerged, taskItem } from "../../../interfaces/TaskItem.js";
 import { bugReporterManagerInsatance } from "../../../core/managers/BugReporter.js";
+import { sessionSeconds } from "../../../core/managers/Pomodoro/TimeEntries.js";
 import { sanitizeTags, sanitizeStatus, sanitizePriority, sanitizeTime, sanitizeTaskProperty, sanitizeReminder, cleanTaskTitleLegacy } from "../../../utils/task_line/TaskContentFormatter.js";
 import { saveTaskInFile } from "../../../utils/task_line/TaskLineUtils.js";
 import { handleTaskNoteBodyChange } from "../../../utils/task_note/TaskNoteEventHandlers.js";
@@ -751,8 +752,8 @@ const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndS
 		if (column === "trackedTime" && tableViewData.trackedTimeDisplay === "sessions") {
 			const sessions = task.timeEntries?.slice(1).flatMap((entry) => {
 				if (!("startTime" in entry) || !entry.endTime) return [];
-				const seconds = (Date.parse(entry.endTime) - Date.parse(entry.startTime)) / 1000;
-				return Number.isFinite(seconds) && seconds >= 0 ? [formatTrackedTime(seconds)] : [];
+				const start = Date.parse(entry.startTime), end = Date.parse(entry.endTime);
+				return Number.isFinite(start) && Number.isFinite(end) && end >= start ? [formatTrackedTime(sessionSeconds(start, end, entry.pauseTotal))] : [];
 			}) ?? [];
 			if (sessions.length) return <span className="taskBoardTableChips">{sessions.map((duration, index) =>
 				<span className="taskBoardTableChip" key={index}>{duration}</span>)}</span>;

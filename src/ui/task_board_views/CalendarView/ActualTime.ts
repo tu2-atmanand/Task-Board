@@ -1,6 +1,7 @@
 import { addDays, format, startOfDay } from "date-fns";
 import type { taskItem } from "../../../interfaces/TaskItem.js";
 import type { CalendarTask } from "./TaskCard.js";
+import { sessionSeconds } from "../../../core/managers/Pomodoro/TimeEntries.js";
 
 const MINUTES_PER_DAY = 24 * 60;
 const minuteOfDay = (date: Date) => date.getHours() * 60 + date.getMinutes() +
@@ -20,7 +21,7 @@ export function actualTimeByDay(tasks: taskItem[], days: Date[], now: Date): Map
 			const start = Date.parse(entry.startTime);
 			const end = entry.endTime === undefined ? +now : Date.parse(entry.endTime);
 			if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) return;
-			const seconds = Math.floor((end - start) / 1000);
+			const seconds = sessionSeconds(start, end, entry.pauseTotal);
 			const duration = [Math.floor(seconds / 3600) && `${Math.floor(seconds / 3600)}h`,
 				Math.floor(seconds % 3600 / 60) && `${Math.floor(seconds % 3600 / 60)}m`, `${seconds % 60}s`]
 				.filter(Boolean).join(" ");

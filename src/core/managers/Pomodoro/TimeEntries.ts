@@ -14,6 +14,14 @@ export function entryTimestamp(value: unknown): string | undefined {
 	return Number.isFinite(+date) ? date.toISOString() : undefined;
 }
 
+export function pauseSeconds(value: unknown): number {
+	return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : 0;
+}
+
+export function sessionSeconds(start: number, end: number, pauseTotal?: number): number {
+	return Math.max(0, Math.floor((end - start) / 1000) - pauseSeconds(pauseTotal));
+}
+
 function summarizeSessions(value: readonly unknown[]): TaskTimeEntries {
 	const sessions: TaskTimeSession[] = [];
 	let totalTimeSpent = 0;
@@ -21,16 +29,18 @@ function summarizeSessions(value: readonly unknown[]): TaskTimeEntries {
 		const record = entryRecord(row);
 		const startTime = entryTimestamp(record?.startTime);
 		if (!startTime) continue;
+		const pauseTotal = pauseSeconds(record?.pauseTotal);
+		const pause = record?.pauseTotal != null && pauseTotal === record.pauseTotal ? { pauseTotal } : {};
 		if (record?.endTime == null) {
-			sessions.push({ startTime });
+			sessions.push({ startTime, ...pause });
 			continue;
 		}
 		const endTime = entryTimestamp(record.endTime);
 		if (!endTime) continue;
 		const elapsed = Date.parse(endTime) - Date.parse(startTime);
 		if (elapsed < 0) continue;
-		totalTimeSpent += Math.floor(elapsed / 1000);
-		sessions.push({ startTime, endTime });
+		totalTimeSpent += sessionSeconds(Date.parse(startTime), Date.parse(endTime), pauseTotal);
+		sessions.push({ startTime, endTime, ...pause });
 	}
 	return [{ totalTimeSpent }, ...sessions];
 }

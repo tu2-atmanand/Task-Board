@@ -120,6 +120,7 @@ export function coerceCustomTaskPropertyValue(
 export interface TaskTimeSession {
 	startTime: string;
 	endTime?: string;
+	pauseTotal?: number;
 }
 
 /** Summary in whole seconds, followed by the task note’s recorded sessions. */

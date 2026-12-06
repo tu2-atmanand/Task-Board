@@ -800,6 +800,7 @@ export async function migrateVersion1_to_Version2(
 				calendarShowAllDayRow: DEFAULT_SETTINGS.data.calendarShowAllDayRow,
 				calendarTimeDisplay: DEFAULT_SETTINGS.data.calendarTimeDisplay,
 				pomodoroInitialDuration: DEFAULT_SETTINGS.data.pomodoroInitialDuration,
+				pomodoroStoreNewEntryForPause: DEFAULT_SETTINGS.data.pomodoroStoreNewEntryForPause,
 				pomodoroAutoSelectNextTask: DEFAULT_SETTINGS.data.pomodoroAutoSelectNextTask,
 				pomodoroAutoStopTaskOnDurationComplete: DEFAULT_SETTINGS.data.pomodoroAutoStopTaskOnDurationComplete,
 				pomodoroAutoStopTaskOnEndTime: DEFAULT_SETTINGS.data.pomodoroAutoStopTaskOnEndTime,

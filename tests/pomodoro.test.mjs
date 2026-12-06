@@ -12,7 +12,7 @@ globalThis.window = { setTimeout: () => 1, clearTimeout: () => {} };
 function fixture() {
  const file = new TFile("note.md"); const fm = { tags: ["taskNote"] }; const saved = new Map();
  const task = { title: "Note", filePath: "note.md", tags: ["taskNote"] };
- const plugin = { settings: { data: { taskNoteIdentifierTag: "taskNote", pomodoroInitialDuration: 25, timeEstimateProperty: "startAndEndTime", taskProperties: [{ key: "tags", id: "tags" }] } }, vaultScanner: { extractTasksFromFiles: async () => { task.timeEntries = readTimeEntries(fm.timeEntries); return true; }, tasksCache: { Pending: { "note.md": [task] }, Completed: {} } },
+ const plugin = { settings: { data: { taskNoteIdentifierTag: "taskNote", pomodoroInitialDuration: 25, pomodoroStoreNewEntryForPause: true, timeEstimateProperty: "startAndEndTime", taskProperties: [{ key: "tags", id: "tags" }] } }, vaultScanner: { extractTasksFromFiles: async () => { task.timeEntries = readTimeEntries(fm.timeEntries); return true; }, tasksCache: { Pending: { "note.md": [task] }, Completed: {} } },
   app: { metadataCache: { getFileCache: () => ({ frontmatter: fm }) }, loadLocalStorage: key => structuredClone(saved.get(key) ?? null), saveLocalStorage: (key, value) => { saved.set(key, structuredClone(value)); }, vault: { getAbstractFileByPath: path => path === file.path ? file : null, getFileByPath: path => path === file.path ? file : null }, fileManager: { processFrontMatter: async (_file, cb) => cb(fm) } } };
  return { plugin, fm, file, task };
 }
@@ -29,6 +29,75 @@ test("focus entries use UTC instants, exclude pauses and survive a reload", asyn
   now += 30000; await manager.stop(); assert.equal(f.fm.timeEntries[2].endTime, "2026-12-01T08:15:12.075Z");
   assert.equal(manager.state.active, false);
   assert.deepEqual(f.task.timeEntries[0], { totalTimeSpent: 90 });
+ } finally { Date.now = original; }
+});
+
+test("consolidated pauses do not write until resume, accumulate across reloads, and exclude pauses from totals", async () => {
+ const f = fixture(); f.plugin.settings.data.pomodoroStoreNewEntryForPause = false;
+ const original = Date.now; let now = Date.parse("2026-12-01T07:00:00Z"); Date.now = () => now;
+ try {
+  let manager = new PomodoroManager(f.plugin); manager.initialize(); await manager.start("note.md");
+  let writes = 0; const write = f.plugin.app.fileManager.processFrontMatter;
+  f.plugin.app.fileManager.processFrontMatter = async (...args) => { writes++; return write(...args); };
+  now += 120_000; const before = structuredClone(f.fm); await manager.pause();
+  assert.equal(writes, 0); assert.deepEqual(f.fm, before); assert.equal(manager.remaining(), 23 * 60);
+  now += 345_000; manager.destroy(); manager = new PomodoroManager(f.plugin); manager.initialize(); await manager.resume();
+  assert.equal(f.fm.timeEntries.length, 2); assert.equal(f.fm.timeEntries[1].pauseTotal, 345);
+  now += 60_000; await manager.pause(); now += 546_000; await manager.resume();
+  assert.equal(f.fm.timeEntries[1].pauseTotal, 891);
+  now += 30_000; await manager.stop();
+  assert.equal(f.fm.timeEntries.length, 2); assert.equal(f.fm.timeEntries[1].endTime, new Date(now).toISOString());
+  assert.equal(f.fm.timeEntries[0].totalTimeSpent, 210);
+  assert.equal(f.task.timeEntries[1].pauseTotal, 891);
+  const day = new Date(now); const result = actualTimeByDay([f.task], [day], day);
+  assert.match(result.values().next().value[0].timeLabel, /3m 30s/);
+ } finally { Date.now = original; }
+});
+
+test("stopping while consolidated pause is active counts the pause through the stop deadline", async () => {
+ for (const automatic of [false, true]) {
+  const f = fixture(); Object.assign(f.plugin.settings.data, {pomodoroStoreNewEntryForPause: false, pomodoroAutoStopTaskOnEndTime: automatic});
+  f.plugin.settings.data.taskProperties.push({key:"scheduledDate",type:"date"});
+  f.task.scheduledDate = Date.UTC(2026, 11, 2, 12); f.task.time = "10:00 - 10:05";
+  const original = Date.now; let now = +new Date(2026, 11, 2, 10, 0); Date.now = () => now;
+  try {
+   let manager = new PomodoroManager(f.plugin); manager.initialize(); await manager.start("note.md");
+   now += 120_000; await manager.pause(); manager.destroy();
+   now += 240_000; manager = new PomodoroManager(f.plugin); manager.initialize();
+   if (automatic) await new Promise(resolve => setImmediate(resolve)); else await manager.stop();
+   assert.equal(manager.state.active, false);
+   assert.equal(f.fm.timeEntries[1].pauseTotal, automatic ? 180 : 240);
+   assert.equal(f.fm.timeEntries[1].endTime, new Date(now - (automatic ? 60_000 : 0)).toISOString());
+   assert.equal(f.fm.timeEntries[0].totalTimeSpent, 120);
+  } finally { Date.now = original; }
+ }
+});
+
+test("changing the setting while paused completes the pending pause in its original mode", async () => {
+ for (const split of [false, true]) {
+  const f = fixture(); f.plugin.settings.data.pomodoroStoreNewEntryForPause = split;
+  const original = Date.now; let now = Date.parse("2026-12-01T07:00:00Z"); Date.now = () => now;
+  try {
+   const manager = new PomodoroManager(f.plugin); manager.initialize(); await manager.start("note.md");
+   now += 60_000; await manager.pause(); f.plugin.settings.data.pomodoroStoreNewEntryForPause = !split;
+   now += 30_000; await manager.resume(); now += 60_000; await manager.stop();
+   assert.equal(f.fm.timeEntries.length, split ? 3 : 2);
+   if (!split) assert.equal(f.fm.timeEntries[1].pauseTotal, 30);
+   assert.equal(f.fm.timeEntries[0].totalTimeSpent, 120);
+  } finally { Date.now = original; }
+ }
+});
+
+test("a failed consolidated resume keeps the pause available for retry", async () => {
+ const f = fixture(); f.plugin.settings.data.pomodoroStoreNewEntryForPause = false;
+ const original = Date.now; let now = Date.parse("2026-12-01T07:00:00Z"); Date.now = () => now;
+ try {
+  const manager = new PomodoroManager(f.plugin); manager.initialize(); await manager.start("note.md");
+  now += 60_000; await manager.pause(); const entry = f.fm.timeEntries[1]; f.fm.timeEntries = [];
+  now += 30_000; await manager.resume(); assert.equal(manager.state.runningSince, undefined);
+  f.fm.timeEntries = [entry]; now += 10_000; await manager.resume();
+  assert.equal(f.fm.timeEntries[1].pauseTotal, 40); await manager.stop();
+  assert.equal(f.fm.timeEntries[0].totalTimeSpent, 60);
  } finally { Date.now = original; }
 });
 
