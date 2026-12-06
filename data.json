@@ -63,7 +63,7 @@
     ],
     "editButtonAction": "popUp",
     "cardDoubleClickAction": "none",
-    "universalDate": "dueDate",
+    "universalDate": "scheduledDate",
     "tagColorsType": "text",
     "customStatuses": [
       {
@@ -106,7 +106,7 @@
         "nextStatusSymbol": " ",
         "availableAsCommand": true,
         "type": "DONE",
-        "lucideIcon": ""
+        "lucideIcon": "circle-check-big"
       },
       {
         "symbol": "X",
@@ -210,7 +210,7 @@
       "arrowDirection": "c2p",
       "animatedEdges": false,
       "scrollAction": "zoom",
-      "showMinimap": false,
+      "showMinimap": true,
       "renderVisibleNodes": false,
       "edgeType": "default"
     },
@@ -456,10 +456,10 @@
       },
       {
         "default": true,
-        "key": "blockedByTasks",
+        "key": "dependsOn",
         "id": "blockedByTasks",
-        "name": "Depends on",
-        "desc": "A list of all the task ids on which the current task is dependent on. The current task is blocked-by these child-tasks.",
+        "name": "Blocked by tasks",
+        "desc": "Task IDs that must be completed before this task.",
         "type": "list",
         "emoji": "⛔",
         "icon": "list-tree",
@@ -516,7 +516,7 @@
     "calendarShowRecurringOccurrences": true,
     "calendarShowCompletedTasks": true,
     "calendarShowAllDayRow": false,
-    "calendarTimeDisplay": "both",
+    "calendarTimeDisplay": "assigned",
     "taskEditorVisibleProperties": [
       "status",
       "assignee",

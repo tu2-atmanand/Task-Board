@@ -275,7 +275,7 @@ export function TableGantt({ rows, paneId, tableRef, fields, today, disabled, on
 		"--tb-gantt-week-offset": `${-weekOffset * width}px`,
 	} as React.CSSProperties;
 
-	return <section className="taskBoardGanttPane" id={paneId} aria-label="Gantt chart">
+	return <section className="taskBoardGanttPane" id={paneId}>
 		<div className="taskBoardGanttScroller" ref={scrollRef} tabIndex={0}
 			onKeyDown={(event) => {
 				if (event.defaultPrevented) return;

@@ -1,85 +1,10 @@
 {
     "VaultName": "TemplateToDevelopPlugin",
-    "Modified_at": "2026-12-04T15:04",
+    "Modified_at": "2026-12-06T18:40",
     "Pending": {
-        "Meta/Task_Board/Task_Notes/2026-02-09T09_38_20.md": [
-            {
-                "id": 604,
-                "title": "Pending:  Test the below things for the recurrence feature",
-                "status": " ",
-                "tags": [
-                    "taskNote",
-                    "task"
-                ],
-                "time": "12:00 - 13:00",
-                "startDate": 1796385600000,
-                "endDate": 1796472000000,
-                "scheduledDate": 1796299200000,
-                "filePath": "Meta/Task_Board/Task_Notes/2026-02-09T09_38_20.md",
-                "recurrence": "DTSTART:20261130;FREQ=WEEKLY;INTERVAL=1;BYDAY=TU,TH,SA",
-                "assignee": "Marry",
-                "timeEntries": [
-                    {
-                        "totalTimeSpent": 5301
-                    },
-                    {
-                        "startTime": "2026-12-01T07:41:45.963Z",
-                        "endTime": "2026-12-01T07:42:09.011Z"
-                    },
-                    {
-                        "startTime": "2026-12-01T07:42:19.322Z",
-                        "endTime": "2026-12-01T08:01:03.075Z"
-                    },
-                    {
-                        "startTime": "2026-12-01T08:01:06.338Z",
-                        "endTime": "2026-12-01T08:06:59.537Z"
-                    },
-                    {
-                        "startTime": "2026-12-03T06:31:24.290Z",
-                        "endTime": "2026-12-03T07:34:46.706Z"
-                    }
-                ],
-                "recurrenceAnchor": "scheduled",
-                "legacyId": 604,
-                "body": [
-                    "- [ ] Use date-time value for the different dates and see if it correctly changes the time value on the date as well.",
-                    "- [ ] Allow user to select other date-type task properties other than just the Schedule and Completion."
-                ],
-                "taskLocation": {
-                    "startLine": 1,
-                    "startCharIndex": 0,
-                    "endLine": 35,
-                    "endCharIndex": 103
-                }
-            }
-        ],
-        "TaskNotes/2025-09-23T00_15.md": [
-            {
-                "id": 334,
-                "title": "2025-09-23T00_15",
-                "status": " ",
-                "priority": 1,
-                "tags": [
-                    "taskNote"
-                ],
-                "scheduledDate": 1764936000000,
-                "assignee": "Marry",
-                "legacyId": 334,
-                "body": [
-                    "- [ ] A small sub-task. [id:: 367] #working "
-                ],
-                "filePath": "TaskNotes/2025-09-23T00_15.md",
-                "taskLocation": {
-                    "startLine": 1,
-                    "startCharIndex": 0,
-                    "endLine": 28,
-                    "endCharIndex": 7
-                }
-            }
-        ],
         "Meta/Task_Board/Task_Notes/2026-12-02T10_42.md": [
             {
-                "title": "This is a testing task-note to add session.",
+                "title": "This is a testing task-note to add session. Updated.",
                 "status": " ",
                 "priority": 3,
                 "tags": [
@@ -102,7 +27,7 @@
                         "endTime": "2026-12-02T05:18:30.542Z"
                     }
                 ],
-                "id": "2201040519",
+                "id": "3647562402",
                 "legacyId": "",
                 "taskLocation": {
                     "startLine": 1,
@@ -112,63 +37,231 @@
                 }
             }
         ],
-        "Meta/Task_Board/Task_Notes/2026-12-02T15_27.md": [
+        "TaskBoard/TBNotes/Testing time property.md": [
             {
-                "title": "This task-note will be used to test the \"Skip break\" feature",
-                "status": " ",
-                "priority": 3,
+                "id": 2288,
+                "title": "Test if we give time property as other than string",
+                "status": "<",
+                "priority": 1,
                 "tags": [
                     "taskNote",
-                    "test"
+                    "task"
                 ],
-                "time": "15:30 - 16:30",
-                "scheduledDate": 1796212800000,
-                "filePath": "Meta/Task_Board/Task_Notes/2026-12-02T15_27.md",
-                "id": "2043354330",
-                "legacyId": "",
+                "time": "14:00 - 15:00",
+                "filePath": "TaskBoard/TBNotes/Testing time property.md",
+                "legacyId": 2288,
                 "taskLocation": {
                     "startLine": 1,
                     "startCharIndex": 0,
-                    "endLine": 13,
-                    "endCharIndex": 15
+                    "endLine": 35,
+                    "endCharIndex": 65
                 }
             }
         ],
-        "Meta/Task_Board/Task_Notes/2026-12-02T16_32.md": [
+        "A renamed folder/m/doc2/Doc 2 note.md": [
             {
-                "title": "This task-note should get auto-selected in the pomodoro when its time arrives",
-                "status": " ",
-                "priority": 3,
-                "tags": [
-                    "taskNote",
-                    "test"
+                "id": "2280",
+                "dependsOn": [
+                    "2279"
                 ],
-                "time": "16:34 - 17:34",
-                "scheduledDate": 1796212800000,
-                "filePath": "Meta/Task_Board/Task_Notes/2026-12-02T16_32.md",
-                "id": "3650307753",
-                "legacyId": "",
+                "legacyId": "2280",
+                "status": "?",
+                "title": "- [?] Task inside the `doc 2` folder. Lets keep updating this and it will still going to work #review ⛔ 2279  🆔 2280",
+                "body": [
+                    "\t- [ ] First subtask. Even this sub-task.",
+                    "\t\t- [ ] first 2-level subtask.",
+                    "\t\t\t- [x] first 3-level subtask. ✅ 2026-12-06",
+                    "\t- [ ] Second subtask."
+                ],
+                "tags": [
+                    "review"
+                ],
+                "filePath": "A renamed folder/m/doc2/Doc 2 note.md",
                 "taskLocation": {
-                    "startLine": 1,
+                    "startLine": 9,
                     "startCharIndex": 0,
                     "endLine": 13,
-                    "endCharIndex": 18
+                    "endCharIndex": 22
                 }
             }
         ],
-        "A new note.qmd": [
+        "A new file added-renamed.md": [
             {
-                "id": "622",
-                "dueDate": 1794830400000,
-                "legacyId": "622",
+                "priority": 3,
+                "id": "615",
+                "startDate": 1793275200000,
+                "endDate": 1793448000000,
+                "scheduledDate": 1772107200000,
+                "dueDate": 1793448000000,
+                "assignee": "Jerry",
+                "legacyId": "615",
                 "status": " ",
-                "title": "- [ ] This is a new task in a QMD file, updated. 🆔 622 📅 2026-11-16",
-                "filePath": "A new note.qmd",
+                "title": "- [ ] Watch the following Unix Sessions, lets edit this and see how it works. 🔼 #OfflineVideo [scheduled:: 2026-02-26] [id:: 615] 📅 2026-10-31 🧑 Jerry 🛫 2026-10-29 🔚 2026-10-31",
+                "body": [
+                    "\t- [x] I think I havent done this yet. Update this. NOT that.",
+                    "\tThis is an indented line, hence this is a description, I can explain anything about this task. Still need to see, if this works or not.",
+                    "\tA new line inside the description.",
+                    "\tI can also embed images, update this, so updating this should not cause any harm correct. : ",
+                    "\t![[Pasted image 20260415234710.png]]"
+                ],
+                "tags": [
+                    "OfflineVideo"
+                ],
+                "filePath": "A new file added-renamed.md",
                 "taskLocation": {
-                    "startLine": 2,
+                    "startLine": 11,
                     "startCharIndex": 0,
-                    "endLine": 2,
-                    "endCharIndex": 69
+                    "endLine": 16,
+                    "endCharIndex": 37
+                }
+            },
+            {
+                "time": "12:19 - 13:19",
+                "id": "2282",
+                "startDate": 1793275200000,
+                "dueDate": 1795521600000,
+                "legacyId": "2282",
+                "status": "<",
+                "title": "> - [<] This is a task inside a blockquote. 📅 2026-11-24 🆔 2282 Lets update this. 🛫 2026-10-29 ⏰ 12:19 - 13:19",
+                "filePath": "A new file added-renamed.md",
+                "taskLocation": {
+                    "startLine": 47,
+                    "startCharIndex": 0,
+                    "endLine": 47,
+                    "endCharIndex": 113
+                }
+            },
+            {
+                "id": "2322",
+                "startDate": 1796299200000,
+                "endDate": 1796299200000,
+                "dueDate": 1796040000000,
+                "dependsOn": [
+                    "2321"
+                ],
+                "legacyId": "2322",
+                "status": " ",
+                "title": "- [ ] This is a simple task for today. This will be the Grand Parent task. 🆔 2322 ⛔ 2321 📅 2026-11-30 🛫 2026-12-03 🔚 2026-12-03",
+                "filePath": "A new file added-renamed.md",
+                "taskLocation": {
+                    "startLine": 60,
+                    "startCharIndex": 0,
+                    "endLine": 60,
+                    "endCharIndex": 131
+                }
+            },
+            {
+                "time": "00:30 - 01:30",
+                "id": "2323",
+                "startDate": 1796212800000,
+                "endDate": 1796212800000,
+                "dueDate": 1796040000000,
+                "dependsOn": [
+                    "2321"
+                ],
+                "legacyId": "2323",
+                "status": " ",
+                "title": "- [ ] This is also for today and the second Grand Parent task. 📅 2026-11-30 🆔 2323 ⛔ 2321 ⏰ 00:30 - 01:30 🛫 2026-12-02 🔚 2026-12-02",
+                "filePath": "A new file added-renamed.md",
+                "taskLocation": {
+                    "startLine": 61,
+                    "startCharIndex": 0,
+                    "endLine": 61,
+                    "endCharIndex": 135
+                }
+            },
+            {
+                "time": "02:00 - 02:30",
+                "id": "2321",
+                "startDate": 1796126400000,
+                "endDate": 1796126400000,
+                "dueDate": 1796040000000,
+                "dependsOn": [
+                    "2316",
+                    "2317"
+                ],
+                "legacyId": "2321",
+                "status": " ",
+                "title": "- [ ] This is the task for today and the parent task. 📅 2026-11-30 ⛔ 2316,2317 🆔 2321 🛫 2026-12-01 ⏰ 02:00 - 02:30 🔚 2026-12-01",
+                "filePath": "A new file added-renamed.md",
+                "taskLocation": {
+                    "startLine": 62,
+                    "startCharIndex": 0,
+                    "endLine": 62,
+                    "endCharIndex": 131
+                }
+            },
+            {
+                "id": "2316",
+                "reminder": 1795979820000,
+                "startDate": 1795953600000,
+                "endDate": 1795953600000,
+                "dueDate": 1796040000000,
+                "legacyId": "2316",
+                "status": " ",
+                "title": "- [ ] This is for today and the first child. 📅 2026-11-30 🆔 2316 🔔 2026-11-30T00:47 🛫 2026-11-29 🔚 2026-11-29",
+                "filePath": "A new file added-renamed.md",
+                "taskLocation": {
+                    "startLine": 63,
+                    "startCharIndex": 0,
+                    "endLine": 63,
+                    "endCharIndex": 114
+                }
+            },
+            {
+                "time": "02:30 - 03:30",
+                "id": "2317",
+                "startDate": 1795867200000,
+                "endDate": 1795867200000,
+                "dueDate": 1796040000000,
+                "legacyId": "2317",
+                "status": " ",
+                "title": "- [ ] This is the second child task. Updating inside Task Editor. 📅 2026-11-30 🆔 2317 🛫 2026-11-28 ⏰ 02:30 - 03:30 🔚 2026-11-28",
+                "filePath": "A new file added-renamed.md",
+                "taskLocation": {
+                    "startLine": 64,
+                    "startCharIndex": 0,
+                    "endLine": 64,
+                    "endCharIndex": 131
+                }
+            }
+        ],
+        "Task/Important Note.md": [
+            {
+                "id": "225",
+                "legacyId": "225",
+                "status": " ",
+                "title": "- [ ] See how the task is getting updated in CardBoard. This is another child task for the image card, updated. [id:: 225] #working",
+                "tags": [
+                    "working"
+                ],
+                "filePath": "Task/Important Note.md",
+                "taskLocation": {
+                    "startLine": 13,
+                    "startCharIndex": 0,
+                    "endLine": 13,
+                    "endCharIndex": 131
+                }
+            },
+            {
+                "id": "243",
+                "legacyId": "243",
+                "status": " ",
+                "title": "- [ ] This is a task which contains long links in its sub-tasks. [id:: 243] first #third",
+                "body": [
+                    "\t- [x] https://forum.obsidian.md/t/new-plugin-edit-transcluded-embedded-notes-blocks-in-place/106257",
+                    "\t- [ ] https://forum.obsidian.md/t/option-to-hide-show-top-bar-s-when-note-is-scrolled-when-keyboard-appears-disappears/69610/20",
+                    "\t- [ ] https://forum.obsidian.md/t/issues-with-context-aware-embedded-base-searching-for-files-with-tags-by-this-tags/106468"
+                ],
+                "tags": [
+                    "third"
+                ],
+                "filePath": "Task/Important Note.md",
+                "taskLocation": {
+                    "startLine": 18,
+                    "startCharIndex": 0,
+                    "endLine": 21,
+                    "endCharIndex": 124
                 }
             }
         ],
@@ -176,7 +269,7 @@
             {
                 "id": "397",
                 "scheduledDate": 1768737600000,
-                "blockedByTasks": [
+                "dependsOn": [
                     "468"
                 ],
                 "legacyId": "397",
@@ -237,148 +330,152 @@
                 "priority": 1,
                 "id": "2263",
                 "createdDate": 1778414400000,
+                "startDate": 1795867200000,
+                "endDate": 1795953600000,
                 "dueDate": 1795867200000,
                 "legacyId": "2263",
                 "status": " ",
-                "title": "- [ ] This is gonna be a first test with the `vault.process()` API of Obsidian, updated. 📅 2026-11-28 ➕ 2026-05-10 🆔 2263 🔺 ⏰ 12:00 - 13:00",
+                "title": "- [ ] This is gonna be a first test with the `vault.process()` API of Obsidian, updated. 📅 2026-11-28 ➕ 2026-05-10 🆔 2263 🔺 ⏰ 12:00 - 13:00 🛫 2026-11-28 🔚 2026-11-29",
                 "filePath": "A temporary test.md",
                 "taskLocation": {
                     "startLine": 13,
                     "startCharIndex": 0,
                     "endLine": 13,
-                    "endCharIndex": 143
+                    "endCharIndex": 170
                 }
             }
         ],
-        "A new file added-renamed.md": [
+        "Meta/Task_Board/Task_Notes/2026-02-09T09_38_20.md": [
             {
-                "priority": 3,
-                "id": "615",
-                "scheduledDate": 1772107200000,
-                "dueDate": 1793448000000,
-                "assignee": "Jerry",
-                "legacyId": "615",
+                "id": 604,
+                "title": "Pending:  Test the below things for the recurrence feature",
                 "status": " ",
-                "title": "- [ ] Watch the following Unix Sessions, lets edit this and see how it works. 🔼 #OfflineVideo [scheduled:: 2026-02-26] [id:: 615] 📅 2026-10-31 🧑 Jerry",
-                "body": [
-                    "\t- [x] I think I havent done this yet. Update this. NOT that.",
-                    "\tThis is an indented line, hence this is a description, I can explain anything about this task. Still need to see, if this works or not.",
-                    "\tA new line inside the description.",
-                    "\tI can also embed images, update this, so updating this should not cause any harm correct. : ",
-                    "\t![[Pasted image 20260415234710.png]]"
-                ],
                 "tags": [
-                    "OfflineVideo"
+                    "taskNote"
                 ],
-                "filePath": "A new file added-renamed.md",
-                "taskLocation": {
-                    "startLine": 11,
-                    "startCharIndex": 0,
-                    "endLine": 16,
-                    "endCharIndex": 37
-                }
-            },
-            {
-                "time": "12:19 - 13:19",
-                "id": "2282",
-                "startDate": 1793275200000,
-                "dueDate": 1795521600000,
-                "legacyId": "2282",
-                "status": "<",
-                "title": "> - [<] This is a task inside a blockquote. 📅 2026-11-24 🆔 2282 Lets update this. 🛫 2026-10-29 ⏰ 12:19 - 13:19",
-                "filePath": "A new file added-renamed.md",
-                "taskLocation": {
-                    "startLine": 47,
-                    "startCharIndex": 0,
-                    "endLine": 47,
-                    "endCharIndex": 113
-                }
-            },
-            {
-                "id": "2322",
-                "dueDate": 1796040000000,
-                "blockedByTasks": [
-                    "2321"
+                "time": "12:00 - 13:00",
+                "startDate": 1796385600000,
+                "endDate": 1796472000000,
+                "scheduledDate": 1796299200000,
+                "filePath": "Meta/Task_Board/Task_Notes/2026-02-09T09_38_20.md",
+                "recurrence": "DTSTART:20261130;FREQ=WEEKLY;INTERVAL=1;BYDAY=TU,TH,SA",
+                "assignee": "Marry",
+                "timeEntries": [
+                    {
+                        "totalTimeSpent": 5301
+                    },
+                    {
+                        "startTime": "2026-12-01T07:41:45.963Z",
+                        "endTime": "2026-12-01T07:42:09.011Z"
+                    },
+                    {
+                        "startTime": "2026-12-01T07:42:19.322Z",
+                        "endTime": "2026-12-01T08:01:03.075Z"
+                    },
+                    {
+                        "startTime": "2026-12-01T08:01:06.338Z",
+                        "endTime": "2026-12-01T08:06:59.537Z"
+                    },
+                    {
+                        "startTime": "2026-12-03T06:31:24.290Z",
+                        "endTime": "2026-12-03T07:34:46.706Z"
+                    }
                 ],
-                "legacyId": "2322",
-                "status": " ",
-                "title": "- [ ] This is a simple task for today. This will be the Grand Parent task. 🆔 2322 ⛔ 2321 📅 2026-11-30",
-                "filePath": "A new file added-renamed.md",
+                "recurrenceAnchor": "scheduled",
+                "legacyId": 604,
+                "body": [
+                    "- [ ] Use date-time value for the different dates and see if it correctly changes the time value on the date as well.",
+                    "- [ ] Allow user to select other date-type task properties other than just the Schedule and Completion."
+                ],
                 "taskLocation": {
-                    "startLine": 60,
+                    "startLine": 1,
                     "startCharIndex": 0,
-                    "endLine": 60,
+                    "endLine": 34,
                     "endCharIndex": 103
                 }
-            },
+            }
+        ],
+        "TaskNotes/2025-09-23T00_15.md": [
             {
-                "time": "00:30 - 01:30",
-                "id": "2323",
-                "startDate": 1796040000000,
-                "dueDate": 1796040000000,
-                "blockedByTasks": [
-                    "2321"
+                "id": 334,
+                "title": "Editing the title of this task note.",
+                "status": " ",
+                "priority": 1,
+                "tags": [
+                    "taskNote"
                 ],
-                "legacyId": "2323",
-                "status": " ",
-                "title": "- [ ] This is also for today and the second Grand Parent task. 📅 2026-11-30 🆔 2323 ⛔ 2321 ⏰ 00:30 - 01:30 🛫 2026-11-30",
-                "filePath": "A new file added-renamed.md",
-                "taskLocation": {
-                    "startLine": 61,
-                    "startCharIndex": 0,
-                    "endLine": 61,
-                    "endCharIndex": 121
-                }
-            },
-            {
-                "time": "02:00 - 02:30",
-                "id": "2321",
-                "startDate": 1796040000000,
-                "dueDate": 1796040000000,
-                "blockedByTasks": [
-                    "2316",
-                    "2317"
+                "scheduledDate": 1764936000000,
+                "filePath": "TaskNotes/2025-09-23T00_15.md",
+                "assignee": "Marry",
+                "legacyId": 334,
+                "body": [
+                    "- [ ] A small sub-task. [id:: 367] #working "
                 ],
-                "legacyId": "2321",
-                "status": " ",
-                "title": "- [ ] This is the task for today and the parent task. 📅 2026-11-30 ⛔ 2316,2317 🆔 2321 🛫 2026-11-30 ⏰ 02:00 - 02:30",
-                "filePath": "A new file added-renamed.md",
                 "taskLocation": {
-                    "startLine": 62,
+                    "startLine": 1,
                     "startCharIndex": 0,
-                    "endLine": 62,
-                    "endCharIndex": 118
+                    "endLine": 28,
+                    "endCharIndex": 7
                 }
-            },
+            }
+        ],
+        "Meta/Task_Board/Task_Notes/2026-12-02T15_27.md": [
             {
-                "id": "2316",
-                "reminder": 1795979820000,
-                "dueDate": 1796040000000,
-                "legacyId": "2316",
+                "title": "This task-note will be used to test the \"Skip break\" feature",
                 "status": " ",
-                "title": "- [ ] This is for today and the first child. 📅 2026-11-30 🆔 2316 🔔 2026-11-30T00:47",
-                "filePath": "A new file added-renamed.md",
+                "priority": 3,
+                "tags": [
+                    "taskNote",
+                    "test"
+                ],
+                "time": "15:30 - 16:30",
+                "scheduledDate": 1796212800000,
+                "filePath": "Meta/Task_Board/Task_Notes/2026-12-02T15_27.md",
+                "id": "2043354330",
+                "legacyId": "",
                 "taskLocation": {
-                    "startLine": 63,
+                    "startLine": 1,
                     "startCharIndex": 0,
-                    "endLine": 63,
-                    "endCharIndex": 86
+                    "endLine": 13,
+                    "endCharIndex": 15
                 }
-            },
+            }
+        ],
+        "Meta/Task_Board/Task_Notes/2026-12-02T16_32.md": [
             {
-                "time": "02:30 - 03:30",
-                "id": "2317",
-                "startDate": 1796126400000,
-                "dueDate": 1796040000000,
-                "legacyId": "2317",
+                "title": "This task-note should get auto-selected in the pomodoro when its time arrives",
                 "status": " ",
-                "title": "- [ ] This is the second child task. Updating inside Task Editor. 📅 2026-11-30 🆔 2317 🛫 2026-12-01 ⏰ 02:30 - 03:30",
-                "filePath": "A new file added-renamed.md",
+                "priority": 3,
+                "tags": [
+                    "taskNote",
+                    "test"
+                ],
+                "time": "16:34 - 17:34",
+                "scheduledDate": 1796212800000,
+                "filePath": "Meta/Task_Board/Task_Notes/2026-12-02T16_32.md",
+                "id": "3650307753",
+                "legacyId": "",
                 "taskLocation": {
-                    "startLine": 64,
+                    "startLine": 1,
                     "startCharIndex": 0,
-                    "endLine": 64,
-                    "endCharIndex": 117
+                    "endLine": 13,
+                    "endCharIndex": 18
+                }
+            }
+        ],
+        "A new note.qmd": [
+            {
+                "id": "622",
+                "dueDate": 1794830400000,
+                "legacyId": "622",
+                "status": " ",
+                "title": "- [ ] This is a new task in a QMD file, updated. 🆔 622 📅 2026-11-16",
+                "filePath": "A new note.qmd",
+                "taskLocation": {
+                    "startLine": 2,
+                    "startCharIndex": 0,
+                    "endLine": 2,
+                    "endCharIndex": 69
                 }
             }
         ],
@@ -490,33 +587,6 @@
                     "startCharIndex": 0,
                     "endLine": 3,
                     "endCharIndex": 30
-                }
-            }
-        ],
-        "A renamed folder/m/doc2/Doc 2 note.md": [
-            {
-                "id": "2280",
-                "blockedByTasks": [
-                    "2279"
-                ],
-                "legacyId": "2280",
-                "status": "?",
-                "title": "- [?] Task inside the `doc 2` folder. Lets keep updating this and it will still going to work #review ⛔ 2279  🆔 2280",
-                "body": [
-                    "\t- [ ] First subtask. Even this sub-task.",
-                    "\t\t- [ ] first 2-level subtask.",
-                    "\t\t\t- [ ] first 3-level subtask.",
-                    "\t- [ ] Second subtask."
-                ],
-                "tags": [
-                    "review"
-                ],
-                "filePath": "A renamed folder/m/doc2/Doc 2 note.md",
-                "taskLocation": {
-                    "startLine": 9,
-                    "startCharIndex": 0,
-                    "endLine": 13,
-                    "endCharIndex": 22
                 }
             }
         ],
@@ -3546,27 +3616,6 @@
                 }
             }
         ],
-        "TaskBoard/TBNotes/Testing time property.md": [
-            {
-                "id": 2288,
-                "title": "Test if we give time property as other than string",
-                "status": " ",
-                "priority": 2,
-                "tags": [
-                    "taskNote",
-                    "task"
-                ],
-                "time": "14:00 - 15:00",
-                "filePath": "TaskBoard/TBNotes/Testing time property.md",
-                "legacyId": 2288,
-                "taskLocation": {
-                    "startLine": 1,
-                    "startCharIndex": 0,
-                    "endLine": 34,
-                    "endCharIndex": 65
-                }
-            }
-        ],
         "TaskNotes/Tasks/Test Kanban Plugin.md": [
             {
                 "id": "372",
@@ -4174,45 +4223,6 @@
                 }
             }
         ],
-        "Task/Important Note.md": [
-            {
-                "id": "225",
-                "legacyId": "225",
-                "status": " ",
-                "title": "- [ ] See how the task is getting updated in CardBoard. This is another child task for the image card, updated. [id:: 225] #working",
-                "tags": [
-                    "working"
-                ],
-                "filePath": "Task/Important Note.md",
-                "taskLocation": {
-                    "startLine": 13,
-                    "startCharIndex": 0,
-                    "endLine": 13,
-                    "endCharIndex": 131
-                }
-            },
-            {
-                "id": "243",
-                "legacyId": "243",
-                "status": " ",
-                "title": "- [ ] This is a task which contains long links in its sub-tasks. [id:: 243] first #third",
-                "body": [
-                    "\t- [x] https://forum.obsidian.md/t/new-plugin-edit-transcluded-embedded-notes-blocks-in-place/106257",
-                    "\t- [ ] https://forum.obsidian.md/t/option-to-hide-show-top-bar-s-when-note-is-scrolled-when-keyboard-appears-disappears/69610/20",
-                    "\t- [ ] https://forum.obsidian.md/t/issues-with-context-aware-embedded-base-searching-for-files-with-tags-by-this-tags/106468"
-                ],
-                "tags": [
-                    "third"
-                ],
-                "filePath": "Task/Important Note.md",
-                "taskLocation": {
-                    "startLine": 18,
-                    "startCharIndex": 0,
-                    "endLine": 21,
-                    "endCharIndex": 124
-                }
-            }
-        ],
         "Task/QuickCapture.md": [
             {
                 "priority": 2,
@@ -4271,7 +4281,6 @@
         "TaskBoard/Prompts/Date-time fields are now custom fields.md": [],
         "TaskBoard/Testing/Ticket-734.md": [],
         "TaskBoard/Testing/Drag and Drop.md": [],
-        "TaskBoard/Pending.md": [],
         "TaskBoard/Development/Retendering Task Editor.md": [],
         "TaskBoard/Issues Found.md": [],
         "TaskBoard/Development Todo.md": [],
@@ -4460,7 +4469,8 @@
         "A renamed folder/FewFiles/kazakhstani thermometrograph.md": [],
         "A renamed folder/FewFiles/katari priacanthus arenatus.md": [],
         "agent_sessions/session-ses_1a29.md": [],
-        "25100116f7.md": []
+        "25100116f7.md": [],
+        "Task source 2.md": []
     },
     "Completed": {
         "Welcome to TileLineBase.md": [],
@@ -4474,9 +4484,12 @@
                 "id": "324",
                 "scheduledDate": 1765108800000,
                 "dueDate": 1767873600000,
+                "dependsOn": [
+                    "2"
+                ],
                 "legacyId": "324",
                 "status": "-",
-                "title": "- [-] 18:12 - 12:12 This is a child task for 222. #working 🔼 ⏳ 2025-12-07 📅 2026-01-08 🆔 324 [created:: 2026-01-01]",
+                "title": "- [-] 18:12 - 12:12 This is a child task for 222. #working 🔼 ⏳ 2025-12-07 📅 2026-01-08 🆔 324 [created:: 2026-01-01] ⛔ 2",
                 "tags": [
                     "working"
                 ],
@@ -4485,7 +4498,7 @@
                     "startLine": 10,
                     "startCharIndex": 0,
                     "endLine": 10,
-                    "endCharIndex": 118
+                    "endCharIndex": 122
                 }
             }
         ],
@@ -4578,7 +4591,6 @@
         "TaskBoard/Testing/Ticket-734.md": [],
         "TaskBoard/Testing/Testing Tags Cases.md": [],
         "TaskBoard/Testing/Drag and Drop.md": [],
-        "TaskBoard/Pending.md": [],
         "TaskBoard/Development/Time and Duration.md": [],
         "TaskBoard/Development/Some CSS for small screens.md": [],
         "TaskBoard/Development/Retendering Task Editor.md": [],
@@ -4809,11 +4821,11 @@
             {
                 "priority": 1,
                 "id": "1",
-                "startDate": 1796385600000,
-                "endDate": 1796731200000,
+                "startDate": 1796472000000,
+                "endDate": 1796817600000,
                 "legacyId": "1",
                 "status": "x",
-                "title": "- [x] Task 1 with Tag #tasks 🆔 1 🔺 #new 🛫 2026-12-04 🔚 2026-12-08",
+                "title": "- [x] Task 1 with Tag #tasks 🆔 1 🔺 #new 🛫 2026-12-05 🔚 2026-12-09",
                 "body": [
                     "\t- [x] This is a sub-task to the task ID 1. Updated....",
                     "\t- I should complete this task as soon as possible, faster."
@@ -4833,11 +4845,13 @@
             {
                 "priority": 2,
                 "id": "2",
+                "startDate": 1767355200000,
+                "endDate": 1767355200000,
                 "scheduledDate": 1758628800000,
                 "dueDate": 1767700800000,
                 "legacyId": "2",
                 "status": "x",
-                "title": "- [x] Task 2 without Tags #task ⏫ ⏳ 2025-09-23 📅 2026-01-06 05:30 🆔 2",
+                "title": "- [x] Task 2 without Tags #task ⏫ ⏳ 2025-09-23 📅 2026-01-06 🆔 2 🛫 2026-01-02 🔚 2026-01-02",
                 "tags": [
                     "task"
                 ],
@@ -4846,14 +4860,20 @@
                     "startLine": 17,
                     "startCharIndex": 0,
                     "endLine": 17,
-                    "endCharIndex": 71
+                    "endCharIndex": 93
                 }
             },
             {
                 "id": "3",
+                "startDate": 1767787200000,
+                "endDate": 1768132800000,
+                "dependsOn": [
+                    "2",
+                    "5"
+                ],
                 "legacyId": "3",
                 "status": "x",
-                "title": "- [x] In progress Task 3 with Tag #tasks ⛔2, 5  🆔 3",
+                "title": "- [x] In progress Task 3 with Tag #tasks ⛔2, 5  🆔 3 🛫 2026-01-07 🔚 2026-01-11",
                 "tags": [
                     "tasks"
                 ],
@@ -4862,7 +4882,7 @@
                     "startLine": 18,
                     "startCharIndex": 0,
                     "endLine": 18,
-                    "endCharIndex": 52
+                    "endCharIndex": 80
                 }
             },
             {
@@ -4915,7 +4935,6 @@
             }
         ],
         "A renamed folder/x/y/First note in Y.md": [],
-        "A renamed folder/m/doc2/Doc 2 note.md": [],
         "A renamed folder/m/doc1/A note in doc1.md": [],
         "A renamed folder/FewFiles/knockabout ravelling.md": [],
         "A renamed folder/FewFiles/knightly farm boy.md": [],
@@ -5000,8 +5019,8 @@
             }
         ],
         "agent_sessions/session-ses_1a29.md": [],
-        "A temporary test.md": [],
         "A new note.qmd": [],
-        "25100116f7.md": []
+        "25100116f7.md": [],
+        "A temporary test.md": []
     }
 }
