@@ -58,7 +58,7 @@ export class PomodoroView extends ItemView {
   const main = layout.createDiv({ cls: "tb-pomodoro-main" });
   const toolbar = main.createDiv({ cls: "tb-pomodoro-toolbar" });
   this.statusEl = toolbar.createDiv({ cls: "tb-pomodoro-kicker" });
-  const options = toolbar.createEl("button", { cls: "tb-pomodoro-options", attr: { "aria-label": "Pomodoro options", title: "Pomodoro options" } });
+  const options = toolbar.createEl("span", { cls: "tb-pomodoro-options", attr: { "aria-label": "Pomodoro options"} });
   options.onclick = () => showPomodoroOptions(this.plugin, options);
   setIcon(options, "more-vertical");
   this.nextTask = main.createDiv({ cls: "tb-pomodoro-next-task" });
@@ -182,6 +182,7 @@ export class PomodoroView extends ItemView {
    plugin: this.plugin,
    tasks: { Pending: Object.values(Pending).flat(), Completed: Object.values(Completed).flat() },
    dateFormat: this.plugin.settings.data.dateFormat || DEFAULT_DATE_FORMAT,
+   showHeaderControls: false,
   }));
  }
 }

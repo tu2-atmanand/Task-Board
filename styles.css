@@ -11193,7 +11193,7 @@ li[data-task=b]>p>input:checked {
 	flex-wrap: wrap;
 	gap: 12px;
 	justify-content: space-between;
-	padding: 12px 16px;
+	padding: 0px 8px 6px 8px;
 }
 
 .taskBoardCalendarHeading,
@@ -13050,13 +13050,13 @@ body .task-board-color-picker-panel button.task-board-color-picker-copy:disabled
 
 /* Pomodoro sidebar */
 
-.tb-pomodoro { container-type: inline-size; display: flex; flex-direction: column; height: 100%; min-height: 0; overflow: hidden; }
-.tb-pomodoro-toolbar { flex: none; display: flex; flex-direction: row; justify-content: flex-end; padding: 4px 8px; }
+.tb-pomodoro { container-type: inline-size; display: flex; flex-direction: column; height: 100%; min-height: 0; overflow: hidden; width: 100%;}
+.tb-pomodoro-toolbar { flex: none; display: flex; flex-direction: row; justify-content: flex-end; padding: 4px 8px; width: 100%}
 .tb-pomodoro-toolbar .tb-pomodoro-options { display: inline-flex; align-items: center; justify-content: center; padding: 4px; }
 .tb-pomodoro-layout { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow: hidden; }
-.tb-pomodoro-main { box-sizing: border-box; padding: 0px 0px 20px; min-width: 0; text-align: center; max-height: 100%;}
-.tb-pomodoro-kicker { text-transform: uppercase; letter-spacing: .12em; color: var(--text-muted); font-size: var(--font-smallest); font-weight: 600; width: 100%; }
-.tb-pomodoro-circle { width: min(210px, 80%); aspect-ratio: 1; margin: 22px auto; border-radius: 50%; display: grid; place-items: center; background: conic-gradient(var(--interactive-accent) calc(var(--progress) * 1%), var(--background-modifier-border) 0); padding: 7px; }
+.tb-pomodoro-main { box-sizing: border-box; padding: 0px 0px 20px; min-width: 0; text-align: center; max-height: 100%; display: flex;flex-direction: column;align-items: center;}
+.tb-pomodoro-kicker { text-transform: uppercase; letter-spacing: .12em; color: var(--text-muted); font-size: var(--font-smallest); font-weight: 600; width: 100%; align-content: center;}
+.tb-pomodoro-circle { width: min(210px, 80%); aspect-ratio: 1; border-radius: 50%; display: grid; place-items: center; background: conic-gradient(var(--interactive-accent) calc(var(--progress) * 1%), var(--background-modifier-border) 0); padding: 7px; }
 .tb-pomodoro-circle-inner { width: 100%; height: 100%; border-radius: 50%; background: var(--background-primary); display: flex; flex-direction: column; align-items: center; justify-content: center; }
 .tb-pomodoro-circle.is-rectangle {
 	width: 100%;
@@ -13067,17 +13067,23 @@ body .task-board-color-picker-panel button.task-board-color-picker-copy:disabled
 	border-radius: 12px;
 	background: linear-gradient(to right, color-mix(in srgb, var(--interactive-accent) 60%, var(--background-secondary)) calc(var(--progress) * 1%), var(--background-secondary) 0);
 }
+.taskItemMainContent .tb-pomodoro-circle.is-rectangle {
+	border-radius: 4px;
+}
+
+.taskItemMainContent .tb-pomodoro-circle.is-rectangle.paused {
+	background: linear-gradient(to right, color-mix(in srgb, var(--background-modifier-warning) 40%, var(--background-secondary)) calc(var(--progress) * 1%), var(--background-secondary) 0);
+}
 .tb-pomodoro-circle.is-rectangle .tb-pomodoro-circle-inner { padding: 10px; border-radius: inherit; background: var(--background-modifier-box-shadow); }
 .tb-pomodoro-next-task { margin-top: 6px; color: var(--text-muted); font-size: var(--font-small); }
 .tb-pomodoro-time { font-size: clamp(32px, 10cqw, 46px); font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -.04em; }
 .tb-pomodoro-adjust { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
 .tb-pomodoro-adjust button { padding: 2px 8px; height: auto; }
-.tb-pomodoro-task { text-align: left; margin: 20px 0 14px; }
+.tb-pomodoro-task { text-align: left; margin: 10px 0 14px; }
 .tb-pomodoro-task-label { color: var(--text-muted); font-size: var(--font-small); margin-bottom: 6px; }
 .tb-pomodoro-task-selector { display: inline-block; color: var(--text-accent); cursor: pointer; padding: 5px 0; }
 .tb-pomodoro-task-selector[aria-disabled="true"] { color: var(--text-muted); cursor: default; }
 .tb-pomodoro-task-selector:focus-visible { outline: 2px solid var(--interactive-accent); outline-offset: 2px; }
-.tb-pomodoro-controls .tb-pomodoro-clear { margin-left: auto; }
 .tb-pomodoro-task-selector[hidden], .tb-pomodoro-clear[hidden] { display: none !important; }
 .tb-pomodoro-card { margin-top: 8px; }
 .tb-pomodoro-card:empty { display: none; }
@@ -13090,7 +13096,7 @@ body .task-board-color-picker-panel button.task-board-color-picker-copy:disabled
 .tb-pomodoro-timeline[open] { display: flex; flex-direction: column; flex: 1; }
 .tb-pomodoro-timeline::details-content { flex: 1; min-height: 0; }
 .tb-pomodoro-calendar { height: 100%; min-height: 0; overflow: auto; }
-.tb-pomodoro-timeline summary { cursor: pointer; font-weight: 600; padding: 15px 18px; }
+.tb-pomodoro-timeline summary { cursor: pointer; font-weight: 600; padding: 15px 0px; }
 .taskBoardCalendar.is-compact-day .taskBoardCalendarHeader { padding: 8px; gap: 6px; }
 .taskBoardCalendar.is-compact-day .taskBoardCalendarHeading > svg { display: none; }
 

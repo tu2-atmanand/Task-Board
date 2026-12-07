@@ -12,10 +12,10 @@ import {
 	startOfMonth,
 	startOfWeek,
 } from "date-fns";
-import { CalendarDays, ChevronLeft, ChevronRight, X } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight, EllipsisVertical, X } from "lucide-react";
 import TaskCard, { HALF_HOUR_MINUTES, layoutTimedCards, type CalendarTask } from "./TaskCard.js";
 import { handleEditTask } from "../../../utils/UserTaskEvents.js";
-import { Notice } from "obsidian";
+import { Menu, Notice } from "obsidian";
 import type TaskBoard from "../../../../main.js";
 import { bugReporterManagerInsatance } from "../../../core/managers/BugReporter.js";
 import { EMPTY_TASK_ITEM } from "../../../interfaces/Mapping.js";
@@ -33,6 +33,7 @@ import {
 	DEFAULT_TASK_CACHE_KEYS,
 	EditButtonMode,
 } from "../../../interfaces/Enums.js";
+import { t } from "i18next";
 
 
 type CalendarMode = "day" | "week" | "month";
@@ -41,6 +42,7 @@ interface CalendarViewProps {
 	plugin: TaskBoard;
 	tasks: taskJsonMerged;
 	dateFormat: string;
+	showHeaderControls: boolean;
 	compactDay?: boolean;
 	searchReset?: number;
 }
@@ -75,7 +77,7 @@ const MIN_ROW_HEIGHT = 24;
 const MAX_ROW_HEIGHT = 120;
 const TIME_SLOTS = 24 * 2;
 
-const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat, compactDay = false, searchReset }) => {
+const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat, showHeaderControls, compactDay = false, searchReset }) => {
 	const [selectedMode, setMode] = useState<CalendarMode>("week");
 	const mode = compactDay ? "day" : selectedMode;
 	const [selectedDate, setActiveDate] = useState<Date | null>(() => compactDay ? null : new Date());
@@ -344,6 +346,66 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat, 
 		}
 	};
 
+	function openCalendarMenu(event: MouseEvent | React.MouseEvent) {
+		const calendarMenu = new Menu();
+
+		calendarMenu.addItem((item) => {
+			item.setIcon("calendar-sync");
+			item.setTitle(t(""));
+			item.onClick(() => {
+			});
+		});
+
+		calendarMenu.addItem((item) => {
+			item.setIcon("calendar-sync");
+			item.setTitle(t("Show recurring occurrences"));
+			item.onClick(() => {
+
+			});
+		});
+
+		if(mode !== "month" && showAssigned) {
+			calendarMenu.addItem((item) => {
+				item.setIcon("calendar-sync");
+				item.setTitle(t("Show all-day row"));
+				item.onClick(() => {
+	
+				});
+			});
+		}
+
+		calendarMenu.addItem((item) => {
+			item.setIcon("calendar-sync");
+			item.setTitle(t("Time display"));
+
+			const submenu = item.setSubmenu();
+
+			submenu.addItem((item) => {
+				item.setIcon("calendar-sync");
+				item.setTitle(t("Assigned interval"));
+				item.onClick(() => {
+
+				});
+			});
+
+			submenu.addItem((item) => {
+				item.setIcon("calendar-sync");
+				item.setTitle(t("Actual time spent"));
+				item.onClick(() => {
+
+				});
+			});
+
+			submenu.addItem((item) => {
+				item.setIcon("calendar-sync");
+				item.setTitle(t("Both"));
+				item.onClick(() => {
+
+				});
+			});
+		});
+	}
+
 	useEffect(() => {
 		const host = scrollRef.current?.ownerDocument.defaultView;
 		if (!host) return;
@@ -507,11 +569,9 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat, 
 			<header className="taskBoardCalendarHeader">
 				<div className="taskBoardCalendarHeading">
 					<CalendarDays size={20} aria-hidden="true" />
-					<div>
-						<h2>{headerDate}</h2>
-						<span>{mode[0].toUpperCase() + mode.slice(1)} view</span>
-					</div>
+					<div><h2>{headerDate}</h2></div>
 				</div>
+				{showHeaderControls && (
 				<div className="taskBoardCalendarControls">
 					<button
 						type="button"
@@ -549,7 +609,11 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat, 
 							</button>
 						))}
 					</div>}
+					<div className='taskBoardCalendarViewOptionsBtn' onClick={(evt) => openCalendarMenu(evt)} aria-label={t("open-calendar-options-menu")}>
+						<EllipsisVertical className='taskBoardCalendarViewOptionsBtnIcon' size={18} />
+					</div>
 				</div>
+				)}
 			</header>
 			<div className="taskBoardCalendarDisplayOptions" role="group" aria-label="Calendar display options">
 				<label>

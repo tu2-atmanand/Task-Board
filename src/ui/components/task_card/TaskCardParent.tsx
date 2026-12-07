@@ -85,7 +85,7 @@ function TaskFocusProgress({ plugin, path }: { plugin: TaskCardProps["plugin"]; 
  if (!value) return null;
  const [minutes, duration, paused, overtime] = value.split(":");
  const progress = overtime === "true" ? 100 : Math.max(0, Math.min(100, (1 - Number(minutes) * 60 / Number(duration)) * 100));
- return <div className="tb-pomodoro-circle is-rectangle tb-task-focus" style={{ "--progress": progress } as React.CSSProperties}>
+	return <div className={`tb-pomodoro-circle is-rectangle tb-task-focus ${paused === "true"? "paused": ""}`} style={{ "--progress": progress } as React.CSSProperties}>
   <span>{overtime === "true" ? `+ ${Math.abs(Number(minutes))} min` : `${minutes} min left`}{paused === "true" ? " · Paused" : ""}</span>
  </div>;
 }
