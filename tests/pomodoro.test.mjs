@@ -2,12 +2,12 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { build } from "esbuild";
 process.env.TZ = "America/New_York";
-const result = await build({ stdin: { resolveDir: process.cwd(), contents: `export * from "./src/core/managers/Pomodoro/PomodoroManager.ts"; export * from "./src/core/managers/Pomodoro/Sessions.ts"; export * from "./src/ui/task_board_views/CalendarView/ActualTime.ts"; export * from "./src/core/managers/Pomodoro/TimeEntries.ts"; export * from "./src/core/managers/Pomodoro/Selection.ts"; export { DEFAULT_SETTINGS } from "./src/interfaces/GlobalSettings.ts"; export { TFile, notices } from "obsidian";` }, bundle: true, platform: "node", format: "esm", write: false,
+const result = await build({ stdin: { resolveDir: process.cwd(), contents: `export * from "./src/core/managers/Pomodoro/PomodoroManager.ts"; export * from "./src/core/managers/Pomodoro/Sessions.ts"; export * from "./src/core/managers/Pomodoro/StatusCountdown.ts"; export * from "./src/ui/task_board_views/CalendarView/ActualTime.ts"; export * from "./src/core/managers/Pomodoro/TimeEntries.ts"; export * from "./src/core/managers/Pomodoro/Selection.ts"; export { DEFAULT_SETTINGS } from "./src/interfaces/GlobalSettings.ts"; export { TFile, notices } from "obsidian";` }, bundle: true, platform: "node", format: "esm", write: false,
  plugins: [{ name: "stubs", setup(builder) {
   builder.onResolve({ filter: /^(obsidian|.*TaskNoteUtils\.js|.*BugReporter\.js)$/ }, ({ path }) => ({ path, namespace: "stub" }));
   builder.onLoad({ filter: /.*/, namespace: "stub" }, ({ path }) => ({ contents: path === "obsidian" ? `export class TFile { constructor(path) { this.path = path; } } export const notices = []; export class Notice { constructor(message) { notices.push(message); } } export const moment = {}; export const Platform = {};` : path.includes("TaskNoteUtils") ? `export function isTaskNotePresentInFrontmatter(tag, fm, key = "tags") { return (fm?.[key] || []).includes(tag); } export function isTaskNotePresentInTags(tag, tags) { return tags.includes(tag); }` : `export const bugReporterManagerInsatance = { addToLogs() {} };` }));
  } }] });
-const { DEFAULT_SETTINGS, PomodoroManager, PomodoroSessions, actualTimeByDay, readTimeEntries, focusMinutes, taskNotes, TFile, notices } = await import(`data:text/javascript;base64,${Buffer.from(result.outputFiles[0].contents).toString("base64")}`);
+const { DEFAULT_SETTINGS, PomodoroManager, PomodoroSessions, statusCountdown, actualTimeByDay, readTimeEntries, focusMinutes, taskNotes, TFile, notices } = await import(`data:text/javascript;base64,${Buffer.from(result.outputFiles[0].contents).toString("base64")}`);
 globalThis.window = { setTimeout: () => 1, clearTimeout: () => {} };
 function fixture() {
  const file = new TFile("note.md"); const fm = { tags: ["taskNote"] }; const saved = new Map();
@@ -456,4 +456,29 @@ test("concurrent task sessions restore independently and stopping one leaves the
   assert.ok(f.fm.timeEntries[1].endTime);
   assert.equal(sessions.entries.length, 0);
  } finally { sessions?.destroy(); Date.now = original; }
+});
+
+test("the status countdown changes from rounded minutes to seconds in the final minute", () => {
+ assert.deepEqual(statusCountdown(125), { rounded: 180, text: "3 min", delay: 5000 });
+ assert.deepEqual(statusCountdown(61), { rounded: 120, text: "2 min", delay: 1000 });
+ assert.deepEqual(statusCountdown(60), { rounded: 60, text: "60s", delay: 1000 });
+ assert.equal(statusCountdown(0.5).text, "1s");
+ assert.equal(statusCountdown(0).text, "0s");
+});
+
+test("the next scheduled task is available to the status bar without enabling auto-selection", async () => {
+ const f = fixture();
+ f.plugin.settings.data.pomodoroAutoSelectNextTask = false;
+ f.plugin.settings.data.taskProperties.push({ key: "scheduledDate", type: "date" });
+ f.task.scheduledDate = Date.UTC(2026, 11, 2, 12); f.task.time = "12:50 - 13:30";
+ const original = Date.now; let now = +new Date(2026, 11, 2, 12, 49); Date.now = () => now;
+ const manager = new PomodoroManager(f.plugin);
+ try {
+  manager.initialize();
+  assert.equal(manager.nextTask?.task, f.task);
+  assert.equal(manager.nextTask?.start, now + 60_000);
+  now += 60_000; await manager.tick();
+  assert.equal(manager.nextTask, undefined);
+  assert.equal(manager.state.selectedTaskPath, undefined);
+ } finally { manager.destroy(); Date.now = original; }
 });

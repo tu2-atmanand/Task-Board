@@ -33,7 +33,6 @@ import {
 	DEFAULT_TASK_CACHE_KEYS,
 	EditButtonMode,
 } from "../../../interfaces/Enums.js";
-import { t } from "i18next";
 
 
 type CalendarMode = "day" | "week" | "month";
@@ -346,64 +345,27 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat, 
 		}
 	};
 
-	function openCalendarMenu(event: MouseEvent | React.MouseEvent) {
-		const calendarMenu = new Menu();
-
-		calendarMenu.addItem((item) => {
-			item.setIcon("calendar-sync");
-			item.setTitle(t(""));
-			item.onClick(() => {
-			});
-		});
-
-		calendarMenu.addItem((item) => {
-			item.setIcon("calendar-sync");
-			item.setTitle(t("Show recurring occurrences"));
-			item.onClick(() => {
-
-			});
-		});
-
-		if(mode !== "month" && showAssigned) {
-			calendarMenu.addItem((item) => {
-				item.setIcon("calendar-sync");
-				item.setTitle(t("Show all-day row"));
-				item.onClick(() => {
-	
-				});
+	function openCalendarMenu(button: HTMLButtonElement) {
+		const menu = new Menu();
+		menu.addItem(item => item.setTitle("Show recurring occurrences").setChecked(showOccurrences)
+			.onClick(() => setDisplayOption("calendarShowRecurringOccurrences", !showOccurrences)));
+		menu.addItem(item => item.setTitle("Show completed tasks").setChecked(showCompleted)
+			.onClick(() => setDisplayOption("calendarShowCompletedTasks", !showCompleted)));
+		if (mode !== "month" && showAssigned) {
+			menu.addItem(item => item.setTitle("Show all-day row").setChecked(showAllDayRow)
+				.onClick(() => setDisplayOption("calendarShowAllDayRow", !showAllDayRow)));
+		}
+		if (mode !== "month") {
+			menu.addItem(item => {
+				const submenu = item.setTitle("Time display").setSubmenu();
+				for (const [value, label] of [["assigned", "Assigned interval"], ["actual", "Actual time spent"], ["both", "Both"]] as const) {
+					submenu.addItem(option => option.setTitle(label).setChecked(timeDisplay === value)
+						.onClick(() => setTimeDisplay(value)));
+				}
 			});
 		}
-
-		calendarMenu.addItem((item) => {
-			item.setIcon("calendar-sync");
-			item.setTitle(t("Time display"));
-
-			const submenu = item.setSubmenu();
-
-			submenu.addItem((item) => {
-				item.setIcon("calendar-sync");
-				item.setTitle(t("Assigned interval"));
-				item.onClick(() => {
-
-				});
-			});
-
-			submenu.addItem((item) => {
-				item.setIcon("calendar-sync");
-				item.setTitle(t("Actual time spent"));
-				item.onClick(() => {
-
-				});
-			});
-
-			submenu.addItem((item) => {
-				item.setIcon("calendar-sync");
-				item.setTitle(t("Both"));
-				item.onClick(() => {
-
-				});
-			});
-		});
+		const rect = button.getBoundingClientRect();
+		menu.showAtPosition({ x: rect.right, y: rect.bottom }, button.ownerDocument);
 	}
 
 	useEffect(() => {
@@ -571,8 +533,8 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat, 
 					<CalendarDays size={20} aria-hidden="true" />
 					<div><h2>{headerDate}</h2></div>
 				</div>
-				{showHeaderControls && (
 				<div className="taskBoardCalendarControls">
+					{showHeaderControls && <>
 					<button
 						type="button"
 						className="taskBoardCalendarIconButton"
@@ -609,37 +571,13 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat, 
 							</button>
 						))}
 					</div>}
-					<div className='taskBoardCalendarViewOptionsBtn' onClick={(evt) => openCalendarMenu(evt)} aria-label={t("open-calendar-options-menu")}>
-						<EllipsisVertical className='taskBoardCalendarViewOptionsBtnIcon' size={18} />
-					</div>
+					</>}
+					<button type="button" className="taskBoardCalendarIconButton taskBoardCalendarViewOptionsBtn"
+						onClick={event => openCalendarMenu(event.currentTarget)} aria-label="Calendar options" aria-haspopup="menu">
+						<EllipsisVertical size={18} aria-hidden="true" />
+					</button>
 				</div>
-				)}
 			</header>
-			<div className="taskBoardCalendarDisplayOptions" role="group" aria-label="Calendar display options">
-				<label>
-					<input type="checkbox" checked={showOccurrences}
-						onChange={(event) => setDisplayOption("calendarShowRecurringOccurrences", event.target.checked)} />
-					Show recurring occurrences
-				</label>
-				<label>
-					<input type="checkbox" checked={showCompleted}
-						onChange={(event) => setDisplayOption("calendarShowCompletedTasks", event.target.checked)} />
-					Show completed tasks
-				</label>
-				{mode !== "month" && showAssigned && <label>
-					<input type="checkbox" checked={showAllDayRow}
-						onChange={(event) => setDisplayOption("calendarShowAllDayRow", event.target.checked)} />
-					Show all-day row
-				</label>}
-				{mode !== "month" && <label>
-					Time display
-					<select value={timeDisplay} onChange={(event) => setTimeDisplay(event.target.value)}>
-						<option value="assigned">Assigned interval</option>
-						<option value="actual">Actual time spent</option>
-						<option value="both">Both</option>
-					</select>
-				</label>}
-			</div>
 
 			{mode === "month" ? (
 				<div className="taskBoardCalendarMonth" role="grid" aria-label={headerDate}>

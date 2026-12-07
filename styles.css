@@ -12915,21 +12915,6 @@ body .task-board-color-picker-panel button.task-board-color-picker-copy:disabled
 	outline-offset: 2px;
 }
 
-.taskBoardCalendarDisplayOptions {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 6px 18px;
-	padding: 6px 12px;
-	color: var(--text-muted);
-	font-size: var(--font-ui-small);
-}
-
-.taskBoardCalendarDisplayOptions label {
-	display: inline-flex;
-	align-items: center;
-	gap: 4px;
-}
-
 .taskBoardCalendarCard .taskBoardCalendarCardOpen {
 	display: block;
 	width: 100%;
@@ -13549,3 +13534,27 @@ body .task-board-color-picker-panel button.task-board-color-picker-copy:disabled
 .tb-pomodoro-session-card { display: grid; gap: 5px; margin-block: 8px; padding: 12px; border: 1px solid var(--background-modifier-border); border-radius: 8px; background: var(--background-secondary); }
 .tb-pomodoro-session-card h3 { margin: 0; }
 .tb-pomodoro-remove { justify-self: end; }
+
+.tb-pomodoro-status { gap: 6px; }
+.tb-pomodoro-status[hidden], .tb-pomodoro-status button[hidden] { display: none; }
+.tb-pomodoro-status button {
+	height: auto;
+	padding: 1px 5px;
+	color: inherit;
+	font-size: inherit;
+	background: transparent;
+	box-shadow: none;
+}
+.tb-pomodoro-status .tb-pomodoro-status-timer.is-progress {
+	border: 1px solid var(--background-modifier-border);
+	border-radius: 4px;
+	background: linear-gradient(to right, color-mix(in srgb, var(--interactive-accent) 60%, var(--background-secondary)) calc(var(--progress) * 1%), var(--background-secondary) 0);
+}
+.tb-pomodoro-status .tb-pomodoro-status-title {
+	display: block;
+	max-width: 22ch;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.tb-pomodoro-status button:hover { color: var(--text-normal); text-decoration: underline; }

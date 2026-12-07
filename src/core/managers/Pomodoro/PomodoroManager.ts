@@ -38,6 +38,7 @@ export class PomodoroManager {
  private destroyed = false;
  private busy = false;
  nextTaskMinutes?: number;
+ nextTask?: ReturnType<typeof scheduledTasks>[number];
  private completionFailed = false;
  private lastWorkEstimate?: number;
  private notifiedStarts = new Set<string>();
@@ -75,6 +76,7 @@ export class PomodoroManager {
   const deadline = Math.min(
    this.completionFailed ? Infinity : this.stopDeadline() ?? Infinity,
    this.state.autoClearAt ?? Infinity,
+   !this.state.active ? this.nextTask?.start ?? Infinity : Infinity,
   );
   const delay = Math.min(cadence - now % cadence, Math.max(1, deadline - now));
   this.timer = window.setTimeout(() => { void this.tick(); }, delay);
@@ -238,11 +240,12 @@ export class PomodoroManager {
  }
  private updateSchedule(now: number, select = true) {
   this.nextTaskMinutes = undefined;
+  this.nextTask = undefined;
   if (this.state.active) return;
-  const slots = this.autoSelect ? scheduledTasks(this.plugin, now) : [];
-  const current = slots.filter(slot => slot.start <= now).at(-1);
-  const next = slots.find(slot => slot.start > now);
-  if (next) this.nextTaskMinutes = Math.ceil((next.start - now) / 60_000);
+  const slots = this.options?.dedicated ? [] : scheduledTasks(this.plugin, now);
+  this.nextTask = slots.find(slot => slot.start > now);
+  const current = this.autoSelect ? slots.filter(slot => slot.start <= now).at(-1) : undefined;
+  if (this.autoSelect && this.nextTask) this.nextTaskMinutes = Math.ceil((this.nextTask.start - now) / 60_000);
 
   if (this.state.autoClearAt !== undefined) {
    if (!this.plugin.settings.data.pomodoroAutoClearTaskOnStop) {

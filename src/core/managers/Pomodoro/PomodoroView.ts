@@ -58,7 +58,7 @@ export class PomodoroView extends ItemView {
   const main = layout.createDiv({ cls: "tb-pomodoro-main" });
   const toolbar = main.createDiv({ cls: "tb-pomodoro-toolbar" });
   this.statusEl = toolbar.createDiv({ cls: "tb-pomodoro-kicker" });
-  const options = toolbar.createEl("span", { cls: "tb-pomodoro-options", attr: { "aria-label": "Pomodoro options"} });
+  const options = toolbar.createEl("button", { cls: "clickable-icon tb-pomodoro-options", attr: { type: "button", "aria-label": "Pomodoro options", "aria-haspopup": "menu" } });
   options.onclick = () => showPomodoroOptions(this.plugin, options);
   setIcon(options, "more-vertical");
   this.nextTask = main.createDiv({ cls: "tb-pomodoro-next-task" });

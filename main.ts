@@ -23,6 +23,7 @@
 
 import { around } from "monkey-around";
 import type { PomodoroSessions } from "./src/core/managers/Pomodoro/Sessions.js";
+import { registerPomodoroStatusBar } from "./src/core/managers/Pomodoro/StatusBar.js";
 import { openPomodoro, openPomodoroSessions, registerPomodoro } from "./src/core/managers/Pomodoro/index.js";
 import {
 	type App,
@@ -807,10 +808,7 @@ export default class TaskBoard extends Plugin {
 	}
 
 	registerTaskBoardStatusBar() {
-		return;
-		// This adds a status bar item to the bottom of the app. Does not work on mobile apps.
-		// const statusBarItemEl = this.addStatusBarItem();
-		// statusBarItemEl.setText("Next task in # min");
+		registerPomodoroStatusBar(this, path => openPomodoro(this, path));
 	}
 
 	async registerCommands() {
