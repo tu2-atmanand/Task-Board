@@ -75,6 +75,15 @@ export class PomodoroSessions {
   manager.selectTask(path);
   return manager;
  }
+ async startTask(path: string) {
+  const active = this.active(path);
+  if (active) return active;
+  if ([...this.managers.values()].some(manager => manager.pendingTaskPath === path)) return;
+  const manager = this.forTask(path);
+  await manager.start(path);
+  if (manager.state.active) return manager;
+  this.release(manager);
+ }
  attach(manager: PomodoroManager) { this.viewed.add(manager); }
  detach(manager: PomodoroManager) { this.viewed.delete(manager); this.release(manager); }
  release(manager: PomodoroManager) {

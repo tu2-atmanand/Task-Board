@@ -92,6 +92,7 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat, 
 		[selectedDate, todayYear, todayMonth, todayDate]);
 	const calendarRef = useRef<HTMLDivElement>(null);
 	const scrollRef = useRef<HTMLDivElement>(null);
+	const zoomScrollLeft = useRef<number>();
 	const [todayScrollRequest, setTodayScrollRequest] = useState(0);
 	useEffect(() => {
 		const scroll = scrollRef.current;
@@ -230,17 +231,35 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat, 
 			? `${format(startOfWeek(activeDate, { weekStartsOn: 0 }), "MMM d")} – ${format(addDays(startOfWeek(activeDate, { weekStartsOn: 0 }), 6), "MMM d, yyyy")}`
 			: format(activeDate, "MMMM yyyy");
 
+	React.useLayoutEffect(() => {
+		if (scrollRef.current && zoomScrollLeft.current !== undefined) scrollRef.current.scrollLeft = zoomScrollLeft.current;
+	}, [rowHeight]);
 	useEffect(() => {
 		const scroll = scrollRef.current;
-		if (!scroll || mode === "month") return;
+		const host = scroll?.ownerDocument.defaultView;
+		if (!scroll || !host || mode === "month") return;
+		let frame: number | undefined;
 		const zoom = (event: WheelEvent) => {
-			if (!event.ctrlKey || !event.deltaY) return;
+			if (!event.ctrlKey) return;
 			event.preventDefault();
-			setRowHeight(height => Math.min(MAX_ROW_HEIGHT, Math.max(MIN_ROW_HEIGHT,
+			event.stopPropagation();
+			// Hold the horizontal position through the resize and any trackpad inertia.
+			zoomScrollLeft.current ??= scroll.scrollLeft;
+			if (frame !== undefined) host.cancelAnimationFrame(frame);
+			frame = host.requestAnimationFrame(() => {
+				if (zoomScrollLeft.current !== undefined) scroll.scrollLeft = zoomScrollLeft.current;
+				zoomScrollLeft.current = undefined;
+				frame = undefined;
+			});
+			if (event.deltaY) setRowHeight(height => Math.min(MAX_ROW_HEIGHT, Math.max(MIN_ROW_HEIGHT,
 				height + (event.deltaY < 0 ? 4 : -4))));
 		};
 		scroll.addEventListener("wheel", zoom, { capture: true, passive: false });
-		return () => scroll.removeEventListener("wheel", zoom, true);
+		return () => {
+			scroll.removeEventListener("wheel", zoom, true);
+			if (frame !== undefined) host.cancelAnimationFrame(frame);
+			zoomScrollLeft.current = undefined;
+		};
 	}, [mode]);
 
 
@@ -311,9 +330,18 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat, 
 			grabOffset: start === null ? 0 : pointerMinutes - start,
 		});
 	};
+	const startFocusAction = (entry: CalendarTask) => {
+		const sessions = plugin.pomodoroSessions;
+		const { filePath, tags } = entry.task;
+		if (!sessions || !canReschedule(entry) || !isTaskNotePresentInTags(settings.taskNoteIdentifierTag, tags ?? [])) return;
+		return async () => {
+			if (await sessions.startTask(filePath)) await plugin.openPomodoro(filePath);
+		};
+	};
 	const renderAllDayCard = (entry: CalendarTask, index: number, dayIndex: number) => (
 		<TaskCard key={`${entry.task.id}-${index}`} entry={entry} variant="allDay"
 			onOpen={(event) => openTask(entry.task, event)}
+			onStartFocus={startFocusAction(entry)}
 			onMove={canReschedule(entry) ? (event) => beginMove(event, entry, dayIndex) : undefined}
 		/>
 	);
@@ -775,6 +803,7 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat, 
 																properties={propertiesVisibleInUI && canReschedule(entry) && footerProperties.get(entry.task)?.length
 																	? renderTaskCardFooter({ cardLoadingAnimation: false, propertiesVisibleInUI }, footerProperties.get(entry.task) ?? [], "icons", "span")
 																	: undefined}
+																onStartFocus={startFocusAction(entry)}
 																onMove={canReschedule(entry) ? (event) => beginMove(event, entry, dayIndex) : undefined}
 																onResize={!canReschedule(entry) ? undefined : (event, startSlot, endSlot) =>
 																	startInteraction(event, {

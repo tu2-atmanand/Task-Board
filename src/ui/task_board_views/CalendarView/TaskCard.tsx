@@ -4,7 +4,8 @@ import { createElement, useId, useState, type MouseEvent, type PointerEvent } fr
 import type { taskItem, TaskTimeSession } from "../../../interfaces/TaskItem.js";
 import type { OccurrenceState } from "../../../core/managers/Recurrence/CalendarOccurrences.js";
 
-import { GanttBarTooltip } from "../TableView/GanttBarTooltip.js";
+import { Play } from "lucide-react";
+import { GanttBarTooltip, useTooltipReady } from "../TableView/GanttBarTooltip.js";
 import { calendarCardDetails } from "./CardDetails.js";
 
 export const HALF_HOUR_MINUTES = 30;
@@ -60,11 +61,12 @@ interface Props {
 	lanes?: number;
 	properties?: React.ReactNode;
 	onOpen: (event: MouseEvent) => void;
+	onStartFocus?: () => Promise<void>;
 	onMove?: (event: PointerEvent) => void;
 	onResize?: (event: PointerEvent, startSlot: number, endSlot: number) => void;
 }
 
-export default function TaskCard({ entry, variant, rowHeight = 0, lane = 0, lanes = 1, properties, onOpen, onMove, onResize }: Props) {
+export default function TaskCard({ entry, variant, rowHeight = 0, lane = 0, lanes = 1, properties, onOpen, onStartFocus, onMove, onResize }: Props) {
 	const { task, state } = entry;
 	const title = task.title.replace(/^\s*[-*]\s*\[[^\]]\]\s*/, "").trim() || "Untitled task";
 	const timed = variant === "timed";
@@ -74,7 +76,8 @@ export default function TaskCard({ entry, variant, rowHeight = 0, lane = 0, lane
 	const [hover, setHover] = useState(false);
 	const [focused, setFocused] = useState(false);
 	const [dismissed, setDismissed] = useState(false);
-	const showTooltip = timed && anchor && !dismissed && (hover || focused);
+	const tooltipAnchor = timed && !dismissed && (hover || focused) ? anchor : undefined;
+	const showTooltip = useTooltipReady(tooltipAnchor, focused);
 	const details = showTooltip ? calendarCardDetails(entry) : undefined;
 	const start = entry.startMinutes ?? 0;
 	const end = entry.endMinutes ?? start + HALF_HOUR_MINUTES;
@@ -121,7 +124,14 @@ export default function TaskCard({ entry, variant, rowHeight = 0, lane = 0, lane
 			timed && entry.session && <span className="taskBoardCalendarPause">Paused {Number((pauseSeconds(entry.session.pauseTotal) / 60).toFixed(1))} min</span>,
 			timed && onMove && properties
 		),
-		showTooltip && details &&
+		onStartFocus && <button type="button" className="clickable-icon taskBoardCalendarStartFocus"
+			aria-label="Start focus" title="Start focus" onPointerEnter={() => setHover(false)}
+			onPointerDown={event => { event.stopPropagation(); setDismissed(true); }}
+			onDoubleClick={event => event.stopPropagation()}
+			onClick={event => { event.stopPropagation(); void onStartFocus(); }}>
+			<Play size={13} aria-hidden="true" />
+		</button>,
+		showTooltip && anchor && details &&
 		<GanttBarTooltip id={tooltipId} anchor={anchor} title={title} detail={<span className="taskBoardCalendarTooltipDetails">{details.map(([key, value]) => <span key={key}><b>{key}</b> {value}</span>)}</span>} />,
 		timed && onResize && createElement("span",
 			{

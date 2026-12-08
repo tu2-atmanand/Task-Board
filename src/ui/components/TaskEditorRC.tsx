@@ -1,3 +1,4 @@
+import { TaskEditorFocus } from "./TaskEditorFocus.js";
 import { defaultDuration, getDurationDate, validDuration, withTimeEstimate } from "../../utils/TimeEstimate.js";
 // /src/components/TaskEditorRC.tsx
 // React component for adding or editing tasks, usable in both modals and views
@@ -2052,6 +2053,8 @@ export const TaskEditorRC: React.FC<{
 									style={{ display: activeTab === 'rawEditor' ? 'block' : 'none', width: '100%' }}
 								/>
 							</div>
+
+							{isTaskNote && taskExists && <TaskEditorFocus plugin={plugin} path={filePath || task.filePath} />}
 
 							{/* Blocking and blocked by task relations */}
 							<div className="EditTaskModalDependencySections">

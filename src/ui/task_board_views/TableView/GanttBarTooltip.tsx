@@ -1,5 +1,17 @@
-import React, { useLayoutEffect, useRef } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+
+export function useTooltipReady(anchor?: HTMLElement, focused = false) {
+	const [ready, setReady] = useState<HTMLElement>();
+	useEffect(() => {
+		setReady(undefined);
+		const host = anchor?.ownerDocument.defaultView;
+		if (!anchor || !host || focused) return;
+		const timer = host.setTimeout(() => setReady(anchor), 450);
+		return () => host.clearTimeout(timer);
+	}, [anchor, focused]);
+	return Boolean(anchor && (focused || ready === anchor));
+}
 
 export function GanttBarTooltip({ id, anchor, pointerX, title, detail, color }: {
 	id: string;

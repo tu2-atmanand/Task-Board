@@ -13636,7 +13636,8 @@ body .task-board-color-picker-panel button.task-board-color-picker-copy:disabled
 	gap: 3px;
 	flex-wrap: wrap;
 	max-width: 100%;
-	margin-top: 8px;
+	margin-block-start: auto;
+	padding-block-start: 8px;
 	padding-inline: 4px;
 }
 .taskBoardCalendarCardOpen .taskItemFooterPropertyContainer_IconStyle {
@@ -13698,4 +13699,60 @@ button.tb-pomodoro-session-card:hover { background: var(--background-modifier-ho
 	padding: 2px 6px;
 	color: var(--text-normal);
 	font-variant-numeric: tabular-nums;
+}
+
+.tb-task-editor-focus {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	margin-block: 8px;
+}
+.tb-task-editor-focus-bar {
+	--tb-editor-focus-color: var(--interactive-accent);
+	flex: 1;
+	display: flex;
+	justify-content: space-between;
+	gap: 8px;
+	padding: 4px 8px;
+	border: 1px solid var(--background-modifier-border);
+	border-radius: 4px;
+	background: linear-gradient(to right,
+		color-mix(in srgb, var(--tb-editor-focus-color) 40%, var(--background-secondary)) var(--progress),
+		var(--background-secondary) 0);
+	font-size: var(--font-ui-small);
+	font-variant-numeric: tabular-nums;
+}
+.tb-task-editor-focus-bar.is-paused { --tb-editor-focus-color: var(--color-yellow, #dcaa24); }
+
+.taskBoardCalendarTimeGridScroll { overflow-anchor: none; }
+.taskBoardCalendarAllDayTask.is-draggable { position: relative; }
+.taskBoardCalendarCard .taskBoardCalendarStartFocus {
+	position: absolute;
+	inset-inline-end: 3px;
+	bottom: 3px;
+	z-index: 3;
+	display: grid;
+	place-items: center;
+	width: 22px;
+	height: 22px;
+	padding: 0;
+	opacity: 0;
+	pointer-events: none;
+	border: 1px solid var(--background-modifier-border);
+	border-radius: 4px;
+	background: var(--background-primary);
+}
+.taskBoardCalendarCard:hover .taskBoardCalendarStartFocus,
+.taskBoardCalendarCard:focus-within .taskBoardCalendarStartFocus {
+	opacity: 1;
+	pointer-events: auto;
+}
+
+.taskBoardGanttTooltip { animation: tb-tooltip-in 140ms ease-out both; }
+@keyframes tb-tooltip-in {
+	from { opacity: 0; transform: translateY(3px); }
+	to { opacity: 1; transform: translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+	.taskBoardGanttTooltip { animation: none; }
 }

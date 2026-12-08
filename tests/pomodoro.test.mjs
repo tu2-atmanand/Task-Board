@@ -442,8 +442,11 @@ test("concurrent task sessions restore independently and stopping one leaves the
   sessions = new PomodoroSessions(f.plugin);
   await sessions.primary.start(f.file.path);
   now += 10_000;
-  const secondManager = sessions.forTask(second.path);
-  await secondManager.start(second.path);
+  const starting = sessions.startTask(second.path);
+  assert.equal(await sessions.startTask(second.path), undefined);
+  const secondManager = await starting;
+  assert.equal(await sessions.startTask(second.path), secondManager);
+  assert.equal(secondFm.timeEntries.length, 2);
   assert.deepEqual(sessions.entries.map(({ taskId, filePath }) => [taskId, filePath]), [["first", f.file.path], ["second", second.path]]);
   now += 60_000; await secondManager.pause();
   sessions.destroy(); sessions = new PomodoroSessions(f.plugin);
