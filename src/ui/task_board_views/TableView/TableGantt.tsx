@@ -23,6 +23,7 @@ interface Props {
 	onLink: (source: taskItem, target: taskItem) => void;
 	onSchedule: (task: taskItem, range: GanttRange) => void;
 	onOpenEditor: (task: taskItem) => void;
+	onTaskMenu?: (task: taskItem, event: React.MouseEvent<HTMLElement>) => void;
 }
 
 interface Drag {
@@ -40,7 +41,7 @@ const dateLabel = new Intl.DateTimeFormat(undefined, { ...utc, dateStyle: "mediu
 const arrow = ({ x, y }: { x: number; y: number }) => `M ${x - 4} ${y - 3} L ${x} ${y} L ${x - 4} ${y + 3}`;
 const formatDay = (day: number) => dateLabel.format(day * GANTT_DAY_MS);
 
-export function TableGantt({ rows, paneId, tableRef, fields, today, disabled, onLink, onSchedule, onOpenEditor, hoveredTask, onHoverTask, onLeaveTask }: Props) {
+export function TableGantt({ rows, paneId, tableRef, fields, today, disabled, onLink, onSchedule, onOpenEditor, onTaskMenu, hoveredTask, onHoverTask, onLeaveTask }: Props) {
 	const [days, setDays] = useState(() => initialDayWindow(today));
 	const [width, setWidth] = useState(GANTT_DAY_WIDTH);
 	const [size, setSize] = useState({ header: 48, total: 0, rows: [] as number[] });
@@ -347,6 +348,10 @@ export function TableGantt({ rows, paneId, tableRef, fields, today, disabled, on
 							data-gantt-drag="move" style={{ left: (left - days.start) * width + 2, width: (right - left + 1) * width - 4,
 								"--tb-gantt-bar-color": row.color } as React.CSSProperties}
 							onPointerEnter={(event) => { if (event.pointerType !== "touch" && !drag.current && !link) setTooltip({ key: row.key, anchor: event.currentTarget, pointerX: event.clientX }); }}
+							onContextMenu={onTaskMenu ? (event) => {
+								setTooltip(null);
+								onTaskMenu(row.task, event);
+							} : undefined}
 							onPointerLeave={() => setTooltip((current) => current?.key === row.key ? null : current)}
 							onDoubleClick={(event) => {
 								event.stopPropagation();

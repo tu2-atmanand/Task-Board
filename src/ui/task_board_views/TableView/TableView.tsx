@@ -1,3 +1,4 @@
+import { showTaskContextMenu } from "../../menus/TaskContextMenu.js";
 import React, { memo, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { TFile, Notice, setIcon } from "obsidian";
@@ -911,7 +912,7 @@ const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndS
 							void addTaskDependency(plugin, source, target)
 								.catch((error: unknown) => new Notice(`Could not add dependency: ${String(error)}`))
 								.finally(() => setSavingTask(null));
-						}} onSchedule={(task, range) => void saveGanttRange(task, range)} onOpenEditor={openEditor} />
+						}} onSchedule={(task, range) => void saveGanttRange(task, range)} onOpenEditor={openEditor} onTaskMenu={(task, event) => showTaskContextMenu(plugin, task, event)} />
 				</>}
 			</div>
 			{editingCell && editTriggerRef.current && <TableCellEditor

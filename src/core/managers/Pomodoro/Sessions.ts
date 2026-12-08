@@ -11,7 +11,7 @@ export class PomodoroSessions {
  readonly primary: PomodoroManager;
  private managers = new Map<string, PomodoroManager>();
  private settingsWrite = Promise.resolve();
- private viewed = new WeakSet<PomodoroManager>();
+ private viewed = new WeakMap<PomodoroManager, number>();
  private listeners = new Set<() => void>();
  constructor(private plugin: TaskBoard, private notify?: PomodoroNotify) {
   this.primary = this.create(PRIMARY);
@@ -84,8 +84,15 @@ export class PomodoroSessions {
   if (manager.state.active) return manager;
   this.release(manager);
  }
- attach(manager: PomodoroManager) { this.viewed.add(manager); }
- detach(manager: PomodoroManager) { this.viewed.delete(manager); this.release(manager); }
+ attach(manager: PomodoroManager) { this.viewed.set(manager, (this.viewed.get(manager) ?? 0) + 1); }
+ detach(manager: PomodoroManager) {
+  const count = this.viewed.get(manager) ?? 0;
+  if (count > 1) this.viewed.set(manager, count - 1);
+  else {
+   this.viewed.delete(manager);
+   this.release(manager);
+  }
+ }
  release(manager: PomodoroManager) {
   if (manager === this.primary || this.viewed.has(manager) || manager.state.active || manager.isBusy) return;
   for (const [key, current] of this.managers) if (current === manager && !this.entries.some(entry => entry.sessionKey === key)) {

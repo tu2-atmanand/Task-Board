@@ -491,3 +491,24 @@ test("the next scheduled task is available to the status bar without enabling au
   assert.equal(manager.state.selectedTaskPath, undefined);
  } finally { manager.destroy(); Date.now = original; }
 });
+
+test("closing one of two Pomodoro surfaces keeps the displayed timer available", async () => {
+ const f = fixture();
+ f.plugin.saveSettings = async () => {};
+ const sessions = new PomodoroSessions(f.plugin);
+ try {
+  const timer = sessions.forTask(f.file.path);
+  sessions.attach(timer);
+  sessions.attach(timer);
+  sessions.detach(timer);
+  await timer.start(f.file.path);
+  assert.equal(sessions.active(f.file.path), timer);
+  await timer.stop();
+  const key = [...f.plugin.settings.data.activePomodoroSessions];
+  assert.equal(key.length, 0);
+  await timer.start(f.file.path);
+  assert.equal(sessions.active(f.file.path), timer);
+  await timer.stop();
+  sessions.detach(timer);
+ } finally { sessions.destroy(); }
+});

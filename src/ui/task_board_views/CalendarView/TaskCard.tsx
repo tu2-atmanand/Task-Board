@@ -61,12 +61,13 @@ interface Props {
 	lanes?: number;
 	properties?: React.ReactNode;
 	onOpen: (event: MouseEvent) => void;
+	onContextMenu?: (event: MouseEvent<HTMLButtonElement>) => void;
 	onStartFocus?: () => Promise<void>;
 	onMove?: (event: PointerEvent) => void;
 	onResize?: (event: PointerEvent, startSlot: number, endSlot: number) => void;
 }
 
-export default function TaskCard({ entry, variant, rowHeight = 0, lane = 0, lanes = 1, properties, onOpen, onStartFocus, onMove, onResize }: Props) {
+export default function TaskCard({ entry, variant, rowHeight = 0, lane = 0, lanes = 1, properties, onOpen, onContextMenu, onStartFocus, onMove, onResize }: Props) {
 	const { task, state } = entry;
 	const title = task.title.replace(/^\s*[-*]\s*\[[^\]]\]\s*/, "").trim() || "Untitled task";
 	const timed = variant === "timed";
@@ -116,6 +117,7 @@ export default function TaskCard({ entry, variant, rowHeight = 0, lane = 0, lane
 				onPointerDown: timed ? () => setDismissed(true) : undefined,
 				onKeyDown: timed ? (event: React.KeyboardEvent) => { if (event.key === "Escape") setDismissed(true); } : undefined,
 				onClick: onOpen,
+				onContextMenu,
 			},
 			timed ?
 				createElement("strong", null, title) :
