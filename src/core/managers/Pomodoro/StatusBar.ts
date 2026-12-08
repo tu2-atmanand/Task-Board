@@ -1,4 +1,4 @@
-import { Platform } from "obsidian";
+import { Platform, setIcon } from "obsidian";
 import type TaskBoard from "../../../../main.js";
 import { EditButtonMode } from "../../../interfaces/Enums.js";
 import { handleEditTask } from "../../../utils/UserTaskEvents.js";
@@ -12,8 +12,11 @@ export function registerPomodoroStatusBar(plugin: TaskBoard, open: (path?: strin
 
  const root = plugin.addStatusBarItem();
  root.addClass("tb-pomodoro-status");
+ const iconEl = root.createEl("span", {cls: "tb-status-bar-icon"});
+ setIcon(iconEl, 'timer');
  const timerButton = root.createEl("button", { cls: "tb-pomodoro-status-timer", attr: { type: "button" } });
- const taskButton = root.createEl("button", { cls: "tb-pomodoro-status-title", attr: { type: "button" } });
+//  For now we are keeping this component disabled. Will enable in the future if required.
+//  const taskButton = root.createEl("button", { cls: "tb-pomodoro-status-title", attr: { type: "button" } });
  const host = root.ownerDocument.defaultView ?? window;
  const workspace = plugin.app.workspace;
  let timeout: number | undefined;
@@ -22,7 +25,7 @@ export function registerPomodoroStatusBar(plugin: TaskBoard, open: (path?: strin
  let last = "";
 
  timerButton.onclick = () => { void open(path); };
- taskButton.onclick = () => { if (task) handleEditTask(plugin, task, EditButtonMode.Modal); };
+//  taskButton.onclick = () => { if (task) handleEditTask(plugin, task, EditButtonMode.Modal); };
 
  const update = () => {
   host.clearTimeout(timeout);
@@ -47,6 +50,8 @@ export function registerPomodoroStatusBar(plugin: TaskBoard, open: (path?: strin
    text = (remaining < 0 ? `+ ${Math.floor(-remaining / 60)} min` : `${countdown.text} left`) + (paused ? " · Paused" : "");
    progress = Math.max(0, Math.min(100, (1 - countdown.rounded / focus.state.duration) * 100));
    delay = paused ? undefined : remaining < 0 ? 60_000 - Math.floor(-remaining * 1000) % 60_000 : countdown.delay;
+   if(paused) timerButton.addClass("paused");
+   else timerButton.removeClass("paused");
   } else {
    const next = sessions.primary.nextTask;
    if (!next || next.start <= now) { root.hidden = true; return; }
@@ -58,18 +63,18 @@ export function registerPomodoroStatusBar(plugin: TaskBoard, open: (path?: strin
   }
 
   const title = task?.title.trim() ?? "";
-  const words = title.split(/\s+/);
-  const short = words.length > 4 ? words.slice(0, 4).join(" ") + "…" : title;
+//   const words = title.split(/\s+/);
+//   const short = words.length > 4 ? words.slice(0, 4).join(" ") + "…" : title;
   const signature = JSON.stringify([text, progress, title]);
   if (signature !== last) {
    last = signature;
    timerButton.textContent = text;
    timerButton.classList.toggle("is-progress", progress !== undefined);
    timerButton.style.setProperty("--progress", String(progress ?? 0));
-   taskButton.textContent = short;
-   taskButton.title = title;
-   taskButton.setAttribute("aria-label", `Edit task: ${title}`);
-   taskButton.hidden = !short;
+//    taskButton.textContent = short;
+//    taskButton.title = title;
+//    taskButton.setAttribute("aria-label", `Edit task: ${title}`);
+//    taskButton.hidden = !short;
   }
   if (delay !== undefined) timeout = host.setTimeout(update, delay);
  };
