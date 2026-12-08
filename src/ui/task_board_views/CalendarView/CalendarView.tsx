@@ -74,6 +74,7 @@ interface CalendarInteractionPreview {
 const INITIAL_ROW_HEIGHT = 48;
 const MIN_ROW_HEIGHT = 24;
 const MAX_ROW_HEIGHT = 120;
+const TIME_GUTTER_WIDTH = 30;
 const TIME_SLOTS = 24 * 2;
 
 const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat, showHeaderControls, compactDay = false, searchReset }) => {
@@ -92,10 +93,17 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat, 
 	const [todayScrollRequest, setTodayScrollRequest] = useState(0);
 	useEffect(() => {
 		const scroll = scrollRef.current;
-		const marker = scroll?.querySelector(".taskBoardCalendarCurrentTimeLine");
+		const marker = scroll?.querySelector(".taskBoardCalendarCurrentTimeLine.is-today");
 		if (mode === "month" || !scroll || !marker) return;
-		const offset = marker.getBoundingClientRect().top - scroll.getBoundingClientRect().top;
+		const viewport = scroll.getBoundingClientRect();
+		const offset = marker.getBoundingClientRect().top - viewport.top;
 		scroll.scrollTop += offset - scroll.clientHeight / 2;
+		const column = marker.parentElement?.getBoundingClientRect();
+		if (!column || mode !== "week") return;
+		const left = viewport.left + scroll.clientLeft + TIME_GUTTER_WIDTH;
+		const right = viewport.left + scroll.clientLeft + scroll.clientWidth;
+		if (column.left < left || column.width > right - left) scroll.scrollLeft += column.left - left;
+		else if (column.right > right) scroll.scrollLeft += column.right - right;
 	}, [mode, todayScrollRequest]);
 	const dayColumnsRef = useRef<HTMLDivElement>(null);
 	const interactionRef = useRef<CalendarInteraction | null>(null);
@@ -188,6 +196,7 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat, 
 	const to = format(range[range.length - 1], "yyyy-MM-dd");
 	const today = format(now, "yyyy-MM-dd");
 	const currentMinute = now.getHours() * 60 + now.getMinutes();
+	const currentTimeTop = currentMinute / HALF_HOUR_MINUTES * rowHeight;
 	const currentTimeLabel = `Current time: ${formatClockTime(currentMinute)}`;
 	const tasksByDate = useMemo(() => assignedTimeByDay(plugin, tasks, from, to, today),
 		[tasks, settings.timeEstimateProperty, settings.universalDate, settings.taskProperties, settings.taskNoteIdentifierTag, showOccurrences, showCompleted, from, to, today, plugin]);
@@ -650,10 +659,10 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat, 
 						</aside>
 					</div>
 					<div className="taskBoardCalendarTimeGridScroll" ref={scrollRef}>
-						<div className="taskBoardCalendarTimeView" style={{ minWidth: mode === "week" ? 7 * (splitTime ? 240 : 170) + 56 : compactDay ? 0 : 420 }}>
+						<div className="taskBoardCalendarTimeView" style={{ minWidth: mode === "week" ? 7 * (splitTime ? 240 : 170) + TIME_GUTTER_WIDTH : compactDay ? 0 : 420 }}>
 							<div
 								className="taskBoardCalendarDayHeaders"
-								style={{ gridTemplateColumns: `56px repeat(${visibleDays.length}, minmax(0, 1fr))` }}
+								style={{ gridTemplateColumns: `${TIME_GUTTER_WIDTH}px repeat(${visibleDays.length}, minmax(0, 1fr))` }}
 							>
 								<div className="taskBoardCalendarTimeGutter" />
 								{visibleDays.map((day) => (
@@ -680,7 +689,7 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat, 
 							</div>
 							{showAllDayRow && <div
 								className="taskBoardCalendarAllDayRow"
-								style={{ gridTemplateColumns: `56px repeat(${visibleDays.length}, minmax(0, 1fr))` }}
+								style={{ gridTemplateColumns: `${TIME_GUTTER_WIDTH}px repeat(${visibleDays.length}, minmax(0, 1fr))` }}
 							>
 								<div className="taskBoardCalendarAllDayLabel">All day</div>
 								{visibleDays.map((day, dayIndex) => {
@@ -706,6 +715,11 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat, 
 											{slot % 2 === 0 ? `${String(slot / 2).padStart(2, "0")}:00` : ""}
 										</div>
 									))}
+									{from <= today && today <= to && (
+										<div className="taskBoardCalendarTimeLabel is-current-time" style={{ top: currentTimeTop }}>
+											<span>{formatClockTime(currentMinute)}</span>
+										</div>
+									)}
 								</div>
 								<div
 									className="taskBoardCalendarDayColumns"
@@ -760,9 +774,9 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat, 
 														))}
 													</div>}
 												</div>
-												{isSameDay(day, now) && (
-													<div className="taskBoardCalendarCurrentTimeLine" role="img" aria-label={currentTimeLabel}
-														style={{ top: currentMinute / HALF_HOUR_MINUTES * rowHeight }} />
+												{from <= today && dayKey <= today && today <= to && (
+													<div className={`taskBoardCalendarCurrentTimeLine ${dayKey === today ? "is-today" : "is-past"}`}
+														aria-hidden="true" style={{ top: currentTimeTop }} />
 												)}
 											</div>
 										);

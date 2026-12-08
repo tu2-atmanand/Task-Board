@@ -2,12 +2,12 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { build } from "esbuild";
 process.env.TZ = "America/New_York";
-const result = await build({ stdin: { resolveDir: process.cwd(), contents: `export * from "./src/core/managers/Pomodoro/PomodoroManager.ts"; export * from "./src/core/managers/Pomodoro/Sessions.ts"; export * from "./src/core/managers/Pomodoro/StatusCountdown.ts"; export * from "./src/ui/task_board_views/CalendarView/ActualTime.ts"; export * from "./src/core/managers/Pomodoro/TimeEntries.ts"; export * from "./src/core/managers/Pomodoro/Selection.ts"; export { DEFAULT_SETTINGS } from "./src/interfaces/GlobalSettings.ts"; export { TFile, notices } from "obsidian";` }, bundle: true, platform: "node", format: "esm", write: false,
+const result = await build({ stdin: { resolveDir: process.cwd(), contents: `export * from "./src/core/managers/Pomodoro/PomodoroManager.ts"; export * from "./src/core/managers/Pomodoro/Sessions.ts"; export * from "./src/core/managers/Pomodoro/StatusCountdown.ts"; export * from "./src/ui/task_board_views/CalendarView/ActualTime.ts"; export * from "./src/ui/task_board_views/CalendarView/CardDetails.ts"; export * from "./src/core/managers/Pomodoro/TimeEntries.ts"; export * from "./src/core/managers/Pomodoro/Selection.ts"; export { DEFAULT_SETTINGS } from "./src/interfaces/GlobalSettings.ts"; export { TFile, notices } from "obsidian";` }, bundle: true, platform: "node", format: "esm", write: false,
  plugins: [{ name: "stubs", setup(builder) {
   builder.onResolve({ filter: /^(obsidian|.*TaskNoteUtils\.js|.*BugReporter\.js)$/ }, ({ path }) => ({ path, namespace: "stub" }));
   builder.onLoad({ filter: /.*/, namespace: "stub" }, ({ path }) => ({ contents: path === "obsidian" ? `export class TFile { constructor(path) { this.path = path; } } export const notices = []; export class Notice { constructor(message) { notices.push(message); } } export const moment = {}; export const Platform = {};` : path.includes("TaskNoteUtils") ? `export function isTaskNotePresentInFrontmatter(tag, fm, key = "tags") { return (fm?.[key] || []).includes(tag); } export function isTaskNotePresentInTags(tag, tags) { return tags.includes(tag); }` : `export const bugReporterManagerInsatance = { addToLogs() {} };` }));
  } }] });
-const { DEFAULT_SETTINGS, PomodoroManager, PomodoroSessions, statusCountdown, actualTimeByDay, readTimeEntries, focusMinutes, taskNotes, TFile, notices } = await import(`data:text/javascript;base64,${Buffer.from(result.outputFiles[0].contents).toString("base64")}`);
+const { DEFAULT_SETTINGS, PomodoroManager, PomodoroSessions, statusCountdown, actualTimeByDay, calendarCardDetails, readTimeEntries, focusMinutes, taskNotes, TFile, notices } = await import(`data:text/javascript;base64,${Buffer.from(result.outputFiles[0].contents).toString("base64")}`);
 globalThis.window = { setTimeout: () => 1, clearTimeout: () => {} };
 function fixture() {
  const file = new TFile("note.md"); const fm = { tags: ["taskNote"] }; const saved = new Map();
@@ -50,7 +50,11 @@ test("consolidated pauses do not write until resume, accumulate across reloads, 
   assert.equal(f.fm.timeEntries[0].totalTimeSpent, 210);
   assert.equal(f.task.timeEntries[1].pauseTotal, 891);
   const day = new Date(now); const result = actualTimeByDay([f.task], [day], day);
-  assert.match(result.values().next().value[0].timeLabel, /3m 30s/);
+  const [entry] = result.values().next().value;
+  assert.deepEqual(Object.fromEntries(calendarCardDetails(entry)), {
+   "Start time": "Dec 1, 02:00:00", "End time": "Dec 1, 02:18:21",
+   "Pause duration": "14m 51s", "Time spent": "3m 30s",
+  });
  } finally { Date.now = original; }
 });
 
@@ -215,8 +219,10 @@ test("actual time uses local dates and splits individual sessions at midnight in
  const now = new Date("2026-12-02T05:40:00.000Z");
  const result = actualTimeByDay([task], [new Date(2026, 11, 1), new Date(2026, 11, 2)], now);
  const fields = entries => entries.map(e => [e.startMinutes, e.endMinutes, e.timeLabel]);
- assert.deepEqual(fields(result.get("2026-12-01")), [[1425, 1440, "23:45 – 24:00 · 30m 0s"]]);
- assert.deepEqual(fields(result.get("2026-12-02")), [[0, 15, "00:00 – 00:15 · 30m 0s"], [20, 40, "00:20 – In progress · 20m 0s"]]);
+ assert.deepEqual(fields(result.get("2026-12-01")), [[1425, 1440, "23:45 – 24:00"]]);
+ assert.deepEqual(fields(result.get("2026-12-02")), [[0, 15, "00:00 – 00:15"], [20, 40, "00:20 – In progress"]]);
+ assert.equal(Object.fromEntries(calendarCardDetails(result.get("2026-12-01")[0], +now))["Time spent"], "30m 0s");
+ assert.equal(Object.fromEntries(calendarCardDetails(result.get("2026-12-02")[1], +now))["Time spent"], "20m 0s");
 });
 
 test("five-minute adjustments leave the mapped estimate unchanged and preserve elapsed focus through pause", async () => {

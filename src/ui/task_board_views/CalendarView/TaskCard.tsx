@@ -1,6 +1,10 @@
-import { createElement, type MouseEvent, type PointerEvent } from "react";
-import type { taskItem } from "../../../interfaces/TaskItem.js";
+import type React from "react";
+import { createElement, useId, useState, type MouseEvent, type PointerEvent } from "react";
+import type { taskItem, TaskTimeSession } from "../../../interfaces/TaskItem.js";
 import type { OccurrenceState } from "../../../core/managers/Recurrence/CalendarOccurrences.js";
+
+import { GanttBarTooltip } from "../TableView/GanttBarTooltip.js";
+import { calendarCardDetails } from "./CardDetails.js";
 
 export const HALF_HOUR_MINUTES = 30;
 
@@ -12,6 +16,7 @@ export interface CalendarTask {
 	endMinutes: number | null;
 	state?: OccurrenceState;
 	sessionId?: string;
+	session?: TaskTimeSession;
 }
 
 /** Put overlapping timed cards side by side so each can be opened. */
@@ -59,6 +64,13 @@ export default function TaskCard({ entry, variant, rowHeight = 0, lane = 0, lane
 	const title = task.title.replace(/^\s*[-*]\s*\[[^\]]\]\s*/, "").trim() || "Untitled task";
 	const timed = variant === "timed";
 	const time = timed ? entry.timeLabel : undefined;
+	const tooltipId = useId();
+	const [anchor, setAnchor] = useState<HTMLButtonElement>();
+	const [hover, setHover] = useState(false);
+	const [focused, setFocused] = useState(false);
+	const [dismissed, setDismissed] = useState(false);
+	const showTooltip = timed && anchor && !dismissed && (hover || focused);
+	const details = showTooltip ? calendarCardDetails(entry) : undefined;
 	const start = entry.startMinutes ?? 0;
 	const end = entry.endMinutes ?? start + HALF_HOUR_MINUTES;
 	const status = state === "completed" ? "Completed occurrence" : state === "projection" ? "Projected occurrence" : undefined;
@@ -74,14 +86,30 @@ export default function TaskCard({ entry, variant, rowHeight = 0, lane = 0, lane
 			height: Math.max(entry.sessionId ? 22 : rowHeight, ((end - start) / HALF_HOUR_MINUTES) * rowHeight),
 		} : undefined,
 		onPointerDown: onMove,
+	onPointerLeave: timed ? () => setHover(false) : undefined,
 	},
 	createElement("button", {
 		type: "button",
 		className: "taskBoardCalendarCardOpen",
-		"aria-label": label,
-		title: label,
+		"aria-label": timed ? undefined : label,
+		title: timed ? undefined : label,
+		"aria-describedby": showTooltip ? tooltipId : undefined,
+		onPointerEnter: timed ? (event: PointerEvent<HTMLButtonElement>) => {
+			if (event.pointerType === "touch" || event.buttons) return;
+			setAnchor(event.currentTarget); setHover(true); setDismissed(false);
+		} : undefined,
+		onFocus: timed ? (event: React.FocusEvent<HTMLButtonElement>) => {
+			if (!event.currentTarget.matches(":focus-visible")) return;
+			setAnchor(event.currentTarget); setFocused(true); setDismissed(false);
+		} : undefined,
+		onBlur: timed ? () => setFocused(false) : undefined,
+		onPointerDown: timed ? () => setDismissed(true) : undefined,
+		onKeyDown: timed ? (event: React.KeyboardEvent) => { if (event.key === "Escape") setDismissed(true); } : undefined,
 		onClick: onOpen,
 	}, timed ? createElement("strong", null, title) : title, time && createElement("span", null, time)),
+	showTooltip && details && <GanttBarTooltip id={tooltipId} anchor={anchor} title={title}
+		detail={<span className="taskBoardCalendarTooltipDetails">{details.map(([key, value]) =>
+			<span key={key}><b>{key}</b> {value}</span>)}</span>} />,
 	timed && onResize && createElement("span", {
 		className: "taskBoardCalendarResizeHandle",
 		onPointerDown: (event: PointerEvent) => onResize(event,

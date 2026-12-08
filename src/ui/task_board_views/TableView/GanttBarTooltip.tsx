@@ -6,7 +6,7 @@ export function GanttBarTooltip({ id, anchor, pointerX, title, detail, color }: 
 	anchor: HTMLElement;
 	pointerX?: number;
 	title: string;
-	detail: string;
+	detail: React.ReactNode;
 	color?: string;
 }) {
 	const tooltip = useRef<HTMLDivElement>(null);

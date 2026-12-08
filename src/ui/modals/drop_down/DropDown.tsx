@@ -83,7 +83,9 @@ export function DropDown({ label, value, options, onChange, placeholder, classNa
 	}, [open]);
 
 	const close = () => { trigger.current?.focus(); setOpen(false); };
-	const doc = trigger.current?.ownerDocument;
+	const button = trigger.current;
+	// Keep focusable options inside Obsidian's modal focus boundary.
+	const portalHost = button?.closest(".modal") ?? button?.ownerDocument.body;
 	return <>
 		<button type="button" ref={trigger} className={`tbDropDownTrigger ${className ?? ""}`} autoFocus={autoFocus} disabled={disabled}
 			aria-label={label} aria-haspopup="listbox" aria-expanded={open && !disabled} aria-controls={open && !disabled ? id : undefined}
@@ -98,7 +100,7 @@ export function DropDown({ label, value, options, onChange, placeholder, classNa
 					close();
 				}
 			}}><span>{selected?.label ?? (value || placeholder || "—")}</span><ChevronDown size={15} aria-hidden="true" /></button>
-		{open && !disabled && doc && createPortal(<div id={id} ref={menu} role="listbox" aria-label={label} className="tbDropDownMenu" style={position}
+		{open && !disabled && portalHost && createPortal(<div id={id} ref={menu} role="listbox" aria-label={label} className="tbDropDownMenu" style={position}
 			onKeyDown={(event) => {
 				if (event.key === "Tab") { close(); return; }
 				if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); close(); return; }
@@ -111,6 +113,6 @@ export function DropDown({ label, value, options, onChange, placeholder, classNa
 				<button type="button" role="option" tabIndex={-1} aria-selected={option.value === value} disabled={option.disabled} title={option.title}
 					className="tbDropDownOption" onClick={() => { close(); onChange(option.value); }}>{option.label}</button>
 			</React.Fragment>)}
-		</div>, doc.body)}
+		</div>, portalHost)}
 	</>;
 }

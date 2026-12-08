@@ -11291,7 +11291,7 @@ li[data-task=b]>p>input:checked {
 .taskBoardCalendarAllDayRow,
 .taskBoardCalendarDayColumns {
 	display: grid;
-	grid-template-columns: 56px repeat(7, minmax(0, 1fr));
+	grid-template-columns: 30px repeat(7, minmax(0, 1fr));
 }
 
 .taskBoardCalendarDayHeaders {
@@ -11327,7 +11327,7 @@ li[data-task=b]>p>input:checked {
 }
 
 .taskBoardCalendarDayHeader.is-today strong {
-color: var(--text-on-accent);
+	color: var(--text-on-accent);
 	background: var(--interactive-accent);
 	border-radius: 4px;
 }
@@ -11371,18 +11371,26 @@ color: var(--text-on-accent);
 
 .taskBoardCalendarTimeGrid {
 	display: grid;
-	grid-template-columns: 56px minmax(0, 1fr);
+	grid-template-columns: 30px minmax(0, 1fr);
 }
 
-.taskBoardCalendarTimeLabels {
+.taskBoardCalendarTimeLabels,
+.taskBoardCalendarTimeGutter,
+.taskBoardCalendarAllDayLabel {
+	position: sticky;
+	left: 0;
+	width: 30px;
+	box-sizing: border-box;
 	background: var(--background-primary);
+	z-index: 3;
 }
 
 .taskBoardCalendarTimeLabel {
 	box-sizing: border-box;
 	color: var(--text-muted);
-	font-size: 0.7rem;
-	padding: 0 5px;
+	font-size: var(--font-ui-smaller);
+	font-variant-numeric: tabular-nums;
+	padding: 0 1px;
 	position: relative;
 	text-align: right;
 	transform: translateY(-0.5em);
@@ -11452,23 +11460,25 @@ color: var(--text-on-accent);
 	position: absolute;
 	left: 0;
 	right: 0;
-	height: 2px;
-	background: #e53935;
+	border-top: 2px solid var(--color-red, #e53935);
 	pointer-events: none;
 	z-index: 2;
 }
 
-.taskBoardCalendarCurrentTimeLine::before {
-	content: "";
+.taskBoardCalendarCurrentTimeLine.is-past { border-top-style: dotted; }
+
+.taskBoardCalendarTimeLabel.is-current-time {
 	position: absolute;
-	left: 0;
-	top: 50%;
-	width: 8px;
-	height: 8px;
-	border-radius: 50%;
-	background: #e53935;
+	inset-inline: 0;
+	padding: 0;
+	color: var(--color-red, #e53935);
+	font-weight: 600;
+	text-align: left;
+	background: linear-gradient(var(--color-red, #e53935), var(--color-red, #e53935)) right center / 100% 2px no-repeat;
 	transform: translateY(-50%);
 }
+
+.taskBoardCalendarTimeLabel.is-current-time span { background: var(--background-primary); }
 
 .taskBoardCalendarTimedTask {
 	background: color-mix(in srgb, var(--interactive-accent) 18%, var(--background-primary));
@@ -13571,3 +13581,7 @@ body .task-board-color-picker-panel button.task-board-color-picker-copy:disabled
 		width: 18px;
 			align-content: center;
 }
+
+.taskBoardCalendarTooltipDetails,
+.taskBoardCalendarTooltipDetails > span { display: grid; gap: 4px; }
+.taskBoardCalendarTooltipDetails > span { grid-template-columns: 7.5em 1fr; }
