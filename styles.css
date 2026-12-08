@@ -11321,14 +11321,15 @@ li[data-task=b]>p>input:checked {
 	border-radius: 50%;
 	display: flex;
 	font-weight: 500;
-	height: 28px;
+	height: 17px;
 	justify-content: center;
 	width: 28px;
 }
 
 .taskBoardCalendarDayHeader.is-today strong {
+color: var(--text-on-accent);
 	background: var(--interactive-accent);
-	color: var(--text-on-accent);
+	border-radius: 4px;
 }
 
 .taskBoardCalendarDayHeader.is-current-week-day,
@@ -13535,7 +13536,7 @@ body .task-board-color-picker-panel button.task-board-color-picker-copy:disabled
 .tb-pomodoro-session-card h3 { margin: 0; }
 .tb-pomodoro-remove { justify-self: end; }
 
-.tb-pomodoro-status { gap: 6px; }
+.tb-pomodoro-status { gap: 2px; padding: 0px var(--size-2-2);}
 .tb-pomodoro-status[hidden], .tb-pomodoro-status button[hidden] { display: none; }
 .tb-pomodoro-status button {
 	height: auto;
@@ -13550,6 +13551,9 @@ body .task-board-color-picker-panel button.task-board-color-picker-copy:disabled
 	border-radius: 4px;
 	background: linear-gradient(to right, color-mix(in srgb, var(--interactive-accent) 60%, var(--background-secondary)) calc(var(--progress) * 1%), var(--background-secondary) 0);
 }
+.tb-pomodoro-status .tb-pomodoro-status-timer.is-progress.paused {
+	background: linear-gradient(to right, color-mix(in srgb, var(--background-modifier-warning) 40%, var(--background-secondary)) calc(var(--progress) * 1%), var(--background-secondary) 0);
+}
 .tb-pomodoro-status .tb-pomodoro-status-title {
 	display: block;
 	max-width: 22ch;
@@ -13558,3 +13562,12 @@ body .task-board-color-picker-panel button.task-board-color-picker-copy:disabled
 	white-space: nowrap;
 }
 .tb-pomodoro-status button:hover { color: var(--text-normal); text-decoration: underline; }
+
+.tb-status-bar-icon svg  {
+	display: flex;
+		align-items: center;
+		align-content: center;
+		height: 18px;
+		width: 18px;
+			align-content: center;
+}

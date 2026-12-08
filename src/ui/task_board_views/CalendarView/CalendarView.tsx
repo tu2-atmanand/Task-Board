@@ -649,8 +649,7 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat, 
 								: <p>No all-day tasks</p>)}
 						</aside>
 					</div>
-					<div className="taskBoardCalendarTimeGridScroll" ref={scrollRef}
-						aria-label="Hold Ctrl and scroll to zoom the time grid">
+					<div className="taskBoardCalendarTimeGridScroll" ref={scrollRef}>
 						<div className="taskBoardCalendarTimeView" style={{ minWidth: mode === "week" ? 7 * (splitTime ? 240 : 170) + 56 : compactDay ? 0 : 420 }}>
 							<div
 								className="taskBoardCalendarDayHeaders"
