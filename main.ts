@@ -399,14 +399,17 @@ export default class TaskBoard extends Plugin {
 				}
 
 				const menu = new Menu();
-				if (pomodoros > 1) {
-					menu.addItem(item => item.setTitle(`${pomodoros} pomodoro`).setIcon("timer").onClick(() => openPomodoroSessions(this)));
-					menu.addSeparator();
-				}
 				if (hasReminders) {
 					menu.addItem((item) => item.setTitle(t("reminder-list")).setIcon("bell").onClick(() => this.openReminderList()));
 					menu.addSeparator();
 				}
+
+				// Show pomodoro option even if one pomodoro session is online
+				if(pomodoros > 0) {
+					menu.addItem(item => item.setTitle(`${pomodoros} pomodoro`).setIcon("timer").onClick(() => openPomodoroSessions(this)));
+					menu.addSeparator();
+				}
+				
 				if (showBoards) {
 					for (const board of registryValues) {
 						menu.addItem((item) => item.setTitle(board.boardName).setIcon(TaskBoardIcon).onClick(() => openBoard(board.filePath)));
