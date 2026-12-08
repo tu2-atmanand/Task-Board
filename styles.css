@@ -11497,7 +11497,6 @@ li[data-task=b]>p>input:checked {
 	font-size: 0.75rem;
 	left: 3px;
 	overflow: hidden;
-	padding: 4px 6px;
 	position: absolute;
 	right: 3px;
 	z-index: 1;
@@ -11507,6 +11506,13 @@ li[data-task=b]>p>input:checked {
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
+}
+
+.taskBoardCalendarCardOpen>strong,
+.taskBoardCalendarCardOpen>span,
+.taskBoardCalendarCardOpen>.taskBoardCalendarCardTitle,
+.taskBoardCalendarCardOpen>.taskBoardCalendarCardTime {
+		padding-inline: 4px;
 }
 
 .taskBoardCalendarTimedTask span {
@@ -13073,8 +13079,7 @@ body .task-board-color-picker-panel button.task-board-color-picker-copy:disabled
 .taskItemMainContent .tb-pomodoro-circle.is-rectangle {
 	border-radius: 4px;
 }
-
-.taskItemMainContent .tb-pomodoro-circle.is-rectangle.paused {
+.tb-pomodoro-circle.is-rectangle.paused {
 	background: linear-gradient(to right, color-mix(in srgb, var(--background-modifier-warning) 40%, var(--background-secondary)) calc(var(--progress) * 1%), var(--background-secondary) 0);
 }
 .tb-pomodoro-circle.is-rectangle .tb-pomodoro-circle-inner { padding: 10px; border-radius: inherit; background: var(--background-modifier-box-shadow); }
@@ -13600,6 +13605,7 @@ body .task-board-color-picker-panel button.task-board-color-picker-copy:disabled
 	flex-direction: column;
 	align-items: flex-start;
 	justify-content: flex-start;
+		padding-block: 4px;
 }
 .taskBoardCalendarCardOpen > strong,
 .taskBoardCalendarCardOpen > .taskBoardCalendarCardTitle {
@@ -13610,18 +13616,18 @@ body .task-board-color-picker-panel button.task-board-color-picker-copy:disabled
 }
 .taskBoardCalendarCardOpen > .taskBoardCalendarPause {
 	align-self: stretch;
-	margin-top: 2px;
-	padding: 0 4px;
-	border-radius: 3px;
-	background: color-mix(in srgb, var(--color-green) 24%, var(--background-secondary));
-	color: var(--text-normal);
+		margin-top: 2px;
+		padding: 0 4px;
+		/* border-radius: 3px; */
+		background: var(--background-modifier-box-shadow);
+		color: var(--text-normal);
 }
 .taskBoardCalendarCardOpen > .taskItemFooterPropertiesContainer_IconStyle {
 	display: flex;
 	gap: 3px;
 	flex-wrap: wrap;
 	max-width: 100%;
-	margin-top: 2px;
+	margin-top: 8px;
 }
 .taskBoardCalendarCardOpen .taskItemFooterPropertyContainer_IconStyle {
 	display: inline-flex;

@@ -82,45 +82,54 @@ export default function TaskCard({ entry, variant, rowHeight = 0, lane = 0, lane
 	const label = [title, time, status].filter(Boolean).join(" · ");
 	const kind = variant === "month" ? "Month" : variant === "timed" ? "Timed" : "AllDay";
 
-	return createElement("div", {
-		className: `taskBoardCalendarCard taskBoardCalendar${kind}Task${state ? ` is-${state}` : ""}${entry.sessionId ? " is-actual" : ""}${onMove ? " is-draggable" : ""}`,
-		style: timed ? {
-			left: `calc(${lane / lanes * 100}% + 3px)`,
-			right: `calc(${(lanes - lane - 1) / lanes * 100}% + 3px)`,
-			top: (start / HALF_HOUR_MINUTES) * rowHeight,
-			height: Math.max(entry.sessionId ? ACTUAL_CARD_MIN_HEIGHT : properties ? Math.max(rowHeight, PROPERTY_CARD_MIN_HEIGHT) : rowHeight, ((end - start) / HALF_HOUR_MINUTES) * rowHeight),
-		} : undefined,
-		onPointerDown: onMove,
-	onPointerLeave: timed ? () => setHover(false) : undefined,
-	},
-	createElement("button", {
-		type: "button",
-		className: "taskBoardCalendarCardOpen",
-		"aria-label": timed ? undefined : label,
-		title: timed ? undefined : label,
-		"aria-describedby": showTooltip ? tooltipId : undefined,
-		onPointerEnter: timed ? (event: PointerEvent<HTMLButtonElement>) => {
-			if (event.pointerType === "touch" || event.buttons) return;
-			setAnchor(event.currentTarget); setHover(true); setDismissed(false);
-		} : undefined,
-		onFocus: timed ? (event: React.FocusEvent<HTMLButtonElement>) => {
-			if (!event.currentTarget.matches(":focus-visible")) return;
-			setAnchor(event.currentTarget); setFocused(true); setDismissed(false);
-		} : undefined,
-		onBlur: timed ? () => setFocused(false) : undefined,
-		onPointerDown: timed ? () => setDismissed(true) : undefined,
-		onKeyDown: timed ? (event: React.KeyboardEvent) => { if (event.key === "Escape") setDismissed(true); } : undefined,
-		onClick: onOpen,
-		}, timed ? createElement("strong", null, title) : <span className="taskBoardCalendarCardTitle">{title}</span>, time && createElement("span", null, time),
-		timed && entry.session && <span className="taskBoardCalendarPause">Paused {Number((pauseSeconds(entry.session.pauseTotal) / 60).toFixed(1))} min</span>,
-		timed && onMove && properties),
-	showTooltip && details && <GanttBarTooltip id={tooltipId} anchor={anchor} title={title}
-		detail={<span className="taskBoardCalendarTooltipDetails">{details.map(([key, value]) =>
-			<span key={key}><b>{key}</b> {value}</span>)}</span>} />,
-	timed && onResize && createElement("span", {
-		className: "taskBoardCalendarResizeHandle",
-		onPointerDown: (event: PointerEvent) => onResize(event,
-			Math.floor(start / HALF_HOUR_MINUTES), Math.ceil(end / HALF_HOUR_MINUTES)),
-		onClick: (event: MouseEvent) => event.stopPropagation(),
-	}));
+	return createElement("div",
+		{
+			className: `taskBoardCalendarCard taskBoardCalendar${kind}Task${state ? ` is-${state}` : ""}${entry.sessionId ? " is-actual" : ""}${onMove ? " is-draggable" : ""}`,
+			style: timed ? {
+				left: `calc(${lane / lanes * 100}% + 3px)`,
+				right: `calc(${(lanes - lane - 1) / lanes * 100}% + 3px)`,
+				top: (start / HALF_HOUR_MINUTES) * rowHeight,
+				height: Math.max(entry.sessionId ? ACTUAL_CARD_MIN_HEIGHT : properties ? Math.max(rowHeight, PROPERTY_CARD_MIN_HEIGHT) : rowHeight, ((end - start) / HALF_HOUR_MINUTES) * rowHeight),
+			} : undefined,
+			onPointerDown: onMove,
+			onPointerLeave: timed ? () => setHover(false) : undefined,
+		},
+		createElement("button",
+			{
+				type: "button",
+				className: "taskBoardCalendarCardOpen",
+				"aria-label": timed ? undefined : label,
+				title: timed ? undefined : label,
+				"aria-describedby": showTooltip ? tooltipId : undefined,
+				onPointerEnter: timed ? (event: PointerEvent<HTMLButtonElement>) => {
+					if (event.pointerType === "touch" || event.buttons) return;
+					setAnchor(event.currentTarget); setHover(true); setDismissed(false);
+				} : undefined,
+				onFocus: timed ? (event: React.FocusEvent<HTMLButtonElement>) => {
+					if (!event.currentTarget.matches(":focus-visible")) return;
+					setAnchor(event.currentTarget); setFocused(true); setDismissed(false);
+				} : undefined,
+				onBlur: timed ? () => setFocused(false) : undefined,
+				onPointerDown: timed ? () => setDismissed(true) : undefined,
+				onKeyDown: timed ? (event: React.KeyboardEvent) => { if (event.key === "Escape") setDismissed(true); } : undefined,
+				onClick: onOpen,
+			},
+			timed ?
+				createElement("strong", null, title) :
+				<span className="taskBoardCalendarCardTitle">{title}</span>,
+			time && <span className="taskBoardCalendarCardTime">{time}</span>,
+			timed && entry.session && <div className="taskBoardCalendarPause">Paused {Number((pauseSeconds(entry.session.pauseTotal) / 60).toFixed(1))} min</div>,
+			timed && onMove && properties
+		),
+		showTooltip && details &&
+		<GanttBarTooltip id={tooltipId} anchor={anchor} title={title} detail={<span className="taskBoardCalendarTooltipDetails">{details.map(([key, value]) => <span key={key}><b>{key}</b> {value}</span>)}</span>} />,
+		timed && onResize && createElement("span",
+			{
+				className: "taskBoardCalendarResizeHandle",
+				onPointerDown: (event: PointerEvent) => onResize(event,
+					Math.floor(start / HALF_HOUR_MINUTES), Math.ceil(end / HALF_HOUR_MINUTES)),
+				onClick: (event: MouseEvent) => event.stopPropagation(),
+			}
+		)
+	);
 }

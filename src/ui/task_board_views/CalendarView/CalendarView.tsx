@@ -766,7 +766,7 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat, 
 											<div className={`taskBoardCalendarDayColumn${mode === "week" && isSameDay(day, now) ? " is-current-week-day" : ""}`} key={dayKey}>
 												<div className="taskBoardCalendarHourLines"
 													style={{ height: rowHeight * TIME_SLOTS, backgroundSize: `100% ${rowHeight}px` }}>
-													{showAssigned && <div className="taskBoardCalendarAssignedLane" aria-label="Assigned interval">
+													{showAssigned && <div className="taskBoardCalendarAssignedLane">
 														{layoutTimedCards(timedTasks, entry => canReschedule(entry) && footerProperties.get(entry.task)?.length
 															? Math.max(HALF_HOUR_MINUTES, PROPERTY_CARD_MIN_HEIGHT / rowHeight * HALF_HOUR_MINUTES)
 															: HALF_HOUR_MINUTES).map(({ entry, lane, lanes }, index) => (
@@ -791,7 +791,7 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat, 
 															}}
 														/>}
 													</div>}
-													{showActual && <div className="taskBoardCalendarActualLane" aria-label="Actual time spent">
+													{showActual && <div className="taskBoardCalendarActualLane">
 														{layoutTimedCards(sessionsByDate.get(dayKey) ?? [], ACTUAL_CARD_MIN_HEIGHT / rowHeight * HALF_HOUR_MINUTES).map(({ entry, lane, lanes }) => (
 															<TaskCard key={`${entry.task.id}-${entry.sessionId}`} entry={entry} variant="timed" rowHeight={rowHeight} lane={lane} lanes={lanes}
 																onOpen={(event) => openTask(entry.task, event)} />
