@@ -70,24 +70,24 @@ const shouldExpandTaskDescription = (
 };
 
 
-const noFocusSubscription = () => () => {};
+const noFocusSubscription = () => () => { };
 
 function TaskFocusProgress({ plugin, path }: { plugin: TaskCardProps["plugin"]; path: string }) {
- const sessions = plugin.pomodoroSessions;
- const snapshot = () => {
-  const manager = sessions?.active(path);
-  if (!manager) return "";
-  const remaining = manager.remaining();
-  const minutes = Math.ceil(remaining / 60);
-  return `${minutes}:${manager.state.duration}:${manager.state.runningSince === undefined}:${remaining < 0}`;
- };
- const value = useSyncExternalStore(sessions?.subscribe ?? noFocusSubscription, snapshot);
- if (!value) return null;
- const [minutes, duration, paused, overtime] = value.split(":");
- const progress = overtime === "true" ? 100 : Math.max(0, Math.min(100, (1 - Number(minutes) * 60 / Number(duration)) * 100));
-	return <div className={`tb-pomodoro-circle is-rectangle tb-task-focus ${paused === "true"? "paused": ""}`} style={{ "--progress": progress } as React.CSSProperties}>
-  <span>{overtime === "true" ? `+ ${Math.abs(Number(minutes))} min` : `${minutes} min left`}{paused === "true" ? " · Paused" : ""}</span>
- </div>;
+	const sessions = plugin.pomodoroSessions;
+	const snapshot = () => {
+		const manager = sessions?.active(path);
+		if (!manager) return "";
+		const remaining = manager.remaining();
+		const minutes = Math.ceil(remaining / 60);
+		return `${minutes}:${manager.state.duration}:${manager.state.runningSince === undefined}:${remaining < 0}`;
+	};
+	const value = useSyncExternalStore(sessions?.subscribe ?? noFocusSubscription, snapshot);
+	if (!value) return null;
+	const [minutes, duration, paused, overtime] = value.split(":");
+	const progress = overtime === "true" ? 100 : Math.max(0, Math.min(100, (1 - Number(minutes) * 60 / Number(duration)) * 100));
+	return <div className={`tb-pomodoro-circle is-rectangle tb-task-focus ${paused === "true" ? "paused" : ""}`} style={{ "--progress": progress } as React.CSSProperties}>
+		<span>{overtime === "true" ? `+ ${Math.abs(Number(minutes))} min` : `${minutes} min left`}{paused === "true" ? " · Paused" : ""}</span>
+	</div>;
 }
 
 const TaskCardParent: React.FC<TaskCardProps> = (props) => {
@@ -1548,7 +1548,7 @@ const TaskCardParent: React.FC<TaskCardProps> = (props) => {
 						</div>
 					</div>
 
-					{isTaskNote && <TaskFocusProgress plugin={plugin} path={task.filePath} />}
+					{propertiesVisibleInUIsafe.includes(DEFAULT_TASK_CACHE_KEYS.PomodoroProgress) && isTaskNote && <TaskFocusProgress plugin={plugin} path={task.filePath} />}
 				</div>
 			</div>
 		</div>

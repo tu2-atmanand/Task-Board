@@ -764,8 +764,8 @@ const TaskBoardViewContainer: React.FC<{ plugin: TaskBoard, currentBoardData: Bo
 			item.setChecked(getVisibleProperties().includes(DEFAULT_TASK_CACHE_KEYS.FilePathInHeader))
 		});
 		propertyMenu.addItem((item) => {
-			item.setTitle(t("parent-folder"));
 			item.setIcon(TASK_PROPERTIES_TO_ICON_MAPPING.ParentFolder);
+			item.setTitle(t("parent-folder"));
 			item.onClick(() => {
 				togglePropertyNameInSettings(DEFAULT_TASK_CACHE_KEYS.ParentFolder);
 
@@ -773,13 +773,22 @@ const TaskBoardViewContainer: React.FC<{ plugin: TaskBoard, currentBoardData: Bo
 			item.setChecked(getVisibleProperties().includes(DEFAULT_TASK_CACHE_KEYS.ParentFolder))
 		});
 		propertyMenu.addItem((item) => {
-			item.setTitle(t("full-path"));
 			item.setIcon(TASK_PROPERTIES_TO_ICON_MAPPING.FullPath);
+			item.setTitle(t("full-path"));
 			item.onClick(() => {
 				togglePropertyNameInSettings(DEFAULT_TASK_CACHE_KEYS.FullPath);
 
 			})
 			item.setChecked(getVisibleProperties().includes(DEFAULT_TASK_CACHE_KEYS.FullPath))
+		});
+		propertyMenu.addItem((item) => {
+			item.setIcon('panel-bottom');
+			item.setTitle(t("pomodoro-progress"));
+			item.onClick(() => {
+				togglePropertyNameInSettings(DEFAULT_TASK_CACHE_KEYS.PomodoroProgress);
+
+			})
+			item.setChecked(getVisibleProperties().includes(DEFAULT_TASK_CACHE_KEYS.PomodoroProgress))
 		});
 
 
