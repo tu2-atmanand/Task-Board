@@ -393,7 +393,7 @@ export default class TaskBoard extends Plugin {
 				};
 				const hasReminders = this.sessionReminders.pending.size > 0;
 				const pomodoros = this.pomodoroSessions?.entries.length ?? 0;
-				if (!hasReminders && !showBoards && pomodoros < 2) {
+				if (!hasReminders && !showBoards && pomodoros === 0) {
 					openDefault();
 					return;
 				}
@@ -404,12 +404,11 @@ export default class TaskBoard extends Plugin {
 					menu.addSeparator();
 				}
 
-				// Show pomodoro option even if one pomodoro session is online
-				if(pomodoros > 0) {
+				if (pomodoros > 0) {
 					menu.addItem(item => item.setTitle(`${pomodoros} pomodoro`).setIcon("timer").onClick(() => openPomodoroSessions(this)));
 					menu.addSeparator();
 				}
-				
+
 				if (showBoards) {
 					for (const board of registryValues) {
 						menu.addItem((item) => item.setTitle(board.boardName).setIcon(TaskBoardIcon).onClick(() => openBoard(board.filePath)));

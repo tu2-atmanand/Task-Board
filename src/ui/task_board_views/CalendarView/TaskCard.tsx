@@ -118,7 +118,7 @@ export default function TaskCard({ entry, variant, rowHeight = 0, lane = 0, lane
 				createElement("strong", null, title) :
 				<span className="taskBoardCalendarCardTitle">{title}</span>,
 			time && <span className="taskBoardCalendarCardTime">{time}</span>,
-			timed && entry.session && <div className="taskBoardCalendarPause">Paused {Number((pauseSeconds(entry.session.pauseTotal) / 60).toFixed(1))} min</div>,
+			timed && entry.session && <span className="taskBoardCalendarPause">Paused {Number((pauseSeconds(entry.session.pauseTotal) / 60).toFixed(1))} min</span>,
 			timed && onMove && properties
 		),
 		showTooltip && details &&

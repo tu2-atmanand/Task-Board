@@ -77,11 +77,13 @@ export class PomodoroSessionListView extends ItemView {
    }
    if (manager?.state.active && remaining !== undefined) {
     const duration = manager.state.duration;
-    const progress = card.createEl("progress", { cls: "tb-pomodoro-session-progress", attr: {
-     "aria-label": "Focus progress", max: String(duration), value: String(Math.max(0, Math.min(duration, duration - remaining * 60))),
+    const remainingLabel = remaining >= 0 ? `${remaining} min left` : `+ ${-remaining} min`;
+    const bar = card.createSpan({ cls: "tb-pomodoro-session-progress" });
+    bar.createEl("progress", { attr: {
+     "aria-label": "Focus progress", "aria-valuetext": remainingLabel, max: String(duration),
+     value: String(Math.max(0, Math.min(duration, duration - remaining * 60))),
     } });
-    progress.createSpan({ text: "Focus progress" });
-    card.createSpan({ cls: "tb-pomodoro-session-detail", text: remaining >= 0 ? `${remaining} min left` : `+ ${-remaining} min` });
+    bar.createSpan({ cls: "tb-pomodoro-session-detail", text: remainingLabel, attr: { "aria-hidden": "true" } });
    }
    if (focusedKey === entry.sessionKey) card.focus({ preventScroll: true });
    card.oncontextmenu = event => {

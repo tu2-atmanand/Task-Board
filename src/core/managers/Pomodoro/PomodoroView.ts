@@ -157,12 +157,7 @@ export class PomodoroView extends ItemView {
   this.circle.classList.toggle("is-rectangle", this.plugin.settings.data.pomodoroTimerStyle === "rectangle");
   this.statusEl.textContent = state.active ? "Focus" : state.selectedTaskPath ? "Ready" : "Relax";
   const running = state.active && state.runningSince !== undefined;
-  if(running) {
-	this.circle.addClass("paused");
-  } else {
-	this.circle.removeClass("paused");
-  }
-  this.circle.classList.toggle("paused", !running);
+  this.circle.classList.toggle("paused", state.active && !running);
   this.startButton.textContent = running ? "Pause" : state.active ? "Resume" : "Start focus";
   this.startButton.classList.toggle("is-running", running);
   this.startButton.disabled = this.stopButton.disabled = this.manager.isBusy;
