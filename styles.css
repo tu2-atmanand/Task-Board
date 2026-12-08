@@ -11441,6 +11441,13 @@ li[data-task=b]>p>input:checked {
 	gap: 7px;
 }
 
+.taskBoardCalendarDayHeaderDateValue {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 1rem;
+}
+
 .taskBoardCalendarLaneLabels {
 	display: grid;
 	grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -11465,7 +11472,7 @@ li[data-task=b]>p>input:checked {
 	z-index: 2;
 }
 
-.taskBoardCalendarCurrentTimeLine.is-past { border-top-style: dotted; }
+.taskBoardCalendarCurrentTimeLine.is-past { border-top-style: dotted; opacity: 50%;}
 
 .taskBoardCalendarTimeLabel.is-current-time {
 	position: absolute;

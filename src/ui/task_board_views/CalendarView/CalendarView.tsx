@@ -671,8 +671,12 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat, 
 										className={`taskBoardCalendarDayHeader${isSameDay(day, now) ? " is-today" : ""}${mode === "week" && isSameDay(day, now) ? " is-current-week-day" : ""}`}
 									>
 										<div className="taskBoardCalendarDayHeaderDate">
+											{showHeaderControls && (
+											<div className="taskBoardCalendarDayHeaderDateValue">
 											<span>{format(day, "EEE")}</span>
 											<strong>{format(day, "d")}</strong>
+											</div>
+											)}
 											{showAssigned && !showAllDayRow && allDayByDate(format(day, "yyyy-MM-dd")).length > 0 && (
 												<button type="button" className="taskBoardCalendarAllDayCount"
 													aria-label={`Show ${allDayByDate(format(day, "yyyy-MM-dd")).length} all-day tasks for ${format(day, "MMMM d")}`}
@@ -747,7 +751,7 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat, 
 											<div className={`taskBoardCalendarDayColumn${mode === "week" && isSameDay(day, now) ? " is-current-week-day" : ""}`} key={dayKey}>
 												<div className="taskBoardCalendarHourLines"
 													style={{ height: rowHeight * TIME_SLOTS, backgroundSize: `100% ${rowHeight}px` }}>
-													{showAssigned && <div className="taskBoardCalendarAssignedLane" aria-label="Assigned interval">
+													{showAssigned && <div className="taskBoardCalendarAssignedLane">
 														{layoutTimedCards(timedTasks).map(({ entry, lane, lanes }, index) => (
 															<TaskCard key={`${entry.task.id}-${index}`} entry={entry} variant="timed" rowHeight={rowHeight} lane={lane} lanes={lanes}
 																onOpen={(event) => openTask(entry.task, event)}
@@ -767,7 +771,7 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat, 
 															}}
 														/>}
 													</div>}
-													{showActual && <div className="taskBoardCalendarActualLane" aria-label="Actual time spent">
+													{showActual && <div className="taskBoardCalendarActualLane">
 														{layoutTimedCards(sessionsByDate.get(dayKey) ?? [], 22 / rowHeight * HALF_HOUR_MINUTES).map(({ entry, lane, lanes }) => (
 															<TaskCard key={`${entry.task.id}-${entry.sessionId}`} entry={entry} variant="timed" rowHeight={rowHeight} lane={lane} lanes={lanes}
 																onOpen={(event) => openTask(entry.task, event)} />

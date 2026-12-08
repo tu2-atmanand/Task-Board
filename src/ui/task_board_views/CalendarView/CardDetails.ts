@@ -15,8 +15,6 @@ export function calendarCardDetails(entry: CalendarTask, now = Date.now()): [str
  if (!session) return [
   ["Start time", clock(entry.startMinutes)],
   ["End time", clock(entry.endMinutes)],
-  ["Pause duration", "—"],
-  ["Time spent", "—"],
  ];
 
  const start = Date.parse(session.startTime);
