@@ -13705,7 +13705,7 @@ button.tb-pomodoro-session-card:hover { background: var(--background-modifier-ho
 	display: flex;
 	align-items: center;
 	gap: 6px;
-	margin-block: 8px;
+	margin-bottom: 10px;
 }
 .tb-task-editor-focus-bar {
 	--tb-editor-focus-color: var(--interactive-accent);
