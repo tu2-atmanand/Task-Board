@@ -1,3 +1,7 @@
+import { format } from "date-fns";
+import { formatClockTime } from "../../../utils/TimeEstimate.js";
+import { focusEstimate } from "./Selection.js";
+import { scheduledTasks } from "./Schedule.js";
 import { ItemView, Menu, setIcon, type WorkspaceLeaf } from "obsidian";
 import type TaskBoard from "../../../../main.js";
 import { eventEmitter } from "../../../services/EventEmitter.js";
@@ -29,22 +33,25 @@ export class PomodoroSessionListView extends ItemView {
    const manager = this.sessions.get(entry.sessionKey);
    const startedAt = entry.startedAt ?? manager?.state.startedAt;
    const elapsed = startedAt === undefined ? undefined : Math.max(0, Math.floor((Date.now() - startedAt) / 60_000));
-   return { entry, manager, startedAt, elapsed };
+   const remaining = manager ? Math.ceil(manager.remaining() / 60) : undefined;
+   return { entry, manager, startedAt, elapsed, remaining };
   });
  }
  private update = () => {
-  const signature = JSON.stringify(this.details().map(({ entry, manager, elapsed }) => [entry, manager?.state.runningSince, elapsed]));
+  const signature = JSON.stringify(this.details().map(({ entry, manager, elapsed, remaining }) => [entry, manager?.state.runningSince, manager?.state.duration, elapsed, remaining]));
   if (signature !== this.signature) { this.signature = signature; this.render(); }
  };
  private render = () => {
+  const focused = this.contentEl.ownerDocument.activeElement as HTMLElement | null;
+  const focusedKey = this.contentEl.contains(focused) ? focused?.dataset.sessionKey : undefined;
   this.contentEl.empty();
-  this.contentEl.createEl("h2", { text: "Pomodoro sessions" });
+  this.contentEl.createDiv({ cls: "tb-pomodoro-sessions-heading", text: "Pomodoro sessions", attr: { role: "heading", "aria-level": "2" } });
   if (!this.sessions.entries.length) this.contentEl.createEl("p", { text: "No active Pomodoro sessions." });
-  for (const { entry, manager, startedAt, elapsed } of this.details()) {
+  for (const { entry, manager, startedAt, elapsed, remaining } of this.details()) {
    const task = this.sessions.task(entry);
-   const card = this.contentEl.createDiv({ cls: "tb-pomodoro-session-card" });
-   card.createEl("h3", { text: task?.title ?? "Task not found" });
    if (!task) {
+    const card = this.contentEl.createDiv({ cls: "tb-pomodoro-session-card" });
+    card.createDiv({ cls: "tb-pomodoro-session-title", text: "Task not found" });
     card.createDiv({ text: entry.filePath });
     const remove = card.createEl("button", { cls: "clickable-icon tb-pomodoro-remove", attr: { "aria-label": "Remove missing task session", title: "Remove missing task session" } });
     setIcon(remove, "trash-2");
@@ -52,11 +59,31 @@ export class PomodoroSessionListView extends ItemView {
     continue;
    }
    const status = !manager?.state.active ? "Timer unavailable" : manager.state.runningSince === undefined ? "Paused" : "In focus";
-   card.createDiv({ text: status });
-   if (startedAt !== undefined && elapsed !== undefined) {
-    card.createDiv({ text: `Started ${new Date(startedAt).toLocaleString()} · ${elapsed} min elapsed` });
+   const stateClass = status === "Paused" ? "is-paused" : status === "In focus" ? "is-active" : "";
+   const card = this.contentEl.createEl("button", { cls: `tb-pomodoro-session-card ${stateClass}`, attr: { type: "button" } });
+   card.dataset.sessionKey = entry.sessionKey;
+   card.onclick = () => { void this.plugin.openPomodoro(entry.filePath); };
+   const header = card.createSpan({ cls: "tb-pomodoro-session-header" });
+   header.createSpan({ cls: "tb-pomodoro-session-title", text: task.title });
+   header.createSpan({ cls: "tb-pomodoro-session-status", text: status });
+   const schedule = scheduledTasks(this.plugin, startedAt ?? Date.now(), task)[0];
+   const estimate = focusEstimate(task, this.plugin.settings.data.timeEstimateProperty);
+   const assigned = schedule?.assignedEnd !== undefined
+    ? `${format(schedule.start, "HH:mm")} – ${format(schedule.assignedEnd, "HH:mm")}`
+    : estimate?.key === "time" ? `${formatClockTime(estimate.start)} – ${formatClockTime(estimate.end)}` : "Not scheduled";
+   card.createSpan({ cls: "tb-pomodoro-session-detail", text: `Assigned · ${assigned}` });
+   if (startedAt !== undefined) {
+    card.createSpan({ cls: "tb-pomodoro-session-detail", text: `Started · ${format(startedAt, "MMM d, HH:mm")} · ${elapsed} min elapsed` });
    }
-   card.tabIndex = 0;
+   if (manager?.state.active && remaining !== undefined) {
+    const duration = manager.state.duration;
+    const progress = card.createEl("progress", { cls: "tb-pomodoro-session-progress", attr: {
+     "aria-label": "Focus progress", max: String(duration), value: String(Math.max(0, Math.min(duration, duration - remaining * 60))),
+    } });
+    progress.createSpan({ text: "Focus progress" });
+    card.createSpan({ cls: "tb-pomodoro-session-detail", text: remaining >= 0 ? `${remaining} min left` : `+ ${-remaining} min` });
+   }
+   if (focusedKey === entry.sessionKey) card.focus({ preventScroll: true });
    card.oncontextmenu = event => {
     event.preventDefault();
     const menu = new Menu();

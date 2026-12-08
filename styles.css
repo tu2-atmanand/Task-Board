@@ -13592,3 +13592,65 @@ body .task-board-color-picker-panel button.task-board-color-picker-copy:disabled
 .taskBoardCalendarTooltipDetails,
 .taskBoardCalendarTooltipDetails > span { display: grid; gap: 4px; }
 .taskBoardCalendarTooltipDetails > span { grid-template-columns: 7.5em 1fr; }
+
+.tbDropDownMenu[popover] { inset: auto; margin: 0; }
+
+.taskBoardCalendarCard .taskBoardCalendarCardOpen {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	justify-content: flex-start;
+}
+.taskBoardCalendarCardOpen > strong,
+.taskBoardCalendarCardOpen > .taskBoardCalendarCardTitle {
+	max-width: 100%;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.taskBoardCalendarCardOpen > .taskBoardCalendarPause {
+	align-self: stretch;
+	margin-top: 2px;
+	padding: 0 4px;
+	border-radius: 3px;
+	background: color-mix(in srgb, var(--color-green) 24%, var(--background-secondary));
+	color: var(--text-normal);
+}
+.taskBoardCalendarCardOpen > .taskItemFooterPropertiesContainer_IconStyle {
+	display: flex;
+	gap: 3px;
+	flex-wrap: wrap;
+	max-width: 100%;
+	margin-top: 2px;
+}
+.taskBoardCalendarCardOpen .taskItemFooterPropertyContainer_IconStyle {
+	display: inline-flex;
+	max-width: 100%;
+}
+
+.tb-pomodoro-sessions-heading { font-size: var(--font-ui-small); font-weight: 600; margin-block: 4px 12px; }
+.tb-pomodoro-session-card {
+	box-sizing: border-box;
+	border-inline-start-width: 3px;
+	text-align: start;
+}
+button.tb-pomodoro-session-card {
+	display: grid;
+	width: 100%;
+	height: auto;
+	justify-content: stretch;
+	color: var(--text-normal);
+	box-shadow: none;
+	white-space: normal;
+	cursor: pointer;
+}
+button.tb-pomodoro-session-card:hover { background: var(--background-modifier-hover); }
+.tb-pomodoro-session-card.is-active { border-inline-start-color: var(--interactive-accent); }
+.tb-pomodoro-session-card.is-paused { border-inline-start-color: var(--color-yellow, #dcaa24); }
+.tb-pomodoro-session-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.tb-pomodoro-session-title { font-weight: 600; overflow-wrap: anywhere; }
+.tb-pomodoro-session-detail,
+.tb-pomodoro-session-status { color: var(--text-muted); font-size: var(--font-ui-smaller); }
+.tb-pomodoro-session-status { padding: 1px 6px; border-radius: 8px; background: var(--background-primary); white-space: nowrap; }
+.tb-pomodoro-session-progress { width: 100%; accent-color: var(--interactive-accent); }
+.is-paused .tb-pomodoro-session-progress { accent-color: var(--color-yellow, #dcaa24); }
