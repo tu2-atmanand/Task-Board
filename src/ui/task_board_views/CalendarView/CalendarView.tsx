@@ -1,3 +1,4 @@
+import { getTaskCardFooterProperties, renderTaskCardFooter } from "../../components/task_card/TaskCardFooter.js";
 import { assignedTimeByDay } from "./AssignedTime.js";
 import { actualTimeByDay } from "./ActualTime.js";
 import { calendarDurationFields, defaultDuration, formatClockTime, getDurationDateKey } from "../../../utils/TimeEstimate.js";
@@ -13,7 +14,7 @@ import {
 	startOfWeek,
 } from "date-fns";
 import { CalendarDays, ChevronLeft, ChevronRight, EllipsisVertical, X } from "lucide-react";
-import TaskCard, { HALF_HOUR_MINUTES, layoutTimedCards, type CalendarTask } from "./TaskCard.js";
+import TaskCard, { ACTUAL_CARD_MIN_HEIGHT, PROPERTY_CARD_MIN_HEIGHT, HALF_HOUR_MINUTES, layoutTimedCards, type CalendarTask } from "./TaskCard.js";
 import { handleEditTask } from "../../../utils/UserTaskEvents.js";
 import { Menu, Notice } from "obsidian";
 import type TaskBoard from "../../../../main.js";
@@ -42,6 +43,7 @@ interface CalendarViewProps {
 	tasks: taskJsonMerged;
 	dateFormat: string;
 	showHeaderControls: boolean;
+	propertiesVisibleInUI?: string[];
 	compactDay?: boolean;
 	searchReset?: number;
 }
@@ -77,7 +79,7 @@ const MAX_ROW_HEIGHT = 120;
 const TIME_GUTTER_WIDTH = 30;
 const TIME_SLOTS = 24 * 2;
 
-const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat, showHeaderControls, compactDay = false, searchReset }) => {
+const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat, showHeaderControls, propertiesVisibleInUI, compactDay = false, searchReset }) => {
 	const [selectedMode, setMode] = useState<CalendarMode>("week");
 	const mode = compactDay ? "day" : selectedMode;
 	const [selectedDate, setActiveDate] = useState<Date | null>(() => compactDay ? null : new Date());
@@ -228,14 +230,18 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat, 
 			? `${format(startOfWeek(activeDate, { weekStartsOn: 0 }), "MMM d")} – ${format(addDays(startOfWeek(activeDate, { weekStartsOn: 0 }), 6), "MMM d, yyyy")}`
 			: format(activeDate, "MMMM yyyy");
 
-	const handleCalendarWheel = (event: React.WheelEvent<HTMLDivElement>) => {
-		if (!event.ctrlKey || mode === "month") return;
-		event.preventDefault();
-		setRowHeight((height) => Math.min(
-			MAX_ROW_HEIGHT,
-			Math.max(MIN_ROW_HEIGHT, height + (event.deltaY < 0 ? 4 : -4)),
-		));
-	};
+	useEffect(() => {
+		const scroll = scrollRef.current;
+		if (!scroll || mode === "month") return;
+		const zoom = (event: WheelEvent) => {
+			if (!event.ctrlKey || !event.deltaY) return;
+			event.preventDefault();
+			setRowHeight(height => Math.min(MAX_ROW_HEIGHT, Math.max(MIN_ROW_HEIGHT,
+				height + (event.deltaY < 0 ? 4 : -4))));
+		};
+		scroll.addEventListener("wheel", zoom, { capture: true, passive: false });
+		return () => scroll.removeEventListener("wheel", zoom, true);
+	}, [mode]);
 
 
 	const getGridPosition = (clientX: number, clientY: number) => {
@@ -284,6 +290,16 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat, 
 	};
 
 	const canReschedule = (entry: CalendarTask) => entry.state !== "projection" && entry.state !== "completed";
+	const footerProperties = useMemo(() => {
+		const entries = new Map<taskItem, ReturnType<typeof getTaskCardFooterProperties>>();
+		if (!showAssigned || mode === "month" || !propertiesVisibleInUI?.length) return entries;
+		for (const day of tasksByDate.values()) for (const entry of day) {
+			if (entry.startMinutes !== null && entry.state !== "projection" && entry.state !== "completed" && !entries.has(entry.task)) {
+				entries.set(entry.task, getTaskCardFooterProperties(entry.task, settings, propertiesVisibleInUI));
+			}
+		}
+		return entries;
+	}, [mode, showAssigned, propertiesVisibleInUI, tasksByDate, settings]);
 	const beginMove = (event: React.PointerEvent, entry: CalendarTask, dayIndex: number) => {
 		const start = entry.startMinutes;
 		const grid = dayColumnsRef.current;
@@ -641,7 +657,6 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat, 
 			) : (
 				<div
 					className="taskBoardCalendarTimeScroll"
-					onWheel={handleCalendarWheel}
 				>
 					<div className={`taskBoardCalendarDrawerAnchor${drawerVisible ? " is-open" : ""}`}>
 						<aside className="taskBoardCalendarDrawer" aria-label="All-day tasks"
@@ -748,9 +763,14 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat, 
 												<div className="taskBoardCalendarHourLines"
 													style={{ height: rowHeight * TIME_SLOTS, backgroundSize: `100% ${rowHeight}px` }}>
 													{showAssigned && <div className="taskBoardCalendarAssignedLane" aria-label="Assigned interval">
-														{layoutTimedCards(timedTasks).map(({ entry, lane, lanes }, index) => (
+														{layoutTimedCards(timedTasks, entry => canReschedule(entry) && footerProperties.get(entry.task)?.length
+															? Math.max(HALF_HOUR_MINUTES, PROPERTY_CARD_MIN_HEIGHT / rowHeight * HALF_HOUR_MINUTES)
+															: HALF_HOUR_MINUTES).map(({ entry, lane, lanes }, index) => (
 															<TaskCard key={`${entry.task.id}-${index}`} entry={entry} variant="timed" rowHeight={rowHeight} lane={lane} lanes={lanes}
 																onOpen={(event) => openTask(entry.task, event)}
+																properties={propertiesVisibleInUI && canReschedule(entry) && footerProperties.get(entry.task)?.length
+																	? renderTaskCardFooter({ cardLoadingAnimation: false, propertiesVisibleInUI }, footerProperties.get(entry.task) ?? [], "icons", "span")
+																	: undefined}
 																onMove={canReschedule(entry) ? (event) => beginMove(event, entry, dayIndex) : undefined}
 																onResize={!canReschedule(entry) ? undefined : (event, startSlot, endSlot) =>
 																	startInteraction(event, {
@@ -768,7 +788,7 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat, 
 														/>}
 													</div>}
 													{showActual && <div className="taskBoardCalendarActualLane" aria-label="Actual time spent">
-														{layoutTimedCards(sessionsByDate.get(dayKey) ?? [], 22 / rowHeight * HALF_HOUR_MINUTES).map(({ entry, lane, lanes }) => (
+														{layoutTimedCards(sessionsByDate.get(dayKey) ?? [], ACTUAL_CARD_MIN_HEIGHT / rowHeight * HALF_HOUR_MINUTES).map(({ entry, lane, lanes }) => (
 															<TaskCard key={`${entry.task.id}-${entry.sessionId}`} entry={entry} variant="timed" rowHeight={rowHeight} lane={lane} lanes={lanes}
 																onOpen={(event) => openTask(entry.task, event)} />
 														))}

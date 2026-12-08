@@ -1531,6 +1531,7 @@ const TaskBoardViewContainer: React.FC<{ plugin: TaskBoard, currentBoardData: Bo
 									tasks={filteredAndSearchedTasks}
 									dateFormat={plugin.settings.data.dateFormat || DEFAULT_DATE_FORMAT}
 									showHeaderControls={true}
+									propertiesVisibleInUI={getVisibleProperties()}
 								/>
 							) : currentView.viewType === viewTypeNames.map ? (
 								loading ? (
