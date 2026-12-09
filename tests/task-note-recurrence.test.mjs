@@ -16,7 +16,7 @@ const result = await build({
     export { sanitizeTaskProperty } from "./src/utils/task_line/TaskContentFormatter.ts";
     export * from "./src/core/managers/Recurrence/TaskNoteRecurrence.ts";
     export { extractTaskPropertiesOfSingleFormat } from "./src/utils/task_line/PropertiesParsing.ts";
-    export { extractTaskNoteProperties, updateFrontmatterInMarkdownFile, saveTaskInstance, activeTaskInstance, projectTaskInstance } from "./src/utils/task_note/TaskNoteUtils.ts";
+    export { extractTaskNoteProperties, updateFrontmatterInMarkdownFile, saveTaskInstance, changeTaskInstanceOutcome, activeTaskInstance, projectTaskInstance } from "./src/utils/task_note/TaskNoteUtils.ts";
   ` },
   bundle: true, platform: "node", format: "esm", write: false,
   plugins: [{ name: "obsidian-note-stubs", setup(builder) {
@@ -36,7 +36,7 @@ const result = await build({
   } }],
 });
 const { initialOccurrence, completeOccurrence, applyTaskNoteRecurrence, readRecurrenceAnchor, writeRecurrenceAnchor,
-  extractTaskPropertiesOfSingleFormat, extractTaskNoteProperties, updateFrontmatterInMarkdownFile, saveTaskInstance, activeTaskInstance, projectTaskInstance, assignedTimeByDay,
+  extractTaskPropertiesOfSingleFormat, extractTaskNoteProperties, updateFrontmatterInMarkdownFile, saveTaskInstance, changeTaskInstanceOutcome, activeTaskInstance, projectTaskInstance, assignedTimeByDay,
   calendarDurationFields, withTimeEstimate, sanitizeTaskProperty, DEFAULT_TASK_CACHE_KEYS, DEFAULT_SETTINGS,
   addTaskDependency, removeTaskDependency, TFile, migrateLegacyPropertySettings, resolveGanttDateProperties, resolveGanttTaskRange, projectGanttTask, readGanttDay, writeGanttDay } =
   await import(`data:text/javascript;base64,${Buffer.from(result.outputFiles[0].contents).toString("base64")}`);
@@ -437,7 +437,7 @@ test("recurring task notes keep occurrence identity when moved and advance only 
 
  let entries = assignedTimeByDay(plugin, { Pending: [task()], Completed: [] }, "2026-12-01", "2026-12-08", "2026-12-09");
  assert.equal(entries.has("2026-12-03"), false);
- assert.equal(entries.has("2026-12-05"), false);
+ assert.equal(entries.get("2026-12-05")[0].state, "skipped");
  assert.equal(entries.get("2026-12-01")[0].state, "completed");
  assert.deepEqual(entries.get("2026-12-04").map(entry => [entry.task.recurrenceInstance, entry.startMinutes, entry.endMinutes]), [["2026-12-03", 900, 990]]);
  const future = entries.get("2026-12-08")[0].task;
@@ -447,4 +447,62 @@ test("recurring task notes keep occurrence identity when moved and advance only 
  await saveTaskInstance(plugin, projected, { status: "x" });
  assert.equal(fm.planned, "2026-12-08");
  assert.ok(Number.isFinite(Date.parse(fm.modifiedInstances.find(row => row.instance === "2026-12-03").completedDate)));
+});
+
+test("occurrence outcomes use configured statuses and revert only the selected outcome", async () => {
+ const property = (key, id, type = "text") => ({ key, id, type, default: true });
+ const fm = {
+  state: "Todo", planned: "2026-12-01", due: "2026-12-31", time: "12:00 - 13:00",
+  recurrence: "DTSTART:20261201;FREQ=WEEKLY;BYDAY=TU,TH,SA",
+  tags: ["taskNote"],
+  modifiedInstances: [{ instance: "2026-12-01", planned: "2026-12-02", time: "15:00 - 16:00" }],
+ };
+ const file = { path: "test.md" };
+ const plugin = {
+  settings: { data: {
+   universalDate: "scheduledDate", dateFormat: "yyyy-MM-dd", dateTimeFormat: "yyyy-MM-dd HH:mm",
+   taskNoteIdentifierTag: "taskNote", calendarShowRecurringOccurrences: true,
+   taskProperties: [property("scheduledDate", "planned", "date"), property("dueDate", "due", "date"),
+    property("status", "state"), property("time", "time"), property("recurrence", "recurrence"), property("tags", "tags", "list")],
+   customStatuses: [{ symbol: " ", name: "Todo", type: "TODO" }, { symbol: "d", name: "Delivered", type: "DONE" },
+    { symbol: "x", name: "Done", type: "DONE" }, { symbol: "-", name: "Dropped", type: "CANCELLED" },
+    { symbol: "c", name: "Cancelled", type: "CANCELLED" }],
+  }},
+  app: {
+   vault: { getFileByPath: () => file }, metadataCache: { getFileCache: () => ({ frontmatter: fm }) },
+   fileManager: { processFrontMatter: async (_file, write) => write(fm) },
+  },
+  vaultScanner: { extractTasksFromFiles: async () => true },
+ };
+ const task = () => ({ ...extractTaskNoteProperties(fm, plugin.settings), filePath: file.path });
+ const mark = (instance, outcome, at) => changeTaskInstanceOutcome(plugin, task(), instance, { type: "mark", outcome, at: new Date(at) });
+ const revert = (instance, outcome) => changeTaskInstanceOutcome(plugin, task(), instance, { type: "revert", outcome });
+ await mark("2026-12-01", "completed", "2026-12-09T15:42:00.000Z");
+ assert.equal(fm.planned, "2026-12-03");
+ assert.deepEqual(fm.modifiedInstances[0], {
+  instance: "2026-12-01", planned: "2026-12-02", time: "15:00 - 16:00",
+  state: "Delivered", completedDate: "2026-12-09T15:42:00.000Z",
+ });
+ await mark("2026-12-03", "cancelled", "2026-12-09T16:00:00.000Z");
+ assert.equal(fm.planned, "2026-12-05");
+ assert.deepEqual(fm.modifiedInstances[1], { instance: "2026-12-03", state: "Dropped", cancelledDate: "2026-12-09T16:00:00.000Z" });
+ await mark("2026-12-08", "skipped", "2026-12-09T17:00:00.000Z");
+ assert.equal(fm.planned, "2026-12-05");
+ await mark("2026-12-05", "skipped", "2026-12-09T17:05:00.000Z");
+ assert.equal(fm.planned, "2026-12-10");
+ assert.deepEqual(fm.modifiedInstances[2], { instance: "2026-12-05", skippedDate: "2026-12-09T17:05:00.000Z" });
+
+ const entries = assignedTimeByDay(plugin, { Pending: [task()], Completed: [] }, "2026-12-01", "2026-12-10", "2026-12-09");
+ assert.equal(entries.get("2026-12-02")[0].state, "completed");
+ assert.equal(entries.get("2026-12-03")[0].state, "cancelled");
+ assert.equal(entries.get("2026-12-05")[0].state, "skipped");
+
+ await revert("2026-12-01", "completed");
+ await revert("2026-12-03", "cancelled");
+ await revert("2026-12-05", "skipped");
+ assert.deepEqual(fm.modifiedInstances, [
+  { instance: "2026-12-01", planned: "2026-12-02", time: "15:00 - 16:00" },
+  { instance: "2026-12-08", skippedDate: "2026-12-09T17:00:00.000Z" },
+ ]);
+ assert.deepEqual([fm.planned, fm.state, fm.due, fm.time], ["2026-12-10", "Todo", "2026-12-31", "12:00 - 13:00"]);
 });

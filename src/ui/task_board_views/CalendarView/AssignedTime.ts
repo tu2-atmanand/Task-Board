@@ -1,4 +1,4 @@
-import { instanceCompleted, occurrenceDay, readModifiedInstances } from "../../../core/managers/Recurrence/Instances.js";
+import { occurrenceOutcome, occurrenceDay, readModifiedInstances } from "../../../core/managers/Recurrence/Instances.js";
 import { format } from "date-fns";
 import type TaskBoard from "../../../../main.js";
 import type { taskItem, taskJsonMerged } from "../../../interfaces/TaskItem.js";
@@ -59,7 +59,7 @@ export function assignedTimeByDay(plugin: TaskBoard, tasks: taskJsonMerged, from
 		const rule = task[DEFAULT_TASK_CACHE_KEYS.Recurrence];
 		const recurring = rule && isTaskNotePresentInTags(settings.taskNoteIdentifierTag, task.tags ?? []);
 		const append = (item: taskItem, dateKey: string, state?: CalendarTask["state"]) => {
-			if (dateKey < from || dateKey > to || state === "completed" && !showCompleted) return;
+			if (dateKey < from || dateKey > to || (state === "completed" || state === "cancelled" || state === "skipped") && !showCompleted) return;
 			const dateTime = getDurationDate(settings, item);
 			const start = dateTime === undefined ? undefined : new Date(dateTime).getHours() * 60 + new Date(dateTime).getMinutes();
 			const duration = validDuration(item.duration) ?? defaultDuration(settings);
@@ -79,14 +79,14 @@ export function assignedTimeByDay(plugin: TaskBoard, tasks: taskJsonMerged, from
 		if (!current) return;
 		const modified = readModifiedInstances(recurringNoteFrontmatter(plugin, task));
 		for (const [instance, row] of modified) {
-			if (row.skipped === true || (!showOccurrences && instance !== current)) continue;
+			if (!showOccurrences && instance !== current) continue;
 			const item = projectTaskInstance(plugin, task, instance, row);
 			append(item, occurrenceDay(settings, item) ?? instance,
-				instanceCompleted(settings, row) || (instance === current && finished) ? "completed" : instance === current ? "current" : "projection");
+				occurrenceOutcome(settings, row) ?? (instance === current ? finished ? "completed" : "current" : "projection"));
 		}
 		const occurrences = showOccurrences ? calendarOccurrences({
 			rule, anchor: task.recurrenceAnchor, current, scheduled: current, finished, from, to, today,
-			skippedInstances: [...modified.values()].filter(row => row.skipped === true).map(row => row.instance),
+			skippedInstances: [...modified.values()].filter(row => occurrenceOutcome(settings, row) === "skipped").map(row => row.instance),
 		}) : new Map([[current, finished ? "completed" as const : "current" as const]]);
 		for (const [day, state] of occurrences) if (!modified.has(day)) append(projectTaskInstance(plugin, task, day), day, state);
 

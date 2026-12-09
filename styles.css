@@ -12958,7 +12958,9 @@ body .task-board-color-picker-panel button.task-board-color-picker-copy:disabled
 	outline-offset: -2px;
 }
 
-.taskBoardCalendarCard.is-completed {
+.taskBoardCalendarCard.is-completed,
+.taskBoardCalendarCard.is-cancelled,
+.taskBoardCalendarCard.is-skipped {
 	background: var(--background-modifier-hover);
 	border-color: var(--text-muted);
 	color: var(--text-muted);

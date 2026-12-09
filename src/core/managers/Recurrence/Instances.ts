@@ -5,6 +5,13 @@ import type { taskItem } from "../../../interfaces/TaskItem.js";
 import { formatDateStringAsPerSettings } from "../../../utils/DateTimeCalculations.js";
 import { calendarDay } from "./Rule.js";
 
+export const occurrenceOutcomeDates = {
+ completed: Key.CompletedDate,
+ cancelled: Key.CancelledDate,
+ skipped: Key.SkippedDate,
+} as const;
+export type OccurrenceOutcome = keyof typeof occurrenceOutcomeDates;
+
 export type ModifiedInstance = { instance: string; [key: string]: unknown };
 const excluded = new Set<string>([
  Key.ID, Key.LegacyID, Key.FilePath, Key.TaskLocation, Key.Body, Key.Description, Key.DescriptionMinimized,
@@ -52,12 +59,16 @@ export function readModifiedInstances(frontmatter?: Record<string, unknown>): Ma
   for (const value of values) {
    const instance = instanceDay(value);
    if (!instance) continue;
-   result.set(instance, field === "completeInstances" ? { instance, completedDate: instance } : { instance, skipped: true });
+   result.set(instance, field === "completeInstances" ? { instance, completedDate: instance } : { instance, skippedDate: instance });
   }
  }
  if (Array.isArray(frontmatter?.modifiedInstances)) for (const row of frontmatter.modifiedInstances) {
   const instance = instanceDay(row?.instance);
-  if (instance) result.set(instance, { ...result.get(instance), ...row, instance });
+  if (!instance) continue;
+  const record: ModifiedInstance = { ...result.get(instance), ...row, instance };
+  if (record.skipped === true) record[Key.SkippedDate] ??= instance;
+  delete record.skipped;
+  result.set(instance, record);
  }
  return result;
 }
@@ -68,7 +79,27 @@ export function writeModifiedInstances(frontmatter: Record<string, unknown>, ins
 }
 
 export function instanceCompleted(settings: globalSettingsData, row: ModifiedInstance) {
- const statusKey = settings.taskProperties?.find(p => p.key === Key.Status)?.id ?? "status";
+ const statusKey = occurrenceStatusField(settings);
  const status = row[statusKey] ?? row.status;
- return row.completedDate != null || settings.customStatuses.some(s => s.name === status && s.type === statusTypeNames.DONE);
+ return hasOccurrenceDate(settings, row, "completed") || settings.customStatuses.some(s => s.name === status && s.type === statusTypeNames.DONE);
+}
+
+export function occurrenceStatusField(settings: globalSettingsData) {
+ return settings.taskProperties?.find(p => p.key === Key.Status)?.id ?? Key.Status;
+}
+
+export function occurrenceDateFields(settings: globalSettingsData, outcome: OccurrenceOutcome) {
+ const key = occurrenceOutcomeDates[outcome];
+ const mapped = settings.taskProperties?.find(p => p.key === key)?.id;
+ return mapped && mapped !== key ? [key, mapped] : [key];
+}
+
+export function hasOccurrenceDate(settings: globalSettingsData, row: ModifiedInstance | undefined, outcome: OccurrenceOutcome) {
+ return occurrenceDateFields(settings, outcome).some(field => row?.[field] != null);
+}
+
+export function occurrenceOutcome(settings: globalSettingsData, row: ModifiedInstance): OccurrenceOutcome | undefined {
+ if (hasOccurrenceDate(settings, row, "skipped")) return "skipped";
+ if (hasOccurrenceDate(settings, row, "cancelled")) return "cancelled";
+ if (instanceCompleted(settings, row)) return "completed";
 }

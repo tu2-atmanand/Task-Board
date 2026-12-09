@@ -1,3 +1,4 @@
+import { addRecurringInstanceMenu } from "./RecurringInstanceMenu.js";
 import { Menu, Notice, Platform, TFile, type MenuItem } from "obsidian";
 import type { MouseEvent } from "react";
 import type TaskBoard from "../../../main.js";
@@ -22,6 +23,7 @@ export function showTaskContextMenu(plugin: TaskBoard, task: taskItem, event: Mo
 	const isTaskNote = isTaskNotePresentInTags(globalSettings.taskNoteIdentifierTag, task.tags ?? []);
 
 	const taskItemMenu = new Menu();
+	if (isTaskNote) addRecurringInstanceMenu(taskItemMenu, plugin, task);
 	const sessions = plugin.pomodoroSessions;
 	if (isTaskNote && sessions) {
 		const focus = sessions.active(task.filePath);

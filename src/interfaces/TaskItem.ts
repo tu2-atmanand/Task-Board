@@ -150,6 +150,7 @@ export interface oldTaskItem {
 	[DEFAULT_TASK_CACHE_KEYS.DueDate]?: number;
 	[DEFAULT_TASK_CACHE_KEYS.CompletedDate]?: number;
 	[DEFAULT_TASK_CACHE_KEYS.CancelledDate]?: number;
+	[DEFAULT_TASK_CACHE_KEYS.SkippedDate]?: number;
 	[DEFAULT_TASK_CACHE_KEYS.Reminder]?: number; // Epoch milliseconds.
 	[DEFAULT_TASK_CACHE_KEYS.BlockedByTasks]?: string[]; // Array of task IDs that this task depends on
 	[DEFAULT_TASK_CACHE_KEYS.Recurrence]?: string;

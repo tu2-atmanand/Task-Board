@@ -1,9 +1,11 @@
-import { canOverrideInstanceProperty, instanceCompleted, occurrenceDay, occurrenceDateValue, readModifiedInstances, universalDateKey, writeModifiedInstances, type ModifiedInstance } from "../../core/managers/Recurrence/Instances.js";
+import { canOverrideInstanceProperty, occurrenceDateFields, occurrenceOutcome, occurrenceOutcomeDates, occurrenceDay, occurrenceDateValue, readModifiedInstances, universalDateKey, writeModifiedInstances, type ModifiedInstance } from "../../core/managers/Recurrence/Instances.js";
 import { readTimeEntries } from "../../core/managers/Pomodoro/TimeEntries.js";
 // /src/utils/TaskNoteUtils.ts
 
 import {
+	applyOccurrenceAction,
 	applyTaskNoteRecurrence,
+	type OccurrenceAction,
 	previousNoteStatus,
 	readRecurrenceAnchor,
 	writeRecurrenceAnchor,
@@ -205,10 +207,13 @@ export function projectTaskInstance(plugin: TaskBoard, base: taskItem, instance:
 	if (!isTaskNotePresentInTags(settings.taskNoteIdentifierTag, projection.tags ?? [])) {
 		projection.tags = [...(projection.tags ?? []), settings.taskNoteIdentifierTag];
 	}
-	if (instanceCompleted(settings, row)) {
-		const completed = row.completedDate instanceof Date ? +row.completedDate :
-			typeof row.completedDate === "string" ? Date.parse(row.completedDate) : NaN;
-		if (Number.isFinite(completed)) projection[Key.CompletedDate] = completed;
+	const outcome = occurrenceOutcome(settings, row);
+	if (outcome) {
+		const value = occurrenceDateFields(settings, outcome).map(field => row[field]).find(date => date != null);
+		const timestamp = value instanceof Date ? +value : typeof value === "string" ? Date.parse(value) : NaN;
+		if (Number.isFinite(timestamp)) projection[occurrenceOutcomeDates[outcome]] = timestamp;
+	}
+	if (outcome === "completed") {
 		projection.status = settings.customStatuses.find(status =>
 			status.type === statusTypeNames.DONE && status.symbol === projection.status)?.symbol ??
 			settings.customStatuses.find(status => status.type === statusTypeNames.DONE)?.symbol ?? "x";
@@ -222,6 +227,25 @@ export function activeTaskInstance(plugin: TaskBoard, task: taskItem): taskItem 
 	if (!instance) return task;
 	const row = readModifiedInstances(recurringNoteFrontmatter(plugin, task)).get(instance);
 	return row ? projectTaskInstance(plugin, task, instance, row) : task;
+}
+
+export async function changeTaskInstanceOutcome(plugin: TaskBoard, task: taskItem, instance: string, action: OccurrenceAction) {
+	const file = plugin.app.vault.getFileByPath(task.filePath);
+	if (!file) throw new Error("The recurring task note could not be found.");
+	const settings = plugin.settings.data;
+	await plugin.app.fileManager.processFrontMatter(file, (fm: customFrontmatterCache) => {
+		const values = extractTaskNoteProperties(fm, plugin.settings);
+		const key = universalDateKey(settings);
+		const base: taskItem = { ...task, ...values, recurrence: values.recurrence, recurrenceInstance: undefined, [key]: values[key] };
+		const update = applyOccurrenceAction(settings, fm, base, instance, action);
+		if (update[key] !== base[key]) {
+			const property = settings.taskProperties.find(field => field.key === key);
+			if (property) fm[property.id] = getTaskPropertyMarkdownValue(plugin, property, update[key]);
+			else fm[key] = occurrenceDay(settings, update);
+		}
+		if (update.recurrence !== base.recurrence) fm[getCustomFrontmatterKey(Key.Recurrence, settings.taskProperties)] = update.recurrence;
+	});
+	await plugin.vaultScanner.extractTasksFromFiles([file], false);
 }
 
 /** Persist only edited occurrence properties; never replace the note body or the series defaults. */

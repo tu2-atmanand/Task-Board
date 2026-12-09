@@ -313,7 +313,7 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat, 
 		}
 	};
 
-	const canReschedule = (entry: CalendarTask) => entry.state !== "completed";
+	const canReschedule = (entry: CalendarTask) => entry.state !== "completed" && entry.state !== "cancelled" && entry.state !== "skipped";
 	const footerProperties = useMemo(() => {
 		const entries = new Map<taskItem, ReturnType<typeof getTaskCardFooterProperties>>();
 		if (!showAssigned || mode === "month" || !propertiesVisibleInUI?.length) return entries;
@@ -347,7 +347,7 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat, 
 		<TaskCard key={`${entry.task.id}-${index}`} entry={entry} variant="allDay"
 			onOpen={(event) => openTask(entry.task, event)}
 			onStartFocus={startFocusAction(entry)}
-			onContextMenu={canReschedule(entry) ? event => showTaskContextMenu(plugin, entry.task, event) : undefined}
+			onContextMenu={event => showTaskContextMenu(plugin, entry.task, event)}
 			onMove={canReschedule(entry) ? (event) => beginMove(event, entry, dayIndex) : undefined}
 		/>
 	);
@@ -669,7 +669,7 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat, 
 									)}
 									<div className="taskBoardCalendarMonthTasks">
 										{(expandedDays.has(format(day, "yyyy-MM-dd")) ? dayTasks : dayTasks.slice(0, 3)).map((entry, index) => (
-											<TaskCard key={`${entry.task.id}-${index}`} entry={entry} variant="month" onOpen={(event) => openTask(entry.task, event)} />
+											<TaskCard key={`${entry.task.id}-${index}`} entry={entry} variant="month" onContextMenu={event => showTaskContextMenu(plugin, entry.task, event)} onOpen={(event) => openTask(entry.task, event)} />
 										))}
 										{dayTasks.length > 3 && (
 											<button type="button" className="taskBoardCalendarMoreTasks"
@@ -814,7 +814,7 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat, 
 																	? renderTaskCardFooter({ cardLoadingAnimation: false, propertiesVisibleInUI }, footerProperties.get(entry.task) ?? [], "icons", "span")
 																	: undefined}
 																onStartFocus={startFocusAction(entry)}
-																onContextMenu={canReschedule(entry) ? event => showTaskContextMenu(plugin, entry.task, event) : undefined}
+																onContextMenu={event => showTaskContextMenu(plugin, entry.task, event)}
 																onMove={canReschedule(entry) ? (event) => beginMove(event, entry, dayIndex) : undefined}
 																onResize={!canReschedule(entry) ? undefined : (event, startSlot, endSlot) =>
 																	startInteraction(event, {

@@ -82,7 +82,7 @@ export default function TaskCard({ entry, variant, rowHeight = 0, lane = 0, lane
 	const details = showTooltip ? calendarCardDetails(entry) : undefined;
 	const start = entry.startMinutes ?? 0;
 	const end = entry.endMinutes ?? start + HALF_HOUR_MINUTES;
-	const status = state === "completed" ? "Completed occurrence" : state === "projection" ? "Projected occurrence" : undefined;
+	const status = state === "completed" ? "Completed occurrence" : state === "cancelled" ? "Cancelled occurrence" : state === "skipped" ? "Skipped occurrence" : state === "projection" ? "Projected occurrence" : undefined;
 	const label = [title, time, status].filter(Boolean).join(" · ");
 	const kind = variant === "month" ? "Month" : variant === "timed" ? "Timed" : "AllDay";
 
