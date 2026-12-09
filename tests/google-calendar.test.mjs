@@ -10,6 +10,7 @@ const { outputFiles } = await build({
     export * from "./src/services/google_calendar/GoogleOAuth.ts";
     export * from "./src/services/google_calendar/GoogleCalendarApi.ts";
     export * from "./src/services/google_calendar/GoogleCalendarSync.ts";
+    export * from "./src/services/google_calendar/GoogleCalendarService.ts";
     export * from "./src/services/google_calendar/CalendarEventLayout.ts";
     export * from "./src/services/google_calendar/TaskSchedule.ts";
     export { applyGoogleSchedule, ensureTaskId } from "./src/services/google_calendar/TaskCalendarFiles.ts";
@@ -17,6 +18,10 @@ const { outputFiles } = await build({
     export { DEFAULT_SETTINGS } from "./src/interfaces/GlobalSettings.ts";
   ` },
   bundle: true, platform: "node", format: "esm", write: false,
+  define: {
+    TASK_BOARD_GOOGLE_OAUTH_CLIENT_ID: JSON.stringify("fixture.apps.googleusercontent.com"),
+    TASK_BOARD_GOOGLE_OAUTH_CLIENT_SECRET: JSON.stringify("desktop-fixture"),
+  },
   plugins: [{ name: "obsidian-test-adapter", setup(builder) {
     builder.onResolve({ filter: /^(obsidian|.*(?:BugReporter|OpenModals|DiffContentCompareModal)\.js)$/ }, ({ path }) => ({ path, namespace: "stub" }));
     builder.onLoad({ filter: /.*/, namespace: "stub" }, () => ({ contents: `
@@ -35,7 +40,7 @@ const { outputFiles } = await build({
   } }],
 });
 const {
-  authorizeDesktop, GoogleCalendarError, GoogleCalendarApi, GoogleCalendarSync, getTaskSchedule, scheduleToTaskFields, scheduleKey, googleEventsByDay, DEFAULT_SETTINGS, applyGoogleSchedule, ensureTaskId, extractTaskNoteProperties,
+  authorizeDesktop, GoogleCalendarError, GoogleCalendarApi, GoogleCalendarSync, GoogleCalendarService, getTaskSchedule, scheduleToTaskFields, scheduleKey, googleEventsByDay, DEFAULT_SETTINGS, applyGoogleSchedule, ensureTaskId, extractTaskNoteProperties,
 } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString("base64")}`);
 
 const dueDate = Date.UTC(2026, 11, 9, 12);
@@ -223,4 +228,121 @@ test("task notes receive a persistent ID and update only their verified schedule
   assert.equal(fm.unrelated, "Keep me");
   assert.equal(scans, 2);
   await assert.rejects(applyGoogleSchedule(plugin, task, local, changes, scheduleKey(remote), () => {}), { status: 409 });
+});
+
+test("Only Google Events signs in with the bundled client, lists calendars, and saves edits without exporting tasks", async () => {
+  const secrets = new Map();
+  const preferences = new Map();
+  const readOnly = { id: "read-only", accessRole: "reader", selected: true };
+  const primary = { id: "primary", accessRole: "owner", primary: true };
+  const hidden = { id: "hidden", accessRole: "owner", selected: true, hidden: true };
+  const plugin = {
+    app: {
+      secretStorage: { getSecret: key => secrets.get(key) ?? null, setSecret: (key, value) => secrets.set(key, value) },
+      loadLocalStorage: key => preferences.get(key),
+      saveLocalStorage: (key, value) => preferences.set(key, structuredClone(value)),
+    },
+    get vaultScanner() { assert.fail("Only Google Events must not access the vault scanner"); },
+  };
+  const start = new Date("2026-12-09T15:00:00Z");
+  const end = new Date("2026-12-09T16:00:00Z");
+  let event = { id: "existing", etag: '"1"', summary: "Original title", start: { dateTime: start.toISOString() }, end: { dateTime: end.toISOString() } };
+  const shared = { ...event, id: "shared", summary: "Shared event" };
+  const requests = [];
+  let callback;
+  let browserOpens = 0;
+  let exchange;
+  let service;
+  let reopened;
+  const originalWindow = globalThis.window;
+  const originalRequest = globalThis.googleCalendarTestRequest;
+  globalThis.window = {
+    require: module => {
+      if (module === "node:http") return http;
+      if (module === "node:crypto") return crypto;
+      assert.equal(module, "electron");
+      return { shell: { openExternal: async url => {
+        browserOpens++;
+        const auth = new URL(url);
+        const redirect = new URL(auth.searchParams.get("redirect_uri"));
+        exchange = { clientId: auth.searchParams.get("client_id"), redirect: redirect.href };
+        redirect.searchParams.set("state", auth.searchParams.get("state"));
+        redirect.searchParams.set("code", "fake-consent");
+        callback = fetch(redirect);
+        assert.equal((await callback).status, 200);
+      } } };
+    },
+  };
+  globalThis.googleCalendarTestRequest = async ({ url, method, headers, body }) => {
+    const address = new URL(url);
+    const { pathname } = address;
+    requests.push([method, pathname]);
+    if (address.origin === "https://oauth2.googleapis.com") {
+      const fields = new URLSearchParams(body);
+      if (pathname === "/revoke") {
+        assert.equal(fields.get("token"), "mock-refresh");
+        return { status: 200 };
+      }
+      assert.equal(pathname, "/token");
+      assert.equal(fields.get("client_id"), "fixture.apps.googleusercontent.com");
+      assert.equal(fields.get("client_secret"), "desktop-fixture");
+      if (fields.get("grant_type") === "authorization_code") {
+        assert.equal(exchange.clientId, fields.get("client_id"));
+        assert.equal(exchange.redirect, fields.get("redirect_uri"));
+        assert.equal(fields.get("code"), "fake-consent");
+        return { status: 200, json: { access_token: "first-token", refresh_token: "mock-refresh", expires_in: 3600 } };
+      }
+      assert.equal(fields.get("grant_type"), "refresh_token");
+      assert.equal(fields.get("refresh_token"), "mock-refresh");
+      return { status: 200, json: { access_token: "renewed-token", expires_in: 3600 } };
+    }
+    assert.equal(address.origin, "https://www.googleapis.com");
+    if (pathname === "/calendar/v3/users/me/calendarList") {
+      return { status: 200, json: { items: [primary, readOnly, hidden] } };
+    }
+    if (pathname === "/calendar/v3/calendars/primary/events") {
+      if (headers.Authorization === "Bearer first-token") return { status: 401 };
+      assert.equal(headers.Authorization, "Bearer renewed-token");
+      return { status: 200, json: { items: [event] } };
+    }
+    if (pathname === "/calendar/v3/calendars/read-only/events") {
+      return { status: 200, json: { items: [shared] } };
+    }
+    assert.equal(pathname, "/calendar/v3/calendars/primary/events/existing");
+    assert.equal(method, "PATCH");
+    assert.equal(headers["If-Match"], event.etag);
+    assert.equal(headers.Authorization, "Bearer renewed-token");
+    event = { ...event, ...JSON.parse(body), etag: '"2"' };
+    return { status: 200, json: event };
+  };
+  try {
+    service = new GoogleCalendarService(plugin);
+    await service.connect("events");
+    await callback;
+    assert.equal(service.ready, true);
+    assert.deepEqual(service.shown, ["primary", "read-only"]);
+
+    const selected = (await service.events(start, end)).events;
+    assert.deepEqual(selected.map(entry => entry.event.summary), ["Original title", "Shared event"]);
+    await assert.rejects(service.update(selected[1], { summary: "Rejected" }), /read only/);
+    await service.update(selected[0], { summary: "Edited in Task Board" });
+    service.setShown("read-only", false);
+
+    reopened = new GoogleCalendarService(plugin);
+    await reopened.refresh();
+    assert.equal(reopened.mode, "events");
+    assert.equal(browserOpens, 1);
+    assert.deepEqual((await reopened.events(start, end)).events.map(entry => entry.event.summary), ["Edited in Task Board"]);
+    await reopened.disconnect(true);
+    assert.equal(reopened.mode, undefined);
+    assert.deepEqual((await reopened.events(start, end)).events, []);
+    assert.deepEqual(requests.filter(([method]) => method === "POST" || method === "PATCH"), [
+      ["POST", "/token"], ["POST", "/token"], ["PATCH", "/calendar/v3/calendars/primary/events/existing"], ["POST", "/revoke"],
+    ]);
+  } finally {
+    service?.dispose();
+    reopened?.dispose();
+    globalThis.window = originalWindow;
+    globalThis.googleCalendarTestRequest = originalRequest;
+  }
 });

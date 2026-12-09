@@ -24,6 +24,7 @@ export function googleCalendarSettings(plugin: TaskBoard, update: () => void): S
 	});
 	const page = (mode: GoogleMode, name: string, desc: string, extra: SettingDefinition[]): SettingDefinitionPage => {
 		const connected = () => service.mode === mode;
+		const missingClient = () => mode === "events" && !oauth.sharedCredentials;
 		return { type: "page", name, desc, items: [{
 			type: "group",
 			items: [
@@ -35,7 +36,8 @@ export function googleCalendarSettings(plugin: TaskBoard, update: () => void): S
 							: oauth.authorizing ? "Finish signing in in your browser."
 								: connected() ? service.connectionError ?? (service.lastRefresh
 									? `Connected · Calendar list refreshed ${service.lastRefresh.toLocaleString()}` : "Connecting to Google Calendar…")
-									: service.mode ? "Connected in the other Google Calendar mode." : "Not connected");
+									: service.mode ? "Connected in the other Google Calendar mode."
+										: missingClient() ? "Google sign-in is not configured in this build." : "Not connected");
 						updateStatus();
 						eventEmitter.on(GOOGLE_CALENDAR_CHANGED, updateStatus);
 						return () => eventEmitter.off(GOOGLE_CALENDAR_CHANGED, updateStatus);
@@ -43,11 +45,13 @@ export function googleCalendarSettings(plugin: TaskBoard, update: () => void): S
 				},
 				action(mode === "events" ? "Sign in with Google" : "Connect Google Calendar",
 					mode === "events" ? "Sign in" : "Connect", () => service.connect(mode),
-					() => !service.mode && !oauth.authorizing,
-					() => !oauth.available || (mode === "events" && !oauth.sharedCredentials),
-					mode === "events" && !oauth.sharedCredentials
-						? "This build does not include a Task Board Google sign-in client. You can connect with your own project in Two way sync."
-						: "Opens Google in your browser. Task Board connects directly to Google Calendar."),
+					() => !service.mode && !oauth.authorizing && oauth.available && !missingClient(),
+					undefined, "Opens Google in your browser. Task Board connects directly to Google Calendar."),
+				{
+					name: "Task Board Google sign-in is unavailable",
+					desc: "Install a Task Board build configured for Google sign-in, or use your own Google Cloud project in Two way sync.",
+					visible: () => oauth.available && !service.mode && missingClient(),
+				},
 				action("Cancel sign-in", "Cancel", () => oauth.cancel(), () => oauth.authorizing),
 				action("Refresh calendar events", "Refresh now", () => service.refresh(), connected),
 				{

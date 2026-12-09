@@ -33,8 +33,18 @@ Obsidian Secret Storage holds OAuth credentials and tokens. Calendar events are 
 - Linked tasks continue to sync after automatic export is turned off. Local title changes and schedule changes are sent to Google. A compatible schedule edit in Google comes back to the linked task. If both schedules change before a sync, use the task menu to keep the Task Board schedule. Existing links stay on the calendar where they were created.
 - Deleting an event leaves the vault task intact and stops that link from exporting again. Removing a task or its date leaves the Google event intact. Task Board exports the active date of a recurring vault task as a single event; it does not mirror the entire vault recurrence series into Google.
 
-## Configure release sign-in
+<!-- coderabbit-ai-generated:v1 -->
 
-**Only Google Events** needs a Task Board owned [Google OAuth Desktop app client](https://developers.google.com/identity/protocols/oauth2/native-app), with the Calendar API enabled and consent configured for the intended audience. Set `TASK_BOARD_GOOGLE_OAUTH_CLIENT_ID` as a GitHub Actions variable and `TASK_BOARD_GOOGLE_OAUTH_CLIENT_SECRET` as an Actions secret, or supply both as environment variables to `npm run build`. These are installed app credentials: both are bundled in the distributed client and can be inspected by users. Use a dedicated Desktop app client and never supply a server or web application secret.
+<!-- coderabbit-ai-generated-section:v1:428a728193bdeafc66063ae329ce490abfb6b63d7b0ced516276778232386cbd -->
 
-A build without those values disables shared sign-in. The personal Google Cloud project option remains available. Both modes use Google's desktop loopback OAuth flow with PKCE; Obsidian mobile cannot start either connection.
+## Configure shared sign-in for a Task Board release
+
+The Task Board maintainer configures a Google Cloud project once. Users of the resulting plugin can click **Sign in with Google** without creating a project.
+
+1. In [Google Cloud Console](https://console.cloud.google.com/apis/library/calendar-json.googleapis.com), enable the Google Calendar API. In Google Auth Platform, set the app name to Task Board, configure the OAuth audience and consent screen, and add the Calendar List Read Only (`calendar.calendarlist.readonly`) and Calendar Events (`calendar.events`) scopes. Add test users while the app is in testing. For public distribution, follow [Google's OAuth verification process](https://support.google.com/cloud/answer/13463073).
+2. Create a dedicated [Desktop app OAuth client](https://developers.google.com/identity/protocols/oauth2/native-app). In the Task Board GitHub repository, open **Settings → Secrets and variables → Actions**. Set the variable `TASK_BOARD_GOOGLE_OAUTH_CLIENT_ID` and the secret `TASK_BOARD_GOOGLE_OAUTH_CLIENT_SECRET` from that client. Both values are embedded in the release bundle; use a Desktop app client dedicated to distribution.
+3. To test locally, provide the same environment variables to `npm run build -- --require-google-sign-in`, then install the resulting plugin bundle in an Obsidian Desktop test vault. Click **Sign in with Google**, grant both Calendar permissions, open an existing event in the Calendar view, and verify that a saved edit appears in Google Calendar.
+
+Tagged GitHub releases use the same required configuration check. Local builds with neither variable can still use **Two way sync** with a personal project. Both modes use Google's desktop loopback OAuth flow with PKCE and require Obsidian Desktop.
+
+<!-- /coderabbit-ai-generated:v1 -->

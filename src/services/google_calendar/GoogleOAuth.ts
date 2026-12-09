@@ -50,11 +50,24 @@ async function tokenRequest(fields: Record<string, string>, previousRefresh?: st
 	return { access: result.access_token, refresh, expires: Date.now() + result.expires_in * 1000 };
 }
 
+async function openSystemBrowser(url: string) {
+	try {
+		const { shell } = window.require("electron") as { shell?: { openExternal(url: string): Promise<void> } };
+		if (shell?.openExternal) {
+			await shell.openExternal(url);
+			return;
+		}
+	} catch {
+		// Obsidian can also open external links through its window handler.
+	}
+	window.open(url, "_blank");
+}
+
 /** The port is assigned by the OS. The callback accepts only the matching state and path. */
 export async function authorizeDesktop(
 	credentials: Credentials,
 	signal: AbortSignal,
-	openBrowser: (url: string) => void = url => { window.open(url, "_blank"); },
+	openBrowser: (url: string) => void | Promise<void> = openSystemBrowser,
 	loadModules = () => ({
 		http: window.require("node:http") as typeof import("node:http"),
 		crypto: window.require("node:crypto") as typeof import("node:crypto"),
@@ -103,8 +116,9 @@ export async function authorizeDesktop(
 				scope: scopes.join(" "), state, code_challenge: challenge, code_challenge_method: "S256",
 				access_type: "offline", prompt: "consent select_account",
 			}).toString();
-			try { openBrowser(url.href); }
-			catch { finish(new GoogleCalendarError("Couldn't open the browser for Google sign-in.")); }
+			const browserFailed = () => finish(new GoogleCalendarError("Couldn't open the browser for Google sign-in."));
+			try { void Promise.resolve(openBrowser(url.href)).catch(browserFailed); }
+			catch { browserFailed(); }
 		});
 	});
 	signal.throwIfAborted();

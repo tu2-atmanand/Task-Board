@@ -9,6 +9,14 @@ if you want to view the source, please visit the github repository of this plugi
 `;
 
 const prod = process.argv[2] === "production";
+const googleClientId = process.env.TASK_BOARD_GOOGLE_OAUTH_CLIENT_ID?.trim() ?? "";
+const googleClientSecret = process.env.TASK_BOARD_GOOGLE_OAUTH_CLIENT_SECRET?.trim() ?? "";
+
+if ((process.argv.includes("--require-google-sign-in") || googleClientId || googleClientSecret) &&
+	(!googleClientId || !googleClientSecret)) {
+	console.error("Configure both TASK_BOARD_GOOGLE_OAUTH_CLIENT_ID and TASK_BOARD_GOOGLE_OAUTH_CLIENT_SECRET to build with Google sign-in.");
+	process.exit(1);
+}
 const nodeBuiltins = builtinModules.flatMap((moduleName) =>
 	moduleName.startsWith("node:")
 		? [moduleName]
@@ -38,8 +46,8 @@ const context = await esbuild.context({
 		...nodeBuiltins,
 	],
 	define: {
-		TASK_BOARD_GOOGLE_OAUTH_CLIENT_ID: JSON.stringify(process.env.TASK_BOARD_GOOGLE_OAUTH_CLIENT_ID ?? ""),
-		TASK_BOARD_GOOGLE_OAUTH_CLIENT_SECRET: JSON.stringify(process.env.TASK_BOARD_GOOGLE_OAUTH_CLIENT_SECRET ?? ""),
+		TASK_BOARD_GOOGLE_OAUTH_CLIENT_ID: JSON.stringify(googleClientId),
+		TASK_BOARD_GOOGLE_OAUTH_CLIENT_SECRET: JSON.stringify(googleClientSecret),
 	},
 	format: "cjs",
 	loader: {

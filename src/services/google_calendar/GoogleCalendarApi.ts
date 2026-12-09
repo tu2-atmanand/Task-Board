@@ -26,6 +26,8 @@ export interface GoogleCalendar {
 	summaryOverride?: string;
 	backgroundColor?: string;
 	primary?: boolean;
+	selected?: boolean;
+	hidden?: boolean;
 	accessRole: "freeBusyReader" | "reader" | "writer" | "owner";
 }
 export const canWrite = (calendar: GoogleCalendar) => calendar.accessRole === "owner" || calendar.accessRole === "writer";

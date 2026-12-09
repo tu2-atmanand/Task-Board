@@ -46,7 +46,9 @@ export class GoogleCalendarService {
 	get target() { return this.calendars.find(c => c.id === this.settings?.target && canWrite(c)); }
 	get auto() { return this.settings?.auto === true; }
 	get shown() {
-		return this.settings?.shown ?? this.calendars.filter(c => c.primary).map(c => c.id);
+		return this.settings?.shown ?? this.calendars
+			.filter(c => c.primary || (this.mode === "events" && c.selected && !c.hidden))
+			.map(c => c.id);
 	}
 	get ready() { return !!this.account; }
 
