@@ -1,4 +1,5 @@
 import type TaskBoard from "../../../main.js";
+import { addDays, startOfDay } from "date-fns";
 import type { taskItem } from "../../interfaces/TaskItem.js";
 import { eventEmitter } from "../EventEmitter.js";
 import { canEditEvent, canWrite, GoogleCalendarApi, type GoogleCalendar, type GoogleEvent, type GoogleEventFields } from "./GoogleCalendarApi.js";
@@ -9,10 +10,12 @@ export const GOOGLE_CALENDAR_CHANGED = "GOOGLE_CALENDAR_CHANGED";
 export const GOOGLE_CALENDAR_STATUS_CHANGED = "GOOGLE_CALENDAR_STATUS_CHANGED";
 export type CalendarEntry = { calendar: GoogleCalendar; event: GoogleEvent };
 type RangeResult = { events: CalendarEntry[]; error?: string };
+type EventRange = { start: Date; end: Date };
 type AccountSettings = { shown?: string[]; target?: string; auto: boolean; bindings: Record<string, Binding> };
 
 const REFRESH_MS = 5 * 60_000;
 const settingsKey = (mode: GoogleMode, account: string) => `task-board-google:${mode}:${account}`;
+const rangeKey = (start: Date, end: Date) => `${start.toISOString()}:${end.toISOString()}`;
 
 export function googleErrorMessage(error: unknown) {
 	return error instanceof GoogleCalendarError ? error.message : "Couldn't reach Google Calendar. Try again.";
@@ -29,8 +32,10 @@ export class GoogleCalendarService {
 	private debounce?: ReturnType<typeof setTimeout>;
 	private queue = Promise.resolve();
 	private refreshing?: Promise<void>;
+	private manualRefresh?: Promise<void>;
 	private disposed = false;
-	private inFlightRanges = new Map<string, Promise<RangeResult>>();
+	private readonly eventRequests = new Map<string, Promise<RangeResult>>();
+	private readonly watchedRanges = new Map<string, EventRange & { watchers: number }>();
 
 	calendars: GoogleCalendar[] = [];
 	lastRefresh?: Date;
@@ -52,6 +57,49 @@ export class GoogleCalendarService {
 			.map(c => c.id);
 	}
 	get ready() { return !!this.account; }
+	get eventsRefreshing() { return !!this.manualRefresh; }
+
+	watchEventRange(start: Date, end: Date) {
+		const key = rangeKey(start, end);
+		const range = this.watchedRanges.get(key) ?? { start, end, watchers: 0 };
+		range.watchers++;
+		this.watchedRanges.set(key, range);
+		return () => {
+			if (--range.watchers === 0) {
+				this.watchedRanges.delete(key);
+				this.eventRequests.delete(key);
+			}
+		};
+	}
+
+	refreshEvents(): Promise<void> {
+		if (this.manualRefresh) return this.manualRefresh;
+		if (!this.mode || !this.oauth.available || this.disposed)
+			return Promise.reject(new GoogleCalendarError("Connect Google Calendar first."));
+		const generation = this.generation;
+		const refresh = (async () => {
+			await this.refresh();
+			this.check(generation);
+			const today = startOfDay(new Date());
+			const ranges = this.watchedRanges.size ? [...this.watchedRanges.values()]
+				: [{ start: today, end: addDays(today, 7) }];
+			// Wait for every visible range, even if one request fails.
+			const results = await Promise.allSettled(ranges.map(({ start, end }) => this.events(start, end)));
+			this.check(generation);
+			for (const result of results) {
+				if (result.status === "rejected") throw result.reason;
+				if (result.value.error) throw new GoogleCalendarError(result.value.error);
+			}
+		})();
+		this.manualRefresh = refresh;
+		eventEmitter.emit(GOOGLE_CALENDAR_STATUS_CHANGED);
+		return refresh.finally(() => {
+			if (this.manualRefresh === refresh) {
+				this.manualRefresh = undefined;
+				eventEmitter.emit(GOOGLE_CALENDAR_STATUS_CHANGED);
+			}
+		});
+	}
 
 	start() {
 		eventEmitter.on("TASKS_CACHE_UPDATED", this.scheduleSync);
@@ -66,7 +114,7 @@ export class GoogleCalendarService {
 	}
 
 	private invalidate() {
-		this.inFlightRanges.clear();
+		this.eventRequests.clear();
 		eventEmitter.emit(GOOGLE_CALENDAR_CHANGED);
 	}
 
@@ -80,6 +128,10 @@ export class GoogleCalendarService {
 		this.connectionError = undefined;
 		this.syncError = undefined;
 		this.refreshing = undefined;
+		if (this.manualRefresh) {
+			this.manualRefresh = undefined;
+			eventEmitter.emit(GOOGLE_CALENDAR_STATUS_CHANGED);
+		}
 		clearTimeout(this.debounce);
 		this.invalidate();
 	}
@@ -250,8 +302,8 @@ export class GoogleCalendarService {
 	events(start: Date, end: Date): Promise<RangeResult> {
 		if (!this.mode || !this.oauth.available || !this.ready) return Promise.resolve({ events: [] });
 		const generation = this.generation;
-		const key = `${start.toISOString()}:${end.toISOString()}`;
-		const existing = this.inFlightRanges.get(key);
+		const key = rangeKey(start, end);
+		const existing = this.eventRequests.get(key);
 		if (existing) return existing;
 		const shown = this.calendars.filter(c => this.shown.includes(c.id));
 		const request = (async () => {
@@ -271,10 +323,9 @@ export class GoogleCalendarService {
 			this.check(generation);
 			return { events, error: failed ? `Couldn't load ${failed} selected Google ${failed === 1 ? "calendar" : "calendars"}.` : undefined };
 		})();
-		this.inFlightRanges.set(key, request);
-		void request.finally(() => {
-			if (this.inFlightRanges.get(key) === request) this.inFlightRanges.delete(key);
-		}).catch(() => undefined);
+		this.eventRequests.set(key, request);
+		const discard = () => { if (this.eventRequests.get(key) === request) this.eventRequests.delete(key); };
+		void request.then(() => { if (!this.watchedRanges.has(key)) discard(); }, discard);
 		return request;
 	}
 

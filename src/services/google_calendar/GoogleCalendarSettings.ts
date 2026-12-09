@@ -4,6 +4,7 @@ import { canWrite } from "./GoogleCalendarApi.js";
 import { eventEmitter } from "../EventEmitter.js";
 import { GOOGLE_CALENDAR_CHANGED, GOOGLE_CALENDAR_STATUS_CHANGED, googleErrorMessage } from "./GoogleCalendarService.js";
 import { clientIdInSecret, type GoogleMode } from "./GoogleOAuth.js";
+import { showColorPicker } from "../../ui/modals/color_picker/ColorPickerModal.js";
 
 export function googleCalendarSettings(plugin: TaskBoard, update: () => void): SettingDefinitionPage {
 	const service = plugin.googleCalendar;
@@ -24,21 +25,35 @@ export function googleCalendarSettings(plugin: TaskBoard, update: () => void): S
 	});
 	const page = (mode: GoogleMode, name: string, desc: string, extra: SettingDefinition[]): SettingDefinitionPage => {
 		const connected = () => service.mode === mode;
+		const healthyConnection = () => connected() && !!service.lastRefresh && !service.connectionError;
 		const missingClient = () => mode === "events" && !oauth.sharedCredentials;
-		return { type: "page", name, desc, items: [{
+		return { type: "page", name, desc,
+			...(mode === "two-way" ? { displayValue: () => healthyConnection() ? "Connected" : "" } : {}),
+			items: [{
 			type: "group",
 			items: [
 				{
 					name: "Connection status",
 					render: setting => {
-						const updateStatus = () => setting.setDesc(!oauth.available
+						const updateStatus = () => {
+							if (healthyConnection() && service.lastRefresh) {
+								const doc = setting.descEl.ownerDocument;
+								const status = doc.createDocumentFragment();
+								const pill = doc.createElement("span");
+								pill.className = "taskBoardGoogleConnected";
+								pill.textContent = "Connected";
+								status.append(pill, ` Calendar list refreshed ${service.lastRefresh.toLocaleString()}`);
+								setting.setDesc(status);
+								return;
+							}
+							setting.setDesc(!oauth.available
 							? "Google Calendar sign-in is available on Obsidian Desktop."
 							: oauth.authorizing ? "Finish signing in in your browser."
-								: connected() ? service.connectionError ?? (service.lastRefresh
-									? `Connected · Calendar list refreshed ${service.lastRefresh.toLocaleString()}` : "Connecting to Google Calendar…")
+								: connected() ? service.connectionError ?? "Connecting to Google Calendar…"
 									: service.mode ? "Connected in the other Google Calendar mode."
 										: missingClient() ? "Google sign-in is not configured in this build."
 											: service.signInError?.mode === mode ? service.signInError.message : "Not connected");
+						};
 						updateStatus();
 						eventEmitter.on(GOOGLE_CALENDAR_CHANGED, updateStatus);
 						return () => eventEmitter.off(GOOGLE_CALENDAR_CHANGED, updateStatus);
@@ -54,7 +69,37 @@ export function googleCalendarSettings(plugin: TaskBoard, update: () => void): S
 					visible: () => oauth.available && !service.mode && missingClient(),
 				},
 				action("Cancel sign-in", "Cancel", () => oauth.cancel(), () => oauth.authorizing),
-				action("Refresh calendar events", "Refresh now", () => service.refresh(), connected),
+				{
+					name: "Refresh calendar events",
+					visible: connected,
+					render: setting => {
+						let unsubscribe: (() => void) | undefined;
+						setting.addButton(button => {
+							const render = () => {
+								const busy = service.eventsRefreshing;
+								button.setButtonText(busy ? "Refreshing…" : "Refresh now").setDisabled(busy);
+								button.buttonEl.setAttribute("aria-busy", String(busy));
+								if (busy) {
+									const spinner = button.buttonEl.ownerDocument.createElement("span");
+									spinner.className = "taskBoardGoogleRefreshSpinner";
+									spinner.setAttribute("aria-hidden", "true");
+									button.buttonEl.prepend(spinner);
+								}
+							};
+							render();
+							eventEmitter.on(GOOGLE_CALENDAR_STATUS_CHANGED, render);
+							unsubscribe = () => eventEmitter.off(GOOGLE_CALENDAR_STATUS_CHANGED, render);
+							button.onClick(async () => {
+								try {
+									await service.refreshEvents();
+									new Notice("Google Calendar events refreshed.");
+								} catch (error) { new Notice(googleErrorMessage(error)); }
+								finally { update(); }
+							});
+						});
+						return unsubscribe;
+					},
+				},
 				{
 					name: "Calendars shown",
 					desc: "Only selected calendars appear in Task Board.",
@@ -134,7 +179,38 @@ export function googleCalendarSettings(plugin: TaskBoard, update: () => void): S
 					},
 				},
 			]),
-		] }],
+		] }, {
+			type: "group",
+			heading: "Appearance",
+			items: [{
+				name: "Google Calendar event color",
+				desc: "Choose a color for Google events in the Calendar view. Clear it to use the theme color.",
+				render: setting => {
+					const data = plugin.settings.data;
+					let closePicker: (() => void) | undefined;
+					setting.addButton(button => {
+						button.setButtonText("Choose color");
+						const swatch = button.buttonEl.ownerDocument.createElement("span");
+						swatch.className = "taskBoardGoogleColorSwatch";
+						swatch.style.backgroundColor = data.googleCalendarEventColor || "var(--interactive-accent)";
+						swatch.setAttribute("aria-hidden", "true");
+						button.buttonEl.prepend(swatch);
+						const saveColor = (value: string) => {
+							data.googleCalendarEventColor = value;
+							swatch.style.backgroundColor = value || "var(--interactive-accent)";
+							eventEmitter.emit("CALENDAR_DISPLAY_CHANGED");
+							void plugin.saveSettings();
+						};
+						button.onClick(() => {
+							closePicker?.();
+							closePicker = showColorPicker(button.buttonEl, { value: data.googleCalendarEventColor, outputFormat: "hex",
+								onSelect: saveColor, onClear: () => saveColor("") });
+						});
+					});
+					return () => closePicker?.();
+				},
+			}],
+		}],
 	};
 }
 

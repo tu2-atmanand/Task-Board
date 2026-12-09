@@ -156,6 +156,7 @@ export interface globalSettingsData {
 	calendarShowAllDayRow: boolean;
 	calendarTimeDisplay: "assigned" | "actual" | "both";
 	googleCalendarVaultId?: string;
+	googleCalendarEventColor?: string;
 	taskCardStyle: taskCardStyleNames;
 	showTaskWithoutMetadata: boolean;
 	usePipeToSeparateProperties: boolean;

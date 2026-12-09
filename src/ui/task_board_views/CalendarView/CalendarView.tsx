@@ -1,6 +1,6 @@
-import { googleEventsByDay, type GoogleDayEntry } from "../../../services/google_calendar/CalendarEventLayout.js";
-import { canWrite } from "../../../services/google_calendar/GoogleCalendarApi.js";
-import { GOOGLE_CALENDAR_CHANGED, googleErrorMessage, type CalendarEntry } from "../../../services/google_calendar/GoogleCalendarService.js";
+import { googleEventsByDay, movedGoogleSchedule, type GoogleDayEntry } from "../../../services/google_calendar/CalendarEventLayout.js";
+import { canEditEvent, canWrite } from "../../../services/google_calendar/GoogleCalendarApi.js";
+import { GOOGLE_CALENDAR_CHANGED, GOOGLE_CALENDAR_STATUS_CHANGED, googleErrorMessage, type CalendarEntry } from "../../../services/google_calendar/GoogleCalendarService.js";
 import { GoogleEventModal } from "../../../services/google_calendar/GoogleEventModal.js";
 import { GoogleEventCard } from "./GoogleEventCard.js";
 import { universalDateKey, occurrenceDateValue } from "../../../core/managers/Recurrence/Instances.js";
@@ -60,7 +60,7 @@ interface CalendarViewProps {
 	searchReset?: number;
 }
 
-type CalendarInteractionKind = "select" | "move" | "resize";
+type CalendarInteractionKind = "select" | "move" | "resize" | "google-date";
 
 interface CalendarInteraction {
 	kind: CalendarInteractionKind;
@@ -73,6 +73,7 @@ interface CalendarInteraction {
 	endSlot: number;
 	active: boolean;
 	task?: taskItem;
+	google?: { entry: CalendarEntry; sourceDay: string };
 	moveDuration?: number;
 	moveStart?: number;
 	grabOffset?: number;
@@ -123,6 +124,7 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat, 
 	const dayColumnsRef = useRef<HTMLDivElement>(null);
 	const interactionRef = useRef<CalendarInteraction | null>(null);
 	const [interactionPreview, setInteractionPreview] = useState<CalendarInteractionPreview | null>(null);
+	const [googleDropDay, setGoogleDropDay] = useState<string>();
 	const [selectedSlot, setSelectedSlot] = useState<{ dateKey: string; slot: number } | null>(null);
 
 	// Align updates to the minute and refresh on return from a suspended window.
@@ -212,12 +214,20 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat, 
 	const to = format(range[range.length - 1], "yyyy-MM-dd");
 	const google = plugin.googleCalendar;
 	const [googleRevision, setGoogleRevision] = useState(0);
+	const [, renderGoogleStatus] = useState(0);
 	const [googleRange, setGoogleRange] = useState<{ from: string; to: string; events: CalendarEntry[]; error?: string }>();
 	useEffect(() => {
 		const update = () => setGoogleRevision(revision => revision + 1);
+		const updateStatus = () => renderGoogleStatus(revision => revision + 1);
 		eventEmitter.on(GOOGLE_CALENDAR_CHANGED, update);
-		return () => { eventEmitter.off(GOOGLE_CALENDAR_CHANGED, update); };
+		eventEmitter.on(GOOGLE_CALENDAR_STATUS_CHANGED, updateStatus);
+		return () => {
+			eventEmitter.off(GOOGLE_CALENDAR_CHANGED, update);
+			eventEmitter.off(GOOGLE_CALENDAR_STATUS_CHANGED, updateStatus);
+		};
 	}, []);
+	useEffect(() => google?.watchEventRange(new Date(`${from}T00:00:00`), addDays(new Date(`${to}T00:00:00`), 1)),
+		[google, from, to]);
 	useEffect(() => {
 		if (!google?.ready) { setGoogleRange(undefined); return; }
 		let active = true;
@@ -329,7 +339,7 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat, 
 		event: React.PointerEvent,
 		interaction: Omit<CalendarInteraction, "pointerId" | "startX" | "startY" | "anchorSlot" | "active">,
 	) => {
-		if (event.button !== 0 || mode === "month") return;
+		if (event.button !== 0 || (mode === "month" && interaction.kind !== "google-date")) return;
 		event.preventDefault();
 		event.stopPropagation();
 		setSelectedSlot(null);
@@ -372,6 +382,29 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat, 
 			grabOffset: start === null ? 0 : pointerMinutes - start,
 		});
 	};
+	const googleMoveHandlers = (entry: GoogleDayEntry, day: string, dayIndex = 0) => ({
+		onMove: canEditEvent(entry.google.calendar, entry.google.event) ? (event: React.PointerEvent) => {
+			const start = entry.startMinutes;
+			const timed = mode !== "month" && start !== null;
+			const top = dayColumnsRef.current?.getBoundingClientRect().top ?? 0;
+			startInteraction(event, {
+				kind: timed ? "move" : "google-date", dayIndex, startSlot: 0, endSlot: 1,
+				google: { entry: entry.google, sourceDay: day },
+				moveStart: timed ? start : undefined,
+				moveDuration: timed ? (entry.endMinutes ?? start + HALF_HOUR_MINUTES) - start : undefined,
+				grabOffset: timed ? (event.clientY - top) / rowHeight * HALF_HOUR_MINUTES - start : undefined,
+			});
+		} : undefined,
+		suppressOpen: (event: React.MouseEvent) => {
+			const suppressed = suppressClick.current && event.detail !== 0;
+			suppressClick.current = false;
+			return suppressed;
+		},
+	});
+	const googleDropTarget = (day: string) => ({
+		"data-google-drop-day": day,
+		"data-google-drop-highlight": googleDropDay === day ? "true" : undefined,
+	});
 	const startFocusAction = (entry: CalendarTask) => {
 		const sessions = plugin.pomodoroSessions;
 		const { filePath, tags } = entry.task;
@@ -381,7 +414,8 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat, 
 		};
 	};
 	const renderAllDayCard = (entry: DayEntry, index: number, dayIndex: number) => "google" in entry ? (
-		<GoogleEventCard key={entryKey(entry, index)} plugin={plugin} entry={entry} day={format(visibleDays[dayIndex], "yyyy-MM-dd")} variant="allDay" />
+		<GoogleEventCard key={entryKey(entry, index)} plugin={plugin} entry={entry} day={format(visibleDays[dayIndex], "yyyy-MM-dd")} variant="allDay"
+			{...googleMoveHandlers(entry, format(visibleDays[dayIndex], "yyyy-MM-dd"), dayIndex)} />
 	) : (
 		<TaskCard key={`${entry.task.id}-${index}`} entry={entry} variant="allDay"
 			onOpen={(event) => openTask(entry.task, event)}
@@ -466,8 +500,12 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat, 
 		if (google?.ready) {
 			if (google.calendars.some(canWrite)) menu.addItem(item => item.setTitle("New Google event").setIcon("calendar-plus")
 				.onClick(() => new GoogleEventModal(plugin, format(activeDate, "yyyy-MM-dd")).open()));
-			menu.addItem(item => item.setTitle("Refresh Google Calendar").setIcon("refresh-cw").onClick(async () => {
-				try { await google.refresh(); } catch (error) { new Notice(googleErrorMessage(error)); }
+			menu.addItem(item => item.setTitle(google.eventsRefreshing ? "Refreshing Google Calendar…" : "Refresh Google Calendar")
+				.setIcon("refresh-cw").setDisabled(google.eventsRefreshing).onClick(async () => {
+				try {
+					await google.refreshEvents();
+					new Notice("Google Calendar events refreshed.");
+				} catch (error) { new Notice(googleErrorMessage(error)); }
 			}));
 		}
 		if (mode !== "month" && showAssignedLane) {
@@ -488,7 +526,7 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat, 
 	}
 
 	useEffect(() => {
-		const host = scrollRef.current?.ownerDocument.defaultView;
+		const host = calendarRef.current?.ownerDocument.defaultView;
 		if (!host) return;
 		let frame = 0;
 		let dragPoint: { clientX: number; clientY: number } | null = null;
@@ -501,8 +539,13 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat, 
 				? Math.floor(pointerMinutes / HALF_HOUR_MINUTES) * HALF_HOUR_MINUTES
 				: originalStart + Math.round((pointerMinutes - (interaction.grabOffset ?? 0) -
 					originalStart) / HALF_HOUR_MINUTES) * HALF_HOUR_MINUTES;
-			const start = Math.max(0, Math.min(TIME_SLOTS * HALF_HOUR_MINUTES - duration, snapped));
-			return { start, end: start + duration };
+			const dayEnd = TIME_SLOTS * HALF_HOUR_MINUTES;
+			const start = Math.max(0, Math.min(dayEnd - (interaction.google ? 1 / 60 : duration), snapped));
+			return { start, end: interaction.google ? Math.min(dayEnd, start + duration) : start + duration };
+		};
+		const getGoogleDropDay = (x: number, y: number) => {
+			const target = host.document.elementFromPoint(x, y)?.closest<HTMLElement>("[data-google-drop-day]");
+			return calendarRef.current?.contains(target ?? null) ? target?.dataset.googleDropDay : undefined;
 		};
 		const previewMove = (interaction: CalendarInteraction, clientX: number, clientY: number) => {
 			const position = getGridPosition(clientX, clientY);
@@ -537,6 +580,11 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat, 
 		const handlePointerMove = (event: PointerEvent) => {
 			const interaction = interactionRef.current;
 			if (!interaction || interaction.pointerId !== event.pointerId) return;
+			if (interaction.kind === "google-date") {
+				interaction.active ||= Math.hypot(event.clientX - interaction.startX, event.clientY - interaction.startY) > 5;
+				if (interaction.active) setGoogleDropDay(getGoogleDropDay(event.clientX, event.clientY));
+				return;
+			}
 			const position = getGridPosition(event.clientX, event.clientY);
 
 			if (interaction.kind === "resize") {
@@ -588,6 +636,7 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat, 
 			const position = getGridPosition(event.clientX, event.clientY);
 			interactionRef.current = null;
 			setInteractionPreview(null);
+			setGoogleDropDay(undefined);
 
 			if (interaction.kind === "select") {
 				if (!position) return;
@@ -605,6 +654,18 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat, 
 			}
 
 			if (interaction.active) suppressClick.current = true;
+			if (interaction.google) {
+				if (!interaction.active || !google) return;
+				const { entry, sourceDay } = interaction.google;
+				const dateDrop = interaction.kind === "google-date";
+				const targetDay = dateDrop ? getGoogleDropDay(event.clientX, event.clientY)
+					: position && format(visibleDays[position.dayIndex], "yyyy-MM-dd");
+				if (!targetDay) return;
+				const shift = dateDrop ? 0 : getMoveRange(interaction, event.clientY).start - (interaction.moveStart ?? 0);
+				const changes = movedGoogleSchedule(entry.event, sourceDay, targetDay, shift);
+				if (changes) void google.update(entry, changes).catch(error => { new Notice(googleErrorMessage(error)); });
+				return;
+			}
 			if (!interaction.task || !position || !interaction.active) return;
 			const selectedDay = visibleDays[interaction.kind === "resize" ? interaction.dayIndex : position.dayIndex];
 			const { start, end } = interaction.kind === "move"
@@ -628,6 +689,7 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat, 
 			if (interactionRef.current?.pointerId !== event.pointerId) return;
 			interactionRef.current = null;
 			setInteractionPreview(null);
+			setGoogleDropDay(undefined);
 		};
 
 		host.addEventListener("pointermove", handlePointerMove);
@@ -639,10 +701,11 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat, 
 			host.removeEventListener("pointercancel", handlePointerCancel);
 			if (frame) host.cancelAnimationFrame(frame);
 		};
-	}, [visibleDays, rowHeight, mode, plugin, dateFormat, settings, settings.timeEstimateProperty, settings.universalDate, showAssigned, splitTime]);
+	}, [visibleDays, rowHeight, mode, plugin, dateFormat, settings, settings.timeEstimateProperty, settings.universalDate, showAssigned, splitTime, google]);
 
 	return (
-		<div className={`taskBoardCalendar${compactDay ? " is-compact-day" : ""}`} ref={calendarRef} onPointerDownCapture={() => { suppressClick.current = false; }}>
+		<div className={`taskBoardCalendar${compactDay ? " is-compact-day" : ""}`} ref={calendarRef} onPointerDownCapture={() => { suppressClick.current = false; }}
+			style={settings.googleCalendarEventColor ? { "--task-board-google-event-color": settings.googleCalendarEventColor } as React.CSSProperties : undefined}>
 			<header className="taskBoardCalendarHeader">
 				<div className="taskBoardCalendarHeading">
 					<CalendarDays size={20} aria-hidden="true" />
@@ -687,6 +750,9 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat, 
 						))}
 					</div>}
 					</>}
+					{google?.eventsRefreshing && <span className="taskBoardGoogleRefreshStatus" role="status">
+						<span className="taskBoardGoogleRefreshSpinner" aria-hidden="true" /> Refreshing Google Calendar…
+					</span>}
 					<button type="button" className="taskBoardCalendarIconButton taskBoardCalendarViewOptionsBtn"
 						onClick={event => openCalendarMenu(event.currentTarget)} aria-label="Calendar options" aria-haspopup="menu">
 						<EllipsisVertical size={18} aria-hidden="true" />
@@ -716,6 +782,7 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat, 
 									className={`taskBoardCalendarMonthDay${isSameMonth(day, activeDate) ? "" : " is-outside-month"}${isSameDay(day, now) ? " is-today" : ""}`}
 									role="gridcell"
 									aria-label={format(day, "EEEE, MMMM d, yyyy")}
+									{...googleDropTarget(dayKey)}
 								>
 									<div className="taskBoardCalendarMonthDayNumber">{format(day, "d")}</div>
 									{isSameDay(day, now) && (
@@ -725,7 +792,7 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat, 
 									)}
 									<div className="taskBoardCalendarMonthTasks">
 										{(expandedDays.has(format(day, "yyyy-MM-dd")) ? dayTasks : dayTasks.slice(0, 3)).map((entry, index) => "google" in entry ? (
-											<GoogleEventCard key={entryKey(entry, index)} plugin={plugin} entry={entry} day={dayKey} variant="month" />
+											<GoogleEventCard key={entryKey(entry, index)} plugin={plugin} entry={entry} day={dayKey} variant="month" {...googleMoveHandlers(entry, dayKey)} />
 										) : (
 											<TaskCard key={`${entry.task.id}-${index}`} entry={entry} variant="month" onContextMenu={event => showTaskContextMenu(plugin, entry.task, event)} onOpen={(event) => openTask(entry.task, event)} />
 										))}
@@ -780,6 +847,7 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat, 
 									<div
 										key={format(day, "yyyy-MM-dd")}
 										className={`taskBoardCalendarDayHeader${isSameDay(day, now) ? " is-today" : ""}${mode === "week" && isSameDay(day, now) ? " is-current-week-day" : ""}`}
+										{...googleDropTarget(format(day, "yyyy-MM-dd"))}
 									>
 										<div className="taskBoardCalendarDayHeaderDate">
 											{showHeaderControls && (
@@ -811,7 +879,7 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat, 
 									const key = format(day, "yyyy-MM-dd");
 									const allDayTasks = allDayByDate(key);
 									return (
-										<div className={`taskBoardCalendarAllDayCell${mode === "week" && isSameDay(day, now) ? " is-current-week-day" : ""}`} key={key}>
+										<div className={`taskBoardCalendarAllDayCell${mode === "week" && isSameDay(day, now) ? " is-current-week-day" : ""}`} key={key} {...googleDropTarget(key)}>
 											{allDayTasks.slice(0, 2).map((entry, index) => renderAllDayCard(entry, index, dayIndex))}
 											{allDayTasks.length > 2 && <button type="button"
 												className="taskBoardCalendarAllDayCount" onClick={(event) => openDrawer(event, key)}>Show all</button>}
@@ -859,14 +927,15 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat, 
 											(calendarTask) => calendarTask.startMinutes !== null,
 										);
 										return (
-											<div className={`taskBoardCalendarDayColumn${mode === "week" && isSameDay(day, now) ? " is-current-week-day" : ""}`} key={dayKey}>
+											<div className={`taskBoardCalendarDayColumn${mode === "week" && isSameDay(day, now) ? " is-current-week-day" : ""}`} key={dayKey} {...googleDropTarget(dayKey)}>
 												<div className="taskBoardCalendarHourLines"
 													style={{ height: rowHeight * TIME_SLOTS, backgroundSize: `100% ${rowHeight}px` }}>
 													{showAssignedLane && <div className="taskBoardCalendarAssignedLane">
 														{layoutTimedCards(timedTasks, entry => !("google" in entry) && canReschedule(entry) && footerProperties.get(entry.task)?.length
 															? Math.max(HALF_HOUR_MINUTES, PROPERTY_CARD_MIN_HEIGHT / rowHeight * HALF_HOUR_MINUTES)
 															: HALF_HOUR_MINUTES).map(({ entry, lane, lanes }, index) => "google" in entry ? (
-															<GoogleEventCard key={entryKey(entry, index)} plugin={plugin} entry={entry} day={dayKey} variant="timed" rowHeight={rowHeight} lane={lane} lanes={lanes} />
+															<GoogleEventCard key={entryKey(entry, index)} plugin={plugin} entry={entry} day={dayKey} variant="timed" rowHeight={rowHeight} lane={lane} lanes={lanes}
+																{...googleMoveHandlers(entry, dayKey, dayIndex)} />
 														) : (
 															<TaskCard key={`${entry.task.id}-${index}`} entry={entry} variant="timed" rowHeight={rowHeight} lane={lane} lanes={lanes}
 																onOpen={(event) => openTask(entry.task, event)}

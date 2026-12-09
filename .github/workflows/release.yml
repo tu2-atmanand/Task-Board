@@ -49,7 +49,7 @@ jobs:
                   TASK_BOARD_GOOGLE_OAUTH_CLIENT_SECRET: ${{ secrets.TASK_BOARD_GOOGLE_OAUTH_CLIENT_SECRET }}
               run: |
                   npm ci
-                  npm run build -- --require-google-sign-in
+                  npm run build
 
             - name: Attest release assets
               uses: actions/attest@59d89421af93a897026c735860bf21b6eb4f7b26 # v4

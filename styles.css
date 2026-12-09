@@ -13784,9 +13784,72 @@ button.taskBoardCalendarSlotAction {
 	box-shadow: none;
 }
 
-.taskBoardCalendarGoogleEvent {
-	border-inline-start: 3px solid var(--text-accent);
-	background-color: var(--background-modifier-hover);
+.taskBoardCalendarCard.taskBoardCalendarGoogleEvent {
+	--google-event-accent: var(--task-board-google-event-color, var(--interactive-accent));
+	background: color-mix(in srgb, var(--google-event-accent) 18%, var(--background-primary));
+	border: 1px solid color-mix(in srgb, var(--google-event-accent) 55%, transparent);
+	border-inline-start: 3px solid var(--google-event-accent);
+}
+
+.taskBoardCalendarGoogleEvent.is-draggable,
+.taskBoardCalendarGoogleEvent.is-draggable .taskBoardCalendarCardOpen {
+	cursor: grab;
+	touch-action: none;
+}
+
+.taskBoardCalendarGoogleEvent.is-draggable:active .taskBoardCalendarCardOpen {
+	cursor: grabbing;
+}
+
+.taskBoardCalendar [data-google-drop-highlight="true"] {
+	box-shadow: inset 0 0 0 2px var(--task-board-google-event-color, var(--interactive-accent));
+}
+
+.taskBoardGoogleConnected {
+	display: inline-block;
+	padding: 0.1em 0.65em;
+	border-radius: 1em;
+	background-color: color-mix(in srgb, var(--color-green) 16%, transparent);
+	color: color-mix(in srgb, var(--color-green) 65%, var(--text-normal));
+	font-weight: 600;
+}
+
+.taskBoardGoogleRefreshStatus {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.35em;
+	color: var(--text-muted);
+	font-size: var(--font-ui-small);
+}
+
+.taskBoardGoogleRefreshSpinner {
+	display: inline-block;
+	width: 0.9em;
+	height: 0.9em;
+	margin-inline-end: 0.3em;
+	vertical-align: middle;
+	border: 2px solid currentColor;
+	border-inline-end-color: transparent;
+	border-radius: 50%;
+	animation: taskBoardGoogleRefreshSpin 0.8s linear infinite;
+}
+
+.taskBoardGoogleColorSwatch {
+	display: inline-block;
+	width: 1em;
+	height: 1em;
+	margin-inline-end: 0.4em;
+	vertical-align: middle;
+	border: 1px solid var(--background-modifier-border);
+	border-radius: var(--radius-s);
+}
+
+@keyframes taskBoardGoogleRefreshSpin {
+	to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.taskBoardGoogleRefreshSpinner { animation: none; }
 }
 
 .taskBoardCalendarGoogleEvent .taskBoardCalendarCardTitle > svg {

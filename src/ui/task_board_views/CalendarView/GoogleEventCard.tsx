@@ -6,9 +6,11 @@ import { GoogleEventModal } from "../../../services/google_calendar/GoogleEventM
 import { formatClockTime } from "../../../utils/TimeEstimate.js";
 import { HALF_HOUR_MINUTES } from "./TaskCard.js";
 
-export function GoogleEventCard({ plugin, entry, day, variant, rowHeight = 0, lane = 0, lanes = 1 }: {
+export function GoogleEventCard({ plugin, entry, day, variant, rowHeight = 0, lane = 0, lanes = 1, onMove, suppressOpen }: {
 	plugin: TaskBoard; entry: GoogleDayEntry; day: string;
 	variant: "month" | "timed" | "allDay"; rowHeight?: number; lane?: number; lanes?: number;
+	onMove?: (event: React.PointerEvent) => void;
+	suppressOpen: (event: React.MouseEvent) => boolean;
 }) {
 	const { event, calendar } = entry.google;
 	const title = event.summary || "Untitled event";
@@ -19,7 +21,8 @@ export function GoogleEventCard({ plugin, entry, day, variant, rowHeight = 0, la
 	const timed = variant === "timed";
 	const kind = variant === "month" ? "Month" : timed ? "Timed" : "AllDay";
 	return (
-		<div className={`taskBoardCalendarCard taskBoardCalendar${kind}Task taskBoardCalendarGoogleEvent`}
+		<div className={`taskBoardCalendarCard taskBoardCalendar${kind}Task taskBoardCalendarGoogleEvent${onMove ? " is-draggable" : ""}`}
+			onPointerDown={onMove}
 			style={timed ? {
 				left: `calc(${lane / lanes * 100}% + 3px)`,
 				right: `calc(${(lanes - lane - 1) / lanes * 100}% + 3px)`,
@@ -28,7 +31,7 @@ export function GoogleEventCard({ plugin, entry, day, variant, rowHeight = 0, la
 			} : undefined}>
 			<button className="taskBoardCalendarCardOpen" type="button" title={`${title} · ${time} · ${calendarName}`}
 				aria-label={`${title}, ${time}, Google Calendar: ${calendarName}`}
-				onClick={() => new GoogleEventModal(plugin, day, entry.google).open()}>
+				onClick={event => { if (!suppressOpen(event)) new GoogleEventModal(plugin, day, entry.google).open(); }}>
 				<span className="taskBoardCalendarCardTitle"><CalendarDays size={12} aria-hidden="true" />{title}</span>
 				{timed && <span className="taskBoardCalendarCardTime">{time}</span>}
 			</button>

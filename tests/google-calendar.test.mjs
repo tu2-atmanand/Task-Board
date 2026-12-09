@@ -40,7 +40,7 @@ const { outputFiles } = await build({
   } }],
 });
 const {
-  authorizeDesktop, GoogleCalendarError, GoogleCalendarApi, GoogleCalendarSync, GoogleCalendarService, getTaskSchedule, scheduleToTaskFields, scheduleKey, googleEventsByDay, DEFAULT_SETTINGS, applyGoogleSchedule, ensureTaskId, extractTaskNoteProperties,
+  authorizeDesktop, GoogleCalendarError, GoogleCalendarApi, GoogleCalendarSync, GoogleCalendarService, getTaskSchedule, scheduleToTaskFields, scheduleKey, googleEventsByDay, movedGoogleSchedule, DEFAULT_SETTINGS, applyGoogleSchedule, ensureTaskId, extractTaskNoteProperties,
 } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString("base64")}`);
 
 const dueDate = Date.UTC(2026, 11, 9, 12);
@@ -87,6 +87,27 @@ test("all day events end on an exclusive date while timed events span local midn
     ["2026-12-09", ["all", null, null], ["night", 1410, 1440]],
     ["2026-12-10", ["night", 0, 120]],
   ]);
+});
+
+test("moving a displayed event segment preserves the whole timed or all-day occurrence", () => {
+  const timed = {
+    id: "recurring-instance",
+    start: { dateTime: "2026-03-07T23:00:00-05:00" },
+    end: { dateTime: "2026-03-08T05:00:00-04:00" },
+  };
+  assert.deepEqual(movedGoogleSchedule(timed, "2026-03-08", "2026-03-09"), {
+    start: { dateTime: "2026-03-09T03:00:00.000Z" },
+    end: { dateTime: "2026-03-09T08:00:00.000Z" },
+  });
+  assert.deepEqual(movedGoogleSchedule(timed, "2026-03-08", "2026-03-08", 90), {
+    start: { dateTime: "2026-03-08T05:30:00.000Z" },
+    end: { dateTime: "2026-03-08T10:30:00.000Z" },
+  });
+  assert.equal(movedGoogleSchedule(timed, "2026-03-08", "2026-03-08"), undefined);
+  const allDay = { id: "all-day", start: { date: "2026-03-07" }, end: { date: "2026-03-10" } };
+  assert.deepEqual(movedGoogleSchedule(allDay, "2026-03-08", "2026-03-10"), {
+    start: { date: "2026-03-09" }, end: { date: "2026-03-12" },
+  });
 });
 
 test("OAuth binds to loopback, rejects mismatched state, and exchanges the PKCE verifier", async () => {
@@ -254,6 +275,8 @@ test("Only Google Events signs in with the bundled client, lists calendars, and 
   let exchange;
   let service;
   let reopened;
+  let blockPrimaryEvents;
+  let primaryEventStatus = 200;
   const originalWindow = globalThis.window;
   const originalRequest = globalThis.googleCalendarTestRequest;
   globalThis.window = {
@@ -303,7 +326,8 @@ test("Only Google Events signs in with the bundled client, lists calendars, and 
     if (pathname === "/calendar/v3/calendars/primary/events") {
       if (headers.Authorization === "Bearer first-token") return { status: 401 };
       assert.equal(headers.Authorization, "Bearer renewed-token");
-      return { status: 200, json: { items: [event] } };
+      await blockPrimaryEvents?.();
+      return { status: primaryEventStatus, json: { items: [event] } };
     }
     if (pathname === "/calendar/v3/calendars/read-only/events") {
       return { status: 200, json: { items: [shared] } };
@@ -333,6 +357,22 @@ test("Only Google Events signs in with the bundled client, lists calendars, and 
     assert.equal(reopened.mode, "events");
     assert.equal(browserOpens, 1);
     assert.deepEqual((await reopened.events(start, end)).events.map(entry => entry.event.summary), ["Edited in Task Board"]);
+    const unwatch = reopened.watchEventRange(start, end);
+    const started = Promise.withResolvers();
+    const pending = Promise.withResolvers();
+    blockPrimaryEvents = () => { started.resolve(); return pending.promise; };
+    const refreshing = reopened.refreshEvents();
+    await started.promise;
+    assert.equal(reopened.eventsRefreshing, true);
+    const viewEvents = reopened.events(start, end);
+    pending.resolve();
+    await refreshing;
+    assert.equal(reopened.eventsRefreshing, false);
+    assert.equal((await viewEvents).events[0].event.summary, "Edited in Task Board");
+    primaryEventStatus = 503;
+    await assert.rejects(reopened.refreshEvents(), /Couldn't load 1 selected Google calendar/);
+    assert.equal(reopened.eventsRefreshing, false);
+    unwatch();
     await reopened.disconnect(true);
     assert.equal(reopened.mode, undefined);
     assert.deepEqual((await reopened.events(start, end)).events, []);

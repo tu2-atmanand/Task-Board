@@ -15,7 +15,15 @@ Go to **Settings → Task Board → Features and board views → Calendar → Go
 | **Only Google Events** | Sign in with Google using the Task Board OAuth client. See the selected Google calendars in Day, Week, and Month views. Open a card to see its details or change an event on a writable calendar. Vault tasks are not exported. |
 | **Two way sync** | Connect using a Desktop app client from your own Google Cloud project. In addition to viewing and editing Google events, link Task Board tasks to Google events. |
 
-Use **Calendars shown** to choose what appears. Click an event card to edit it or open it in Google Calendar. Edits to a recurring Google event apply to the selected occurrence. To create an event, choose **New Google event** in the Calendar view options. Task Board refreshes while Obsidian is open; use **Refresh Google Calendar** in the view options to refresh immediately.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:263abcc8f4583b3c7a3cd026315d8840c70dec113c48bcdeaec93347ae704fd9 -->
+
+Use **Calendars shown** to choose what appears. Click an event card to edit it or open it in Google Calendar. Drag a writable event in Day or Week to move it, or drop it on a different date in Month to keep its time and duration. All-day events stay all day. Changes to a recurring Google event apply to the selected occurrence. To create an event, choose **New Google event** in the Calendar view options.
+
+Use **Refresh Google Calendar** in Calendar options or **Refresh now** in Google Calendar settings to reload events. Set **Google Calendar event color** under **Google Calendar → Appearance** to change how cards look in Task Board.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 ## Connect your own Google Cloud project
 
@@ -57,6 +65,12 @@ The Task Board maintainer configures a Google Cloud project once. Users of the r
 2. Create a dedicated [Desktop app OAuth client](https://developers.google.com/identity/protocols/oauth2/native-app). In the Task Board GitHub repository, open **Settings → Secrets and variables → Actions**. Set the variable `TASK_BOARD_GOOGLE_OAUTH_CLIENT_ID` and the secret `TASK_BOARD_GOOGLE_OAUTH_CLIENT_SECRET` from that client. Both values are embedded in the release bundle; use a Desktop app client dedicated to distribution.
 3. To test locally, provide the same environment variables to `npm run build -- --require-google-sign-in`, then install the resulting plugin bundle in an Obsidian Desktop test vault. Click **Sign in with Google**, grant both Calendar permissions, open an existing event in the Calendar view, and verify that a saved edit appears in Google Calendar.
 
-Tagged GitHub releases use the same required configuration check. Local builds with neither variable can still use **Two way sync** with a personal project. Both modes use Google's desktop loopback OAuth flow with PKCE and require Obsidian Desktop.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:440e1522497f79f97709b08ca4d4ac60ca52ac346fb71a91dfe06591215a4971 -->
+
+Tagged GitHub releases and local builds can ship without the shared credentials. **Two way sync** remains available with a personal project. Use `--require-google-sign-in` when you want a local build to require the shared client. Both modes use Google's desktop loopback OAuth flow with PKCE and require Obsidian Desktop.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 <!-- /coderabbit-ai-generated:v1 -->
