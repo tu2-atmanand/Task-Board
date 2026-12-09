@@ -1,3 +1,4 @@
+import { GOOGLE_EVENT_NOTE_KEY, readEventNoteLink } from "../../services/google_calendar/GoogleEventNoteData.js";
 import { canOverrideInstanceProperty, occurrenceDateFields, occurrenceOutcome, occurrenceOutcomeDates, occurrenceDay, occurrenceDateValue, readModifiedInstances, universalDateKey, writeModifiedInstances, type ModifiedInstance } from "../../core/managers/Recurrence/Instances.js";
 import { readTimeEntries } from "../../core/managers/Pomodoro/TimeEntries.js";
 // /src/utils/TaskNoteUtils.ts
@@ -181,6 +182,8 @@ export function extractTaskNoteProperties(
 		}
 	}
 
+	const eventLink = readEventNoteLink(frontmatter[GOOGLE_EVENT_NOTE_KEY]);
+	if (eventLink) taskItemData.googleCalendarEvent = JSON.stringify(eventLink);
 	const timeEntries = readTimeEntries(frontmatter.timeEntries);
 	if (timeEntries) taskItemData.timeEntries = timeEntries;
 	if (taskItemData[DEFAULT_TASK_CACHE_KEYS.Recurrence]) {

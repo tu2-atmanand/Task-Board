@@ -403,7 +403,7 @@ test("recurring task notes keep occurrence identity when moved and advance only 
  const file = { path: "note.md" };
  const plugin = {
   settings: { data: {
-   universalDate: "scheduledDate", calendarShowRecurringOccurrences: true, calendarShowCompletedTasks: true,
+   universalDate: "scheduledDate", calendarView: { calendarShowRecurringOccurrences: true, calendarShowCompletedTasks: true },
    dateFormat: "yyyy-MM-dd", dateTimeFormat: "yyyy-MM-dd HH:mm", taskNoteIdentifierTag: "taskNote",
    taskProperties: [prop("scheduledDate", "planned", "date"), prop("startDate", "start", "date"),
     prop("endDate", "end", "date"), prop("dueDate", "due", "date"), prop("title", "title"),
@@ -461,7 +461,7 @@ test("occurrence outcomes use configured statuses and revert only the selected o
  const plugin = {
   settings: { data: {
    universalDate: "scheduledDate", dateFormat: "yyyy-MM-dd", dateTimeFormat: "yyyy-MM-dd HH:mm",
-   taskNoteIdentifierTag: "taskNote", calendarShowRecurringOccurrences: true,
+   taskNoteIdentifierTag: "taskNote", calendarView: { calendarShowRecurringOccurrences: true },
    taskProperties: [property("scheduledDate", "planned", "date"), property("dueDate", "due", "date"),
     property("status", "state"), property("time", "time"), property("recurrence", "recurrence"), property("tags", "tags", "list")],
    customStatuses: [{ symbol: " ", name: "Todo", type: "TODO" }, { symbol: "d", name: "Delivered", type: "DONE" },

@@ -4,6 +4,7 @@ import { canWrite } from "./GoogleCalendarApi.js";
 import { eventEmitter } from "../EventEmitter.js";
 import { GOOGLE_CALENDAR_CHANGED, GOOGLE_CALENDAR_STATUS_CHANGED, googleErrorMessage } from "./GoogleCalendarService.js";
 import { clientIdInSecret, type GoogleMode } from "./GoogleOAuth.js";
+import { eventNoteFolder } from "./GoogleEventNotes.js";
 import { showColorPicker } from "../../ui/modals/color_picker/ColorPickerModal.js";
 
 export function googleCalendarSettings(plugin: TaskBoard, update: () => void): SettingDefinitionPage {
@@ -211,7 +212,7 @@ export function googleCalendarSettings(plugin: TaskBoard, update: () => void): S
 							},
 							{
 								name: "Automatically sync eligible tasks",
-								desc: "Exports tasks with a universal date and a time, or a date and time with a duration. Leave off to use Sync to Google Calendar from each task's menu.",
+								desc: "Exports tasks with a universal date and a time, or a date and time with a duration. Use Google Calendar → Sync in Google in a task’s menu to export it manually.",
 								visible: () =>
 									service.mode === "two-way" && service.ready,
 								render: (setting) => {
@@ -310,24 +311,37 @@ export function googleCalendarSettings(plugin: TaskBoard, update: () => void): S
 				items: [
 					{
 						name: "Auto convert an event to task-note",
-						desc: "Store an event fetched from the Google Calendar as a task-note. This will help to cache the events locally and also create an archive even when the event is deleted on Google Calendar.",
-						render: (setting) => {
-							const data = plugin.settings.data;
-							let closePicker: (() => void) | undefined;
-							setting.addToggle((toggle) =>
-								toggle
-									.setValue(
-										data.calendarView.autoConvertEventToNote,
-									)
-									.onChange((value) => {
-										data.calendarView.autoConvertEventToNote =
-											value;
-										eventEmitter.emit(
-											"REMINDER_DELIVERY_CHANGED",
-										);
-									}),
-							);;
-							return () => closePicker?.();
+						desc: "Save fetched single events as task notes when connected in Two way sync. Previously imported notes stay in the vault.",
+						render: setting => {
+							const data = plugin.settings.data.calendarView;
+							setting.addToggle(toggle => toggle.setValue(data.autoConvertEventToNote).onChange(async value => {
+								data.autoConvertEventToNote = value;
+								await plugin.saveSettings();
+								if (value && service.mode === "two-way" && service.ready) {
+									try { await service.refreshEvents(); }
+									catch (error) { new Notice(googleErrorMessage(error)); }
+								}
+							}));
+						},
+					},
+					{
+						name: "New event note folder",
+						desc: "Vault folder for manually or automatically imported events. Leave blank to use the vault root.",
+						render: setting => {
+							const data = plugin.settings.data.calendarView;
+							setting.addText(text => {
+								text.setValue(data.newNoteFolder);
+								text.inputEl.addEventListener("change", () => {
+									try {
+										data.newNoteFolder = eventNoteFolder(text.getValue());
+										text.setValue(data.newNoteFolder);
+										void plugin.saveSettings();
+									} catch (error) {
+										text.setValue(data.newNoteFolder);
+										new Notice(googleErrorMessage(error));
+									}
+								});
+							});
 						},
 					},
 				],

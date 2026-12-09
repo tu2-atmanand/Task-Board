@@ -1,3 +1,4 @@
+import { eventNoteKey, readEventNoteLink } from "../../../services/google_calendar/GoogleEventNoteData.js";
 import { googleEventsByDay, movedGoogleSchedule, type GoogleDayEntry } from "../../../services/google_calendar/CalendarEventLayout.js";
 import { canEditEvent, canWrite } from "../../../services/google_calendar/GoogleCalendarApi.js";
 import { GOOGLE_CALENDAR_CHANGED, GOOGLE_CALENDAR_STATUS_CHANGED, googleErrorMessage, type CalendarEntry } from "../../../services/google_calendar/GoogleCalendarService.js";
@@ -239,11 +240,18 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat, 
 			});
 		return () => { active = false; };
 	}, [google, from, to, googleRevision]);
-	const googleByDate = useMemo(() => google?.ready && googleRange?.from === from && googleRange.to === to
-		? googleEventsByDay(googleRange.events, from, to) : new Map<string, GoogleDayEntry[]>(), [google, googleRange, from, to, googleRevision]);
-	const showAssignedLane = showAssigned || googleByDate.size > 0;
-	const splitTime = showAssignedLane && showActual;
-	const showAllDayRow = showAssignedLane && (settings.calendarView.calendarShowAllDayRow ?? true);
+	const googleByDate = useMemo(() => {
+		if (!google?.ready || googleRange?.from !== from || googleRange.to !== to) return new Map<string, GoogleDayEntry[]>();
+		const represented = new Set<string>();
+		for (const task of [...tasks.Pending, ...tasks.Completed]) {
+			const link = readEventNoteLink(task.googleCalendarEvent);
+			if (link?.accountId === google.accountId && link)
+				represented.add(eventNoteKey(link.calendarId, link.eventId));
+		}
+		// In actual-time mode, linked notes are still calendar events and stay visible in the assigned lane.
+		return googleEventsByDay(googleRange.events.filter(({ calendar, event }) =>
+			!represented.has(eventNoteKey(calendar.id, event.id))), from, to);
+	}, [google, googleRange, from, to, googleRevision, tasks]);
 	const today = format(now, "yyyy-MM-dd");
 	const currentMinute = now.getHours() * 60 + now.getMinutes();
 	const currentTimeTop = currentMinute / HALF_HOUR_MINUTES * rowHeight;
@@ -251,12 +259,16 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat, 
 	const tasksByDate = useMemo(() => assignedTimeByDay(plugin, tasks, from, to, today),
 		[tasks, settings.timeEstimateProperty, settings.universalDate, settings.taskProperties, settings.taskNoteIdentifierTag, showOccurrences, showCompleted, from, to, today, plugin, googleRevision]);
 
+	const showAssignedLane = showAssigned || googleByDate.size > 0 || [...tasksByDate.values()].some(entries => entries.some(entry => entry.googleEventNote));
+	const splitTime = showAssignedLane && showActual;
+	const showAllDayRow = showAssignedLane && settings.calendarView.calendarShowAllDayRow;
+
 	const sessionsByDate = useMemo(() => showActual
 		? actualTimeByDay(showCompleted ? [...tasks.Pending, ...tasks.Completed] : tasks.Pending, visibleDays, now)
 		: new Map<string, CalendarTask[]>(), [showActual, showCompleted, tasks, visibleDays, now]);
 
 	const entriesForDay = (key: string): DayEntry[] => [
-		...(showAssigned ? tasksByDate.get(key) ?? [] : []),
+		...(tasksByDate.get(key) ?? []).filter(entry => showAssigned || entry.googleEventNote),
 		...(googleByDate.get(key) ?? []),
 	];
 	const allDayByDate = (key: string) => entriesForDay(key).filter(entry => entry.startMinutes === null);

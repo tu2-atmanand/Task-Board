@@ -51,7 +51,7 @@ export class GoogleCalendarSync {
 			}
 		}
 		const candidates = manualTask ? [manualTask] : tasks.filter(task =>
-			!bindings[String(task.legacyId)]?.deleted &&
+			!task.googleCalendarEvent && !bindings[String(task.legacyId)]?.deleted &&
 			(bindings[String(task.legacyId)] || (auto && target && this.eligible(task, true))));
 		let firstError: unknown;
 		let changed = false;

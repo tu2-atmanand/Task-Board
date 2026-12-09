@@ -15,6 +15,7 @@ export interface GoogleEvent extends GoogleEventFields {
 	htmlLink?: string;
 	status?: string;
 	recurringEventId?: string;
+	recurrence?: string[];
 	eventType?: string;
 	locked?: boolean;
 	organizer?: { self?: boolean };
@@ -101,6 +102,12 @@ export class GoogleCalendarApi {
 	listTaskEvents(calendarId: string, vaultId: string) {
 		return this.pages<GoogleEvent>(this.path(calendarId), {
 			privateExtendedProperty: `taskBoardVault=${vaultId}`, maxResults: "250",
+		});
+	}
+
+	listNoteEvents(calendarId: string, noteKey: string) {
+		return this.pages<GoogleEvent>(this.path(calendarId), {
+			privateExtendedProperty: `taskBoardNote=${noteKey}`, maxResults: "250",
 		});
 	}
 

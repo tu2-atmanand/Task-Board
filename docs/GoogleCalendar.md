@@ -46,10 +46,30 @@ To inspect the attempt, open **Developer Tools → Console** in Obsidian Desktop
 
 <!-- /coderabbit-ai-generated:v1 -->
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:208185efcc1df388202b95aa516f2902c91bd3b50c4a138e5afc5cf1ac8397b4 -->
+
+## Map Google events to task notes
+
+In **Two way sync**, open a single Google event and choose **Create task note**. To save single events as Task Board fetches them, enable **Auto convert an event to task-note** under **Google Calendar → Storage**. Choose the **New event note folder** and include it in Task Board's vault scan. Imported notes can appear in the Calendar from the local task cache before Google responds.
+
+Each note keeps its Task Board ID. Its `googleCalendarEvent` frontmatter records the Google account, calendar and event IDs, plus the last synced title, schedule, location, and description. Background refreshes update this record and reconcile title and schedule changes. If the note and Google change the same field differently, Task Board reports a conflict in **Task sync status**. Make the values agree and refresh again. Events deleted in Google leave an archived task note.
+
+To send a normal task note to Google, give it a universal date, select a writable **Task event calendar**, and choose **Google Calendar → Sync in Google** in the task menu. **Remove from Google** deletes the linked event and clears its Google frontmatter while keeping the task note. Recurring Google events and instances remain visible as Google events; importing their recurrence into task notes is not supported yet.
+
 ## Sync tasks
 
-- Enable **Automatically sync eligible tasks** to export scanned tasks that have the configured universal date plus a valid **Time**. A **Duration** also qualifies when the universal date property is configured as **Date-time**. The setting is off by default. Sync sends the task title and schedule to the selected Google calendar and adds a Task Board ID to a task if needed.
-- Choose **Sync to Google Calendar** in a task's context menu to link it manually. A manually linked date-only task without a time becomes an all-day event.
+- Enable **Automatically sync eligible tasks**
+
+<!-- /coderabbit-ai-generated:v1 --> to export scanned tasks that have the configured universal date plus a valid **Time**. A **Duration** also qualifies when the universal date property is configured as **Date-time**. The setting is off by default. Sync sends the task title and schedule to the selected Google calendar and adds a Task Board ID to a task if needed.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:a7570c604a2dfb30441a9d001c136484dc0d1d137f0bdaa32826b52333c4efbd -->
+
+- Choose **Google Calendar → Sync in Google** in a task's context menu to link it manually. A manually linked date-only task without a time becomes an all-day event.
+
+<!-- /coderabbit-ai-generated:v1 -->
 - Linked tasks continue to sync after automatic export is turned off. Local title changes and schedule changes are sent to Google. A compatible schedule edit in Google comes back to the linked task. If both schedules change before a sync, use the task menu to keep the Task Board schedule. Existing links stay on the calendar where they were created.
 - Deleting an event leaves the vault task intact and stops that link from exporting again. Removing a task or its date leaves the Google event intact. Task Board exports the active date of a recurring vault task as a single event; it does not mirror the entire vault recurrence series into Google.
 

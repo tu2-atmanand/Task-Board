@@ -95,6 +95,7 @@ import {
 	checkAndNotifyV2MigrationsRequired,
 	openMigrationModal,
 } from "./src/settings/2_x_x_Migrations/MigrationUtils.js";
+import { migrateCalendarView } from "./src/settings/CalendarViewSettings.js";
 import { migrateReminderSettings } from "./src/settings/ReminderSettings.js";
 import { migrateSettings } from "./src/settings/SettingSynchronizer.js";
 import { TaskBoardSettingTab } from "./src/settings/TaskBoardSettingTab.js";
@@ -463,6 +464,7 @@ export default class TaskBoard extends Plugin {
 				...DEFAULT_SETTINGS.data,
 				...storedSettings?.data,
 				...migrateReminderSettings(storedSettings?.data),
+				calendarView: migrateCalendarView(storedSettings?.data),
 			},
 		};
 		this.settings.data.notificationService = normalizePhoneNotificationService(

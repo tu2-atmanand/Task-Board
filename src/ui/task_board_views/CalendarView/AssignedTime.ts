@@ -11,6 +11,9 @@ import { HALF_HOUR_MINUTES, type CalendarTask } from "./TaskCard.js";
 
 import { parseClockTime } from "../../../utils/ClockTime.js";
 import { getTaskSchedule } from "../../../services/google_calendar/TaskSchedule.js";
+import { mappedNoteSchedule } from "../../../services/google_calendar/GoogleEventNoteSchedule.js";
+import { readEventNoteLink } from "../../../services/google_calendar/GoogleEventNoteData.js";
+import { googleEventsByDay } from "../../../services/google_calendar/CalendarEventLayout.js";
 
 const getTaskTimeRange = (value: string): { start: number; end: number } | null => {
 	if (!value.trim()) return null;
@@ -25,8 +28,8 @@ const getTaskTimeRange = (value: string): { start: number; end: number } | null 
 
 export function assignedTimeByDay(plugin: TaskBoard, tasks: taskJsonMerged, from: string, to: string, today: string) {
 	const settings = plugin.settings.data;
-	const showOccurrences = settings.calendarShowRecurringOccurrences ?? false;
-	const showCompleted = settings.calendarShowCompletedTasks ?? true;
+	const showOccurrences = settings.calendarView?.calendarShowRecurringOccurrences ?? false;
+	const showCompleted = settings.calendarView?.calendarShowCompletedTasks ?? true;
 	const grouped = new Map<string, CalendarTask[]>();
 	const taskDate = (task: taskItem, key: DEFAULT_TASK_CACHE_KEYS) => {
 		const value = task[key];
@@ -50,6 +53,25 @@ export function assignedTimeByDay(plugin: TaskBoard, tasks: taskJsonMerged, from
 			entries.push({ task: item, dateKey, state, timeLabel: start === undefined ? item.time : `${formatClockTime(start)} · ${duration} min`, startMinutes: time?.start ?? null, endMinutes: time?.end ?? null });
 			grouped.set(dateKey, entries);
 		};
+		const eventNote = readEventNoteLink(task.googleCalendarEvent);
+		if (eventNote && !recurring) {
+			if (finished && !showCompleted) return;
+			const local = getTaskSchedule(settings, task, false);
+			const schedule = mappedNoteSchedule(eventNote, local);
+			const event = { id: eventNote.eventId, ...schedule };
+			for (const [day, rows] of googleEventsByDay([{
+				calendar: { id: eventNote.calendarId, summary: "", accessRole: "reader" }, event,
+			}], from, to)) {
+				const groupedEntries = grouped.get(day) ?? [];
+				for (const row of rows) {
+					const timeLabel = row.startMinutes === null ? undefined
+						: `${formatClockTime(Math.floor(row.startMinutes))} – ${formatClockTime(Math.floor(row.endMinutes ?? row.startMinutes))}`;
+					groupedEntries.push({ task, dateKey: day, startMinutes: row.startMinutes, endMinutes: row.endMinutes, timeLabel, googleEventNote: true });
+				}
+				grouped.set(day, groupedEntries);
+			}
+			return;
+		}
 		if (!recurring) {
 			const dateTime = getDurationDate(settings, task);
 			const linkedBoundary = plugin.googleCalendar?.hasLink(task) ? getTaskSchedule(settings, task, false)?.start : undefined;

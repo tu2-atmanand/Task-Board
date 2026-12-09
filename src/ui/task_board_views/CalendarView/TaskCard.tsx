@@ -21,6 +21,7 @@ export interface CalendarTask {
 	state?: OccurrenceState;
 	sessionId?: string;
 	session?: TaskTimeSession;
+	googleEventNote?: boolean;
 }
 
 /** Put overlapping timed cards side by side so each can be opened. */
@@ -88,7 +89,7 @@ export default function TaskCard({ entry, variant, rowHeight = 0, lane = 0, lane
 
 	return createElement("div",
 		{
-			className: `taskBoardCalendarCard taskBoardCalendar${kind}Task${state ? ` is-${state}` : ""}${entry.sessionId ? " is-actual" : ""}${onMove ? " is-draggable" : ""}`,
+			className: `taskBoardCalendarCard taskBoardCalendar${kind}Task${state ? ` is-${state}` : ""}${entry.sessionId ? " is-actual" : ""}${entry.googleEventNote ? " taskBoardCalendarGoogleEvent" : ""}${onMove ? " is-draggable" : ""}`,
 			style: timed ? {
 				left: `calc(${lane / lanes * 100}% + 3px)`,
 				right: `calc(${(lanes - lane - 1) / lanes * 100}% + 3px)`,

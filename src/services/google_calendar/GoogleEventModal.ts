@@ -82,6 +82,28 @@ export class GoogleEventModal extends Modal {
 					this.contentEl.createEl("a", { text: "Open in Google Calendar", href: url.href, attr: { target: "_blank", rel: "noopener noreferrer" } });
 			} catch { /* Ignore malformed external URLs. */ }
 		}
+		if (event) {
+			new Setting(this.contentEl)
+				.setName("Inspect Google event data")
+				.setDesc("Print the full event object to Developer Tools. It can include private event details.")
+				.addButton(button => button.setButtonText("Log to console").onClick(() => {
+					console.info("[Task Board] [Google Calendar] Event data", event);
+					new Notice("Google event data logged to Developer Tools.");
+				}));
+		}
+		if (entry && service.canImportEvent(entry)) {
+			new Setting(this.contentEl).setName("Create linked task note")
+				.addButton(button => button.setButtonText("Create task note").onClick(async () => {
+					button.setDisabled(true);
+					try {
+						const file = await service.importEventNote(entry);
+						this.close();
+						await this.plugin.app.workspace.getLeaf(false).openFile(file);
+					} catch (error) { new Notice(googleErrorMessage(error)); }
+					finally { button.setDisabled(false); }
+				}));
+		}
+
 		if (!writable) return;
 		new Setting(this.contentEl).addButton(button => button.setButtonText("Save").setCta().onClick(async () => {
 			const scheduleChanged = !entry || allDay !== !!event?.start?.date || start !== originalStart || end !== originalEnd;

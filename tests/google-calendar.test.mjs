@@ -11,6 +11,10 @@ const { outputFiles } = await build({
     export * from "./src/services/google_calendar/GoogleCalendarApi.ts";
     export * from "./src/services/google_calendar/GoogleCalendarSync.ts";
     export * from "./src/services/google_calendar/GoogleCalendarService.ts";
+    export * from "./src/services/google_calendar/GoogleEventNotes.ts";
+    export * from "./src/services/google_calendar/GoogleEventNoteData.ts";
+    export * from "./src/settings/CalendarViewSettings.ts";
+    export { assignedTimeByDay } from "./src/ui/task_board_views/CalendarView/AssignedTime.ts";
     export * from "./src/services/google_calendar/CalendarEventLayout.ts";
     export * from "./src/services/google_calendar/TaskSchedule.ts";
     export { applyGoogleSchedule, ensureTaskId } from "./src/services/google_calendar/TaskCalendarFiles.ts";
@@ -23,8 +27,9 @@ const { outputFiles } = await build({
     TASK_BOARD_GOOGLE_OAUTH_CLIENT_SECRET: JSON.stringify("desktop-fixture"),
   },
   plugins: [{ name: "obsidian-test-adapter", setup(builder) {
-    builder.onResolve({ filter: /^(obsidian|.*(?:BugReporter|OpenModals|DiffContentCompareModal)\.js)$/ }, ({ path }) => ({ path, namespace: "stub" }));
-    builder.onLoad({ filter: /.*/, namespace: "stub" }, () => ({ contents: `
+    builder.onResolve({ filter: /^(obsidian|.*(?:BugReporter|OpenModals|DiffContentCompareModal|FileSystem)\.js)$/ }, ({ path }) => ({ path, namespace: "stub" }));
+    builder.onLoad({ filter: /.*/, namespace: "stub" }, () => ({ contents: String.raw`
+      export const createFolderRecursively = (app, folder) => app.vault.createFolder(folder).then(() => true);
       export const requestUrl = options => globalThis.googleCalendarTestRequest(options);
       export const moment = {};
       export const Notice = class {};
@@ -32,6 +37,10 @@ const { outputFiles } = await build({
       export const Platform = { isDesktopApp: true };
       export const parseYaml = JSON.parse;
       export const stringifyYaml = JSON.stringify;
+      export const getFrontMatterInfo = content => {
+        const end = content.indexOf("\n---", 4);
+        return { exists: content.startsWith("---\n") && end >= 0, frontmatter: content.slice(4, end) };
+      };
       export const normalizePath = path => path;
       export const openDiffContentCompareModal = () => {};
       export const isTheContentDiffAreOnlySpaces_V2 = () => false;
@@ -40,7 +49,7 @@ const { outputFiles } = await build({
   } }],
 });
 const {
-  authorizeDesktop, GoogleCalendarError, GoogleCalendarApi, GoogleCalendarSync, GoogleCalendarService, getTaskSchedule, scheduleToTaskFields, scheduleKey, googleEventsByDay, movedGoogleSchedule, DEFAULT_SETTINGS, applyGoogleSchedule, ensureTaskId, extractTaskNoteProperties,
+  authorizeDesktop, GoogleCalendarError, GoogleCalendarApi, GoogleCalendarSync, GoogleCalendarService, getTaskSchedule, scheduleToTaskFields, scheduleKey, googleEventsByDay, movedGoogleSchedule, DEFAULT_SETTINGS, applyGoogleSchedule, ensureTaskId, extractTaskNoteProperties, GoogleEventNotes, readEventNoteLink, migrateCalendarView, assignedTimeByDay,
 } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString("base64")}`);
 
 const dueDate = Date.UTC(2026, 11, 9, 12);
@@ -440,4 +449,143 @@ test("OAuth logs a rejected token exchange without printing credentials, codes, 
     console.info = originalInfo;
     globalThis.googleCalendarTestRequest = originalRequest;
   }
+});
+
+test("moving calendar settings preserves legacy preferences and fills partial nested settings", () => {
+  const data = migrateCalendarView({
+    calendarShowAllDayRow: false,
+    calendarTimeDisplay: "both",
+    googleCalendarVaultId: "existing-vault-identity",
+    googleCalendarEventColor: "#cd4700",
+    calendarView: { calendarTimeDisplay: "actual", autoConvertEventToNote: true, newNoteFolder: "Events" },
+  });
+  assert.equal(data.calendarShowAllDayRow, false);
+  assert.equal(data.calendarTimeDisplay, "actual");
+  assert.equal(data.googleCalendarVaultId, "existing-vault-identity");
+  assert.equal(data.googleCalendarEventColor, "#cd4700");
+  assert.equal(data.autoConvertEventToNote, true);
+  assert.equal(data.newNoteFolder, "Events");
+  assert.equal(data.newTaskType, DEFAULT_SETTINGS.data.calendarView.newTaskType);
+  assert.equal(migrateCalendarView({ calendarView: { googleCalendarEventColor: "" }, googleCalendarEventColor: "#aaa" }).googleCalendarEventColor, "");
+});
+
+test("single Google events become distinct offline task notes, reconcile changes, and unlink after deletion", async () => {
+  const data = structuredClone(DEFAULT_SETTINGS.data);
+  data.calendarView.newNoteFolder = "";
+  const prop = key => data.taskProperties.find(prop => prop.key === key).id;
+  const files = new Map();
+  const storage = new Map();
+  let nextId = 9;
+  const plugin = {
+    settings: { ...DEFAULT_SETTINGS, data },
+    app: {
+      metadataCache: { getFileCache: file => ({ frontmatter: file.fm }) },
+      vault: {
+        getFileByPath: path => files.get(path),
+        getMarkdownFiles: () => [...files.values()],
+        read: async file => "---\n" + JSON.stringify(file.fm) + "\n---\n" + file.body,
+        create: async (path, text) => {
+          const file = { path, basename: path.split("/").at(-1).slice(0, -3), fm: JSON.parse(text.split("\n")[1]), body: "" };
+          assert.equal(files.has(path), false);
+          files.set(path, file);
+          return file;
+        },
+      },
+      fileManager: { processFrontMatter: async (file, update) => { update(file.fm); } },
+    },
+    vaultScanner: { generateTaskId: () => String(nextId++), extractTasksFromFiles: async () => true },
+  };
+  const calendar = { id: "work", accessRole: "owner" };
+  const otherCalendar = { id: "private", accessRole: "owner" };
+  const key = (id, eventId) => `${id}:${eventId}`;
+  const event = { id: "original-google-id", summary: "Workshop", location: "Studio", etag: '"one"',
+    start: { date: "2026-12-08" }, end: { date: "2026-12-11" }, attendees: [{ email: "unused@example.invalid" }] };
+  storage.set(key(calendar.id, event.id), event);
+  let patches = 0;
+  let deletes = 0;
+  let inserts = 0;
+  const api = {
+    getEvent: async (calendarId, id) => {
+      const event = storage.get(key(calendarId, id));
+      if (!event) throw new GoogleCalendarError("Missing", 404);
+      return event;
+    },
+    listNoteEvents: async () => [],
+    createEvent: async (calendarId, fields) => {
+      inserts++;
+      const result = { id: "google-assigned-id", ...fields };
+      storage.set(key(calendarId, result.id), result);
+      return result;
+    },
+    updateEvent: async (calendarId, existing, fields) => {
+      patches++;
+      assert.equal(existing.etag, storage.get(key(calendarId, existing.id)).etag);
+      const result = { ...existing, ...fields };
+      storage.set(key(calendarId, existing.id), result);
+      return result;
+    },
+    deleteEvent: async (calendarId, event) => { deletes++; storage.delete(key(calendarId, event.id)); },
+  };
+  const context = { accountId: "test-account", calendars: [calendar, otherCalendar], api, assertCurrent() {} };
+  const toTask = file => {
+    const fields = extractTaskNoteProperties(file.fm, plugin.settings);
+    return { ...fields, legacyId: fields.id, filePath: file.path };
+  };
+  let notes = new GoogleEventNotes(plugin);
+  await notes.importFetched(context, [{ calendar, event }, { calendar, event }, {
+    calendar, event: { ...event, id: "instance-id", recurringEventId: "series" },
+  }], () => true);
+  assert.equal(files.size, 1);
+  const [file] = files.values();
+  assert.equal(file.fm[prop("id")], "9");
+  assert.equal(file.fm.googleCalendarEvent.eventId, event.id);
+  assert.equal(file.fm.googleCalendarEvent.event.location, "Studio");
+  assert.equal(file.fm.googleCalendarEvent.event.attendees, undefined);
+  const offline = assignedTimeByDay(plugin, { Pending: [toTask(file)], Completed: [] }, "2026-12-08", "2026-12-12", "2026-12-09");
+  assert.deepEqual([...offline.keys()], ["2026-12-08", "2026-12-09", "2026-12-10"]);
+  assert.equal(offline.get("2026-12-10")[0].startMinutes, null);
+  notes = new GoogleEventNotes(plugin); // Fresh index; the frontmatter is the durable identity.
+  assert.equal(await notes.import(context, { calendar, event: { ...event, summary: "Renamed in Google" } }), file);
+  assert.notEqual(await notes.import(context, { calendar: otherCalendar, event }), file);
+  storage.set(key(otherCalendar.id, event.id), event);
+
+  file.body = "User's notes";
+  file.fm.extra = "custom field";
+  file.fm[prop("title")] = "Workshop prep";
+  const moved = { ...event, etag: '"two"', start: { date: "2026-12-09" }, end: { date: "2026-12-12" } };
+  storage.set(key(calendar.id, event.id), moved);
+  await notes.refresh(context);
+  assert.equal(patches, 1);
+  assert.equal(storage.get(key(calendar.id, event.id)).summary, "Workshop prep");
+  assert.equal(file.fm.googleCalendarEvent.event.start.date, "2026-12-09");
+  assert.equal(file.body, "User's notes");
+  assert.equal(file.fm.extra, "custom field");
+
+  // Editing the universal day of a multi-day all-day note keeps its original length.
+  file.fm[prop(data.universalDate)] = "2026-12-15";
+  await notes.refresh(context, true);
+  assert.equal(patches, 2);
+  assert.deepEqual(storage.get(key(calendar.id, event.id)).end, { date: "2026-12-18" });
+
+  file.fm[prop("title")] = "Local title";
+  storage.set(key(calendar.id, event.id), { ...moved, summary: "Remote title" });
+  await assert.rejects(notes.refresh(context), /changed the same field/);
+  assert.equal(patches, 2);
+  assert.equal(file.fm[prop("title")], "Local title");
+
+  await notes.remove(context, toTask(file), () => {});
+  assert.equal(deletes, 1);
+  assert.equal(readEventNoteLink(file.fm.googleCalendarEvent), undefined);
+  assert.equal(file.fm[prop("id")], "9");
+  assert.equal(file.body, "User's notes");
+  assert.equal(files.size, 2);
+
+  const link = await notes.export(context, toTask(file), calendar, "vault-identity");
+  assert.equal(inserts, 1);
+  assert.equal(link.eventId, "google-assigned-id");
+  assert.equal(file.fm.googleCalendarEvent.eventId, "google-assigned-id");
+  storage.delete(key(calendar.id, link.eventId));
+  await notes.refresh(context);
+  assert.equal(file.fm.googleCalendarEvent.archived, true);
+  assert.equal(file.fm[prop("id")], "9");
 });

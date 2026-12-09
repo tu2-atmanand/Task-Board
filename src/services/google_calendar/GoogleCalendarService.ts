@@ -4,6 +4,9 @@ import type { taskItem } from "../../interfaces/TaskItem.js";
 import { eventEmitter } from "../EventEmitter.js";
 import { canEditEvent, canWrite, GoogleCalendarApi, type GoogleCalendar, type GoogleEvent, type GoogleEventFields } from "./GoogleCalendarApi.js";
 import { GoogleCalendarSync, type Binding } from "./GoogleCalendarSync.js";
+import { GoogleEventNotes, type EventNotesContext } from "./GoogleEventNotes.js";
+import { eventSnapshot, readEventNoteLink } from "./GoogleEventNoteData.js";
+import { isTaskNotePresentInTags } from "../../utils/task_note/TaskNoteUtils.js";
 import { googleConnectionLog, GoogleCalendarError, GoogleOAuth, type GoogleMode } from "./GoogleOAuth.js";
 
 export const GOOGLE_CALENDAR_CHANGED = "GOOGLE_CALENDAR_CHANGED";
@@ -24,6 +27,7 @@ export function googleErrorMessage(error: unknown) {
 export class GoogleCalendarService {
 	readonly oauth: GoogleOAuth;
 	private readonly sync: GoogleCalendarSync;
+	private readonly eventNotes: GoogleEventNotes;
 	private api?: GoogleCalendarApi;
 	private generation = 0;
 	private account?: string;
@@ -46,6 +50,7 @@ export class GoogleCalendarService {
 	constructor(private readonly plugin: TaskBoard) {
 		this.oauth = new GoogleOAuth(plugin.app);
 		this.sync = new GoogleCalendarSync(plugin);
+		this.eventNotes = new GoogleEventNotes(plugin);
 	}
 
 	get mode() { return this.oauth.mode; }
@@ -57,6 +62,7 @@ export class GoogleCalendarService {
 			.map(c => c.id);
 	}
 	get ready() { return !!this.account; }
+	get accountId() { return this.account; }
 	get eventsRefreshing() { return !!this.manualRefresh; }
 
 	watchEventRange(start: Date, end: Date) {
@@ -85,6 +91,7 @@ export class GoogleCalendarService {
 				: [{ start: today, end: addDays(today, 7) }];
 			// Wait for every visible range, even if one request fails.
 			const results = await Promise.allSettled(ranges.map(({ start, end }) => this.events(start, end)));
+			await this.queue;
 			this.check(generation);
 			for (const result of results) {
 				if (result.status === "rejected") throw result.reason;
@@ -198,6 +205,10 @@ export class GoogleCalendarService {
 				if (initialLoad) googleConnectionLog("Connection ready. Google calendar list loaded.", { mode, calendars: calendars.length });
 				this.invalidate();
 				void this.runSync().catch(() => undefined);
+				if (mode === "two-way" && this.plugin.settings.data.calendarView.autoConvertEventToNote && !this.watchedRanges.size) {
+					const today = startOfDay(new Date());
+					void this.events(today, addDays(today, 7)).catch(() => undefined);
+				}
 			} catch (error) {
 				if (generation === this.generation) {
 					googleConnectionLog("Couldn't load the Google calendar list or initialize the connection.", {
@@ -244,35 +255,140 @@ export class GoogleCalendarService {
 	private scheduleSync = () => {
 		if (this.mode !== "two-way" || !this.ready) return;
 		clearTimeout(this.debounce);
-		this.debounce = setTimeout(() => { void this.runSync().catch(() => undefined); }, 2000);
+		this.debounce = setTimeout(() => { void this.runSync(undefined, true).catch(() => undefined); }, 2000);
 	};
 
 	hasLink(task: taskItem) {
 		const binding = this.settings?.bindings[String(task.legacyId)];
-		return this.mode === "two-way" && !task.recurrenceInstance && !!binding && !binding.deleted;
+		return !!readEventNoteLink(task.googleCalendarEvent) ||
+			(this.mode === "two-way" && !task.recurrenceInstance && !!binding && !binding.deleted);
+	}
+
+	private isTaskNote(task: taskItem) {
+		return isTaskNotePresentInTags(this.plugin.settings.data.taskNoteIdentifierTag, task.tags ?? []);
 	}
 
 	canSync(task: taskItem) {
 		const binding = this.settings?.bindings[String(task.legacyId)];
-		return this.mode === "two-way" && !binding?.deleted && !!(binding || this.target) && this.sync.eligible(task);
+		return this.mode === "two-way" && (!this.isTaskNote(task) || !!task.recurrence) && !binding?.deleted && !!(binding || this.target) && this.sync.eligible(task);
 	}
 
-	private runSync(task?: taskItem): Promise<void> {
+	private noteContext(generation: number): EventNotesContext {
+		const accountId = this.account;
+		if (!accountId || this.mode !== "two-way") throw new GoogleCalendarError("Connect Google Calendar in Two way sync first.");
+		return { accountId, api: this.client(generation), calendars: this.calendars,
+			assertCurrent: () => {
+				this.check(generation);
+				if (this.account !== accountId || this.mode !== "two-way") throw new GoogleCalendarError("The Google connection changed.");
+			} };
+	}
+
+	private enqueue<T>(work: (generation: number) => Promise<T>): Promise<T> {
 		const generation = this.generation;
-		const run = this.queue.then(async () => {
+		const run = this.queue.then(async () => { this.check(generation); return work(generation); });
+		this.queue = run.then(() => undefined, () => undefined);
+		return run;
+	}
+
+	private async vaultId(generation: number) {
+		const settings = this.plugin.settings.data.calendarView;
+		if (!settings.googleCalendarVaultId) {
+			settings.googleCalendarVaultId = crypto.randomUUID().replace(/-/g, "");
+			await this.plugin.saveSettings();
 			this.check(generation);
+		}
+		return settings.googleCalendarVaultId;
+	}
+
+	canImportEvent(entry: CalendarEntry) {
+		if (this.mode !== "two-way" || !this.ready || !eventSnapshot(entry.event)) return false;
+		const ownVault = this.plugin.settings.data.calendarView.googleCalendarVaultId;
+		if (ownVault && entry.event.extendedProperties?.private?.taskBoardVault === ownVault) return false;
+		return !Object.values(this.settings?.bindings ?? {}).some(binding => binding.deleted &&
+			binding.calendarId === entry.calendar.id && binding.eventId === entry.event.id);
+	}
+
+	importEventNote(entry: CalendarEntry) {
+		return this.enqueue(async generation => {
+			if (!this.canImportEvent(entry)) throw new GoogleCalendarError("Only single Google events can be converted to task notes.");
+			const file = await this.eventNotes.import(this.noteContext(generation), entry);
+			this.check(generation);
+			return file;
+		});
+	}
+
+	canManageNote(task: taskItem) {
+		return this.mode === "two-way" && this.ready && this.isTaskNote(task) && !task.recurrenceInstance && !task.recurrence;
+	}
+
+	canRemoveEventNote(task: taskItem) {
+		const link = readEventNoteLink(task.googleCalendarEvent);
+		return !task.recurrenceInstance && link?.accountId === this.account && !!(link?.archived || this.calendars.some(c => c.id === link?.calendarId && canWrite(c)));
+	}
+
+	canExportEventNote(task: taskItem) {
+		const binding = this.settings?.bindings[String(task.legacyId)];
+		return !!(binding && !binding.deleted ? this.calendars.some(c => c.id === binding.calendarId && canWrite(c)) : this.target)
+			&& this.sync.eligible(task);
+	}
+
+	exportEventNote(task: taskItem) {
+		return this.enqueue(async generation => {
+			if (!this.canManageNote(task)) throw new GoogleCalendarError("Choose a non-recurring task note.");
+			const context = this.noteContext(generation);
+			const binding = this.settings?.bindings[String(task.legacyId)];
+			const existing = binding && !binding.deleted ? binding : undefined;
+			const calendar = existing ? context.calendars.find(c => c.id === existing.calendarId) : this.target;
+			if (!calendar) throw new GoogleCalendarError("Choose a writable task event calendar in settings.");
+			const link = await this.eventNotes.export(context, task, calendar, await this.vaultId(generation), existing?.eventId);
+			this.check(generation);
+			if (task.legacyId && this.settings?.bindings[String(task.legacyId)]) {
+				delete this.settings.bindings[String(task.legacyId)];
+				this.save();
+			}
+			this.invalidate();
+			return link;
+		});
+	}
+
+	removeEventNote(task: taskItem) {
+		return this.enqueue(async generation => {
+			await this.eventNotes.remove(this.noteContext(generation), task, () => {
+				// Keep the automatic export job from recreating a removed event.
+				const link = readEventNoteLink(task.googleCalendarEvent);
+				if (link && this.settings) {
+					this.settings.bindings[String(task.legacyId)] = {
+						calendarId: link.calendarId, eventId: link.eventId, taskSchedule: "", googleSchedule: "", titleHash: "", deleted: true,
+					};
+					this.save();
+				}
+			});
+			this.invalidate();
+		});
+	}
+
+	private setSyncError(error: unknown) {
+		const message = error ? googleErrorMessage(error) : undefined;
+		if (this.syncError === message) return;
+		this.syncError = message;
+		eventEmitter.emit(GOOGLE_CALENDAR_STATUS_CHANGED);
+	}
+
+	private runSync(task?: taskItem, onlyEditedNotes = false): Promise<void> {
+		return this.enqueue(async generation => {
 			if (this.mode !== "two-way" || !this.settings || !this.ready) return;
 			const { auto, bindings } = this.settings;
-			if (!task && !auto && !Object.values(bindings).some(binding => !binding.deleted)) return;
-			const settings = this.plugin.settings.data;
-			let vaultId = settings.calendarView.googleCalendarVaultId;
-			if (!vaultId) {
-				settings.calendarView.googleCalendarVaultId = vaultId = crypto
-					.randomUUID()
-					.replace(/-/g, "");
-				await this.plugin.saveSettings();
+			let noteError: unknown;
+			if (!task) {
+				try { await this.eventNotes.refresh(this.noteContext(generation), onlyEditedNotes); }
+				catch (error) { noteError = error; }
 				this.check(generation);
+				if (!auto && !Object.values(bindings).some(binding => !binding.deleted)) {
+					this.setSyncError(noteError);
+					return;
+				}
 			}
+			const vaultId = await this.vaultId(generation);
 			const target = this.target;
 			const result = await this.sync.run({
 				api: this.client(generation), calendars: this.calendars, auto, bindings, target, vaultId,
@@ -284,16 +400,10 @@ export class GoogleCalendarService {
 				save: () => this.save(),
 			}, task);
 			this.check(generation);
-			const error = result.error ? googleErrorMessage(result.error) : undefined;
-			if (this.syncError !== error) {
-				this.syncError = error;
-				eventEmitter.emit(GOOGLE_CALENDAR_STATUS_CHANGED);
-			}
+			this.setSyncError(result.error ?? noteError);
 			if (result.changed) this.invalidate();
 			if (result.error && task) throw result.error;
 		});
-		this.queue = run.catch(() => undefined);
-		return run;
 	}
 
 	syncTask(task: taskItem) {
@@ -323,6 +433,12 @@ export class GoogleCalendarService {
 				}
 			}
 			this.check(generation);
+			const shouldImport = () => this.mode === "two-way" && this.plugin.settings.data.calendarView.autoConvertEventToNote;
+			if (events.length && shouldImport()) {
+				void this.enqueue(next => this.eventNotes.importFetched(this.noteContext(next),
+					events.filter(entry => this.canImportEvent(entry)), shouldImport))
+					.catch(error => { if (generation === this.generation) this.setSyncError(error); });
+			}
 			return { events, error: failed ? `Couldn't load ${failed} selected Google ${failed === 1 ? "calendar" : "calendars"}.` : undefined };
 		})();
 		this.eventRequests.set(key, request);

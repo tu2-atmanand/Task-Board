@@ -156,6 +156,8 @@ export interface oldTaskItem {
 	[DEFAULT_TASK_CACHE_KEYS.Recurrence]?: string;
 	/** Original universal day of an occurrence, even when its displayed date moves. */
 	recurrenceInstance?: string;
+	/** Serialized Google event link from task-note frontmatter. */
+	googleCalendarEvent?: string;
 	recurrenceAnchor?: "scheduled" | "completion";
 	// onCompletion?: number;
 }
