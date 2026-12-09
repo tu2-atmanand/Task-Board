@@ -13783,3 +13783,18 @@ button.taskBoardCalendarSlotAction {
 	cursor: pointer;
 	box-shadow: none;
 }
+
+.taskBoardCalendarGoogleEvent {
+	border-inline-start: 3px solid var(--text-accent);
+	background-color: var(--background-modifier-hover);
+}
+
+.taskBoardCalendarGoogleEvent .taskBoardCalendarCardTitle > svg {
+	margin-inline-end: 4px;
+	vertical-align: text-bottom;
+}
+
+.taskBoardCalendarGoogleStatus {
+	color: var(--text-muted);
+	padding: var(--size-4-2);
+}

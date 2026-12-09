@@ -1,4 +1,5 @@
 import { addRecurringInstanceMenu } from "./RecurringInstanceMenu.js";
+import { googleErrorMessage } from "../../services/google_calendar/GoogleCalendarService.js";
 import { Menu, Notice, Platform, TFile, type MenuItem } from "obsidian";
 import type { MouseEvent } from "react";
 import type TaskBoard from "../../../main.js";
@@ -24,6 +25,15 @@ export function showTaskContextMenu(plugin: TaskBoard, task: taskItem, event: Mo
 
 	const taskItemMenu = new Menu();
 	if (isTaskNote) addRecurringInstanceMenu(taskItemMenu, plugin, task);
+	if (plugin.googleCalendar?.canSync(task)) {
+		taskItemMenu.addItem(item => item.setTitle("Sync to Google Calendar").setIcon("calendar-sync").onClick(async () => {
+			try {
+				await plugin.googleCalendar.syncTask(task);
+				new Notice("Task synced with Google Calendar.");
+			} catch (error) { new Notice(googleErrorMessage(error)); }
+		}));
+	}
+
 	const sessions = plugin.pomodoroSessions;
 	if (isTaskNote && sessions) {
 		const focus = sessions.active(task.filePath);

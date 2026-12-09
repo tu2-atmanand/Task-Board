@@ -1,0 +1,226 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import * as crypto from "node:crypto";
+import * as http from "node:http";
+import { build } from "esbuild";
+
+process.env.TZ = "America/New_York";
+const { outputFiles } = await build({
+  stdin: { resolveDir: process.cwd(), contents: `
+    export * from "./src/services/google_calendar/GoogleOAuth.ts";
+    export * from "./src/services/google_calendar/GoogleCalendarApi.ts";
+    export * from "./src/services/google_calendar/GoogleCalendarSync.ts";
+    export * from "./src/services/google_calendar/CalendarEventLayout.ts";
+    export * from "./src/services/google_calendar/TaskSchedule.ts";
+    export { applyGoogleSchedule, ensureTaskId } from "./src/services/google_calendar/TaskCalendarFiles.ts";
+    export { extractTaskNoteProperties } from "./src/utils/task_note/TaskNoteUtils.ts";
+    export { DEFAULT_SETTINGS } from "./src/interfaces/GlobalSettings.ts";
+  ` },
+  bundle: true, platform: "node", format: "esm", write: false,
+  plugins: [{ name: "obsidian-test-adapter", setup(builder) {
+    builder.onResolve({ filter: /^(obsidian|.*(?:BugReporter|OpenModals|DiffContentCompareModal)\.js)$/ }, ({ path }) => ({ path, namespace: "stub" }));
+    builder.onLoad({ filter: /.*/, namespace: "stub" }, () => ({ contents: `
+      export const requestUrl = options => globalThis.googleCalendarTestRequest(options);
+      export const moment = {};
+      export const Notice = class {};
+      export const TFile = class {};
+      export const Platform = { isDesktopApp: true };
+      export const parseYaml = JSON.parse;
+      export const stringifyYaml = JSON.stringify;
+      export const normalizePath = path => path;
+      export const openDiffContentCompareModal = () => {};
+      export const isTheContentDiffAreOnlySpaces_V2 = () => false;
+      export const bugReporterManagerInsatance = { addToLogs() {}, showNotice() {} };
+    ` }));
+  } }],
+});
+const {
+  authorizeDesktop, GoogleCalendarError, GoogleCalendarApi, GoogleCalendarSync, getTaskSchedule, scheduleToTaskFields, scheduleKey, googleEventsByDay, DEFAULT_SETTINGS, applyGoogleSchedule, ensureTaskId, extractTaskNoteProperties,
+} = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString("base64")}`);
+
+const dueDate = Date.UTC(2026, 11, 9, 12);
+const startDateTime = +new Date("2026-12-09T09:30:00");
+const settings = structuredClone(DEFAULT_SETTINGS.data);
+const durationSettings = {
+  ...settings, universalDate: "custom", taskProperties: [...settings.taskProperties, { key: "custom", id: "custom", type: "date-time" }],
+};
+
+test("automatic export requires the universal date and a valid Time or Date-time plus Duration", () => {
+  assert.equal(getTaskSchedule(settings, { startDate: dueDate, time: "09:00 - 10:00" }, true), undefined);
+  assert.equal(getTaskSchedule(settings, { dueDate, duration: 65 }, true), undefined);
+  assert.equal(getTaskSchedule(settings, { dueDate, time: "bad time" }, true), undefined);
+  assert.equal(getTaskSchedule(durationSettings, { custom: startDateTime, duration: -4 }, true), undefined);
+  assert.equal(getTaskSchedule(settings, { dueDate, time: "9:30 AM - 10:30 AM", recurrenceInstance: "2026-12-09" }, true), undefined);
+  assert.deepEqual(getTaskSchedule(settings, { dueDate }, false), {
+    kind: "date", start: { date: "2026-12-09" }, end: { date: "2026-12-10" },
+  });
+  assert.deepEqual(getTaskSchedule(durationSettings, { custom: startDateTime, duration: 65 }, true), {
+    kind: "duration", start: { dateTime: "2026-12-09T14:30:00.000Z" }, end: { dateTime: "2026-12-09T15:35:00.000Z" },
+  });
+});
+
+test("an overnight Time range preserves the exclusive end and round trips after a Google event edit", () => {
+  const task = { dueDate, time: "11:30 PM - 1:00 AM" };
+  const original = getTaskSchedule(settings, task, true);
+  assert.equal(original.start.dateTime, "2026-12-10T04:30:00.000Z");
+  assert.equal(original.end.dateTime, "2026-12-10T06:00:00.000Z");
+  const event = {
+    start: { dateTime: "2026-12-12T23:15:00-05:00" }, end: { dateTime: "2026-12-13T01:45:00-05:00" },
+  };
+  const next = scheduleToTaskFields(settings, original, event);
+  assert.equal(next.time, "23:15 - 01:45");
+  assert.equal(scheduleKey(getTaskSchedule(settings, { ...task, ...next }, true)), scheduleKey(event));
+});
+
+test("all day events end on an exclusive date while timed events span local midnight", () => {
+  const wrap = (id, start, end) => ({ calendar: { id: "primary" }, event: { id, start, end } });
+  const entries = googleEventsByDay([
+    wrap("all", { date: "2026-12-08" }, { date: "2026-12-10" }),
+    wrap("night", { dateTime: "2026-12-09T23:30:00-05:00" }, { dateTime: "2026-12-10T02:00:00-05:00" }),
+  ], "2026-12-09", "2026-12-10");
+  assert.deepEqual([...entries].map(([date, rows]) => [date, ...rows.map(row => [row.google.event.id, row.startMinutes, row.endMinutes])]), [
+    ["2026-12-09", ["all", null, null], ["night", 1410, 1440]],
+    ["2026-12-10", ["night", 0, 120]],
+  ]);
+});
+
+test("OAuth binds to loopback, rejects mismatched state, and exchanges the PKCE verifier", async () => {
+  let authorizationUrl;
+  globalThis.googleCalendarTestRequest = async options => {
+    assert.equal(options.url, "https://oauth2.googleapis.com/token");
+    const body = new URLSearchParams(options.body);
+    assert.equal(body.get("code"), "fake-code");
+    assert.equal(body.get("redirect_uri"), authorizationUrl.searchParams.get("redirect_uri"));
+    assert.equal(crypto.createHash("sha256").update(body.get("code_verifier")).digest("base64url"), authorizationUrl.searchParams.get("code_challenge"));
+    return { status: 200, json: { access_token: "mock", refresh_token: "refresh", expires_in: 3600 } };
+  };
+  const controller = new AbortController();
+  let callback;
+  const result = authorizeDesktop({ clientId: "fake", clientSecret: "fake" }, controller.signal, url => {
+    callback = (async () => {
+      authorizationUrl = new URL(url);
+      assert.equal(authorizationUrl.origin, "https://accounts.google.com");
+      const redirect = new URL(authorizationUrl.searchParams.get("redirect_uri"));
+      assert.equal(redirect.hostname, "127.0.0.1");
+      assert.equal((await fetch(`${redirect}?code=fake-code&state=wrong`)).status, 404);
+      redirect.searchParams.set("code", "fake-code");
+      redirect.searchParams.set("state", authorizationUrl.searchParams.get("state"));
+      assert.equal((await fetch(redirect)).status, 200);
+    })().catch(error => { controller.abort(); throw error; });
+  }, () => ({ http, crypto }));
+  assert.equal((await result).access, "mock");
+  await callback;
+});
+
+test("Calendar API expands recurring events, paginates, refreshes a rejected token and preserves optimistic locking", async () => {
+  const requests = [];
+  const api = new GoogleCalendarApi({ access: async stale => stale ? "refreshed" : "original" }, async request => {
+    requests.push(request);
+    const url = new URL(request.url);
+    if (requests.length === 1) return { status: 401 };
+    if (request.method === "PATCH") return { status: 412 };
+    if (url.searchParams.has("pageToken")) return { status: 200, json: { items: [{ id: "instance-2" }] } };
+    return { status: 200, json: { nextPageToken: "next", items: [{ id: "instance-1" }] } };
+  }, "https://calendar.example");
+  assert.deepEqual((await api.listEvents("shared/id", new Date("2026-12-01"), new Date("2027-01-01"))).map(row => row.id), ["instance-1", "instance-2"]);
+  assert.match(requests[0].url, /shared%2Fid.*singleEvents=true/);
+  assert.equal(requests[1].headers.Authorization, "Bearer refreshed");
+  assert.match(requests[2].url, /pageToken=next/);
+  await assert.rejects(api.updateEvent("shared/id", { id: "instance-1", etag: '"rev1"' }, { summary: "Updated" }), { status: 412 });
+  assert.equal(requests[3].headers["If-Match"], '"rev1"');
+});
+
+test("task sync creates one deterministic event, pulls a reschedule safely and avoids recreating deleted events", async () => {
+  const task = { id: "1", legacyId: "1", title: "- [ ] Review plan", status: " ", dueDate, time: "09:30 - 10:30", filePath: "Work.md", taskLocation: { startLine: 1 } };
+  const candidate = { ...task, id: "2", legacyId: "2", time: undefined, duration: 60 };
+  let content = task.title;
+  const cache = { Pending: { "Work.md": [task, candidate] }, Completed: {} };
+  const plugin = {
+    settings: { data: settings },
+    app: { vault: { getFileByPath: () => ({}), process: async (_file, update) => { content = update(content); } } },
+    vaultScanner: { tasksCache: cache, extractTasksFromFiles: async () => true },
+  };
+  let event;
+  let inserts = 0;
+  let patches = 0;
+  const calendar = { id: "work", accessRole: "owner" };
+  const api = {
+    listTaskEvents: async () => event ? [event] : [],
+    getEvent: async () => { if (!event) throw new GoogleCalendarError("Gone", 404); return event; },
+    createEvent: async (_, fields) => { inserts++; return event = { ...fields, etag: '"first"' }; },
+    updateEvent: async (_, old, fields) => { patches++; assert.equal(old.etag, event.etag); return event = { ...event, ...fields }; },
+  };
+  const context = {
+    api, calendars: [calendar], target: calendar, bindings: Object.create(null), auto: true, vaultId: "123",
+    assertCurrent() {}, assertAuto() {}, save() {},
+  };
+  const sync = new GoogleCalendarSync(plugin);
+  assert.equal((await sync.run(context)).error, undefined);
+  assert.equal(inserts, 1);
+  assert.match(event.id, /^taskboard[0-9a-f]{64}$/);
+  assert.equal(event.summary, "Review plan");
+  assert.equal(context.bindings["2"], undefined);
+  assert.equal((await sync.run(context)).changed, false);
+
+  event = { ...event, start: { dateTime: "2026-12-09T17:00:00.000Z" }, end: { dateTime: "2026-12-09T18:00:00.000Z" } };
+  assert.equal((await sync.run(context)).error, undefined);
+  assert.match(content, /12:00.*13:00/);
+  assert.equal(patches, 0);
+
+  task.title = content;
+  task.time = "12:00 - 13:00";
+
+  task.time = "13:00 - 14:00";
+  event = { ...event, start: { dateTime: "2026-12-09T19:00:00.000Z" }, end: { dateTime: "2026-12-09T20:00:00.000Z" } };
+  assert.equal((await sync.run(context)).error.status, 409);
+  assert.equal(patches, 0);
+  assert.equal((await sync.run(context, task)).error, undefined);
+  assert.equal(patches, 1);
+  assert.equal(event.start.dateTime, "2026-12-09T18:00:00.000Z");
+
+  event = undefined;
+  assert.equal((await sync.run(context)).error, undefined);
+  assert.equal(context.bindings["1"].deleted, true);
+  assert.equal((await sync.run(context)).error, undefined);
+  assert.equal(inserts, 1);
+});
+
+test("task notes receive a persistent ID and update only their verified schedule fields", async () => {
+  const noteData = structuredClone(durationSettings);
+  const propId = key => noteData.taskProperties.find(p => p.key === key).id;
+  const fm = {
+    [propId("title")]: "Read notes",
+    [propId("tags")]: [noteData.taskNoteIdentifierTag],
+    custom: "2026-12-09T09:30:00", [propId("duration")]: 45, unrelated: "Keep me",
+  };
+  const file = { basename: "Note" };
+  let scans = 0;
+  const plugin = {
+    settings: { ...DEFAULT_SETTINGS, data: noteData },
+    app: { vault: { getFileByPath: () => file }, fileManager: { processFrontMatter: async (_file, edit) => edit(fm) } },
+    vaultScanner: {
+      generateTaskId: () => "100",
+      extractTasksFromFiles: async (files, notices, readCurrent) => {
+        assert.deepEqual(files, [file]);
+        assert.equal(notices, false);
+        assert.equal(readCurrent, true);
+        scans++;
+        return true;
+      },
+    },
+  };
+  const task = { ...extractTaskNoteProperties(fm, plugin.settings), legacyId: "", filePath: "Note.md" };
+  assert.equal(await ensureTaskId(plugin, task, () => {}), "100");
+  assert.equal(fm[propId("id")], "100");
+  task.legacyId = "100";
+  const local = getTaskSchedule(noteData, task, true);
+  const remote = { start: { dateTime: "2026-12-10T19:00:00Z" }, end: { dateTime: "2026-12-10T19:30:00Z" } };
+  const changes = scheduleToTaskFields(noteData, local, remote);
+  await applyGoogleSchedule(plugin, task, local, changes, scheduleKey(remote), () => {});
+  const saved = extractTaskNoteProperties(fm, plugin.settings);
+  assert.equal(saved.custom, Date.parse(remote.start.dateTime));
+  assert.equal(saved.duration, 30);
+  assert.equal(fm.unrelated, "Keep me");
+  assert.equal(scans, 2);
+  await assert.rejects(applyGoogleSchedule(plugin, task, local, changes, scheduleKey(remote), () => {}), { status: 409 });
+});

@@ -37,6 +37,10 @@ const context = await esbuild.context({
 		"@lezer/lr",
 		...nodeBuiltins,
 	],
+	define: {
+		TASK_BOARD_GOOGLE_OAUTH_CLIENT_ID: JSON.stringify(process.env.TASK_BOARD_GOOGLE_OAUTH_CLIENT_ID ?? ""),
+		TASK_BOARD_GOOGLE_OAUTH_CLIENT_SECRET: JSON.stringify(process.env.TASK_BOARD_GOOGLE_OAUTH_CLIENT_SECRET ?? ""),
+	},
 	format: "cjs",
 	loader: {
 		".js": "jsx", // Ensure .js files with JSX are handled

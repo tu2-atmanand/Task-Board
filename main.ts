@@ -84,6 +84,7 @@ import {
 	revealFileFolderInExplorer,
 } from "./src/services/CommunityPlugins.js";
 import { eventEmitter } from "./src/services/EventEmitter.js";
+import { GoogleCalendarService } from "./src/services/google_calendar/GoogleCalendarService.js";
 import { startReminderNotifications } from "./src/services/reminders/ReminderNotifications.js";
 import { SessionReminders } from "./src/services/reminders/SessionReminders.js";
 import { ReminderListView, VIEW_TYPE_REMINDER_LIST } from "./src/ui/obsidian_views/ReminderListView.js";
@@ -131,6 +132,8 @@ export default class TaskBoard extends Plugin {
 	IstasksJsonDataChanged: boolean;
 	isI18nInitialized: boolean;
 
+	readonly googleCalendar: GoogleCalendarService;
+
 	private readonly sessionReminders = new SessionReminders(this);
 	private ribbonIconEl: HTMLElement | null; // Store ribbonIconEl globally for reference
 	private _editorModified: boolean = false; // Private backing field
@@ -165,6 +168,7 @@ export default class TaskBoard extends Plugin {
 		super(app, menifest);
 		// this.plugin = this;
 		this.app = app;
+		this.googleCalendar = new GoogleCalendarService(this);
 		// this.plugin.app = app;
 		// this.view = null;
 		this.settings = DEFAULT_SETTINGS;
@@ -222,6 +226,7 @@ export default class TaskBoard extends Plugin {
 			void this.getRibbonIcon();
 
 			this.register(startReminderNotifications(this, this.sessionReminders));
+			this.googleCalendar.start();
 
 			// Creating Few Events
 			this.registerEvents();
@@ -257,6 +262,7 @@ export default class TaskBoard extends Plugin {
 	}
 
 	onunload() {
+		this.googleCalendar?.dispose();
 		this.clearTaskPropertyVisibilityStyles();
 		// console.log("Task Board : Uninstalling...");
 		// deleteAllLocalStorageKeys(); // TODO : Enable this while production build. This is disabled for testing purpose because the data from localStorage is required for testing.

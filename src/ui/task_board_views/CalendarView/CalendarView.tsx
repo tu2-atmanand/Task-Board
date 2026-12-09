@@ -1,3 +1,8 @@
+import { googleEventsByDay, type GoogleDayEntry } from "../../../services/google_calendar/CalendarEventLayout.js";
+import { canWrite } from "../../../services/google_calendar/GoogleCalendarApi.js";
+import { GOOGLE_CALENDAR_CHANGED, googleErrorMessage, type CalendarEntry } from "../../../services/google_calendar/GoogleCalendarService.js";
+import { GoogleEventModal } from "../../../services/google_calendar/GoogleEventModal.js";
+import { GoogleEventCard } from "./GoogleEventCard.js";
 import { universalDateKey, occurrenceDateValue } from "../../../core/managers/Recurrence/Instances.js";
 import { showTaskContextMenu } from "../../menus/TaskContextMenu.js";
 import { getTaskCardFooterProperties, renderTaskCardFooter } from "../../components/task_card/TaskCardFooter.js";
@@ -36,6 +41,12 @@ import {
 	EditButtonMode,
 } from "../../../interfaces/Enums.js";
 
+
+type DayEntry = CalendarTask | GoogleDayEntry;
+
+const entryKey = (entry: DayEntry, index: number) => "google" in entry
+	? JSON.stringify([entry.google.calendar.id, entry.google.event.id])
+	: `${entry.task.id}-${index}`;
 
 type CalendarMode = "day" | "week" | "month";
 
@@ -164,8 +175,6 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat, 
 	const showActual = mode !== "month" && (timeDisplay === "both" || timeDisplay === "actual");
 	const showAssigned = !showActual || timeDisplay === "both";
 	useEffect(() => { setSelectedSlot(null); }, [activeDate, mode, showAssigned]);
-	const splitTime = showAssigned && showActual;
-	const showAllDayRow = showAssigned && (settings.calendarShowAllDayRow ?? true);
 	useEffect(() => {
 		const refresh = () => refreshDisplayOptions((revision) => revision + 1);
 		eventEmitter.on("CALENDAR_DISPLAY_CHANGED", refresh);
@@ -201,19 +210,47 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat, 
 	const range = mode === "month" ? monthDays : visibleDays;
 	const from = format(range[0], "yyyy-MM-dd");
 	const to = format(range[range.length - 1], "yyyy-MM-dd");
+	const google = plugin.googleCalendar;
+	const [googleRevision, setGoogleRevision] = useState(0);
+	const [googleRange, setGoogleRange] = useState<{ from: string; to: string; events: CalendarEntry[]; error?: string }>();
+	useEffect(() => {
+		const update = () => setGoogleRevision(revision => revision + 1);
+		eventEmitter.on(GOOGLE_CALENDAR_CHANGED, update);
+		return () => { eventEmitter.off(GOOGLE_CALENDAR_CHANGED, update); };
+	}, []);
+	useEffect(() => {
+		if (!google?.ready) { setGoogleRange(undefined); return; }
+		let active = true;
+		void google.events(new Date(`${from}T00:00:00`), addDays(new Date(`${to}T00:00:00`), 1))
+			.then(result => {
+				if (active) setGoogleRange({ from, to, ...result });
+			}, error => {
+				if (active) setGoogleRange({ from, to, events: [], error: googleErrorMessage(error) });
+			});
+		return () => { active = false; };
+	}, [google, from, to, googleRevision]);
+	const googleByDate = useMemo(() => google?.ready && googleRange?.from === from && googleRange.to === to
+		? googleEventsByDay(googleRange.events, from, to) : new Map<string, GoogleDayEntry[]>(), [google, googleRange, from, to, googleRevision]);
+	const showAssignedLane = showAssigned || googleByDate.size > 0;
+	const splitTime = showAssignedLane && showActual;
+	const showAllDayRow = showAssignedLane && (settings.calendarShowAllDayRow ?? true);
 	const today = format(now, "yyyy-MM-dd");
 	const currentMinute = now.getHours() * 60 + now.getMinutes();
 	const currentTimeTop = currentMinute / HALF_HOUR_MINUTES * rowHeight;
 	const currentTimeLabel = `Current time: ${formatClockTime(currentMinute)}`;
 	const tasksByDate = useMemo(() => assignedTimeByDay(plugin, tasks, from, to, today),
-		[tasks, settings.timeEstimateProperty, settings.universalDate, settings.taskProperties, settings.taskNoteIdentifierTag, showOccurrences, showCompleted, from, to, today, plugin]);
+		[tasks, settings.timeEstimateProperty, settings.universalDate, settings.taskProperties, settings.taskNoteIdentifierTag, showOccurrences, showCompleted, from, to, today, plugin, googleRevision]);
 
 	const sessionsByDate = useMemo(() => showActual
 		? actualTimeByDay(showCompleted ? [...tasks.Pending, ...tasks.Completed] : tasks.Pending, visibleDays, now)
 		: new Map<string, CalendarTask[]>(), [showActual, showCompleted, tasks, visibleDays, now]);
 
-	const allDayByDate = (key: string) => (tasksByDate.get(key) ?? []).filter((entry) => entry.startMinutes === null);
-	const drawerVisible = showAssigned && drawerDay !== null && visibleDays.some((day) => format(day, "yyyy-MM-dd") === drawerDay);
+	const entriesForDay = (key: string): DayEntry[] => [
+		...(showAssigned ? tasksByDate.get(key) ?? [] : []),
+		...(googleByDate.get(key) ?? []),
+	];
+	const allDayByDate = (key: string) => entriesForDay(key).filter(entry => entry.startMinutes === null);
+	const drawerVisible = showAssignedLane && drawerDay !== null && visibleDays.some((day) => format(day, "yyyy-MM-dd") === drawerDay);
 	const openDrawer = (event: React.MouseEvent<HTMLButtonElement>, key: string) => {
 		drawerOpener.current = event.currentTarget;
 		setDrawerDay(key);
@@ -343,7 +380,9 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat, 
 			if (await sessions.startTask(filePath)) await plugin.openPomodoro(filePath);
 		};
 	};
-	const renderAllDayCard = (entry: CalendarTask, index: number, dayIndex: number) => (
+	const renderAllDayCard = (entry: DayEntry, index: number, dayIndex: number) => "google" in entry ? (
+		<GoogleEventCard key={entryKey(entry, index)} plugin={plugin} entry={entry} day={format(visibleDays[dayIndex], "yyyy-MM-dd")} variant="allDay" />
+	) : (
 		<TaskCard key={`${entry.task.id}-${index}`} entry={entry} variant="allDay"
 			onOpen={(event) => openTask(entry.task, event)}
 			onStartFocus={startFocusAction(entry)}
@@ -371,7 +410,13 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat, 
 			});
 			return;
 		}
-		const updatedTask = { ...task, ...(durationFields ?? { startDate, time: timeValue }) };
+		const linkedKey = google?.hasLink(task) && !task.recurrence ? universalDateKey(settings) : undefined;
+		const linkedFields = linkedKey ? {
+			[linkedKey]: occurrenceDateValue(settings, format(day, "yyyy-MM-dd"), task[linkedKey]),
+			[DEFAULT_TASK_CACHE_KEYS.Time]: timeValue,
+		} : undefined;
+		const fields = durationFields ?? linkedFields;
+		const updatedTask = { ...task, ...(fields ?? { startDate, time: timeValue }) };
 
 		eventEmitter.emit("UPDATE_TASK", { taskID: task[DEFAULT_TASK_CACHE_KEYS.ID], state: true });
 		if (isTaskNotePresentInTags(plugin.settings.data.taskNoteIdentifierTag, task[DEFAULT_TASK_CACHE_KEYS.Tags] ?? [])) {
@@ -389,10 +434,10 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat, 
 			return;
 		}
 
-		if (durationFields) {
-			for (const [key, value] of Object.entries(durationFields)) {
+		if (fields) {
+			for (const [key, value] of Object.entries(fields)) {
 				updatedTask.title = key === DEFAULT_TASK_CACHE_KEYS.Time
-					? sanitizeTime(settings, updatedTask.title, "")
+					? sanitizeTime(settings, updatedTask.title, typeof value === "string" ? value : "")
 					: sanitizeTaskProperty(settings, updatedTask.title, key, value);
 			}
 		} else {
@@ -418,7 +463,14 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat, 
 			.onClick(() => setDisplayOption("calendarShowRecurringOccurrences", !showOccurrences)));
 		menu.addItem(item => item.setTitle("Show completed tasks").setChecked(showCompleted)
 			.onClick(() => setDisplayOption("calendarShowCompletedTasks", !showCompleted)));
-		if (mode !== "month" && showAssigned) {
+		if (google?.ready) {
+			if (google.calendars.some(canWrite)) menu.addItem(item => item.setTitle("New Google event").setIcon("calendar-plus")
+				.onClick(() => new GoogleEventModal(plugin, format(activeDate, "yyyy-MM-dd")).open()));
+			menu.addItem(item => item.setTitle("Refresh Google Calendar").setIcon("refresh-cw").onClick(async () => {
+				try { await google.refresh(); } catch (error) { new Notice(googleErrorMessage(error)); }
+			}));
+		}
+		if (mode !== "month" && showAssignedLane) {
 			menu.addItem(item => item.setTitle("Show all-day row").setChecked(showAllDayRow)
 				.onClick(() => setDisplayOption("calendarShowAllDayRow", !showAllDayRow)));
 		}
@@ -642,6 +694,9 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat, 
 				</div>
 			</header>
 
+			{(google?.connectionError || (googleRange?.from === from && googleRange?.to === to && googleRange.error)) && (
+				<div className="taskBoardCalendarGoogleStatus" role="status">{google?.connectionError ?? googleRange?.error}</div>
+			)}
 			{mode === "month" ? (
 				<div className="taskBoardCalendarMonth" role="grid" aria-label={headerDate}>
 					<div className="taskBoardCalendarWeekdays" role="row">
@@ -653,7 +708,8 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat, 
 					</div>
 					<div className="taskBoardCalendarMonthGrid">
 						{monthDays.map((day) => {
-							const dayTasks = tasksByDate.get(format(day, "yyyy-MM-dd")) ?? [];
+							const dayKey = format(day, "yyyy-MM-dd");
+							const dayTasks = entriesForDay(dayKey);
 							return (
 								<div
 									key={format(day, "yyyy-MM-dd")}
@@ -668,7 +724,9 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat, 
 										</div>
 									)}
 									<div className="taskBoardCalendarMonthTasks">
-										{(expandedDays.has(format(day, "yyyy-MM-dd")) ? dayTasks : dayTasks.slice(0, 3)).map((entry, index) => (
+										{(expandedDays.has(format(day, "yyyy-MM-dd")) ? dayTasks : dayTasks.slice(0, 3)).map((entry, index) => "google" in entry ? (
+											<GoogleEventCard key={entryKey(entry, index)} plugin={plugin} entry={entry} day={dayKey} variant="month" />
+										) : (
 											<TaskCard key={`${entry.task.id}-${index}`} entry={entry} variant="month" onContextMenu={event => showTaskContextMenu(plugin, entry.task, event)} onOpen={(event) => openTask(entry.task, event)} />
 										))}
 										{dayTasks.length > 3 && (
@@ -697,18 +755,18 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat, 
 					className="taskBoardCalendarTimeScroll"
 				>
 					<div className={`taskBoardCalendarDrawerAnchor${drawerVisible ? " is-open" : ""}`}>
-						<aside className="taskBoardCalendarDrawer" aria-label="All-day tasks"
+						<aside className="taskBoardCalendarDrawer" aria-label="All-day items"
 							ref={(element) => { if (element) element.inert = !drawerVisible; }}
 							onKeyDown={(event) => { if (event.key === "Escape") { event.stopPropagation(); closeDrawer(); } }}>
 							<header>
-								<div><strong>All-day tasks</strong>{drawerDay && <div>{format(new Date(`${drawerDay}T12:00:00`), "EEE, MMM d")}</div>}</div>
+								<div><strong>All-day items</strong>{drawerDay && <div>{format(new Date(`${drawerDay}T12:00:00`), "EEE, MMM d")}</div>}</div>
 								<button type="button" ref={drawerClose} className="taskBoardCalendarIconButton"
-									aria-label="Close all-day tasks" onClick={closeDrawer}><X size={16} /></button>
+									aria-label="Close all-day items" onClick={closeDrawer}><X size={16} /></button>
 							</header>
 							{drawerDay && (allDayByDate(drawerDay).length
 								? allDayByDate(drawerDay).map((entry, index) => renderAllDayCard(entry, index,
 									visibleDays.findIndex((day) => format(day, "yyyy-MM-dd") === drawerDay)))
-								: <p>No all-day tasks</p>)}
+								: <p>No all-day items</p>)}
 						</aside>
 					</div>
 					<div className="taskBoardCalendarTimeGridScroll" ref={scrollRef}>
@@ -730,16 +788,16 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat, 
 											<strong>{format(day, "d")}</strong>
 											</div>
 											)}
-											{showAssigned && !showAllDayRow && allDayByDate(format(day, "yyyy-MM-dd")).length > 0 && (
+											{showAssignedLane && !showAllDayRow && allDayByDate(format(day, "yyyy-MM-dd")).length > 0 && (
 												<button type="button" className="taskBoardCalendarAllDayCount"
-													aria-label={`Show ${allDayByDate(format(day, "yyyy-MM-dd")).length} all-day tasks for ${format(day, "MMMM d")}`}
+													aria-label={`Show ${allDayByDate(format(day, "yyyy-MM-dd")).length} all-day items for ${format(day, "MMMM d")}`}
 													onClick={(event) => openDrawer(event, format(day, "yyyy-MM-dd"))}>
 													{allDayByDate(format(day, "yyyy-MM-dd")).length} all-day
 												</button>
 											)}
 										</div>
 										{splitTime && <div className="taskBoardCalendarLaneLabels">
-											<span>Assigned interval</span><span>Actual time spent</span>
+											<span>{showAssigned ? "Assigned interval" : "Google Calendar"}</span><span>Actual time spent</span>
 										</div>}
 									</div>
 								))}
@@ -783,7 +841,7 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat, 
 									ref={dayColumnsRef}
 									style={{ gridTemplateColumns: `repeat(${visibleDays.length}, minmax(0, 1fr))` }}
 									onPointerDown={(event) => {
-										if ((event.target as HTMLElement).closest(".taskBoardCalendarTimedTask, .taskBoardCalendarSlotAction")) return;
+										if (!showAssigned || (event.target as HTMLElement).closest(".taskBoardCalendarTimedTask, .taskBoardCalendarSlotAction")) return;
 										const position = getGridPosition(event.clientX, event.clientY);
 										if (!position) return;
 										startInteraction(event, {
@@ -796,7 +854,7 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat, 
 								>
 									{visibleDays.map((day, dayIndex) => {
 										const dayKey = format(day, "yyyy-MM-dd");
-										const dateTasks = tasksByDate.get(dayKey) ?? [];
+										const dateTasks = entriesForDay(dayKey);
 										const timedTasks = dateTasks.filter(
 											(calendarTask) => calendarTask.startMinutes !== null,
 										);
@@ -804,10 +862,12 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat, 
 											<div className={`taskBoardCalendarDayColumn${mode === "week" && isSameDay(day, now) ? " is-current-week-day" : ""}`} key={dayKey}>
 												<div className="taskBoardCalendarHourLines"
 													style={{ height: rowHeight * TIME_SLOTS, backgroundSize: `100% ${rowHeight}px` }}>
-													{showAssigned && <div className="taskBoardCalendarAssignedLane">
-														{layoutTimedCards(timedTasks, entry => canReschedule(entry) && footerProperties.get(entry.task)?.length
+													{showAssignedLane && <div className="taskBoardCalendarAssignedLane">
+														{layoutTimedCards(timedTasks, entry => !("google" in entry) && canReschedule(entry) && footerProperties.get(entry.task)?.length
 															? Math.max(HALF_HOUR_MINUTES, PROPERTY_CARD_MIN_HEIGHT / rowHeight * HALF_HOUR_MINUTES)
-															: HALF_HOUR_MINUTES).map(({ entry, lane, lanes }, index) => (
+															: HALF_HOUR_MINUTES).map(({ entry, lane, lanes }, index) => "google" in entry ? (
+															<GoogleEventCard key={entryKey(entry, index)} plugin={plugin} entry={entry} day={dayKey} variant="timed" rowHeight={rowHeight} lane={lane} lanes={lanes} />
+														) : (
 															<TaskCard key={`${entry.task.id}-${index}`} entry={entry} variant="timed" rowHeight={rowHeight} lane={lane} lanes={lanes}
 																onOpen={(event) => openTask(entry.task, event)}
 																properties={propertiesVisibleInUI && canReschedule(entry) && footerProperties.get(entry.task)?.length

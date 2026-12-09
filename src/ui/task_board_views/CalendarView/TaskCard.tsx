@@ -24,9 +24,9 @@ export interface CalendarTask {
 }
 
 /** Put overlapping timed cards side by side so each can be opened. */
-export function layoutTimedCards(entries: CalendarTask[], minimumMinutes: number | ((entry: CalendarTask) => number) = HALF_HOUR_MINUTES) {
+export function layoutTimedCards<T extends Pick<CalendarTask, "startMinutes" | "endMinutes">>(entries: T[], minimumMinutes: number | ((entry: T) => number) = HALF_HOUR_MINUTES) {
 	const sorted = [...entries].sort((a, b) => a.startMinutes! - b.startMinutes!);
-	const result: { entry: CalendarTask; lane: number; lanes: number }[] = [];
+	const result: { entry: T; lane: number; lanes: number }[] = [];
 	let ends: number[] = [];
 	let groupStart = 0;
 	let groupEnd = 0;

@@ -155,6 +155,7 @@ export interface globalSettingsData {
 	calendarShowCompletedTasks: boolean;
 	calendarShowAllDayRow: boolean;
 	calendarTimeDisplay: "assigned" | "actual" | "both";
+	googleCalendarVaultId?: string;
 	taskCardStyle: taskCardStyleNames;
 	showTaskWithoutMetadata: boolean;
 	usePipeToSeparateProperties: boolean;
