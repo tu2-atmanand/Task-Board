@@ -1,7 +1,8 @@
+import { occurrenceDay, readModifiedInstances } from "../../core/managers/Recurrence/Instances.js";
 // src/services/OpenModals.ts
 
 import { t } from "i18next";
-import { App, normalizePath, Notice, TFile, WorkspaceLeaf } from "obsidian";
+import { App, Menu, normalizePath, Notice, TFile, WorkspaceLeaf } from "obsidian";
 import TaskBoard from "../../../main.js";
 import { Board } from "../../interfaces/BoardConfigs.js";
 import { VIEW_TYPE_ADD_OR_EDIT_TASK } from "../../interfaces/Constants.js";
@@ -19,7 +20,7 @@ import {
 	addTaskInNote,
 	updateTaskInFile,
 } from "../../utils/task_line/TaskLineUtils.js";
-import { updateFrontmatterInMarkdownFile } from "../../utils/task_note/TaskNoteUtils.js";
+import { projectTaskInstance, recurringNoteFrontmatter, saveTaskInstance, updateFrontmatterInMarkdownFile } from "../../utils/task_note/TaskNoteUtils.js";
 import { CommunityPlugins } from "../../services/CommunityPlugins.js";
 import { eventEmitter } from "../../services/EventEmitter.js";
 import { createFolderRecursively } from "../../services/FileSystem.js";
@@ -375,10 +376,34 @@ export const openEditTaskModal = (
 	EditTaskModal.open();
 };
 
-export const openEditTaskNoteModal = (
-	plugin: TaskBoard,
-	existingTask: taskItem,
-) => {
+export function chooseRecurringTaskEdit(
+	plugin: TaskBoard, task: taskItem, openSeries: (base: taskItem) => void,
+): boolean {
+	if (!task.recurrence) return false;
+	const { Pending, Completed } = plugin.vaultScanner.tasksCache;
+	const base = [...(Pending[task.filePath] ?? []), ...(Completed[task.filePath] ?? [])]
+		.find(candidate => candidate.recurrence) ?? task;
+	const instance = task.recurrenceInstance ?? occurrenceDay(plugin.settings.data, base);
+	if (!instance) return false;
+	const menu = new Menu();
+	menu.addItem(item => item.setTitle("Edit this instance").setIcon("calendar").onClick(() => {
+		const row = readModifiedInstances(recurringNoteFrontmatter(plugin, base)).get(instance);
+		openTaskNoteEditor(plugin, projectTaskInstance(plugin, base, instance, row));
+	}));
+	menu.addItem(item => item.setTitle("Edit all instances").setIcon("calendar-range")
+		.onClick(() => openSeries({ ...base, recurrenceInstance: undefined })));
+	const doc = activeDocument;
+	menu.showAtPosition({ x: doc.documentElement.clientWidth / 2, y: doc.documentElement.clientHeight / 2 }, doc);
+	return true;
+}
+
+export const openEditTaskNoteModal = (plugin: TaskBoard, existingTask: taskItem) => {
+	if (!chooseRecurringTaskEdit(plugin, existingTask, task => openTaskNoteEditor(plugin, task))) {
+		openTaskNoteEditor(plugin, existingTask);
+	}
+};
+
+function openTaskNoteEditor(plugin: TaskBoard, existingTask: taskItem) {
 	const EditTaskModal = new TaskEditorModal(
 		plugin,
 		async (
@@ -393,6 +418,10 @@ export const openEditTaskNoteModal = (
 			};
 			eventEmitter.emit("UPDATE_TASK", eventData);
 			try {
+				if (existingTask.recurrenceInstance) {
+					await saveTaskInstance(plugin, oldTask, updatedTask);
+					return;
+				}
 				if (!newTaskContent) {
 					// Update frontmatter with task properties
 					await updateFrontmatterInMarkdownFile(

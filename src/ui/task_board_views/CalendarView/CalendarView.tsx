@@ -1,3 +1,4 @@
+import { universalDateKey, occurrenceDateValue } from "../../../core/managers/Recurrence/Instances.js";
 import { showTaskContextMenu } from "../../menus/TaskContextMenu.js";
 import { getTaskCardFooterProperties, renderTaskCardFooter } from "../../components/task_card/TaskCardFooter.js";
 import { assignedTimeByDay } from "./AssignedTime.js";
@@ -29,7 +30,7 @@ import {
 } from "../../../utils/DateTimeCalculations.js";
 import { sanitizeStartDate, sanitizeTaskProperty, sanitizeTime } from "../../../utils/task_line/TaskContentFormatter.js";
 import { updateTaskInFile } from "../../../utils/task_line/TaskLineUtils.js";
-import { isTaskNotePresentInTags, updateFrontmatterInMarkdownFile } from "../../../utils/task_note/TaskNoteUtils.js";
+import { isTaskNotePresentInTags, saveTaskInstance, updateFrontmatterInMarkdownFile } from "../../../utils/task_note/TaskNoteUtils.js";
 import {
 	DEFAULT_TASK_CACHE_KEYS,
 	EditButtonMode,
@@ -312,7 +313,7 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat, 
 		}
 	};
 
-	const canReschedule = (entry: CalendarTask) => entry.state !== "projection" && entry.state !== "completed";
+	const canReschedule = (entry: CalendarTask) => entry.state !== "completed";
 	const footerProperties = useMemo(() => {
 		const entries = new Map<taskItem, ReturnType<typeof getTaskCardFooterProperties>>();
 		if (!showAssigned || mode === "month" || !propertiesVisibleInUI?.length) return entries;
@@ -329,7 +330,7 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat, 
 		const pointerMinutes = grid ? (event.clientY - grid.getBoundingClientRect().top) / rowHeight * HALF_HOUR_MINUTES : 0;
 		startInteraction(event, {
 			kind: "move", dayIndex, startSlot: 0, endSlot: 1, task: entry.task,
-			moveDuration: getDurationDateKey(settings) ? Math.min(defaultDuration(settings), 1440) : start === null ? HALF_HOUR_MINUTES : (entry.endMinutes ?? start + HALF_HOUR_MINUTES) - start,
+			moveDuration: start === null ? Math.min(defaultDuration(settings), 1440) : (entry.endMinutes ?? start + HALF_HOUR_MINUTES) - start,
 			moveStart: start ?? undefined,
 			grabOffset: start === null ? 0 : pointerMinutes - start,
 		});
@@ -337,7 +338,7 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat, 
 	const startFocusAction = (entry: CalendarTask) => {
 		const sessions = plugin.pomodoroSessions;
 		const { filePath, tags } = entry.task;
-		if (!sessions || !canReschedule(entry) || !isTaskNotePresentInTags(settings.taskNoteIdentifierTag, tags ?? [])) return;
+		if (!sessions || entry.state === "projection" || !canReschedule(entry) || !isTaskNotePresentInTags(settings.taskNoteIdentifierTag, tags ?? [])) return;
 		return async () => {
 			if (await sessions.startTask(filePath)) await plugin.openPomodoro(filePath);
 		};
@@ -361,7 +362,15 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat, 
 		const startDate = getDateOnlyEpochFromLocalDate(day);
 		const dateValue = formatDateStringAsPerSettings(startDate, dateFormat);
 		const timeValue = `${formatClockTime(startMinutes)} - ${formatClockTime(endMinutes)}`;
-		const durationFields = calendarDurationFields(settings, day, startMinutes, resizing ? endMinutes - startMinutes : undefined);
+		const durationFields = calendarDurationFields(settings, day, startMinutes, resizing || task.recurrenceInstance ? endMinutes - startMinutes : undefined);
+		if (task.recurrenceInstance) {
+			const key = universalDateKey(settings);
+			await saveTaskInstance(plugin, task, durationFields ?? {
+				[key]: occurrenceDateValue(settings, format(day, "yyyy-MM-dd"), task[key]),
+				time: timeValue,
+			});
+			return;
+		}
 		const updatedTask = { ...task, ...(durationFields ?? { startDate, time: timeValue }) };
 
 		eventEmitter.emit("UPDATE_TASK", { taskID: task[DEFAULT_TASK_CACHE_KEYS.ID], state: true });

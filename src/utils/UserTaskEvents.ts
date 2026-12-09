@@ -19,6 +19,7 @@ import {
 import { bugReporterManagerInsatance } from "../core/managers/BugReporter.js";
 import { eventEmitter } from "../services/EventEmitter.js";
 import {
+	chooseRecurringTaskEdit,
 	openEditTaskNoteModal,
 	openEditTaskModal,
 	openEditTaskView,
@@ -83,28 +84,16 @@ export const handleEditTask = (
 				openEditTaskModal(plugin, task);
 			}
 			break;
-		case EditButtonMode.ViewInSplitTab:
-			void openEditTaskView(
-				plugin,
-				isThisATaskNote,
-				false,
-				true,
-				task,
-				task[DEFAULT_TASK_CACHE_KEYS.FilePath],
-				"split",
-			);
+		case EditButtonMode.ViewInSplitTab: {
+			const open = (base: taskItem) => { void openEditTaskView(plugin, isThisATaskNote, false, true, base, base.filePath, "split"); };
+			if (!isThisATaskNote || !chooseRecurringTaskEdit(plugin, task, open)) open(task);
 			break;
-		case EditButtonMode.ViewInWindow:
-			void openEditTaskView(
-				plugin,
-				isThisATaskNote,
-				false,
-				true,
-				task,
-				task[DEFAULT_TASK_CACHE_KEYS.FilePath],
-				"window",
-			);
+		}
+		case EditButtonMode.ViewInWindow: {
+			const open = (base: taskItem) => { void openEditTaskView(plugin, isThisATaskNote, false, true, base, base.filePath, "window"); };
+			if (!isThisATaskNote || !chooseRecurringTaskEdit(plugin, task, open)) open(task);
 			break;
+		}
 		case EditButtonMode.TasksPluginModal:
 			if (isThisATaskNote) {
 				openEditTaskNoteModal(plugin, task);

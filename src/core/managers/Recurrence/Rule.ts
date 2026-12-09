@@ -101,9 +101,7 @@ export function completeOccurrence(
 		updatedRecurrence = serializeRule({ ...options, count: count == null ? null : count - 1 });
 	}
 
-	const after = anchor === "completion" || reference >= today
-		? new Date(+calendarDay(occurrence) + dayMilliseconds)
-		: calendarDay(today);
+	const after = new Date(+calendarDay(occurrence) + dayMilliseconds);
 	const excluded = new Set(anchor === "completion" ? skipped : [...completeInstances, ...skipped]);
 	let next = rule.after(after, true);
 	while (next && excluded.has(dateString(next))) next = rule.after(next);

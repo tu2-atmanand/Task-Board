@@ -1,25 +1,11 @@
 import { format } from "date-fns";
-import { DEFAULT_TASK_CACHE_KEYS as Key, PropertyTypeConfig, statusTypeNames } from "../../../interfaces/Enums.js";
+import { DEFAULT_TASK_CACHE_KEYS as Key, statusTypeNames } from "../../../interfaces/Enums.js";
 import type { globalSettingsData } from "../../../interfaces/GlobalSettings.js";
 import type { customFrontmatterCache, taskItem } from "../../../interfaces/TaskItem.js";
-import { completeOccurrence, initialOccurrence, shiftDates } from "./Rule.js";
+import { completeOccurrence, initialOccurrence } from "./Rule.js";
+import { instanceCompleted, occurrenceDateValue, occurrenceDay, readModifiedInstances, universalDateKey, writeModifiedInstances } from "./Instances.js";
 
 const anchorField = "recurrenceAnchor";
-const historyField = "completeInstances";
-const skippedField = "skippedInstances";
-
-function asDates(value: unknown): string[] {
-	return Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [];
-}
-
-function dateOf(value: number | undefined): string | undefined {
-	return typeof value === "number" && Number.isFinite(value) ? format(value, "yyyy-MM-dd") : undefined;
-}
-
-function asLocalEpoch(value: string): number {
-	const [year, month, day] = value.split("-").map(Number);
-	return new Date(year, month - 1, day).getTime();
-}
 
 export function readRecurrenceAnchor(frontmatter: customFrontmatterCache) {
 	return frontmatter[anchorField] === "completion" ? "completion" : undefined;
@@ -50,61 +36,40 @@ export function applyTaskNoteRecurrence(
 	const recurrence = requested[Key.Recurrence];
 	if (!recurrence) return requested;
 
-	const today = format(new Date(), "yyyy-MM-dd");
-	const dates = {
-		scheduled: dateOf(requested[Key.ScheduledDate]),
-		due: dateOf(requested[Key.DueDate]),
-		start: dateOf(requested[Key.StartDate]),
-		created: dateOf(requested[Key.CreatedDate]),
-	};
-	const statusType = (symbol?: string) => settings.customStatuses.find((status) => status.symbol === symbol)?.type;
-	const completing = statusType(requested[Key.Status]) === statusTypeNames.DONE &&
-		statusType(previousStatus) !== statusTypeNames.DONE;
-	const completeInstances = asDates(frontmatter[historyField]);
-	const source = dates.scheduled || dates.due || dates.start || dates.created || today;
+	const now = new Date();
+	const today = format(now, "yyyy-MM-dd");
+	const key = universalDateKey(settings);
+	const source = occurrenceDay(settings, requested) ?? today;
+	const statusFor = (symbol?: string) => settings.customStatuses.find(status => status.symbol === symbol);
+	const completing = statusFor(requested[Key.Status])?.type === statusTypeNames.DONE &&
+		statusFor(previousStatus)?.type !== statusTypeNames.DONE;
+	const instances = readModifiedInstances(frontmatter);
 
-	// A second click may submit the old board card before the rescan finishes.
 	if (completing && previousRule && previousScheduled !== undefined &&
-		dateOf(previousScheduled) !== dates.scheduled &&
-		(completeInstances.includes(source) || previousRule !== recurrence && completeInstances.includes(today))) {
-		return null;
-	}
+		occurrenceDay(settings, { ...requested, [key]: previousScheduled }) !== source && instances.has(source)) return null;
 
 	const update: taskItem = { ...requested };
-	const applyDates = (next: ReturnType<typeof shiftDates>) => {
-		const shiftDate = (key: Key.ScheduledDate | Key.DueDate | Key.StartDate, day?: string) => {
-			if (!day) return;
-			const date = new Date(asLocalEpoch(day));
-			const previous = requested[key];
-			if (typeof previous === "number" && settings.taskProperties?.some((property) =>
-				property.key === key && property.type === PropertyTypeConfig.dateTime)) {
-				const time = new Date(previous);
-				date.setHours(time.getHours(), time.getMinutes(), time.getSeconds(), time.getMilliseconds());
-			}
-			update[key] = +date;
-		};
-		shiftDate(Key.ScheduledDate, next.scheduled);
-		shiftDate(Key.DueDate, next.due);
-		shiftDate(Key.StartDate, next.start);
-	};
-
 	if (completing) {
-		const anchor = requested.recurrenceAnchor ?? readRecurrenceAnchor(frontmatter);
-		const result = completeOccurrence(recurrence, anchor ?? "scheduled", dates, today,
-			completeInstances, asDates(frontmatter[skippedField]));
-		frontmatter[historyField] = result.completeInstances;
-		update[Key.Recurrence] = result.recurrence;
+		const anchor = requested.recurrenceAnchor ?? readRecurrenceAnchor(frontmatter) ?? "scheduled";
+		const exhausted = [...instances.values()].filter(row => row.skipped === true || instanceCompleted(settings, row)).map(row => row.instance);
+		const result = completeOccurrence(recurrence, anchor, { scheduled: source }, today, [], exhausted);
+		const statusKey = settings.taskProperties?.find(p => p.key === Key.Status)?.id ?? "status";
+		instances.set(source, { ...instances.get(source), instance: source,
+			[statusKey]: statusFor(requested[Key.Status])?.name ?? "Done", completedDate: now.toISOString() });
+		writeModifiedInstances(frontmatter, instances);
+		if (anchor === "completion") update[Key.Recurrence] = result.recurrence;
 		if (result.next) {
-			applyDates(result.next);
+			update[key] = occurrenceDateValue(settings, result.next.scheduled, requested[key]);
 			update[Key.Status] = previousStatus ??
 				settings.customStatuses.find(({ type }) => type === statusTypeNames.TODO)?.symbol ?? " ";
+			// Completion dates belong to the occurrence, not to the next active task.
 			update[Key.CompletedDate] = undefined;
-			update[Key.CancelledDate] = undefined;
 		}
+		// Do not clear or move any other series dates as a side effect of completing an occurrence.
 	} else if (recurrence !== previousRule) {
-		const first = initialOccurrence(recurrence, source, previousRule ? dates.scheduled : undefined);
+		const first = initialOccurrence(recurrence, source, previousRule ? occurrenceDay(settings, requested) : undefined);
 		update[Key.Recurrence] = first.recurrence;
-		applyDates(shiftDates(dates, source, first.date));
+		update[key] = occurrenceDateValue(settings, first.date, requested[key]);
 	}
 
 	return update;

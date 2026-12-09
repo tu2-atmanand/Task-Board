@@ -1,9 +1,10 @@
+import { instanceCompleted, occurrenceDay, readModifiedInstances } from "../../../core/managers/Recurrence/Instances.js";
 import { format } from "date-fns";
 import type TaskBoard from "../../../../main.js";
 import type { taskItem, taskJsonMerged } from "../../../interfaces/TaskItem.js";
 import { DEFAULT_TASK_CACHE_KEYS, PropertyTypeConfig } from "../../../interfaces/Enums.js";
 import { calendarOccurrences } from "../../../core/managers/Recurrence/CalendarOccurrences.js";
-import { isTaskNotePresentInTags } from "../../../utils/task_note/TaskNoteUtils.js";
+import { isTaskNotePresentInTags, projectTaskInstance, recurringNoteFrontmatter } from "../../../utils/task_note/TaskNoteUtils.js";
 import { formatDateStringAsPerSettings } from "../../../utils/DateTimeCalculations.js";
 import { defaultDuration, formatClockTime, getDurationDate, validDuration } from "../../../utils/TimeEstimate.js";
 import { HALF_HOUR_MINUTES, type CalendarTask } from "./TaskCard.js";
@@ -55,39 +56,40 @@ export function assignedTimeByDay(plugin: TaskBoard, tasks: taskJsonMerged, from
 			: format(value, "yyyy-MM-dd");
 	};
 	const add = (task: taskItem, finished: boolean) => {
-		const scheduled = taskDate(task, DEFAULT_TASK_CACHE_KEYS.ScheduledDate);
-		const dateTime = getDurationDate(settings, task);
-		const date = dateTime !== undefined ? format(dateTime, "yyyy-MM-dd") : taskDate(task, DEFAULT_TASK_CACHE_KEYS.StartDate) ??
-			scheduled ?? taskDate(task, DEFAULT_TASK_CACHE_KEYS.DueDate);
-		if (!date) return;
 		const rule = task[DEFAULT_TASK_CACHE_KEYS.Recurrence];
 		const recurring = rule && isTaskNotePresentInTags(settings.taskNoteIdentifierTag, task.tags ?? []);
-		if (finished && !showCompleted && !(recurring && showOccurrences)) return;
-
-		const start = dateTime === undefined ? undefined :
-			new Date(dateTime).getHours() * 60 + new Date(dateTime).getMinutes();
-		const duration = validDuration(task.duration) ?? defaultDuration(settings);
-		const time = start === undefined ? getTaskTimeRange(task.time ?? "") :
-			{ start, end: Math.min(start + duration, 1440) };
-		const append = (dateKey: string, state?: CalendarTask["state"]) => {
-			if (dateKey < from || dateKey > to) return;
+		const append = (item: taskItem, dateKey: string, state?: CalendarTask["state"]) => {
+			if (dateKey < from || dateKey > to || state === "completed" && !showCompleted) return;
+			const dateTime = getDurationDate(settings, item);
+			const start = dateTime === undefined ? undefined : new Date(dateTime).getHours() * 60 + new Date(dateTime).getMinutes();
+			const duration = validDuration(item.duration) ?? defaultDuration(settings);
+			const time = start === undefined ? getTaskTimeRange(item.time ?? "") : { start, end: Math.min(start + duration, 1440) };
 			const entries = grouped.get(dateKey) ?? [];
-			entries.push({ task, dateKey, state, timeLabel: start === undefined ? task.time : `${formatClockTime(start)} · ${duration} min`, startMinutes: time?.start ?? null, endMinutes: time?.end ?? null });
+			entries.push({ task: item, dateKey, state, timeLabel: start === undefined ? item.time : `${formatClockTime(start)} · ${duration} min`, startMinutes: time?.start ?? null, endMinutes: time?.end ?? null });
 			grouped.set(dateKey, entries);
 		};
-		if (recurring && showOccurrences) {
-			const file = plugin.app.vault.getFileByPath(task.filePath);
-			const frontmatter = file && plugin.app.metadataCache.getFileCache(file)?.frontmatter;
-			const occurrences = calendarOccurrences({
-				rule, anchor: task.recurrenceAnchor, current: date, scheduled: scheduled ?? date,
-				finished, from, to, today,
-				completeInstances: frontmatter?.completeInstances,
-				skippedInstances: frontmatter?.skippedInstances,
-			});
-			for (const [day, state] of occurrences) append(day, state);
-		} else {
-			append(date, recurring && finished ? "completed" : undefined);
+		if (!recurring) {
+			const dateTime = getDurationDate(settings, task);
+			const date = dateTime !== undefined ? format(dateTime, "yyyy-MM-dd") :
+				taskDate(task, DEFAULT_TASK_CACHE_KEYS.StartDate) ?? taskDate(task, DEFAULT_TASK_CACHE_KEYS.ScheduledDate) ?? taskDate(task, DEFAULT_TASK_CACHE_KEYS.DueDate);
+			if (date && (!finished || showCompleted)) append(task, date);
+			return;
 		}
+		const current = occurrenceDay(settings, task);
+		if (!current) return;
+		const modified = readModifiedInstances(recurringNoteFrontmatter(plugin, task));
+		for (const [instance, row] of modified) {
+			if (row.skipped === true || (!showOccurrences && instance !== current)) continue;
+			const item = projectTaskInstance(plugin, task, instance, row);
+			append(item, occurrenceDay(settings, item) ?? instance,
+				instanceCompleted(settings, row) || (instance === current && finished) ? "completed" : instance === current ? "current" : "projection");
+		}
+		const occurrences = showOccurrences ? calendarOccurrences({
+			rule, anchor: task.recurrenceAnchor, current, scheduled: current, finished, from, to, today,
+			skippedInstances: [...modified.values()].filter(row => row.skipped === true).map(row => row.instance),
+		}) : new Map([[current, finished ? "completed" as const : "current" as const]]);
+		for (const [day, state] of occurrences) if (!modified.has(day)) append(projectTaskInstance(plugin, task, day), day, state);
+
 	};
 	tasks.Pending.forEach((task) => add(task, false));
 	tasks.Completed.forEach((task) => add(task, true));

@@ -153,6 +153,8 @@ export interface oldTaskItem {
 	[DEFAULT_TASK_CACHE_KEYS.Reminder]?: number; // Epoch milliseconds.
 	[DEFAULT_TASK_CACHE_KEYS.BlockedByTasks]?: string[]; // Array of task IDs that this task depends on
 	[DEFAULT_TASK_CACHE_KEYS.Recurrence]?: string;
+	/** Original universal day of an occurrence, even when its displayed date moves. */
+	recurrenceInstance?: string;
 	recurrenceAnchor?: "scheduled" | "completion";
 	// onCompletion?: number;
 }

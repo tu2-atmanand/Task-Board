@@ -1,3 +1,4 @@
+import { canOverrideInstanceProperty, universalDateKey } from "../../core/managers/Recurrence/Instances.js";
 import { TaskEditorFocus } from "./TaskEditorFocus.js";
 import { defaultDuration, getDurationDate, validDuration, withTimeEstimate } from "../../utils/TimeEstimate.js";
 // /src/components/TaskEditorRC.tsx
@@ -112,13 +113,14 @@ export const TaskEditorRC: React.FC<{
 	onRefreshFromCache?: () => void;
 }> = ({ plugin, root, isTaskNote, noteContent, task = EMPTY_TASK_ITEM, taskExists, inboxView = false, activeNote, filePath, onSave, onClose, setIsEdited: reportEdited, cacheUpdateNotice = false, onRefreshFromCache }) => {
 	const globalSettings = plugin.settings.data;
+	const instance = task.recurrenceInstance;
 	const taskWithCustomProperties =
 		task as taskItemWithCustomProperties;
 
 	/** All properties that can appear in the task editor sidebar. */
 	const genericTaskProperties =
 		globalSettings.taskProperties.filter((property) =>
-			isGenericTaskProperty(property) && (isTaskNote || property.key !== DEFAULT_TASK_CACHE_KEYS.Recurrence),
+			isGenericTaskProperty(property) && (!instance || canOverrideInstanceProperty(property.key)) && (isTaskNote || property.key !== DEFAULT_TASK_CACHE_KEYS.Recurrence),
 		);
 	/** Generic properties whose values are written directly through dedicated handlers. */
 	const inlineGenericTaskProperties = genericTaskProperties.filter(
@@ -128,9 +130,8 @@ export const TaskEditorRC: React.FC<{
 	const visiblePropertyKeys = [
 		...new Set(globalSettings.taskEditorVisibleProperties ?? []),
 	].filter(
-		(key) =>
-			isDedicatedTaskPropertyKey(key) ||
-			genericTaskProperties.some((property) => property.key === key),
+		(key) => (!instance || canOverrideInstanceProperty(key)) &&
+			(isDedicatedTaskPropertyKey(key) || genericTaskProperties.some((property) => property.key === key)),
 	);
 	if (visiblePropertyKeys.includes(DEFAULT_TASK_CACHE_KEYS.Duration) && !visiblePropertyKeys.includes(DEFAULT_TASK_CACHE_KEYS.Time)) {
 		visiblePropertyKeys[visiblePropertyKeys.indexOf(DEFAULT_TASK_CACHE_KEYS.Duration)] = DEFAULT_TASK_CACHE_KEYS.Time;
@@ -789,6 +790,12 @@ export const TaskEditorRC: React.FC<{
 			[DEFAULT_TASK_CACHE_KEYS.BlockedByTasks]: blockedByTasks,
 		};
 
+		if (instance) {
+			await onSave({ ...taskNoteItem, tags, filePath: task.filePath }, quickAddPluginChoice);
+			setIsEdited(false);
+			return;
+		}
+
 		const newFormattedNoteContent = formatTaskNoteContent(plugin, taskNoteItem, formattedTaskContent, {
 			previousTask: taskExists ? task : undefined,
 		});
@@ -1158,6 +1165,7 @@ export const TaskEditorRC: React.FC<{
 		}
 	}
 	useEffect(() => {
+		if (instance) return;
 		if (isEditorContentChanged) {
 			if (isTaskNote) {
 				const { newContent, newFrontmatter } = formatTaskNoteContent(plugin, modifiedTask, formattedTaskContent);
@@ -1703,9 +1711,7 @@ export const TaskEditorRC: React.FC<{
 				setRecurrenceAnchor(choice?.anchor ?? "scheduled");
 				handleCustomPropertyChange(property.id, choice?.rule ?? "", PropertyTypeConfig.text);
 			};
-			const start = [DEFAULT_TASK_CACHE_KEYS.ScheduledDate, DEFAULT_TASK_CACHE_KEYS.DueDate,
-				DEFAULT_TASK_CACHE_KEYS.StartDate]
-				.map((key) => toPickerDate(getGenericPropertyString(key))).find(Boolean) || getCurrentLocalDateString();
+			const start = toPickerDate(getGenericPropertyString(universalDateKey(globalSettings))) || getCurrentLocalDateString();
 			const label = current
 				? describeRule(current.rule) + (current.anchor === "completion" ? " · After completion" : "")
 				: "";
@@ -1969,6 +1975,7 @@ export const TaskEditorRC: React.FC<{
 
 							{isTaskNote && taskExists && <TaskEditorFocus plugin={plugin} path={filePath || task.filePath} />}
 
+							{instance ? <p>Editing occurrence {instance}. Edit all instances to change the note body or subtasks.</p> : <>
 							{/* Editor tab switcher */}
 							<div className="EditTaskModalTabHeader">
 								<div className="EditTaskModalTabHeaderLeftBtnSec">
@@ -2119,6 +2126,7 @@ export const TaskEditorRC: React.FC<{
 							<div className="EditTaskModalActivityContainer">
 								{t("coming-soon")}
 							</div>
+							</>}
 						</div>
 
 						<div className="EditTaskModalHomeFooterBtnSec">
