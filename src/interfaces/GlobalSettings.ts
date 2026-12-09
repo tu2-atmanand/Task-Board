@@ -107,6 +107,14 @@ export enum TaskTypes {
 	NoteTask = "noteTask",
 }
 
+export enum CalendarNewItem {
+	AskEveryTime = "askEveryTime",
+	InlineTask = "inlineTask",
+	NoteTask = "noteTask",
+	SelectExisting = "selectExisting",
+	TimeEntry = "timeEntry",
+}
+
 export interface TaskBoardAction {
 	enabled: boolean;
 	trigger: "Complete" | "Incomplete";
@@ -177,6 +185,10 @@ export interface globalSettingsData {
 		edgeType: mapViewEdgeType;
 		animatedEdges: boolean;
 		showMinimap: boolean;
+	};
+
+	calendarView: {
+		newTaskType: CalendarNewItem;
 	};
 
 	// Pomodoro
@@ -953,6 +965,9 @@ export const DEFAULT_SETTINGS: PluginDataJson = {
 			showMinimap: true,
 			renderVisibleNodes: false,
 			edgeType: mapViewEdgeType.bezier,
+		},
+		calendarView: {
+			newTaskType: CalendarNewItem.AskEveryTime,
 		},
 		taskBoardFilesRegistry: FRESH_INSTALL_BOARD,
 		enableDragnDropTouch: false,

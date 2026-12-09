@@ -1,5 +1,12 @@
-import { pomodoroAutomationSettings, renderPomodoroSettings, renderPomodoroTimerStyle } from "../core/managers/Pomodoro/Settings.js";
-import { getGanttDateProperties, resolveGanttDateProperties } from "../utils/GanttDates.js";
+import {
+	pomodoroAutomationSettings,
+	renderPomodoroSettings,
+	renderPomodoroTimerStyle,
+} from "../core/managers/Pomodoro/Settings.js";
+import {
+	getGanttDateProperties,
+	resolveGanttDateProperties,
+} from "../utils/GanttDates.js";
 import { eventEmitter } from "../services/EventEmitter.js";
 // src/views/TaskBoardSettingTab.ts
 
@@ -22,6 +29,7 @@ import {
 import TaskBoard from "../../main.js";
 import { PropertyConfigurationModal } from "../ui/modals/PropertyConfigurationModal.js";
 import {
+	CalendarNewItem,
 	CustomPriority,
 	CustomStatus,
 	globalSettingsData,
@@ -1298,37 +1306,7 @@ export class TaskBoardSettingTab extends PluginSettingTab {
 						items: [
 							{
 								type: "page",
-								name: t("gantt-chart"),
-								items: [{
-									type: "group",
-									items: (["start", "end"] as const).map<SettingDefinition>((endpoint) => ({
-										name: t(endpoint === "start" ? "gantt-start-property" : "gantt-end-property"),
-										render: (setting) => {
-											setting.addDropdown((dropdown) => {
-												const key = endpoint === "start" ? "ganttStartProperty" : "ganttEndProperty";
-												for (const property of getGanttDateProperties(this.globalSettings).sort((a, b) => a.rank - b.rank)) {
-													dropdown.addOption(property.key, property.name);
-												}
-												dropdown.setValue(resolveGanttDateProperties(this.globalSettings)[endpoint]?.key ?? "");
-												dropdown.onChange(async (value) => {
-													const current = resolveGanttDateProperties(this.globalSettings);
-													if (value === current[endpoint === "start" ? "end" : "start"]?.key) {
-														dropdown.setValue(current[endpoint]?.key ?? "");
-														new Notice(t("gantt-distinct-properties"));
-														return;
-													}
-													this.globalSettings[key] = value;
-													await this.saveSettings();
-													eventEmitter.emit("SOFT_REFRESH");
-												});
-											});
-										},
-									})),
-								}],
-							},
-							{
-								type: "page",
-								name: t("dependency-map-view"),
+								name: t("dependency-map"),
 								desc: t("map-view-tab-info"),
 								items: [
 									{
@@ -1796,6 +1774,171 @@ export class TaskBoardSettingTab extends PluginSettingTab {
 									},
 								],
 							},
+							{
+								type: "page",
+								name: t("calendar"),
+								items: [
+									{
+										type: "group",
+										items: [
+											{
+												name: t(
+													"grid-click-and-drag-action",
+												),
+												desc: t(
+													"grid-click-and-drag-action-desc",
+												),
+												render: (setting) => {
+													setting
+														.setName(
+															t(
+																"grid-click-and-drag-action",
+															),
+														)
+														.setDesc(
+															t(
+																"grid-click-and-drag-action-desc",
+															),
+														)
+														.addDropdown(
+															(dropdown) => {
+																dropdown.addOption(
+																	CalendarNewItem.AskEveryTime,
+																	t(
+																		"ask-every-time",
+																	),
+																);
+																dropdown.addOption(
+																	CalendarNewItem.InlineTask,
+																	t(
+																		"inline-task",
+																	),
+																);
+																dropdown.addOption(
+																	CalendarNewItem.NoteTask,
+																	t(
+																		"task-note",
+																	),
+																);
+																dropdown.addOption(
+																	CalendarNewItem.SelectExisting,
+																	t(
+																		"select-existing",
+																	),
+																);
+																dropdown.addOption(
+																	CalendarNewItem.TimeEntry,
+																	t(
+																		"add-time-entry",
+																	),
+																);
+																dropdown.onChange(
+																	(value) => {
+																		this.globalSettings.calendarView.newTaskType =
+																			value as CalendarNewItem;
+																		void this.saveSettings();
+																	},
+																);
+															},
+														);
+												},
+											},
+										],
+									},
+								],
+							},
+							{
+								type: "page",
+								name: t("gantt-chart"),
+								items: [
+									{
+										type: "group",
+										items: (
+											["start", "end"] as const
+										).map<SettingDefinition>(
+											(endpoint) => ({
+												name: t(
+													endpoint === "start"
+														? "gantt-start-property"
+														: "gantt-end-property",
+												),
+												render: (setting) => {
+													setting.addDropdown(
+														(dropdown) => {
+															const key =
+																endpoint ===
+																"start"
+																	? "ganttStartProperty"
+																	: "ganttEndProperty";
+															for (const property of getGanttDateProperties(
+																this
+																	.globalSettings,
+															).sort(
+																(a, b) =>
+																	a.rank -
+																	b.rank,
+															)) {
+																dropdown.addOption(
+																	property.key,
+																	property.name,
+																);
+															}
+															dropdown.setValue(
+																resolveGanttDateProperties(
+																	this
+																		.globalSettings,
+																)[endpoint]
+																	?.key ?? "",
+															);
+															dropdown.onChange(
+																async (
+																	value,
+																) => {
+																	const current =
+																		resolveGanttDateProperties(
+																			this
+																				.globalSettings,
+																		);
+																	if (
+																		value ===
+																		current[
+																			endpoint ===
+																			"start"
+																				? "end"
+																				: "start"
+																		]?.key
+																	) {
+																		dropdown.setValue(
+																			current[
+																				endpoint
+																			]
+																				?.key ??
+																				"",
+																		);
+																		new Notice(
+																			t(
+																				"gantt-distinct-properties",
+																			),
+																		);
+																		return;
+																	}
+																	this.globalSettings[
+																		key
+																	] = value;
+																	await this.saveSettings();
+																	eventEmitter.emit(
+																		"SOFT_REFRESH",
+																	);
+																},
+															);
+														},
+													);
+												},
+											}),
+										),
+									},
+								],
+							},
 						],
 					},
 					{
@@ -1994,8 +2137,22 @@ export class TaskBoardSettingTab extends PluginSettingTab {
 								name: t("pomodoro"),
 								items: [
 									...pomodoroAutomationSettings(this.plugin),
-									{ name: "Timer style", render: (setting) => renderPomodoroTimerStyle(setting, this.plugin) },
-									{ name: t("default-pomodoro-interval"), render: (setting) => renderPomodoroSettings(setting, this.plugin) },
+									{
+										name: "Timer style",
+										render: (setting) =>
+											renderPomodoroTimerStyle(
+												setting,
+												this.plugin,
+											),
+									},
+									{
+										name: t("default-pomodoro-interval"),
+										render: (setting) =>
+											renderPomodoroSettings(
+												setting,
+												this.plugin,
+											),
+									},
 								],
 							},
 						],

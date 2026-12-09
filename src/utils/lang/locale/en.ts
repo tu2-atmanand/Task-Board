@@ -821,7 +821,9 @@ const en: Lang = {
 	"start-end-time": "Start and end time",
 	"duration": "Duration",
 	"default-note-type-creation": "Default task type creation",
-	"default-note-type-creation-desc": "Select what kind of task to create through task editor when opened through board. You can still open individually through command."
+	"default-note-type-creation-desc": "Select what kind of task to create through task editor when opened through board. You can still open individually through command.",
+	"grid-click-and-drag-action": "Grid click or drag action",
+	"grid-click-and-drag-action-desc": "Select default behavior when you click and drag on a grid or double click a grid. The last option for adding time-entry is only available for task-note type tasks."
 };
 
 export default en;
