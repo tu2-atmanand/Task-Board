@@ -34,6 +34,7 @@ export function pomodoroAutomationSettings(plugin: TaskBoard) {
   ["pomodoroAutoStopTaskOnDurationComplete", "Stop when the assigned duration is complete", "Stop tracking when focus time reaches the task estimate, excluding pauses."],
   ["pomodoroAutoStopTaskOnEndTime", "Stop at the scheduled end time", "Stop tracking at the Calendar interval’s end, even if you started late."],
   ["pomodoroAutoClearTaskOnStop", "Clear task after an automatic stop", "Clear the selected task ten seconds after the timer stops automatically."],
+  ["pomodoroStoreNewEntryForPause", "Store a new time entry after each pause", "When disabled, pauses are added to the current entry and excluded from tracked time."],
  ] as const;
  return options.map(([key, name, desc]) => ({
   name, desc,

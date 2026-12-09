@@ -1,6 +1,6 @@
 import React, { useId, useLayoutEffect, useRef, useState } from "react";
 import { setIcon } from "obsidian";
-import { GanttBarTooltip } from "./GanttBarTooltip.js";
+import { GanttBarTooltip, useTooltipReady } from "./GanttBarTooltip.js";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import type { taskItem } from "../../../interfaces/TaskItem.js";
 import { GANTT_DAY_MS, projectGanttTask, type resolveGanttDateProperties } from "../../../utils/GanttDates.js";
@@ -23,6 +23,7 @@ interface Props {
 	onLink: (source: taskItem, target: taskItem) => void;
 	onSchedule: (task: taskItem, range: GanttRange) => void;
 	onOpenEditor: (task: taskItem) => void;
+	onTaskMenu?: (task: taskItem, event: React.MouseEvent<HTMLElement>) => void;
 }
 
 interface Drag {
@@ -40,7 +41,7 @@ const dateLabel = new Intl.DateTimeFormat(undefined, { ...utc, dateStyle: "mediu
 const arrow = ({ x, y }: { x: number; y: number }) => `M ${x - 4} ${y - 3} L ${x} ${y} L ${x - 4} ${y + 3}`;
 const formatDay = (day: number) => dateLabel.format(day * GANTT_DAY_MS);
 
-export function TableGantt({ rows, paneId, tableRef, fields, today, disabled, onLink, onSchedule, onOpenEditor, hoveredTask, onHoverTask, onLeaveTask }: Props) {
+export function TableGantt({ rows, paneId, tableRef, fields, today, disabled, onLink, onSchedule, onOpenEditor, onTaskMenu, hoveredTask, onHoverTask, onLeaveTask }: Props) {
 	const [days, setDays] = useState(() => initialDayWindow(today));
 	const [width, setWidth] = useState(GANTT_DAY_WIDTH);
 	const [size, setSize] = useState({ header: 48, total: 0, rows: [] as number[] });
@@ -50,6 +51,7 @@ export function TableGantt({ rows, paneId, tableRef, fields, today, disabled, on
 	const [tooltip, setTooltip] = useState<{ key: string; anchor: HTMLElement; pointerX?: number } | null>(null);
 	const [viewport, setViewport] = useState({ left: 0, width: 0 });
 	const [link, setLink] = useState<{ key: string; pointer: number | null; point?: { x: number; y: number } } | null>(null);
+	const tooltipReady = useTooltipReady(preview || link ? undefined : tooltip?.anchor, tooltip?.pointerX === undefined);
 	const canvasRef = useRef<HTMLDivElement>(null);
 	const measureViewport = (scroll: HTMLDivElement) => {
 		const { scrollLeft: left, clientWidth: width } = scroll;
@@ -331,7 +333,7 @@ export function TableGantt({ rows, paneId, tableRef, fields, today, disabled, on
 					const dateProperty = !active && projection?.dateProperty;
 					const dateText = range && (range[0] === range[1] ? formatDay(range[0]) : `${formatDay(range[0])} – ${formatDay(range[1])}`);
 					const detail = dateProperty ? `${dateProperty.name}: ${dateText}` : dateText;
-					const tooltipVisible = !active && !link && tooltip?.key === row.key;
+					const tooltipVisible = tooltipReady && !active && !link && tooltip?.key === row.key;
 					return <div key={row.key} className="taskBoardGanttRow is-task" style={{ height }}
 						data-hovered={hoveredTask === row.key ? "" : undefined}
 						onPointerEnter={() => onHoverTask(row.key)} onPointerLeave={() => onLeaveTask(row.key)}
@@ -346,6 +348,10 @@ export function TableGantt({ rows, paneId, tableRef, fields, today, disabled, on
 							data-gantt-drag="move" style={{ left: (left - days.start) * width + 2, width: (right - left + 1) * width - 4,
 								"--tb-gantt-bar-color": row.color } as React.CSSProperties}
 							onPointerEnter={(event) => { if (event.pointerType !== "touch" && !drag.current && !link) setTooltip({ key: row.key, anchor: event.currentTarget, pointerX: event.clientX }); }}
+							onContextMenu={onTaskMenu ? (event) => {
+								setTooltip(null);
+								onTaskMenu(row.task, event);
+							} : undefined}
 							onPointerLeave={() => setTooltip((current) => current?.key === row.key ? null : current)}
 							onDoubleClick={(event) => {
 								event.stopPropagation();
@@ -356,7 +362,7 @@ export function TableGantt({ rows, paneId, tableRef, fields, today, disabled, on
 								if (element) { element.replaceChildren(); setIcon(element, dateProperty.icon?.trim().replace(/^lucide-/i, "") || "calendar"); }
 							}} />}
 							<span className="taskBoardGanttBarLabel" role="button" tabIndex={0} aria-describedby={tooltipVisible ? tooltipId : undefined}
-								onFocus={(event) => { if (!drag.current && !link) setTooltip({ key: row.key, anchor: event.currentTarget.parentElement! }); }}
+								onFocus={(event) => { if (event.currentTarget.matches(":focus-visible") && !drag.current && !link) setTooltip({ key: row.key, anchor: event.currentTarget.parentElement! }); }}
 								onBlur={() => setTooltip(null)}
 								onKeyDown={(event) => {
 									if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setTooltip(null); onOpenEditor(row.task); }

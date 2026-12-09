@@ -107,6 +107,14 @@ export enum TaskTypes {
 	NoteTask = "noteTask",
 }
 
+export enum CalendarNewItem {
+	AskEveryTime = "askEveryTime",
+	InlineTask = "inlineTask",
+	NoteTask = "noteTask",
+	SelectExisting = "selectExisting",
+	TimeEntry = "timeEntry",
+}
+
 export interface TaskBoardAction {
 	enabled: boolean;
 	trigger: "Complete" | "Incomplete";
@@ -121,6 +129,11 @@ export interface taskBoardFilesRegistryType {
 		boardName: string;
 		boardDescription: string;
 	};
+}
+
+export interface pomodoroSessionsEntry {
+	taskId: string;
+	filepath: string;
 }
 
 export interface globalSettingsData {
@@ -174,6 +187,10 @@ export interface globalSettingsData {
 		showMinimap: boolean;
 	};
 
+	calendarView: {
+		newTaskType: CalendarNewItem;
+	};
+
 	// Pomodoro
 	pomodoroInitialDuration: number;
 	pomodoroAutoSelectNextTask: boolean;
@@ -184,6 +201,7 @@ export interface globalSettingsData {
 	pomodoroNotifyOnDurationComplete: boolean;
 	pomodoroTimerStyle: "circle" | "rectangle";
 	pomodoroTaskVisibleProperties: string[];
+	activePomodoroSessions: ActivePomodoroSession[];
 	pomodoroStoreNewEntryForPause: boolean;
 
 	// Inline Tasks Tab
@@ -948,6 +966,9 @@ export const DEFAULT_SETTINGS: PluginDataJson = {
 			renderVisibleNodes: false,
 			edgeType: mapViewEdgeType.bezier,
 		},
+		calendarView: {
+			newTaskType: CalendarNewItem.AskEveryTime,
+		},
 		taskBoardFilesRegistry: FRESH_INSTALL_BOARD,
 		enableDragnDropTouch: false,
 		filtersWarehouse: [],
@@ -985,6 +1006,7 @@ export const DEFAULT_SETTINGS: PluginDataJson = {
 		pomodoroTimerStyle: "circle",
 		pomodoroTaskVisibleProperties: ESSENTIAL_VISIBLE_TASK_PROPERTIES,
 		pomodoroStoreNewEntryForPause: false,
+		activePomodoroSessions: [],
 	},
 };
 
@@ -1120,4 +1142,12 @@ export function getDefaultPropertyFrontmatterFormatting(
 			key: property.id,
 			taskItemKey: property.key,
 		}));
+}
+
+export interface ActivePomodoroSession {
+	taskId: string;
+	filePath: string;
+	sessionKey: string;
+	allowPathFallback?: boolean;
+	startedAt?: number;
 }

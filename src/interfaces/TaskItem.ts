@@ -120,6 +120,7 @@ export function coerceCustomTaskPropertyValue(
 export interface TaskTimeSession {
 	startTime: string;
 	endTime?: string;
+	pauseTotal?: number;
 }
 
 /** Summary in whole seconds, followed by the task note’s recorded sessions. */
@@ -149,9 +150,12 @@ export interface oldTaskItem {
 	[DEFAULT_TASK_CACHE_KEYS.DueDate]?: number;
 	[DEFAULT_TASK_CACHE_KEYS.CompletedDate]?: number;
 	[DEFAULT_TASK_CACHE_KEYS.CancelledDate]?: number;
+	[DEFAULT_TASK_CACHE_KEYS.SkippedDate]?: number;
 	[DEFAULT_TASK_CACHE_KEYS.Reminder]?: number; // Epoch milliseconds.
 	[DEFAULT_TASK_CACHE_KEYS.BlockedByTasks]?: string[]; // Array of task IDs that this task depends on
 	[DEFAULT_TASK_CACHE_KEYS.Recurrence]?: string;
+	/** Original universal day of an occurrence, even when its displayed date moves. */
+	recurrenceInstance?: string;
 	recurrenceAnchor?: "scheduled" | "completion";
 	// onCompletion?: number;
 }

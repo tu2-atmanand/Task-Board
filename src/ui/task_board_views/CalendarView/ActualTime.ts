@@ -20,10 +20,6 @@ export function actualTimeByDay(tasks: taskItem[], days: Date[], now: Date): Map
 			const start = Date.parse(entry.startTime);
 			const end = entry.endTime === undefined ? +now : Date.parse(entry.endTime);
 			if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) return;
-			const seconds = Math.floor((end - start) / 1000);
-			const duration = [Math.floor(seconds / 3600) && `${Math.floor(seconds / 3600)}h`,
-				Math.floor(seconds % 3600 / 60) && `${Math.floor(seconds % 3600 / 60)}m`, `${seconds % 60}s`]
-				.filter(Boolean).join(" ");
 			for (const day of dayRanges) {
 				if (start >= day.end || end < day.start || (end === day.start && start < end)) continue;
 				const startMinutes = start <= day.start ? 0 : minuteOfDay(new Date(start));
@@ -31,9 +27,9 @@ export function actualTimeByDay(tasks: taskItem[], days: Date[], now: Date): Map
 				// The shared grid uses local clock hours, including on DST transition days.
 				const startLabel = start < day.start ? "00:00" : format(new Date(start), "HH:mm");
 				const endLabel = end >= day.end ? "24:00" : format(new Date(end), "HH:mm");
-				const timeLabel = `${startLabel} – ${entry.endTime === undefined && end < day.end ? "In progress" : endLabel} · ${duration}`;
+				const timeLabel = `${startLabel} – ${entry.endTime === undefined && end < day.end ? "In progress" : endLabel}`;
 				const entries = results.get(day.key) ?? [];
-				entries.push({ task, dateKey: day.key, startMinutes, endMinutes, timeLabel, sessionId: `${entry.startTime}-${index}` });
+				entries.push({ task, dateKey: day.key, startMinutes, endMinutes, timeLabel, sessionId: `${entry.startTime}-${index}`, session: entry });
 				results.set(day.key, entries);
 			}
 		});

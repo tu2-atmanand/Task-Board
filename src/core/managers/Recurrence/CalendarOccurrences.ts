@@ -1,7 +1,7 @@
 import { addDays, differenceInCalendarDays, format, parseISO } from "date-fns";
 import { calendarDay, completeOccurrence, parseRule, type RecurrenceAnchor } from "./Rule.js";
 
-export type OccurrenceState = "current" | "completed" | "projection";
+export type OccurrenceState = "current" | "completed" | "cancelled" | "skipped" | "projection";
 const dayKey = (date: Date) => format(date, "yyyy-MM-dd");
 
 interface OccurrenceInput {

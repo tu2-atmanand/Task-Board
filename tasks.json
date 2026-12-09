@@ -1,6 +1,6 @@
 {
     "VaultName": "TemplateToDevelopPlugin",
-    "Modified_at": "2026-12-06T18:40",
+    "Modified_at": "2026-12-09T16:08",
     "Pending": {
         "Meta/Task_Board/Task_Notes/2026-12-02T10_42.md": [
             {
@@ -27,12 +27,377 @@
                         "endTime": "2026-12-02T05:18:30.542Z"
                     }
                 ],
-                "id": "3647562402",
+                "id": "1456994211",
                 "legacyId": "",
                 "taskLocation": {
                     "startLine": 1,
                     "startCharIndex": 0,
                     "endLine": 18,
+                    "endCharIndex": 18
+                }
+            }
+        ],
+        "Meta/Task_Board/Task_Notes/2026-12-02T15_27.md": [
+            {
+                "title": "This task-note will be used to test the \"Skip break\" feature",
+                "status": " ",
+                "priority": 3,
+                "tags": [
+                    "taskNote",
+                    "test"
+                ],
+                "time": "15:30 - 16:30",
+                "scheduledDate": 1796212800000,
+                "filePath": "Meta/Task_Board/Task_Notes/2026-12-02T15_27.md",
+                "id": "460648461",
+                "legacyId": "",
+                "taskLocation": {
+                    "startLine": 1,
+                    "startCharIndex": 0,
+                    "endLine": 13,
+                    "endCharIndex": 15
+                }
+            }
+        ],
+        "Meta/Task_Board/Task_Notes/2026-02-09T09_38_20.md": [
+            {
+                "id": 604,
+                "title": "Pending:  Test the below things for the recurrence feature",
+                "status": "<",
+                "tags": [
+                    "taskNote"
+                ],
+                "time": "12:00 - 13:00",
+                "scheduledDate": 1796299200000,
+                "filePath": "Meta/Task_Board/Task_Notes/2026-02-09T09_38_20.md",
+                "recurrence": "DTSTART:20261201;FREQ=WEEKLY;INTERVAL=1;BYDAY=TU,TH,SA",
+                "assignee": "Marry",
+                "timeEntries": [
+                    {
+                        "totalTimeSpent": 5301
+                    },
+                    {
+                        "startTime": "2026-12-01T07:41:45.963Z",
+                        "endTime": "2026-12-01T07:42:09.011Z"
+                    },
+                    {
+                        "startTime": "2026-12-01T07:42:19.322Z",
+                        "endTime": "2026-12-01T08:01:03.075Z"
+                    },
+                    {
+                        "startTime": "2026-12-01T08:01:06.338Z",
+                        "endTime": "2026-12-01T08:06:59.537Z"
+                    },
+                    {
+                        "startTime": "2026-12-03T06:31:24.290Z",
+                        "endTime": "2026-12-03T07:34:46.706Z"
+                    }
+                ],
+                "recurrenceAnchor": "scheduled",
+                "legacyId": 604,
+                "body": [
+                    "- [ ] Use date-time value for the different dates and see if it correctly changes the time value on the date as well.",
+                    "- [ ] Allow user to select other date-type task properties other than just the Schedule and Completion."
+                ],
+                "taskLocation": {
+                    "startLine": 1,
+                    "startCharIndex": 0,
+                    "endLine": 32,
+                    "endCharIndex": 103
+                }
+            }
+        ],
+        "Meta/Task_Board/New_Tasks.md": [
+            {
+                "id": "2290",
+                "reminder": 1796707800000,
+                "createdDate": 1780228800000,
+                "scheduledDate": 1795089600000,
+                "dueDate": 1795348800000,
+                "dependsOn": [
+                    "335"
+                ],
+                "legacyId": "2290",
+                "status": " ",
+                "title": "- [ ] I need to complete this parent task as soon as possible. 📅 2026-11-22 ➕ 2026-05-31 🆔 2290 ⏳ 2026-11-19 ⛔ 335 🔔 2026-12-08T11:00",
+                "filePath": "Meta/Task_Board/New_Tasks.md",
+                "taskLocation": {
+                    "startLine": 6,
+                    "startCharIndex": 0,
+                    "endLine": 6,
+                    "endCharIndex": 136
+                }
+            },
+            {
+                "id": "2303",
+                "createdDate": 1793448000000,
+                "dueDate": 1793448000000,
+                "legacyId": "2303",
+                "status": " ",
+                "title": "- [ ] A test task. #Test 📅 2026-10-31 ➕ 2026-10-31 🆔 2303",
+                "tags": [
+                    "Test"
+                ],
+                "filePath": "Meta/Task_Board/New_Tasks.md",
+                "taskLocation": {
+                    "startLine": 8,
+                    "startCharIndex": 0,
+                    "endLine": 8,
+                    "endCharIndex": 60
+                }
+            },
+            {
+                "time": "17:40-18:40",
+                "id": "2310",
+                "createdDate": 1794830400000,
+                "scheduledDate": 1795176000000,
+                "dueDate": 1795348800000,
+                "dependsOn": [
+                    "2311"
+                ],
+                "assignee": "Me",
+                "legacyId": "2310",
+                "status": " ",
+                "title": "- [ ] Testing task for today 📅 2026-11-22 ⏳ 2026-11-20 ➕ 2026-11-16 🆔 2310 ⛔ 2311 🧑 Me #important ⏰ 17:40-18:40",
+                "body": [
+                    "\t- [ ] Install the version in Sandox which will create the fresh data.json file. Copy that in the dev project for clean start.",
+                    "\t- [ ] Again in Sanbox install older version, use all the features and then install the new version to test if the migrations are working."
+                ],
+                "tags": [
+                    "important"
+                ],
+                "filePath": "Meta/Task_Board/New_Tasks.md",
+                "taskLocation": {
+                    "startLine": 10,
+                    "startCharIndex": 0,
+                    "endLine": 12,
+                    "endCharIndex": 138
+                }
+            },
+            {
+                "priority": 5,
+                "id": "2313",
+                "createdDate": 1794830400000,
+                "scheduledDate": 1795176000000,
+                "dueDate": 1795348800000,
+                "assignee": "Me",
+                "legacyId": "2313",
+                "status": " ",
+                "title": "- [ ] Small features pending. | 📅 2026-11-22 ➕ 2026-11-16 🆔 2313 🧑 Me ⏬ [scheduled:: 2026-11-20]",
+                "body": [
+                    "\t- [x] Change the child emoji to icon.",
+                    "\t- [ ] Improve list shown in child task selection."
+                ],
+                "filePath": "Meta/Task_Board/New_Tasks.md",
+                "taskLocation": {
+                    "startLine": 15,
+                    "startCharIndex": 0,
+                    "endLine": 17,
+                    "endCharIndex": 50
+                }
+            },
+            {
+                "id": "2075655846",
+                "legacyId": "",
+                "status": " ",
+                "title": "- [ ] Few places dont show custom properties as options.",
+                "body": [
+                    "\t- [ ] In the show-hide menu.",
+                    "\t- [ ] In the card context menu, show user configured icon as well as color."
+                ],
+                "filePath": "Meta/Task_Board/New_Tasks.md",
+                "taskLocation": {
+                    "startLine": 20,
+                    "startCharIndex": 0,
+                    "endLine": 22,
+                    "endCharIndex": 76
+                }
+            },
+            {
+                "time": "14:00 - 15:30",
+                "priority": 3,
+                "reminder": 1796724420000,
+                "startDate": 1796731200000,
+                "scheduledDate": 1796731200000,
+                "id": "2531044495",
+                "legacyId": "",
+                "status": " ",
+                "title": "- [ ] This is a test task created on a calendar. 🔼 ⏰ 14:00 - 15:30 🛫 2026-12-08 #test ⏳ 2026-12-08 🔔 2026-12-08T15:37",
+                "tags": [
+                    "test"
+                ],
+                "filePath": "Meta/Task_Board/New_Tasks.md",
+                "taskLocation": {
+                    "startLine": 39,
+                    "startCharIndex": 0,
+                    "endLine": 39,
+                    "endCharIndex": 120
+                }
+            }
+        ],
+        "Meta/Task_Board/Task_Notes/2026-12-07T14_52.md": [
+            {
+                "title": "This task-note test the new status bar feature to show pomodoro and upcoming tasks.",
+                "status": "/",
+                "priority": 3,
+                "tags": [
+                    "taskNote",
+                    "test"
+                ],
+                "time": "16:00 - 17:00",
+                "startDate": 1796731200000,
+                "scheduledDate": 1796644800000,
+                "dueDate": 1796644800000,
+                "filePath": "Meta/Task_Board/Task_Notes/2026-12-07T14_52.md",
+                "timeEntries": [
+                    {
+                        "totalTimeSpent": 39025
+                    },
+                    {
+                        "startTime": "2026-12-07T09:30:08.688Z",
+                        "endTime": "2026-12-07T09:54:56.282Z",
+                        "pauseTotal": 567
+                    },
+                    {
+                        "startTime": "2026-12-07T10:10:21.025Z",
+                        "endTime": "2026-12-07T10:51:59.936Z"
+                    },
+                    {
+                        "startTime": "2026-12-08T10:08:53.899Z",
+                        "endTime": "2026-12-08T20:05:07.379Z",
+                        "pauseTotal": 166
+                    }
+                ],
+                "id": "3692031045",
+                "legacyId": "",
+                "taskLocation": {
+                    "startLine": 1,
+                    "startCharIndex": 0,
+                    "endLine": 24,
+                    "endCharIndex": 18
+                }
+            }
+        ],
+        "Meta/Task_Board/Task_Notes/2026-12-09T01_50.md": [
+            {
+                "title": "Daily task note to work on the future.",
+                "status": "?",
+                "priority": 2,
+                "tags": [
+                    "taskNote",
+                    "test"
+                ],
+                "time": "08:00 - 09:00",
+                "startDate": 1796990400000,
+                "scheduledDate": 1796990400000,
+                "filePath": "Meta/Task_Board/Task_Notes/2026-12-09T01_50.md",
+                "recurrence": "DTSTART:20261201;FREQ=DAILY",
+                "assignee": "Me",
+                "recurrenceAnchor": "scheduled",
+                "id": "4037608114",
+                "legacyId": "",
+                "taskLocation": {
+                    "startLine": 1,
+                    "startCharIndex": 0,
+                    "endLine": 19,
+                    "endCharIndex": 0
+                }
+            }
+        ],
+        "Operon/Docs/DOCS-049 Obsidian Tasks migration.md": [
+            {
+                "id": "2311",
+                "scheduledDate": 1779278400000,
+                "dueDate": 1780228800000,
+                "legacyId": "2311",
+                "status": "?",
+                "title": "- [?] Draft release notes ⏳ 2026-05-20 📅 2026-05-31 🆔 2311",
+                "filePath": "Operon/Docs/DOCS-049 Obsidian Tasks migration.md",
+                "taskLocation": {
+                    "startLine": 23,
+                    "startCharIndex": 0,
+                    "endLine": 23,
+                    "endCharIndex": 60
+                }
+            },
+            {
+                "id": "218327016",
+                "legacyId": "",
+                "status": " ",
+                "title": "- [ ] Draft release notes {{operonId:: {{operonId}}}} {{dateScheduled:: 2026-05-20}} {{dateDue:: 2026-05-31}}",
+                "filePath": "Operon/Docs/DOCS-049 Obsidian Tasks migration.md",
+                "taskLocation": {
+                    "startLine": 29,
+                    "startCharIndex": 0,
+                    "endLine": 29,
+                    "endCharIndex": 109
+                }
+            }
+        ],
+        "Meta/Task_Board/Task_Notes/2026-02-22T11_46_02.md": [
+            {
+                "id": 627,
+                "title": "Lets test this.",
+                "status": " ",
+                "tags": [
+                    "taskNote",
+                    "task"
+                ],
+                "timeEntries": [
+                    {
+                        "totalTimeSpent": 3751
+                    },
+                    {
+                        "startTime": "2026-12-08T05:21:15.844Z",
+                        "endTime": "2026-12-08T06:45:21.800Z",
+                        "pauseTotal": 1294
+                    }
+                ],
+                "legacyId": 627,
+                "filePath": "Meta/Task_Board/Task_Notes/2026-02-22T11_46_02.md",
+                "taskLocation": {
+                    "startLine": 1,
+                    "startCharIndex": 0,
+                    "endLine": 15,
+                    "endCharIndex": 0
+                }
+            }
+        ],
+        "Meta/Task_Board/Task_Notes/2026-12-06T22_45.md": [
+            {
+                "title": "This is a task-note to test the new Pomodoro feature where pauses are not saved as separate time-entries",
+                "status": "/",
+                "priority": 1,
+                "tags": [
+                    "taskNote",
+                    "test"
+                ],
+                "time": "22:49 - 23:49",
+                "scheduledDate": 1796558400000,
+                "dueDate": 1796558400000,
+                "filePath": "Meta/Task_Board/Task_Notes/2026-12-06T22_45.md",
+                "assignee": "Me",
+                "timeEntries": [
+                    {
+                        "totalTimeSpent": 5688
+                    },
+                    {
+                        "startTime": "2026-12-06T17:19:02.573Z",
+                        "endTime": "2026-12-06T18:55:58.842Z",
+                        "pauseTotal": 503
+                    },
+                    {
+                        "startTime": "2026-12-06T19:52:36.456Z",
+                        "endTime": "2026-12-06T20:33:36.623Z",
+                        "pauseTotal": 2085
+                    }
+                ],
+                "id": "234798097",
+                "legacyId": "",
+                "taskLocation": {
+                    "startLine": 1,
+                    "startCharIndex": 0,
+                    "endLine": 23,
                     "endCharIndex": 18
                 }
             }
@@ -48,12 +413,23 @@
                     "task"
                 ],
                 "time": "14:00 - 15:00",
+                "scheduledDate": 1796558400000,
+                "dueDate": 1796558400000,
                 "filePath": "TaskBoard/TBNotes/Testing time property.md",
+                "timeEntries": [
+                    {
+                        "totalTimeSpent": 2172
+                    },
+                    {
+                        "startTime": "2026-12-06T19:55:54.663Z",
+                        "endTime": "2026-12-06T20:32:07.103Z"
+                    }
+                ],
                 "legacyId": 2288,
                 "taskLocation": {
                     "startLine": 1,
                     "startCharIndex": 0,
-                    "endLine": 35,
+                    "endLine": 41,
                     "endCharIndex": 65
                 }
             }
@@ -345,56 +721,6 @@
                 }
             }
         ],
-        "Meta/Task_Board/Task_Notes/2026-02-09T09_38_20.md": [
-            {
-                "id": 604,
-                "title": "Pending:  Test the below things for the recurrence feature",
-                "status": " ",
-                "tags": [
-                    "taskNote"
-                ],
-                "time": "12:00 - 13:00",
-                "startDate": 1796385600000,
-                "endDate": 1796472000000,
-                "scheduledDate": 1796299200000,
-                "filePath": "Meta/Task_Board/Task_Notes/2026-02-09T09_38_20.md",
-                "recurrence": "DTSTART:20261130;FREQ=WEEKLY;INTERVAL=1;BYDAY=TU,TH,SA",
-                "assignee": "Marry",
-                "timeEntries": [
-                    {
-                        "totalTimeSpent": 5301
-                    },
-                    {
-                        "startTime": "2026-12-01T07:41:45.963Z",
-                        "endTime": "2026-12-01T07:42:09.011Z"
-                    },
-                    {
-                        "startTime": "2026-12-01T07:42:19.322Z",
-                        "endTime": "2026-12-01T08:01:03.075Z"
-                    },
-                    {
-                        "startTime": "2026-12-01T08:01:06.338Z",
-                        "endTime": "2026-12-01T08:06:59.537Z"
-                    },
-                    {
-                        "startTime": "2026-12-03T06:31:24.290Z",
-                        "endTime": "2026-12-03T07:34:46.706Z"
-                    }
-                ],
-                "recurrenceAnchor": "scheduled",
-                "legacyId": 604,
-                "body": [
-                    "- [ ] Use date-time value for the different dates and see if it correctly changes the time value on the date as well.",
-                    "- [ ] Allow user to select other date-type task properties other than just the Schedule and Completion."
-                ],
-                "taskLocation": {
-                    "startLine": 1,
-                    "startCharIndex": 0,
-                    "endLine": 34,
-                    "endCharIndex": 103
-                }
-            }
-        ],
         "TaskNotes/2025-09-23T00_15.md": [
             {
                 "id": 334,
@@ -416,28 +742,6 @@
                     "startCharIndex": 0,
                     "endLine": 28,
                     "endCharIndex": 7
-                }
-            }
-        ],
-        "Meta/Task_Board/Task_Notes/2026-12-02T15_27.md": [
-            {
-                "title": "This task-note will be used to test the \"Skip break\" feature",
-                "status": " ",
-                "priority": 3,
-                "tags": [
-                    "taskNote",
-                    "test"
-                ],
-                "time": "15:30 - 16:30",
-                "scheduledDate": 1796212800000,
-                "filePath": "Meta/Task_Board/Task_Notes/2026-12-02T15_27.md",
-                "id": "2043354330",
-                "legacyId": "",
-                "taskLocation": {
-                    "startLine": 1,
-                    "startCharIndex": 0,
-                    "endLine": 13,
-                    "endCharIndex": 15
                 }
             }
         ],
@@ -793,112 +1097,6 @@
                 }
             }
         ],
-        "Meta/Task_Board/New_Tasks.md": [
-            {
-                "id": "2290",
-                "createdDate": 1780228800000,
-                "scheduledDate": 1795089600000,
-                "dueDate": 1795348800000,
-                "blockedByTasks": [
-                    "335"
-                ],
-                "legacyId": "2290",
-                "status": " ",
-                "title": "- [ ] I need to complete this parent task as soon as possible. 📅 2026-11-22 ➕ 2026-05-31 🆔 2290 ⏳ 2026-11-19 ⛔ 335",
-                "filePath": "Meta/Task_Board/New_Tasks.md",
-                "taskLocation": {
-                    "startLine": 6,
-                    "startCharIndex": 0,
-                    "endLine": 6,
-                    "endCharIndex": 116
-                }
-            },
-            {
-                "id": "2303",
-                "createdDate": 1793448000000,
-                "dueDate": 1793448000000,
-                "legacyId": "2303",
-                "status": " ",
-                "title": "- [ ] A test task. #Test 📅 2026-10-31 ➕ 2026-10-31 🆔 2303",
-                "tags": [
-                    "Test"
-                ],
-                "filePath": "Meta/Task_Board/New_Tasks.md",
-                "taskLocation": {
-                    "startLine": 8,
-                    "startCharIndex": 0,
-                    "endLine": 8,
-                    "endCharIndex": 60
-                }
-            },
-            {
-                "time": "17:40-18:40",
-                "id": "2310",
-                "createdDate": 1794830400000,
-                "scheduledDate": 1795176000000,
-                "dueDate": 1795348800000,
-                "blockedByTasks": [
-                    "2311"
-                ],
-                "assignee": "Me",
-                "legacyId": "2310",
-                "status": " ",
-                "title": "- [ ] Testing task for today 📅 2026-11-22 ⏳ 2026-11-20 ➕ 2026-11-16 🆔 2310 ⛔ 2311 🧑 Me #important ⏰ 17:40-18:40",
-                "body": [
-                    "\t- [ ] Install the version in Sandox which will create the fresh data.json file. Copy that in the dev project for clean start.",
-                    "\t- [ ] Again in Sanbox install older version, use all the features and then install the new version to test if the migrations are working."
-                ],
-                "tags": [
-                    "important"
-                ],
-                "filePath": "Meta/Task_Board/New_Tasks.md",
-                "taskLocation": {
-                    "startLine": 10,
-                    "startCharIndex": 0,
-                    "endLine": 12,
-                    "endCharIndex": 138
-                }
-            },
-            {
-                "priority": 5,
-                "id": "2313",
-                "createdDate": 1794830400000,
-                "scheduledDate": 1795176000000,
-                "dueDate": 1795348800000,
-                "assignee": "Me",
-                "legacyId": "2313",
-                "status": " ",
-                "title": "- [ ] Small features pending. | 📅 2026-11-22 ➕ 2026-11-16 🆔 2313 🧑 Me ⏬ [scheduled:: 2026-11-20]",
-                "body": [
-                    "\t- [x] Change the child emoji to icon.",
-                    "\t- [ ] Improve list shown in child task selection."
-                ],
-                "filePath": "Meta/Task_Board/New_Tasks.md",
-                "taskLocation": {
-                    "startLine": 15,
-                    "startCharIndex": 0,
-                    "endLine": 17,
-                    "endCharIndex": 50
-                }
-            },
-            {
-                "id": "3495918487",
-                "legacyId": "",
-                "status": " ",
-                "title": "- [ ] Few places dont show custom properties as options.",
-                "body": [
-                    "\t- [ ] In the show-hide menu.",
-                    "\t- [ ] In the card context menu, show user configured icon as well as color."
-                ],
-                "filePath": "Meta/Task_Board/New_Tasks.md",
-                "taskLocation": {
-                    "startLine": 20,
-                    "startCharIndex": 0,
-                    "endLine": 22,
-                    "endCharIndex": 76
-                }
-            }
-        ],
         "Meta/Task_Board/Task_Notes/2026-02-09T09_43_03.md": [
             {
                 "id": 605,
@@ -941,25 +1139,6 @@
                     "startCharIndex": 0,
                     "endLine": 16,
                     "endCharIndex": 49
-                }
-            }
-        ],
-        "Meta/Task_Board/Task_Notes/2026-02-22T11_46_02.md": [
-            {
-                "id": 627,
-                "title": "Lets test this.",
-                "status": " ",
-                "tags": [
-                    "taskNote",
-                    "task"
-                ],
-                "legacyId": 627,
-                "filePath": "Meta/Task_Board/Task_Notes/2026-02-22T11_46_02.md",
-                "taskLocation": {
-                    "startLine": 1,
-                    "startCharIndex": 0,
-                    "endLine": 10,
-                    "endCharIndex": 0
                 }
             }
         ],
@@ -3252,36 +3431,6 @@
                 }
             }
         ],
-        "Operon/Docs/DOCS-049 Obsidian Tasks migration.md": [
-            {
-                "id": "2311",
-                "scheduledDate": 1779278400000,
-                "dueDate": 1780228800000,
-                "legacyId": "2311",
-                "status": " ",
-                "title": "- [ ] Draft release notes ⏳ 2026-05-20 📅 2026-05-31 🆔 2311",
-                "filePath": "Operon/Docs/DOCS-049 Obsidian Tasks migration.md",
-                "taskLocation": {
-                    "startLine": 23,
-                    "startCharIndex": 0,
-                    "endLine": 23,
-                    "endCharIndex": 61
-                }
-            },
-            {
-                "id": "2741123231",
-                "legacyId": "",
-                "status": " ",
-                "title": "- [ ] Draft release notes {{operonId:: {{operonId}}}} {{dateScheduled:: 2026-05-20}} {{dateDue:: 2026-05-31}}",
-                "filePath": "Operon/Docs/DOCS-049 Obsidian Tasks migration.md",
-                "taskLocation": {
-                    "startLine": 29,
-                    "startCharIndex": 0,
-                    "endLine": 29,
-                    "endCharIndex": 109
-                }
-            }
-        ],
         "Operon/Docs/DOCS-061 operonId template variables.md": [
             {
                 "id": "1257053764",
@@ -4735,7 +4884,6 @@
         "Operon/Docs/DOCS-052 Completed task review.md": [],
         "Operon/Docs/DOCS-051 Templater and QuickAdd workflows.md": [],
         "Operon/Docs/DOCS-050 Daily Notes workflows.md": [],
-        "Operon/Docs/DOCS-049 Obsidian Tasks migration.md": [],
         "Operon/Docs/DOCS-048 External calendars.md": [],
         "Operon/Docs/DOCS-047 Sync conflict safety.md": [],
         "Operon/Docs/DOCS-046 Plugin data and state files.md": [],
@@ -4815,7 +4963,6 @@
         "Meta/Task_Board/New_Task_Notes/2025-11-29T17_48.md": [],
         "Meta/Task_Board/Task_Notes/2026-02-09T09_26_28.md": [],
         "Meta/Task_Board/Task_Notes/2026-02-09T09_08_49.md": [],
-        "Meta/Task_Board/New_Tasks.md": [],
         "Learning Async Programming.md": [],
         "Destination/Task Source 1.md": [
             {
@@ -5021,6 +5168,8 @@
         "agent_sessions/session-ses_1a29.md": [],
         "A new note.qmd": [],
         "25100116f7.md": [],
-        "A temporary test.md": []
+        "A temporary test.md": [],
+        "Operon/Docs/DOCS-049 Obsidian Tasks migration.md": [],
+        "Meta/Task_Board/New_Tasks.md": []
     }
 }

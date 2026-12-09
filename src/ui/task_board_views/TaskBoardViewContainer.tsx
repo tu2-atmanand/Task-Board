@@ -1,3 +1,4 @@
+import { activeTaskInstance } from "../../utils/task_note/TaskNoteUtils.js";
 // src/components/TaskBoardViewContainer.tsx
 
 import { CirclePlus, RefreshCcw, Search, SearchX, Filter, Settings, EllipsisVertical, List, Network, BrickWall, SquareKanban, Save, PanelLeft, ChevronDownIcon, CalendarDays, Inbox as InboxIcon, Table2, ListIcon, PanelLeftClose } from 'lucide-react';
@@ -9,7 +10,7 @@ import { AdvancedFilter, Board, TableView as TableViewConfig, TaskBoardViewType 
 import { DEFAULT_DATE_FORMAT } from '../../interfaces/Constants.js';
 import { DEFAULT_TASK_CACHE_KEYS, getAllUIVisibleTaskProperties, viewTypeNames, viewsPanelPropertiesToShow } from '../../interfaces/Enums.js';
 import { funnelIcon, ScanVaultIcon, TASK_PROPERTIES_TO_ICON_MAPPING } from '../../interfaces/Icons.js';
-import { taskJsonMerged } from '../../interfaces/TaskItem.js';
+import { taskItem, taskJsonMerged } from '../../interfaces/TaskItem.js';
 import { bugReporterManagerInsatance } from '../../core/managers/BugReporter.js';
 import { eventEmitter } from '../../services/EventEmitter.js';
 import { openBoardConfigModal, openAddNewTaskModal, openScanVaultModal } from '../modals/OpenModals.js';
@@ -178,11 +179,14 @@ const TaskBoardViewContainer: React.FC<{ plugin: TaskBoard, currentBoardData: Bo
 			const viewFilter = boardData.views[currentViewIndex].viewFilters; // NOTE : We will have to do this because, the currentView state variable takes a long time to refresh when user switch the view -> which updates the currentViewIndex -> which updates the currentView
 			const dateFormat = plugin.settings.data.dateFormat || DEFAULT_DATE_FORMAT;
 
+			const project = (tasks: taskItem[]) => boardData.views[currentViewIndex].viewType === viewTypeNames.calendar
+				? tasks : tasks.map(task => activeTaskInstance(plugin, task));
+
 			// Apply board filters to tasks
 			const boardFilteredTasks = {
 				...allTasks,
-				Pending: plugin.advancedFilterer.filterTasks(allTasks.Pending, boardFilters, dateFormat),
-				Completed: plugin.advancedFilterer.filterTasks(allTasks.Completed, boardFilters, dateFormat),
+				Pending: plugin.advancedFilterer.filterTasks(project(allTasks.Pending), boardFilters, dateFormat),
+				Completed: plugin.advancedFilterer.filterTasks(project(allTasks.Completed), boardFilters, dateFormat),
 			};
 
 			const viewLevelFilterTasks = {
@@ -764,8 +768,8 @@ const TaskBoardViewContainer: React.FC<{ plugin: TaskBoard, currentBoardData: Bo
 			item.setChecked(getVisibleProperties().includes(DEFAULT_TASK_CACHE_KEYS.FilePathInHeader))
 		});
 		propertyMenu.addItem((item) => {
-			item.setTitle(t("parent-folder"));
 			item.setIcon(TASK_PROPERTIES_TO_ICON_MAPPING.ParentFolder);
+			item.setTitle(t("parent-folder"));
 			item.onClick(() => {
 				togglePropertyNameInSettings(DEFAULT_TASK_CACHE_KEYS.ParentFolder);
 
@@ -773,13 +777,22 @@ const TaskBoardViewContainer: React.FC<{ plugin: TaskBoard, currentBoardData: Bo
 			item.setChecked(getVisibleProperties().includes(DEFAULT_TASK_CACHE_KEYS.ParentFolder))
 		});
 		propertyMenu.addItem((item) => {
-			item.setTitle(t("full-path"));
 			item.setIcon(TASK_PROPERTIES_TO_ICON_MAPPING.FullPath);
+			item.setTitle(t("full-path"));
 			item.onClick(() => {
 				togglePropertyNameInSettings(DEFAULT_TASK_CACHE_KEYS.FullPath);
 
 			})
 			item.setChecked(getVisibleProperties().includes(DEFAULT_TASK_CACHE_KEYS.FullPath))
+		});
+		propertyMenu.addItem((item) => {
+			item.setIcon('panel-bottom');
+			item.setTitle(t("pomodoro-progress"));
+			item.onClick(() => {
+				togglePropertyNameInSettings(DEFAULT_TASK_CACHE_KEYS.PomodoroProgress);
+
+			})
+			item.setChecked(getVisibleProperties().includes(DEFAULT_TASK_CACHE_KEYS.PomodoroProgress))
 		});
 
 
@@ -1521,6 +1534,8 @@ const TaskBoardViewContainer: React.FC<{ plugin: TaskBoard, currentBoardData: Bo
 									plugin={plugin}
 									tasks={filteredAndSearchedTasks}
 									dateFormat={plugin.settings.data.dateFormat || DEFAULT_DATE_FORMAT}
+									showHeaderControls={true}
+									propertiesVisibleInUI={getVisibleProperties()}
 								/>
 							) : currentView.viewType === viewTypeNames.map ? (
 								loading ? (

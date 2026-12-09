@@ -1,33 +1,31 @@
+import { showTaskContextMenu } from "../../menus/TaskContextMenu.js";
 // Shared task-card component.
 
 import { FaEdit, FaTrash } from 'react-icons/fa';
-import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Component, Notice, Platform, Menu, TFile, MenuItem, setIcon } from 'obsidian';
+import React, { memo, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { Component, Notice, Platform, setIcon } from 'obsidian';
 import { ChevronDown, EllipsisVertical, Grip } from 'lucide-react';
 import { isToday, isBefore, isAfter, startOfDay, compareAsc } from 'date-fns';
 import { DEFAULT_DATE_FORMAT } from '../../../interfaces/Constants.js';
-import { DEFAULT_TASK_CACHE_KEYS, TagColorType, EditButtonMode, UniversalDateOptions, PropertyTypeConfig, viewTypeNames, colTypeNames, taskCardStyleNames, getAllUIVisibleTaskProperties } from '../../../interfaces/Enums.js';
+import { DEFAULT_TASK_CACHE_KEYS, TagColorType, EditButtonMode, UniversalDateOptions, viewTypeNames, colTypeNames, taskCardStyleNames, getAllUIVisibleTaskProperties } from '../../../interfaces/Enums.js';
 import type { globalSettingsData } from '../../../interfaces/GlobalSettings.js';
 import { UpdateTaskEventData, taskItem } from '../../../interfaces/TaskItem.js';
 import { bugReporterManagerInsatance } from '../../../core/managers/BugReporter.js';
 import { currentDragDataPayload, dragDropTasksManagerInsatance } from '../../../core/managers/DragDropTasksManager.js';
-import { DateTimePickerModal } from '../../modals/date_time_picker/DateTimePickerModal.js';
-import { showTextInputModal } from '../../modals/TextInputModal.js';
 import { TaskRegularExpressions, TASKS_PLUGIN_DEFAULT_SYMBOLS } from '../../../utils/regular_expressions/TasksPluginRegularExpr.js';
 import { eventEmitter } from '../../../services/EventEmitter.js';
 import { hookMarkdownLinkMouseEventHandlers, markdownButtonHoverPreviewEvent } from '../../../services/MarkdownHoverPreview.js';
 import { MarkdownUIRenderer } from '../../../services/MarkdownUIRenderer.js';
-import { openDateInputModal } from '../../modals/OpenModals.js';
 import { compareTwoTags, matchTagsWithWildcards, verifySubtasksAndBlockedByTasksAreComplete } from '../../../core/algorithms/ScanningFilterer.js';
 import { isTaskCompleted, isTaskLine, extractCheckboxSymbol, checkboxStateSwitcher, getObsidianIndentationSetting } from '../../../utils/CheckBoxUtils.js';
-import { formatDateStringAsPerSettings, formatDateTimeAsPerSettings, getLocalDateFromDateOnlyEpoch, getUniversalDateFromTask } from '../../../utils/DateTimeCalculations.js';
-import { getAllTaskTags, getCustomStatusOptionsForDropdown, getPriorityOptionsForDropdown, getStatusNameFromStatusSymbol, normalizeTaskItem } from '../../../utils/TaskItemUtils.js';
+import { getLocalDateFromDateOnlyEpoch, getUniversalDateFromTask } from '../../../utils/DateTimeCalculations.js';
+import { getAllTaskTags, getStatusNameFromStatusSymbol, normalizeTaskItem } from '../../../utils/TaskItemUtils.js';
 import { cleanTaskTitleLegacy, dedentTaskBodyLines, isTaskTitleWithoutText } from '../../../utils/task_line/TaskContentFormatter.js';
 import { handleCheckboxChange, handleDeleteTask, handleSubTasksChange } from '../../../utils/task_line/TaskLineEventHandlers.js';
 import { handleTaskNoteStatusChange, handleTaskNoteBodyChange } from '../../../utils/task_note/TaskNoteEventHandlers.js';
 import { isTaskNotePresentInTags } from '../../../utils/task_note/TaskNoteUtils.js';
 import { updateRGBAOpacity } from '../../../utils/UIHelpers.js';
-import { handleEditTask, updateTaskItemStatus, updateTaskItemPriority, updateTaskItemDate, updateTaskItemReminder } from '../../../utils/UserTaskEvents.js';
+import { handleEditTask } from '../../../utils/UserTaskEvents.js';
 import { t } from '../../../utils/lang/helper.js';
 import type { TaskCardProps } from './index.js';
 import { renderBasesStyleFooter, renderBasesStyleHeader } from './BasesStyle.js';
@@ -69,6 +67,26 @@ const shouldExpandTaskDescription = (
 	);
 };
 
+
+const noFocusSubscription = () => () => { };
+
+function TaskFocusProgress({ plugin, path }: { plugin: TaskCardProps["plugin"]; path: string }) {
+	const sessions = plugin.pomodoroSessions;
+	const snapshot = () => {
+		const manager = sessions?.active(path);
+		if (!manager) return "";
+		const remaining = manager.remaining();
+		const minutes = Math.ceil(remaining / 60);
+		return `${minutes}:${manager.state.duration}:${manager.state.runningSince === undefined}:${remaining < 0}`;
+	};
+	const value = useSyncExternalStore(sessions?.subscribe ?? noFocusSubscription, snapshot);
+	if (!value) return null;
+	const [minutes, duration, paused, overtime] = value.split(":");
+	const progress = overtime === "true" ? 100 : Math.max(0, Math.min(100, (1 - Number(minutes) * 60 / Number(duration)) * 100));
+	return <div className={`tb-pomodoro-circle is-rectangle tb-task-focus ${paused === "true" ? "paused" : ""}`} style={{ "--progress": progress } as React.CSSProperties}>
+		<span>{overtime === "true" ? `+ ${Math.abs(Number(minutes))} min` : `${minutes} min left`}{paused === "true" ? " · Paused" : ""}</span>
+	</div>;
+}
 
 const TaskCardParent: React.FC<TaskCardProps> = (props) => {
 	const {
@@ -703,358 +721,6 @@ const TaskCardParent: React.FC<TaskCardProps> = (props) => {
 		}
 	}
 
-	const handleMenuButtonClicked = (event: React.MouseEvent) => {
-		event.stopPropagation();
-
-		const taskItemMenu = new Menu();
-
-		taskItemMenu.addItem((item) => {
-			item.setTitle(t("properties"));
-			item.setIsLabel(true);
-		});
-		taskItemMenu.addItem((item) => {
-			item.setIcon("info");
-			item.setTitle(t("status"));
-			const statusMenu = item.setSubmenu()
-
-			const statusOptions = getCustomStatusOptionsForDropdown(
-				plugin.settings.data.customStatuses,
-				{ mode: 'flat' } // Context menus don't support optgroups, use flat
-			);
-
-			// Handle both output types for future-proofing
-			const options = statusOptions.type === 'flat'
-				? statusOptions.options
-				: statusOptions.groups.flatMap(group => group.options);
-
-			options.forEach((status) => {
-				statusMenu.addItem((item) => {
-					// Render status with markdown formatting
-					void MarkdownUIRenderer.safeRender(
-						plugin.app,
-						`- [${status.value}] ${status.label}`,
-						item.titleEl,
-						'',
-						null
-					);
-
-					item.onClick(() => {
-						void updateTaskItemStatus(plugin, task, task, status.value);
-					});
-				});
-			});
-
-			// Optional: Add visual separator groups if using grouped mode
-			if (statusOptions.type === 'grouped') {
-				// Rebuild menu with group separators (requires clearing and re-adding)
-				// Note: Obsidian Menu API doesn't natively support optgroups, 
-				// so this is a visual workaround using disabled items
-			}
-		});
-
-		// Priority submenu
-		taskItemMenu.addItem((item) => {
-			item.setIcon("flag");
-			item.setTitle(t("priority"));
-			const priMenu = item.setSubmenu();
-			const priorityOptions = getPriorityOptionsForDropdown(plugin.settings.data.customPriorities);
-			priorityOptions.forEach((p) => {
-				priMenu.addItem((it) => {
-					it.setTitle(p.text);
-					it.onClick(() => updateTaskItemPriority(plugin, task, task, p.value));
-				});
-			});
-		});
-
-		// Tags editor modal - TODO : It doesnt make sense to build another modal specifically changing the tags, when the TaskEditorModal can itself do this.
-		// taskItemMenu.addItem((item) => {
-		// 	item.setTitle(t("tags"));
-		// 	item.setIcon("tag");
-		// 	item.onClick(() => {
-		// 		const modal = new EditTagsModal(plugin, task.tags || [], (newTags: string[]) => {
-		// 			updateTaskItemTags(plugin, task, task, newTags.map((tg) => (tg.startsWith('#') ? tg : `#${tg}`)));
-		// 		});
-		// 		modal.open();
-		// 	});
-		// });
-
-		// Default and Custom date type properties
-		const menuExcludedProperties = new Set<string>([
-			DEFAULT_TASK_CACHE_KEYS.CreatedDate,
-			DEFAULT_TASK_CACHE_KEYS.CompletedDate,
-			DEFAULT_TASK_CACHE_KEYS.CancelledDate
-		]);
-		plugin.settings.data.taskProperties
-			.filter((property) => !menuExcludedProperties.has(property.key))
-			.filter((property) => property.type === PropertyTypeConfig.date || property.type === PropertyTypeConfig.dateTime)
-			.sort((first, second) => first.rank - second.rank)
-			.forEach((property) => {
-				taskItemMenu.addItem((item) => {
-					item.setTitle(property.name || property.key);
-					if (property.icon) {
-						item.setIcon(property.icon);
-						if (property.color) {
-							item.titleEl.parentElement
-								?.querySelector<HTMLElement>(".menu-item-icon")
-								?.style.setProperty("color", property.color);
-						}
-					}
-					item.onClick(() => {
-						void openDateInputModal(plugin, property.name, (newDate: string) => {
-							updateTaskItemDate(plugin, task, task, property.key, newDate);
-						},
-							task[property.key] === undefined
-								? ""
-								: formatDateStringAsPerSettings(
-									task[property.key] as number ?? "",
-									globalSettings.dateFormat,
-								),
-						)
-					});
-				});
-			});
-
-		// taskItemMenu.addItem((it) => {
-		// 	it.setIcon(TASK_PROPERTIES_TO_ICON_MAPPING.startDate)
-		// 	it.setTitle(t("start-date"));
-		// 	it.onClick(() => {
-		// 		void openDateInputModal(plugin, t("start"), (newDate: string) => {
-		// 			updateTaskItemDate(plugin, task, task, DEFAULT_TASK_CACHE_KEYS.StartDate, newDate);
-		// 		},
-		// 			task[DEFAULT_TASK_CACHE_KEYS.StartDate] === undefined
-		// 				? ""
-		// 				: formatDateStringAsPerSettings(
-		// 					task[DEFAULT_TASK_CACHE_KEYS.StartDate],
-		// 					globalSettings.dateFormat,
-		// 				),
-		// 		)
-		// 	});
-		// });
-		// taskItemMenu.addItem((it) => {
-		// 	it.setIcon("calendar-clock")
-		// 	it.setTitle(t("scheduled-date"));
-		// 	it.onClick(() => {
-		// 		void openDateInputModal(plugin, t("scheduled"), (newDate: string) => {
-		// 			updateTaskItemDate(plugin, task, task, DEFAULT_TASK_CACHE_KEYS.ScheduledDate, newDate);
-		// 		},
-		// 			task[DEFAULT_TASK_CACHE_KEYS.ScheduledDate] === undefined
-		// 				? ""
-		// 				: formatDateStringAsPerSettings(
-		// 					task[DEFAULT_TASK_CACHE_KEYS.ScheduledDate],
-		// 					globalSettings.dateFormat,
-		// 				),
-		// 		)
-		// 	});
-		// });
-		// taskItemMenu.addItem((it) => {
-		// 	it.setIcon("calendar")
-		// 	it.setTitle(t("due-date"));
-		// 	it.onClick(() => {
-		// 		void openDateInputModal(plugin, t("due"), (newDate: string) => {
-		// 			updateTaskItemDate(plugin, task, task, DEFAULT_TASK_CACHE_KEYS.DueDate, newDate);
-		// 		},
-		// 			task[DEFAULT_TASK_CACHE_KEYS.DueDate] === undefined
-		// 				? ""
-		// 				: formatDateStringAsPerSettings(
-		// 					task[DEFAULT_TASK_CACHE_KEYS.DueDate],
-		// 					globalSettings.dateFormat,
-		// 				),
-		// 		)
-		// 	});
-		// });
-
-		// // Reminder item - open prompt for date/time
-		// taskItemMenu.addItem((item) => {
-		// 	item.setIcon("clock");
-		// 	item.setTitle(t("reminder"));
-		// 	item.onClick(() => {
-		// 		const reminder = task[DEFAULT_TASK_CACHE_KEYS.Reminder];
-		// 		const modal = new DateTimePickerModal(
-		// 			plugin,
-		// 			t("reminder"),
-		// 			reminder === undefined
-		// 				? ""
-		// 				: formatDateTimeAsPerSettings(
-		// 					reminder,
-		// 					globalSettings.dateTimeFormat,
-		// 				),
-		// 		);
-		// 		modal.onDateTimeSelected = (dateTime) => { // e.g., "2024-01-15T14:30" or "14:30"
-		// 			updateTaskItemReminder(plugin, task, task, dateTime);
-		// 		};
-		// 		modal.open();
-		// 	});
-		// });
-
-		taskItemMenu.addSeparator();
-
-		taskItemMenu.addItem((item) => {
-			item.setTitle(t("task-actions"));
-			item.setIsLabel(true);
-		});
-		taskItemMenu.addItem((item) => {
-			item.setIcon("copy");
-			item.setTitle(t("copy-task-title"));
-			item.onClick(() => {
-				try {
-					void navigator.clipboard.writeText(
-						cleanTaskTitleLegacy(
-							task,
-							globalSettings.usePipeToSeparateProperties,
-							globalSettings,
-						),
-					);
-					new Notice(t("copy-task-title-successful"));
-				} catch (error) {
-					bugReporterManagerInsatance.addToLogs(
-						125,
-						String(error),
-						"TaskCardParent.tsx/handleMenuButtonClicked/copy-task-title",
-					);
-					new Notice(t("copy-task-title-unsuccessful"));
-				}
-			});
-		});
-		taskItemMenu.addItem((item) => {
-			item.setIcon("square-pen");
-			item.setTitle(t("open-task-editor"));
-			item.onClick(() => {
-				handleEditTask(plugin, task, EditButtonMode.Modal);
-			});
-		});
-
-		if (!Platform.isMobile) {
-			taskItemMenu.addItem((item) => {
-				item.setIcon("square-pen");
-				item.setTitle(t("open-task-editor-in"));
-				const taskEditorMenu = item.setSubmenu();
-				taskEditorMenu.addItem((subItem) => {
-					subItem.setIcon("columns-2");
-					subItem.setTitle(t("right-split"));
-					subItem.onClick(() => handleEditTask(plugin, task, EditButtonMode.ViewInSplitTab));
-				});
-
-				taskEditorMenu.addItem((subItem) => {
-					subItem.setIcon("picture-in-picture-2");
-					subItem.setTitle(t("new-window"));
-					subItem.onClick(() => handleEditTask(plugin, task, EditButtonMode.ViewInWindow));
-				});
-			});
-		}
-
-		taskItemMenu.addSeparator();
-
-		taskItemMenu.addItem((item) => {
-			item.setTitle(t("note-actions"));
-			item.setIsLabel(true);
-		});
-
-		taskItemMenu.addItem((item) => {
-			item.setIcon("file-input");
-			item.setTitle(t("open-note"));
-			item.onClick(() => {
-				handleEditTask(plugin, task, EditButtonMode.NoteInTab)
-			});
-		});
-
-		if (!Platform.isMobile) {
-			taskItemMenu.addItem((item) => {
-				item.setIcon("columns-2");
-				item.setTitle(t("open-note-to-right"));
-				item.onClick(() => {
-					handleEditTask(plugin, task, EditButtonMode.NoteInSplit)
-				});
-			});
-		}
-
-		// Note actions submenu
-		taskItemMenu.addItem((item) => {
-			item.setIcon("file-text");
-			item.setTitle(t("more-note-actions"));
-
-			const submenu = item.setSubmenu();
-
-			// Get the file for the task
-			const file = plugin.app.vault.getAbstractFileByPath(task[DEFAULT_TASK_CACHE_KEYS.FilePath]);
-			if (file instanceof TFile) {
-				// Try to populate with Obsidian's native file menu
-				try {
-					// Trigger the file-menu event to populate with default actions
-					plugin.app.workspace.trigger("file-menu", submenu, file, "file-explorer");
-				} catch (error) {
-					bugReporterManagerInsatance.addToLogs(
-						125,
-						String(error),
-						"TaskCardParent.tsx/handleMenuButtonClicked/more-note-actions",
-					);
-					console.debug("Native file menu not available, using fallback");
-				}
-
-				// Add common file actions (these will either supplement or replace the native menu)
-				submenu.addItem((subItem: MenuItem) => {
-					subItem.setIcon("pencil");
-					subItem.setTitle(t("rename-note"));
-					subItem.onClick(() => {
-						try {
-							// Modal-based rename
-							const currentName = file.basename;
-							void showTextInputModal(plugin.app, {
-								title: t("rename-note"),
-								placeholder: t("rename-note-placeholder"),
-								initialValue: currentName,
-							}).then((newName: string | null) => {
-								if (newName && newName.trim() !== "" && newName !== currentName) {
-									// Ensure the new name has the correct extension
-									const extension = file.extension;
-									const finalName = newName.endsWith(`.${extension}`)
-										? newName
-										: `${newName}.${extension}`;
-
-									// Construct the new path
-									const newPath = file.parent
-										? `${file.parent.path}/${finalName}`
-										: finalName;
-
-									// Rename the file
-									void plugin.app.vault.rename(file, newPath);
-									new Notice("File renamed successfully.");
-								}
-							})
-
-						} catch (error) {
-							new Notice("There was an error while renaming the file.");
-							bugReporterManagerInsatance.addToLogs(
-								125,
-								String(error),
-								"TaskCardParent.tsx/handleMenuButtonClicked/renaming",
-							);
-						}
-					});
-				});
-
-				submenu.addItem((subItem: MenuItem) => {
-					subItem.setIcon("trash");
-					subItem.setTitle(t("delete-note"));
-					subItem.onClick(() => {
-						void plugin.app.fileManager.trashFile(file).then(() => {
-							new Notice("File deleted successfully. Moved to system trash.");
-						}).catch((error) => {
-							bugReporterManagerInsatance.addToLogs(
-								125,
-								String(error),
-								"TaskCardParent.tsx/handleMenuButtonClicked/renaming/trashFile",
-							);
-						})
-					});
-				});
-			}
-		});
-
-		// Use native event if available (React event has nativeEvent property)
-		taskItemMenu.showAtMouseEvent(
-			(event instanceof MouseEvent ? event : event.nativeEvent)
-		);
-	}
 
 	// Handlers for drag and drop
 	const handleDragStart = useCallback((e: React.DragEvent<HTMLDivElement>) => {
@@ -1390,7 +1056,7 @@ const TaskCardParent: React.FC<TaskCardProps> = (props) => {
 				key={taskIdKey}
 				style={{ backgroundColor: getCardBgBasedOnTag() }}
 				onDoubleClick={handleDoubleClickOnCard}
-				onContextMenu={handleMenuButtonClicked}
+				onContextMenu={(event) => showTaskContextMenu(plugin, task, event)}
 				draggable={isCardDraggable}
 				onDragStart={handleDragStart}
 				onDragEnd={handleDragEnd}
@@ -1509,6 +1175,7 @@ const TaskCardParent: React.FC<TaskCardProps> = (props) => {
 						</div>
 					</div>
 
+					{propertiesVisibleInUIsafe.includes(DEFAULT_TASK_CACHE_KEYS.PomodoroProgress) && isTaskNote && <TaskFocusProgress plugin={plugin} path={task.filePath} />}
 				</div>
 			</div>
 		</div>

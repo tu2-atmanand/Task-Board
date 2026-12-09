@@ -13,7 +13,7 @@ export function scheduledTasks(plugin: TaskBoard, now: number, task?: taskItem) 
 	const at = (minutes: number) => new Date(day.getFullYear(), day.getMonth(), day.getDate(), 0, minutes).getTime();
 
 	return entries.flatMap(entry => {
-		if (entry.startMinutes === null || entry.endMinutes === null || entry.state === "completed" ||
+		if (entry.startMinutes === null || entry.endMinutes === null || (entry.state === "completed" || entry.state === "cancelled" || entry.state === "skipped") ||
 			(!task && !isTaskNote(plugin, entry.task))) return [];
 		const estimate = focusEstimate(entry.task, plugin.settings.data.timeEstimateProperty);
 		const originalStart = getDurationDate(plugin.settings.data, entry.task);

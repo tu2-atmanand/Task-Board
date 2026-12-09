@@ -22,7 +22,9 @@
  */
 
 import { around } from "monkey-around";
-import { registerPomodoro } from "./src/core/managers/Pomodoro/index.js";
+import type { PomodoroSessions } from "./src/core/managers/Pomodoro/Sessions.js";
+import { registerPomodoroStatusBar } from "./src/core/managers/Pomodoro/StatusBar.js";
+import { openPomodoro, openPomodoroSessions, registerPomodoro } from "./src/core/managers/Pomodoro/index.js";
 import {
 	type App,
 	Menu,
@@ -364,6 +366,8 @@ export default class TaskBoard extends Plugin {
 		}
 	}
 
+	pomodoroSessions?: PomodoroSessions;
+	openPomodoro(path: string) { return openPomodoro(this, path); }
 	async getRibbonIcon() {
 		// Create a ribbon icon to open the Kanban board view
 		this.ribbonIconEl = this.addRibbonIcon(
@@ -388,7 +392,8 @@ export default class TaskBoard extends Plugin {
 					}
 				};
 				const hasReminders = this.sessionReminders.pending.size > 0;
-				if (!hasReminders && !showBoards) {
+				const pomodoros = this.pomodoroSessions?.entries.length ?? 0;
+				if (!hasReminders && !showBoards && pomodoros === 0) {
 					openDefault();
 					return;
 				}
@@ -398,6 +403,12 @@ export default class TaskBoard extends Plugin {
 					menu.addItem((item) => item.setTitle(t("reminder-list")).setIcon("bell").onClick(() => this.openReminderList()));
 					menu.addSeparator();
 				}
+
+				if (pomodoros > 0) {
+					menu.addItem(item => item.setTitle(`${pomodoros} pomodoro`).setIcon("timer").onClick(() => openPomodoroSessions(this)));
+					menu.addSeparator();
+				}
+
 				if (showBoards) {
 					for (const board of registryValues) {
 						menu.addItem((item) => item.setTitle(board.boardName).setIcon(TaskBoardIcon).onClick(() => openBoard(board.filePath)));
@@ -799,10 +810,7 @@ export default class TaskBoard extends Plugin {
 	}
 
 	registerTaskBoardStatusBar() {
-		return;
-		// This adds a status bar item to the bottom of the app. Does not work on mobile apps.
-		// const statusBarItemEl = this.addStatusBarItem();
-		// statusBarItemEl.setText("Next task in # min");
+		registerPomodoroStatusBar(this, path => openPomodoro(this, path));
 	}
 
 	async registerCommands() {

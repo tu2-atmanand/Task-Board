@@ -61,6 +61,7 @@ export enum DEFAULT_TASK_CACHE_KEYS {
 	DueDate = "dueDate",
 	CompletedDate = "completedDate",
 	CancelledDate = "cancelledDate",
+	SkippedDate = "skippedDate",
 	BlockedByTasks = "dependsOn",
 	Reminder = "reminder",
 	FilePath = "filePath",
@@ -86,7 +87,8 @@ export enum DEFAULT_TASK_CACHE_KEYS {
 	FullPath = "fullPath",
 	StartTime = "startTime",
 	EndTime = "endTime",
-	SubTasksProgress= "subTaskProgress"
+	SubTasksProgress= "subTaskProgress",
+	PomodoroProgress= "pomodoroProgress"
 }
 
 export const getAllUIVisibleTaskProperties = (

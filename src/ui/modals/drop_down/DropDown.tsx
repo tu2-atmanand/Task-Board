@@ -41,25 +41,48 @@ export function DropDown({ label, value, options, onChange, placeholder, classNa
 		const button = trigger.current;
 		const win = button?.ownerDocument.defaultView;
 		if (!open || !button || !win || disabled) return;
+		const panel = menu.current;
+		if (!panel) return;
+		const inModal = Boolean(button.closest(".modal"));
+		const topLayer = inModal && typeof panel.showPopover === "function";
+		if (topLayer) {
+			panel.setAttribute("popover", "manual");
+			panel.showPopover();
+		}
 		const place = () => {
 			const rect = button.getBoundingClientRect();
 			const above = rect.top - 8;
 			const below = win.innerHeight - rect.bottom - 8;
 			const minWidth = Math.min(rect.width, win.innerWidth - 16);
-			const menuWidth = Math.max(minWidth, menu.current?.offsetWidth ?? 0);
+			const menuWidth = Math.max(minWidth, panel.offsetWidth);
 			const up = below < 180 && above > below;
+			const left = Math.max(8, Math.min(inModal ? rect.right - menuWidth : rect.left, win.innerWidth - menuWidth - 8));
+			// Older engines keep the fixed panel inside the modal's containing block.
+			// Measure the zero point in that coordinate system instead of guessing the modal offset.
+			let originX = 0, originY = 0;
+			if (inModal && !topLayer) {
+				const old = panel.style.cssText;
+				Object.assign(panel.style, { left: "0px", top: "0px", bottom: "auto" });
+				const origin = panel.getBoundingClientRect();
+				originX = origin.left;
+				originY = origin.top;
+				panel.style.cssText = old;
+			}
 			setPosition({
-				left: Math.max(8, Math.min(rect.left, win.innerWidth - menuWidth - 8)),
-				top: up ? undefined : rect.bottom + 4,
-				bottom: up ? win.innerHeight - rect.top + 4 : undefined,
+				left: left - originX,
+				top: !up || inModal ? (up ? rect.top - Math.min(panel.offsetHeight, Math.max(40, above)) - 4 : rect.bottom + 4) - originY : undefined,
+				bottom: up && !inModal ? win.innerHeight - rect.top + 4 : undefined,
 				minWidth,
 				maxHeight: Math.max(40, Math.min(300, up ? above : below)),
 			});
 		};
 		place();
+		const frame = win.requestAnimationFrame(place);
 		win.addEventListener("resize", place);
 		win.addEventListener("scroll", place, true);
 		return () => {
+			win.cancelAnimationFrame(frame);
+			if (topLayer) panel.hidePopover();
 			win.removeEventListener("resize", place);
 			win.removeEventListener("scroll", place, true);
 		};
@@ -83,7 +106,9 @@ export function DropDown({ label, value, options, onChange, placeholder, classNa
 	}, [open]);
 
 	const close = () => { trigger.current?.focus(); setOpen(false); };
-	const doc = trigger.current?.ownerDocument;
+	const button = trigger.current;
+	// Keep focusable options inside Obsidian's modal focus boundary.
+	const portalHost = button?.closest(".modal") ?? button?.ownerDocument.body;
 	return <>
 		<button type="button" ref={trigger} className={`tbDropDownTrigger ${className ?? ""}`} autoFocus={autoFocus} disabled={disabled}
 			aria-label={label} aria-haspopup="listbox" aria-expanded={open && !disabled} aria-controls={open && !disabled ? id : undefined}
@@ -98,7 +123,7 @@ export function DropDown({ label, value, options, onChange, placeholder, classNa
 					close();
 				}
 			}}><span>{selected?.label ?? (value || placeholder || "—")}</span><ChevronDown size={15} aria-hidden="true" /></button>
-		{open && !disabled && doc && createPortal(<div id={id} ref={menu} role="listbox" aria-label={label} className="tbDropDownMenu" style={position}
+		{open && !disabled && portalHost && createPortal(<div id={id} ref={menu} role="listbox" aria-label={label} className="tbDropDownMenu" style={position}
 			onKeyDown={(event) => {
 				if (event.key === "Tab") { close(); return; }
 				if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); close(); return; }
@@ -111,6 +136,6 @@ export function DropDown({ label, value, options, onChange, placeholder, classNa
 				<button type="button" role="option" tabIndex={-1} aria-selected={option.value === value} disabled={option.disabled} title={option.title}
 					className="tbDropDownOption" onClick={() => { close(); onChange(option.value); }}>{option.label}</button>
 			</React.Fragment>)}
-		</div>, doc.body)}
+		</div>, portalHost)}
 	</>;
 }

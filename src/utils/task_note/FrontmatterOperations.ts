@@ -35,7 +35,7 @@ function getTaskPropertyDateFormat(
 		: plugin.settings.data.dateTimeFormat;
 }
 
-function getTaskPropertyMarkdownValue(
+export function getTaskPropertyMarkdownValue(
 	plugin: TaskBoard,
 	property: SupportedPropertiesConfig,
 	value: unknown,
