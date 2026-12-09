@@ -24,7 +24,19 @@ Use **Calendars shown** to choose what appears. Click an event card to edit it o
 3. Create OAuth 2.0 credentials of type **Desktop app**. In Task Board's **Two way sync** settings, enter the client ID and secret under **Application credentials**, then choose **Connect Google Calendar**.
 4. Choose a writable **Task event calendar**.
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:c29c8e45f0d427bfa4a4558852088bd7daa5eef4497ca05a173c6c9f2c3fc5b1 -->
+
 Obsidian Secret Storage holds OAuth credentials and tokens. Calendar events are loaded directly from Google and kept in memory. Disconnect revokes Google access; it does not delete events. After disconnecting, **Forget saved credentials** clears a personal OAuth client's credentials on this device.
+
+### Troubleshoot a connection
+
+If the browser tells you to return to Obsidian, Task Board still needs to exchange the authorization code for tokens and load your calendar list. Check **Connection status** for the result. If the client is rejected, use **Edit credentials** to enter the client ID and the separate client secret from the same Desktop app in Google Cloud.
+
+To inspect the attempt, open **Developer Tools → Console** in Obsidian Desktop and filter for `[Task Board] [Google Calendar]`. Click **Connect** again. Task Board logs the callback, token exchange, storage and calendar list stages. The log includes HTTP statuses and known OAuth error codes when available. Credentials, tokens, authorization codes, and calendar data are excluded.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 ## Sync tasks
 

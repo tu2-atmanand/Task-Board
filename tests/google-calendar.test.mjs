@@ -346,3 +346,58 @@ test("Only Google Events signs in with the bundled client, lists calendars, and 
     globalThis.googleCalendarTestRequest = originalRequest;
   }
 });
+
+test("Two way sync rejects a client ID stored as the secret before opening the browser", async () => {
+  const clientId = "synthetic-client.apps.googleusercontent.com";
+  const invalid = { clientId, clientSecret: clientId };
+  const service = new GoogleCalendarService({
+    app: { secretStorage: {
+      getSecret: key => key === "task-board-google-calendar-client" ? JSON.stringify(invalid) : null,
+      setSecret: () => assert.fail("Invalid credentials must not be stored"),
+    } },
+  });
+  const expected = /Client secret field contains a client ID/;
+  assert.throws(() => service.oauth.saveCredentials(invalid), expected);
+  await assert.rejects(service.connect("two-way"), expected);
+  assert.equal(service.mode, undefined);
+  assert.match(service.signInError.message, expected);
+  assert.equal(service.signInError.mode, "two-way");
+  service.dispose();
+});
+
+test("OAuth logs a rejected token exchange without printing credentials, codes, URLs, or response details", async () => {
+  const originalRequest = globalThis.googleCalendarTestRequest;
+  const originalInfo = console.info;
+  const logs = [];
+  let callback;
+  try {
+    console.info = (...args) => logs.push(args);
+    globalThis.googleCalendarTestRequest = async () => ({
+      status: 401,
+      json: { error: "invalid_client", error_description: "private Google response", access_token: "synthetic-access" },
+    });
+    const controller = new AbortController();
+    const result = authorizeDesktop({ clientId: "synthetic-id", clientSecret: "synthetic-secret" }, controller.signal, url => {
+      callback = (async () => {
+        const auth = new URL(url);
+        const redirect = new URL(auth.searchParams.get("redirect_uri"));
+        redirect.searchParams.set("code", "synthetic-authorization-code");
+        redirect.searchParams.set("state", auth.searchParams.get("state"));
+        const response = await fetch(redirect);
+        assert.equal(response.status, 200);
+        assert.match(await response.text(), /Return to Obsidian to finish connecting/);
+      })();
+      void callback.catch(() => controller.abort());
+    }, () => ({ http, crypto }));
+    await assert.rejects(result, { status: 401, message: /Verify that the client ID and secret belong to the same Desktop app/ });
+    await callback;
+    const serialized = JSON.stringify(logs);
+    assert.match(serialized, /authorization code received.*token exchange still pending/);
+    assert.match(serialized, /"grant":"authorization_code"/);
+    assert.match(serialized, /"status":401,"code":"invalid_client"/);
+    assert.doesNotMatch(serialized, /synthetic-|private Google response|https?:|code_verifier/);
+  } finally {
+    console.info = originalInfo;
+    globalThis.googleCalendarTestRequest = originalRequest;
+  }
+});

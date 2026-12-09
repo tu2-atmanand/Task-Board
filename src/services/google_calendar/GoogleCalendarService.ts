@@ -3,7 +3,7 @@ import type { taskItem } from "../../interfaces/TaskItem.js";
 import { eventEmitter } from "../EventEmitter.js";
 import { canEditEvent, canWrite, GoogleCalendarApi, type GoogleCalendar, type GoogleEvent, type GoogleEventFields } from "./GoogleCalendarApi.js";
 import { GoogleCalendarSync, type Binding } from "./GoogleCalendarSync.js";
-import { GoogleCalendarError, GoogleOAuth, type GoogleMode } from "./GoogleOAuth.js";
+import { googleConnectionLog, GoogleCalendarError, GoogleOAuth, type GoogleMode } from "./GoogleOAuth.js";
 
 export const GOOGLE_CALENDAR_CHANGED = "GOOGLE_CALENDAR_CHANGED";
 export const GOOGLE_CALENDAR_STATUS_CHANGED = "GOOGLE_CALENDAR_STATUS_CHANGED";
@@ -36,6 +36,7 @@ export class GoogleCalendarService {
 	lastRefresh?: Date;
 	syncError?: string;
 	connectionError?: string;
+	signInError?: { mode: GoogleMode; message: string };
 
 	constructor(private readonly plugin: TaskBoard) {
 		this.oauth = new GoogleOAuth(plugin.app);
@@ -55,7 +56,13 @@ export class GoogleCalendarService {
 	start() {
 		eventEmitter.on("TASKS_CACHE_UPDATED", this.scheduleSync);
 		this.interval = setInterval(() => { void this.refresh().catch(() => undefined); }, REFRESH_MS);
-		if (this.mode && this.oauth.available) void this.refresh().catch(() => undefined);
+		const mode = this.mode;
+		if (mode && this.oauth.available) {
+			googleConnectionLog("Restoring a connection from Obsidian Secret Storage.", { mode });
+			void this.refresh().catch(() => undefined);
+		} else if (this.oauth.available && this.oauth.ownCredentials) {
+			googleConnectionLog("Application credentials exist, but no connected account was found in Obsidian Secret Storage.", { mode: "two-way" });
+		}
 	}
 
 	private invalidate() {
@@ -94,7 +101,16 @@ export class GoogleCalendarService {
 	}
 
 	async connect(mode: GoogleMode) {
-		await this.oauth.connect(mode);
+		this.signInError = undefined;
+		try { await this.oauth.connect(mode); }
+		catch (error) {
+			this.signInError = { mode, message: googleErrorMessage(error) };
+			googleConnectionLog("Sign-in failed before the connection was ready.", {
+				mode, status: error instanceof GoogleCalendarError ? error.status || undefined : undefined,
+			});
+			this.invalidate();
+			throw error;
+		}
 		this.reset();
 		await this.refresh();
 	}
@@ -109,8 +125,10 @@ export class GoogleCalendarService {
 		if (!mode || this.disposed || !this.oauth.available) return Promise.resolve();
 		if (this.refreshing) return this.refreshing;
 		const generation = this.generation;
+		const initialLoad = !this.ready;
 		const refresh = (async () => {
 			try {
+				if (initialLoad) googleConnectionLog("Loading the Google calendar list.", { mode });
 				const calendars = await this.client(generation).listCalendars();
 				this.check(generation);
 				this.calendars = calendars;
@@ -125,10 +143,14 @@ export class GoogleCalendarService {
 				}
 				this.lastRefresh = new Date();
 				this.connectionError = undefined;
+				if (initialLoad) googleConnectionLog("Connection ready. Google calendar list loaded.", { mode, calendars: calendars.length });
 				this.invalidate();
 				void this.runSync().catch(() => undefined);
 			} catch (error) {
 				if (generation === this.generation) {
+					googleConnectionLog("Couldn't load the Google calendar list or initialize the connection.", {
+						mode, status: error instanceof GoogleCalendarError ? error.status || undefined : undefined,
+					});
 					this.connectionError = googleErrorMessage(error);
 					this.invalidate();
 				}

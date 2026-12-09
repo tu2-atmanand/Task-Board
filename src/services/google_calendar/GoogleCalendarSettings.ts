@@ -3,7 +3,7 @@ import type TaskBoard from "../../../main.js";
 import { canWrite } from "./GoogleCalendarApi.js";
 import { eventEmitter } from "../EventEmitter.js";
 import { GOOGLE_CALENDAR_CHANGED, GOOGLE_CALENDAR_STATUS_CHANGED, googleErrorMessage } from "./GoogleCalendarService.js";
-import type { GoogleMode } from "./GoogleOAuth.js";
+import { clientIdInSecret, type GoogleMode } from "./GoogleOAuth.js";
 
 export function googleCalendarSettings(plugin: TaskBoard, update: () => void): SettingDefinitionPage {
 	const service = plugin.googleCalendar;
@@ -37,7 +37,8 @@ export function googleCalendarSettings(plugin: TaskBoard, update: () => void): S
 								: connected() ? service.connectionError ?? (service.lastRefresh
 									? `Connected · Calendar list refreshed ${service.lastRefresh.toLocaleString()}` : "Connecting to Google Calendar…")
 									: service.mode ? "Connected in the other Google Calendar mode."
-										: missingClient() ? "Google sign-in is not configured in this build." : "Not connected");
+										: missingClient() ? "Google sign-in is not configured in this build."
+											: service.signInError?.mode === mode ? service.signInError.message : "Not connected");
 						updateStatus();
 						eventEmitter.on(GOOGLE_CALENDAR_CHANGED, updateStatus);
 						return () => eventEmitter.off(GOOGLE_CALENDAR_CHANGED, updateStatus);
@@ -147,17 +148,21 @@ class CredentialsModal extends Modal {
 		let clientId = previous?.clientId ?? "";
 		let clientSecret = "";
 		new Setting(this.contentEl).setName("Client ID").addText(text => text.setValue(clientId).onChange(value => { clientId = value.trim(); }));
-		new Setting(this.contentEl).setName("Client secret").addText(text => {
-			text.inputEl.type = "password";
-			text.inputEl.autocomplete = "new-password";
-			text.setPlaceholder(previous?.clientSecret ? "Leave empty to keep saved secret" : "Client secret")
-				.onChange(value => { clientSecret = value.trim(); });
-		});
+		new Setting(this.contentEl).setName("Client secret")
+			.setDesc("Copy the client secret from the same Desktop app in Google Cloud.")
+			.addText(text => {
+				text.inputEl.type = "password";
+				text.inputEl.autocomplete = "new-password";
+				text.setPlaceholder(previous?.clientSecret && !clientIdInSecret(previous)
+					? "Leave empty to keep saved secret" : "Client secret")
+					.onChange(value => { clientSecret = value.trim(); });
+			});
 		new Setting(this.contentEl).addButton(button => button.setButtonText("Save").setCta().onClick(() => {
 			const secret = clientSecret || (clientId === previous?.clientId ? previous.clientSecret : "");
 			if (!clientId || !secret) { new Notice("Enter the client ID and matching secret."); return; }
 			try {
 				oauth.saveCredentials({ clientId, clientSecret: secret });
+				this.plugin.googleCalendar.signInError = undefined;
 				this.update();
 				this.close();
 			} catch (error) { new Notice(googleErrorMessage(error)); }
