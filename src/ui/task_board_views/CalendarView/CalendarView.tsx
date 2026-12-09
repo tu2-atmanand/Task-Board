@@ -171,9 +171,9 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat, 
 	}, [drawerDay]);
 	const [, refreshDisplayOptions] = useState(0);
 	const settings = plugin.settings.data;
-	const showOccurrences = settings.calendarShowRecurringOccurrences ?? false;
-	const showCompleted = settings.calendarShowCompletedTasks ?? true;
-	const timeDisplay = settings.calendarTimeDisplay ?? "assigned";
+	const showOccurrences = settings.calendarView.calendarShowRecurringOccurrences ?? false;
+	const showCompleted = settings.calendarView.calendarShowCompletedTasks ?? true;
+	const timeDisplay = settings.calendarView.calendarTimeDisplay ?? "assigned";
 	const showActual = mode !== "month" && (timeDisplay === "both" || timeDisplay === "actual");
 	const showAssigned = !showActual || timeDisplay === "both";
 	useEffect(() => { setSelectedSlot(null); }, [activeDate, mode, showAssigned]);
@@ -184,12 +184,12 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat, 
 	}, []);
 	const setTimeDisplay = (value: string) => {
 		if (value !== "assigned" && value !== "actual" && value !== "both") return;
-		settings.calendarTimeDisplay = value;
+		settings.calendarView.calendarTimeDisplay = value;
 		eventEmitter.emit("CALENDAR_DISPLAY_CHANGED");
 		void plugin.saveSettings();
 	};
 	const setDisplayOption = (key: "calendarShowRecurringOccurrences" | "calendarShowCompletedTasks" | "calendarShowAllDayRow", value: boolean) => {
-		settings[key] = value;
+		settings.calendarView[key] = value;
 		eventEmitter.emit("CALENDAR_DISPLAY_CHANGED");
 		void plugin.saveSettings();
 		eventEmitter.emit("SOFT_REFRESH");
@@ -243,7 +243,7 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat, 
 		? googleEventsByDay(googleRange.events, from, to) : new Map<string, GoogleDayEntry[]>(), [google, googleRange, from, to, googleRevision]);
 	const showAssignedLane = showAssigned || googleByDate.size > 0;
 	const splitTime = showAssignedLane && showActual;
-	const showAllDayRow = showAssignedLane && (settings.calendarShowAllDayRow ?? true);
+	const showAllDayRow = showAssignedLane && (settings.calendarView.calendarShowAllDayRow ?? true);
 	const today = format(now, "yyyy-MM-dd");
 	const currentMinute = now.getHours() * 60 + now.getMinutes();
 	const currentTimeTop = currentMinute / HALF_HOUR_MINUTES * rowHeight;
@@ -705,7 +705,7 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat, 
 
 	return (
 		<div className={`taskBoardCalendar${compactDay ? " is-compact-day" : ""}`} ref={calendarRef} onPointerDownCapture={() => { suppressClick.current = false; }}
-			style={settings.googleCalendarEventColor ? { "--task-board-google-event-color": settings.googleCalendarEventColor } as React.CSSProperties : undefined}>
+			style={settings.calendarView.googleCalendarEventColor ? { "--task-board-google-event-color": settings.calendarView.googleCalendarEventColor } as React.CSSProperties : undefined}>
 			<header className="taskBoardCalendarHeader">
 				<div className="taskBoardCalendarHeading">
 					<CalendarDays size={20} aria-hidden="true" />

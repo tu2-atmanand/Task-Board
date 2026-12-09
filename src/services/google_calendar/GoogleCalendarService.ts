@@ -265,9 +265,11 @@ export class GoogleCalendarService {
 			const { auto, bindings } = this.settings;
 			if (!task && !auto && !Object.values(bindings).some(binding => !binding.deleted)) return;
 			const settings = this.plugin.settings.data;
-			let vaultId = settings.googleCalendarVaultId;
+			let vaultId = settings.calendarView.googleCalendarVaultId;
 			if (!vaultId) {
-				settings.googleCalendarVaultId = vaultId = crypto.randomUUID().replace(/-/g, "");
+				settings.calendarView.googleCalendarVaultId = vaultId = crypto
+					.randomUUID()
+					.replace(/-/g, "");
 				await this.plugin.saveSettings();
 				this.check(generation);
 			}

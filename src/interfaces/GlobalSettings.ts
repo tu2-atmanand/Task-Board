@@ -151,12 +151,6 @@ export interface globalSettingsData {
 	// All UI Tab
 	taskEditorDefaultTaskType: TaskTypes;
 	taskEditorVisibleProperties: string[];
-	calendarShowRecurringOccurrences: boolean;
-	calendarShowCompletedTasks: boolean;
-	calendarShowAllDayRow: boolean;
-	calendarTimeDisplay: "assigned" | "actual" | "both";
-	googleCalendarVaultId?: string;
-	googleCalendarEventColor?: string;
 	taskCardStyle: taskCardStyleNames;
 	showTaskWithoutMetadata: boolean;
 	usePipeToSeparateProperties: boolean;
@@ -191,6 +185,14 @@ export interface globalSettingsData {
 
 	calendarView: {
 		newTaskType: CalendarNewItem;
+		calendarShowRecurringOccurrences: boolean;
+		calendarShowCompletedTasks: boolean;
+		calendarShowAllDayRow: boolean;
+		calendarTimeDisplay: "assigned" | "actual" | "both";
+		googleCalendarVaultId?: string;
+		googleCalendarEventColor?: string;
+		autoConvertEventToNote: boolean;
+		newNoteFolder: string;
 	};
 
 	// Pomodoro
@@ -970,6 +972,12 @@ export const DEFAULT_SETTINGS: PluginDataJson = {
 		},
 		calendarView: {
 			newTaskType: CalendarNewItem.AskEveryTime,
+			calendarShowRecurringOccurrences: false,
+			calendarShowCompletedTasks: true,
+			calendarShowAllDayRow: true,
+			calendarTimeDisplay: "assigned",
+			autoConvertEventToNote: false,
+			newNoteFolder: "Meta/Task_Board/Task_Notes/Google_Events",
 		},
 		taskBoardFilesRegistry: FRESH_INSTALL_BOARD,
 		enableDragnDropTouch: false,
@@ -981,10 +989,6 @@ export const DEFAULT_SETTINGS: PluginDataJson = {
 		dateHumanReadable: false,
 		scanForAllFormat: false,
 		usePipeToSeparateProperties: false,
-		calendarShowRecurringOccurrences: false,
-		calendarShowCompletedTasks: true,
-		calendarShowAllDayRow: true,
-		calendarTimeDisplay: "assigned",
 		taskEditorVisibleProperties: [
 			DEFAULT_TASK_CACHE_KEYS.Status,
 			DEFAULT_TASK_CACHE_KEYS.Priority,

@@ -123,94 +123,216 @@ export function googleCalendarSettings(plugin: TaskBoard, update: () => void): S
 	};
 
 	return {
-		type: "page", name: "Google Calendar",
-		items: [{ type: "group", items: [
-			page("events", "Only Google Events", "View and edit Google events using the Task Board sign-in client.", []),
-			page("two-way", "Two way sync", "Connect your own Google Cloud project to view and edit events and sync tasks.", [
-				{
-					name: "Google Cloud project setup",
-					desc: "Enable the Google Calendar API, configure your OAuth consent screen, then create a Desktop app OAuth client.",
-					render: setting => {
-						setting.descEl.createEl("a", {
-							text: "Google Cloud Console", href: "https://console.cloud.google.com/apis/library/calendar-json.googleapis.com",
-						});
+		type: "page",
+		name: "Google Calendar",
+		items: [
+			{
+				type: "group",
+				heading: "Connection modes",
+				items: [
+					page(
+						"events",
+						"Only Google Events",
+						"View and edit Google events using the Task Board sign-in client.",
+						[],
+					),
+					page(
+						"two-way",
+						"Two way sync",
+						"Connect your own Google Cloud project to view and edit events and sync tasks.",
+						[
+							{
+								name: "Google Cloud project setup",
+								desc: "Enable the Google Calendar API, configure your OAuth consent screen, then create a Desktop app OAuth client.",
+								render: (setting) => {
+									setting.descEl.createEl("a", {
+										text: "Google Cloud Console",
+										href: "https://console.cloud.google.com/apis/library/calendar-json.googleapis.com",
+									});
+								},
+							},
+							{
+								name: "Application credentials",
+								desc: "Stored in Obsidian Secret Storage. Use credentials from a Desktop app client.",
+								render: (setting) => {
+									setting.addButton((button) =>
+										button
+											.setButtonText("Edit credentials")
+											.setDisabled(
+												!oauth.available ||
+													oauth.authorizing ||
+													service.mode === "two-way",
+											)
+											.onClick(() =>
+												new CredentialsModal(
+													plugin,
+													update,
+												).open(),
+											),
+									);
+								},
+							},
+							action(
+								"Forget saved credentials",
+								"Forget credentials",
+								() => oauth.saveCredentials(null),
+								() => !!oauth.ownCredentials,
+								() =>
+									service.mode === "two-way" ||
+									oauth.authorizing,
+							),
+							{
+								name: "Task event calendar",
+								desc: "New task events go here. Linked tasks keep their original calendar.",
+								visible: () =>
+									service.mode === "two-way" && service.ready,
+								render: (setting) => {
+									setting.addDropdown((dropdown) => {
+										dropdown.addOption(
+											"",
+											"Select a calendar",
+										);
+										for (const calendar of service.calendars.filter(
+											canWrite,
+										))
+											dropdown.addOption(
+												calendar.id,
+												calendar.summaryOverride ||
+													calendar.summary,
+											);
+										dropdown
+											.setValue(service.target?.id ?? "")
+											.onChange((value) => {
+												service.setTarget(value);
+												update();
+											});
+									});
+								},
+							},
+							{
+								name: "Automatically sync eligible tasks",
+								desc: "Exports tasks with a universal date and a time, or a date and time with a duration. Leave off to use Sync to Google Calendar from each task's menu.",
+								visible: () =>
+									service.mode === "two-way" && service.ready,
+								render: (setting) => {
+									setting.addToggle((toggle) =>
+										toggle
+											.setValue(
+												service.auto &&
+													!!service.target,
+											)
+											.setDisabled(!service.target)
+											.onChange((value) =>
+												service.setAuto(value),
+											),
+									);
+								},
+							},
+							{
+								name: "Task sync status",
+								visible: () =>
+									service.mode === "two-way" && service.ready,
+								render: (setting) => {
+									const render = () =>
+										setting.setDesc(
+											service.syncError ??
+												"No task sync errors.",
+										);
+									render();
+									eventEmitter.on(
+										GOOGLE_CALENDAR_STATUS_CHANGED,
+										render,
+									);
+									return () =>
+										eventEmitter.off(
+											GOOGLE_CALENDAR_STATUS_CHANGED,
+											render,
+										);
+								},
+							},
+						],
+					),
+				],
+			},
+			{
+				type: "group",
+				heading: "Appearance",
+				items: [
+					{
+						name: "Google Calendar event color",
+						desc: "Choose a color for Google events in the Calendar view. Clear it to use the theme color.",
+						render: (setting) => {
+							const data = plugin.settings.data;
+							let closePicker: (() => void) | undefined;
+							setting.addButton((button) => {
+								button.setButtonText("Choose color");
+								const swatch =
+									button.buttonEl.ownerDocument.createElement(
+										"span",
+									);
+								swatch.className = "taskBoardGoogleColorSwatch";
+								swatch.style.backgroundColor =
+									data.calendarView
+										.googleCalendarEventColor ||
+									"var(--interactive-accent)";
+								swatch.setAttribute("aria-hidden", "true");
+								button.buttonEl.prepend(swatch);
+								const saveColor = (value: string) => {
+									data.calendarView.googleCalendarEventColor = value;
+									swatch.style.backgroundColor =
+										value || "var(--interactive-accent)";
+									eventEmitter.emit(
+										"CALENDAR_DISPLAY_CHANGED",
+									);
+									void plugin.saveSettings();
+								};
+								button.onClick(() => {
+									closePicker?.();
+									closePicker = showColorPicker(
+										button.buttonEl,
+										{
+											value: data.calendarView.googleCalendarEventColor,
+											outputFormat: "hex",
+											onSelect: saveColor,
+											onClear: () => saveColor(""),
+										},
+									);
+								});
+							});
+							return () => closePicker?.();
+						},
 					},
-				},
-				{
-					name: "Application credentials",
-					desc: "Stored in Obsidian Secret Storage. Use credentials from a Desktop app client.",
-					render: setting => {
-						setting.addButton(button => button.setButtonText("Edit credentials")
-							.setDisabled(!oauth.available || oauth.authorizing || service.mode === "two-way")
-							.onClick(() => new CredentialsModal(plugin, update).open()));
+				],
+			},
+			{
+				type: "group",
+				heading: "Storage",
+				items: [
+					{
+						name: "Auto convert an event to task-note",
+						desc: "Store an event fetched from the Google Calendar as a task-note. This will help to cache the events locally and also create an archive even when the event is deleted on Google Calendar.",
+						render: (setting) => {
+							const data = plugin.settings.data;
+							let closePicker: (() => void) | undefined;
+							setting.addToggle((toggle) =>
+								toggle
+									.setValue(
+										data.calendarView.autoConvertEventToNote,
+									)
+									.onChange((value) => {
+										data.calendarView.autoConvertEventToNote =
+											value;
+										eventEmitter.emit(
+											"REMINDER_DELIVERY_CHANGED",
+										);
+									}),
+							);;
+							return () => closePicker?.();
+						},
 					},
-				},
-				action("Forget saved credentials", "Forget credentials", () => oauth.saveCredentials(null),
-					() => !!oauth.ownCredentials, () => service.mode === "two-way" || oauth.authorizing),
-				{
-					name: "Task event calendar",
-					desc: "New task events go here. Linked tasks keep their original calendar.",
-					visible: () => service.mode === "two-way" && service.ready,
-					render: setting => {
-						setting.addDropdown(dropdown => {
-							dropdown.addOption("", "Select a calendar");
-							for (const calendar of service.calendars.filter(canWrite)) dropdown.addOption(calendar.id, calendar.summaryOverride || calendar.summary);
-							dropdown.setValue(service.target?.id ?? "").onChange(value => { service.setTarget(value); update(); });
-						});
-					},
-				},
-				{
-					name: "Automatically sync eligible tasks",
-					desc: "Exports tasks with a universal date and a time, or a date and time with a duration. Leave off to use Sync to Google Calendar from each task's menu.",
-					visible: () => service.mode === "two-way" && service.ready,
-					render: setting => {
-						setting.addToggle(toggle => toggle.setValue(service.auto && !!service.target).setDisabled(!service.target)
-							.onChange(value => service.setAuto(value)));
-					},
-				},
-				{
-					name: "Task sync status",
-					visible: () => service.mode === "two-way" && service.ready,
-					render: setting => {
-						const render = () => setting.setDesc(service.syncError ?? "No task sync errors.");
-						render();
-						eventEmitter.on(GOOGLE_CALENDAR_STATUS_CHANGED, render);
-						return () => eventEmitter.off(GOOGLE_CALENDAR_STATUS_CHANGED, render);
-					},
-				},
-			]),
-		] }, {
-			type: "group",
-			heading: "Appearance",
-			items: [{
-				name: "Google Calendar event color",
-				desc: "Choose a color for Google events in the Calendar view. Clear it to use the theme color.",
-				render: setting => {
-					const data = plugin.settings.data;
-					let closePicker: (() => void) | undefined;
-					setting.addButton(button => {
-						button.setButtonText("Choose color");
-						const swatch = button.buttonEl.ownerDocument.createElement("span");
-						swatch.className = "taskBoardGoogleColorSwatch";
-						swatch.style.backgroundColor = data.googleCalendarEventColor || "var(--interactive-accent)";
-						swatch.setAttribute("aria-hidden", "true");
-						button.buttonEl.prepend(swatch);
-						const saveColor = (value: string) => {
-							data.googleCalendarEventColor = value;
-							swatch.style.backgroundColor = value || "var(--interactive-accent)";
-							eventEmitter.emit("CALENDAR_DISPLAY_CHANGED");
-							void plugin.saveSettings();
-						};
-						button.onClick(() => {
-							closePicker?.();
-							closePicker = showColorPicker(button.buttonEl, { value: data.googleCalendarEventColor, outputFormat: "hex",
-								onSelect: saveColor, onClear: () => saveColor("") });
-						});
-					});
-					return () => closePicker?.();
-				},
-			}],
-		}],
+				],
+			},
+		],
 	};
 }
 
