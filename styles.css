@@ -13772,3 +13772,12 @@ button.tb-pomodoro-session-card:hover { background: var(--background-modifier-ho
 	overflow: hidden;
 }
 .tb-pomodoro-toolbar .tb-pomodoro-expand { flex: none; }
+
+button.taskBoardCalendarSlotAction {
+	display: grid;
+	place-items: center;
+	pointer-events: auto;
+	color: var(--text-accent);
+	cursor: pointer;
+	box-shadow: none;
+}

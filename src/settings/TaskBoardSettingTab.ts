@@ -1832,6 +1832,7 @@ export class TaskBoardSettingTab extends PluginSettingTab {
 																		"add-time-entry",
 																	),
 																);
+																dropdown.setValue(this.globalSettings.calendarView.newTaskType);
 																dropdown.onChange(
 																	(value) => {
 																		this.globalSettings.calendarView.newTaskType =

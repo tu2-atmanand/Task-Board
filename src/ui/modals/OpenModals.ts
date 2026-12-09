@@ -190,7 +190,7 @@ export const openAddNewTaskModal = (
 	AddTaskModal.open();
 };
 
-export const openAddNewTaskNoteModal = (plugin: TaskBoard) => {
+export const openAddNewTaskNoteModal = (plugin: TaskBoard, initialTask?: taskItem) => {
 	const AddTaskModal = new TaskEditorModal(
 		plugin,
 		async (
@@ -315,7 +315,7 @@ export const openAddNewTaskNoteModal = (plugin: TaskBoard) => {
 		true,
 		false,
 		false,
-		undefined,
+		initialTask,
 		"",
 	);
 	AddTaskModal.open();

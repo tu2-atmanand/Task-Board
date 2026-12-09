@@ -14,16 +14,15 @@ import {
 	startOfMonth,
 	startOfWeek,
 } from "date-fns";
-import { CalendarDays, ChevronLeft, ChevronRight, EllipsisVertical, X } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight, EllipsisVertical, Plus, X } from "lucide-react";
 import TaskCard, { ACTUAL_CARD_MIN_HEIGHT, PROPERTY_CARD_MIN_HEIGHT, HALF_HOUR_MINUTES, layoutTimedCards, type CalendarTask } from "./TaskCard.js";
 import { handleEditTask } from "../../../utils/UserTaskEvents.js";
 import { Menu, Notice } from "obsidian";
 import type TaskBoard from "../../../../main.js";
 import { bugReporterManagerInsatance } from "../../../core/managers/BugReporter.js";
-import { EMPTY_TASK_ITEM } from "../../../interfaces/Mapping.js";
 import { taskJsonMerged, taskItem } from "../../../interfaces/TaskItem.js";
 import { eventEmitter } from "../../../services/EventEmitter.js";
-import { openAddNewTaskModal } from "../../modals/OpenModals.js";
+import { runCalendarRangeAction } from "./RangeAction.js";
 import {
 	formatDateStringAsPerSettings,
 	getDateOnlyEpochFromLocalDate,
@@ -112,6 +111,7 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat, 
 	const dayColumnsRef = useRef<HTMLDivElement>(null);
 	const interactionRef = useRef<CalendarInteraction | null>(null);
 	const [interactionPreview, setInteractionPreview] = useState<CalendarInteractionPreview | null>(null);
+	const [selectedSlot, setSelectedSlot] = useState<{ dateKey: string; slot: number } | null>(null);
 
 	// Align updates to the minute and refresh on return from a suspended window.
 	useEffect(() => {
@@ -144,6 +144,7 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat, 
 	React.useLayoutEffect(() => {
 		setExpandedDays(new Set());
 		setDrawerDay(null);
+		setSelectedSlot(null);
 	}, [searchReset]);
 	const drawerOpener = useRef<HTMLButtonElement | null>(null);
 	const drawerClose = useRef<HTMLButtonElement>(null);
@@ -161,6 +162,7 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat, 
 	const timeDisplay = settings.calendarTimeDisplay ?? "assigned";
 	const showActual = mode !== "month" && (timeDisplay === "both" || timeDisplay === "actual");
 	const showAssigned = !showActual || timeDisplay === "both";
+	useEffect(() => { setSelectedSlot(null); }, [activeDate, mode, showAssigned]);
 	const splitTime = showAssigned && showActual;
 	const showAllDayRow = showAssigned && (settings.calendarShowAllDayRow ?? true);
 	useEffect(() => {
@@ -292,13 +294,14 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat, 
 		if (event.button !== 0 || mode === "month") return;
 		event.preventDefault();
 		event.stopPropagation();
+		setSelectedSlot(null);
 		interactionRef.current = {
 			...interaction,
 			pointerId: event.pointerId,
 			startX: event.clientX,
 			startY: event.clientY,
 			anchorSlot: interaction.startSlot,
-			active: interaction.kind === "select",
+			active: false,
 		};
 		if (interaction.kind === "select") {
 			setInteractionPreview({
@@ -526,21 +529,17 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat, 
 			setInteractionPreview(null);
 
 			if (interaction.kind === "select") {
-				if (!interaction.active || !position) return;
-				const selectedDay = visibleDays[interaction.dayIndex];
-				const startMinutes = interaction.startSlot * HALF_HOUR_MINUTES;
-				const endMinutes = Math.max(interaction.startSlot + 1, interaction.endSlot) * HALF_HOUR_MINUTES;
-				const initialTask: taskItem = {
-					...EMPTY_TASK_ITEM,
-					body: [],
-					tags: [],
-					frontmatterTags: [],
-					...(calendarDurationFields(settings, selectedDay, startMinutes) ?? {
-						startDate: getDateOnlyEpochFromLocalDate(selectedDay),
-						time: `${formatClockTime(startMinutes)} - ${formatClockTime(endMinutes)}`,
-					}),
-				};
-				openAddNewTaskModal(plugin, undefined, initialTask);
+				if (!position) return;
+				const day = visibleDays[interaction.dayIndex];
+				if (!interaction.active) {
+					setSelectedSlot({ dateKey: format(day, "yyyy-MM-dd"), slot: interaction.startSlot });
+					return;
+				}
+				const start = interaction.startSlot * HALF_HOUR_MINUTES;
+				const end = interaction.endSlot * HALF_HOUR_MINUTES;
+				runCalendarRangeAction(plugin, { day, start, end },
+					{ x: event.clientX, y: event.clientY, document: host.document },
+					task => persistCalendarTaskTime(task, day, start, end, true));
 				return;
 			}
 
@@ -775,7 +774,7 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat, 
 									ref={dayColumnsRef}
 									style={{ gridTemplateColumns: `repeat(${visibleDays.length}, minmax(0, 1fr))` }}
 									onPointerDown={(event) => {
-										if ((event.target as HTMLElement).closest(".taskBoardCalendarTimedTask")) return;
+										if ((event.target as HTMLElement).closest(".taskBoardCalendarTimedTask, .taskBoardCalendarSlotAction")) return;
 										const position = getGridPosition(event.clientX, event.clientY);
 										if (!position) return;
 										startInteraction(event, {
@@ -815,6 +814,23 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat, 
 																	})}
 															/>
 														))}
+														{selectedSlot?.dateKey === dayKey && (
+															<button type="button" className="taskBoardCalendarInteractionPreview taskBoardCalendarSlotAction"
+																style={{ top: selectedSlot.slot * rowHeight, height: rowHeight }}
+																aria-label={`Add to Calendar at ${formatClockTime(selectedSlot.slot * HALF_HOUR_MINUTES)}`}
+																onClick={event => {
+																	const { currentTarget } = event;
+																	const rect = currentTarget.getBoundingClientRect();
+																	const start = selectedSlot.slot * HALF_HOUR_MINUTES;
+																	const end = start + HALF_HOUR_MINUTES;
+																	setSelectedSlot(null);
+																	runCalendarRangeAction(plugin, { day, start, end },
+																		{ x: rect.left, y: rect.bottom, document: currentTarget.ownerDocument },
+																		task => persistCalendarTaskTime(task, day, start, end, true));
+																}}>
+																<Plus size={16} aria-hidden="true" />
+															</button>
+														)}
 														{interactionPreview?.dayIndex === dayIndex && <div
 															className="taskBoardCalendarInteractionPreview"
 															style={{

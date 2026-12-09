@@ -2,12 +2,12 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { build } from "esbuild";
 process.env.TZ = "America/New_York";
-const result = await build({ stdin: { resolveDir: process.cwd(), contents: `export * from "./src/core/managers/Pomodoro/PomodoroManager.ts"; export * from "./src/core/managers/Pomodoro/Sessions.ts"; export * from "./src/core/managers/Pomodoro/StatusCountdown.ts"; export * from "./src/ui/task_board_views/CalendarView/ActualTime.ts"; export * from "./src/ui/task_board_views/CalendarView/CardDetails.ts"; export * from "./src/core/managers/Pomodoro/TimeEntries.ts"; export * from "./src/core/managers/Pomodoro/Selection.ts"; export { DEFAULT_SETTINGS } from "./src/interfaces/GlobalSettings.ts"; export { TFile, notices } from "obsidian";` }, bundle: true, platform: "node", format: "esm", write: false,
+const result = await build({ stdin: { resolveDir: process.cwd(), contents: `export * from "./src/core/managers/Pomodoro/PomodoroManager.ts"; export * from "./src/core/managers/Pomodoro/Sessions.ts"; export * from "./src/core/managers/Pomodoro/StatusCountdown.ts"; export * from "./src/ui/task_board_views/CalendarView/ActualTime.ts"; export * from "./src/ui/task_board_views/CalendarView/CardDetails.ts"; export * from "./src/core/managers/Pomodoro/TimeEntries.ts"; export * from "./src/ui/task_board_views/CalendarView/RangeTimeEntry.ts"; export * from "./src/core/managers/Pomodoro/Selection.ts"; export { DEFAULT_SETTINGS } from "./src/interfaces/GlobalSettings.ts"; export { TFile, notices } from "obsidian";` }, bundle: true, platform: "node", format: "esm", write: false,
  plugins: [{ name: "stubs", setup(builder) {
   builder.onResolve({ filter: /^(obsidian|.*TaskNoteUtils\.js|.*BugReporter\.js)$/ }, ({ path }) => ({ path, namespace: "stub" }));
   builder.onLoad({ filter: /.*/, namespace: "stub" }, ({ path }) => ({ contents: path === "obsidian" ? `export class TFile { constructor(path) { this.path = path; } } export const notices = []; export class Notice { constructor(message) { notices.push(message); } } export const moment = {}; export const Platform = {};` : path.includes("TaskNoteUtils") ? `export function isTaskNotePresentInFrontmatter(tag, fm, key = "tags") { return (fm?.[key] || []).includes(tag); } export function isTaskNotePresentInTags(tag, tags) { return tags.includes(tag); }` : `export const bugReporterManagerInsatance = { addToLogs() {} };` }));
  } }] });
-const { DEFAULT_SETTINGS, PomodoroManager, PomodoroSessions, statusCountdown, actualTimeByDay, calendarCardDetails, readTimeEntries, focusMinutes, taskNotes, TFile, notices } = await import(`data:text/javascript;base64,${Buffer.from(result.outputFiles[0].contents).toString("base64")}`);
+const { DEFAULT_SETTINGS, PomodoroManager, PomodoroSessions, statusCountdown, actualTimeByDay, addCalendarTimeEntry, calendarCardDetails, readTimeEntries, focusMinutes, taskNotes, TFile, notices } = await import(`data:text/javascript;base64,${Buffer.from(result.outputFiles[0].contents).toString("base64")}`);
 globalThis.window = { setTimeout: () => 1, clearTimeout: () => {} };
 function fixture() {
  const file = new TFile("note.md"); const fm = { tags: ["taskNote"] }; const saved = new Map();
@@ -511,4 +511,26 @@ test("closing one of two Pomodoro surfaces keeps the displayed timer available",
   await timer.stop();
   sessions.detach(timer);
  } finally { sessions.destroy(); }
+});
+
+test("manual Calendar time entries preserve an active timer and refresh the tracked total", async () => {
+ const f = fixture();
+ const day = new Date(2026, 11, 9, 12);
+ f.fm.timeEntries = [
+  { totalTimeSpent: 0 },
+  { startTime: "2026-12-09T17:00:00.000Z", source: "active session" },
+ ];
+ await addCalendarTimeEntry(f.plugin, f.task, { day, start: 60 * 23 + 30, end: 1440 });
+ assert.deepEqual(f.fm.timeEntries, [
+  { totalTimeSpent: 1800 },
+  { startTime: "2026-12-09T17:00:00.000Z", source: "active session" },
+  { startTime: "2026-12-10T04:30:00.000Z", endTime: "2026-12-10T05:00:00.000Z" },
+ ]);
+ assert.equal(f.task.timeEntries[0].totalTimeSpent, 1800);
+ f.fm.tags = [];
+ await assert.rejects(addCalendarTimeEntry(f.plugin, f.task, { day, start: 30, end: 60 }), /Only task notes/);
+ f.fm.tags = ["taskNote"];
+ f.fm.timeEntries = "unrecognized";
+ await assert.rejects(addCalendarTimeEntry(f.plugin, f.task, { day, start: 30, end: 60 }), /not a list/);
+ assert.equal(f.fm.timeEntries, "unrecognized");
 });
