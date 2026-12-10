@@ -86,7 +86,8 @@ export function startReminderNotifications(
 	const scheduler = new ReminderScheduler({
 		getPendingTasks,
 		isEnabled: () => plugin.settings.data.reminderDelivery,
-		deliver: (task) => {
+		getDateType: (key) => plugin.settings.data.taskProperties?.find(property => property.key === key)?.type,
+		deliver: (task, timestamp, reminder) => {
 			const { showSystemNotification, keepSystemNotificationOnScreen } =
 				plugin.settings.data;
 			const taskTitle = cleanTaskTitleLegacy(
@@ -94,11 +95,11 @@ export function startReminderNotifications(
 				true,
 				plugin.settings.data,
 			);
-			const key = reminderKey(task, task[Key.Reminder]);
+			const key = reminderKey(task, timestamp, reminder?.id);
 			const notification = showSystemNotification
 				? showSystemReminder(
 						taskTitle,
-						task[Key.FilePath],
+						reminder?.description || task[Key.FilePath],
 						keepSystemNotificationOnScreen,
 					)
 				: undefined;
@@ -106,6 +107,8 @@ export function startReminderNotifications(
 				task,
 				key,
 				!notification || !keepSystemNotificationOnScreen,
+				undefined,
+				reminder?.description,
 			);
 			if (notification) {
 				const entry = reminders.pending.get(key);
