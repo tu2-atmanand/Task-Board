@@ -50,7 +50,19 @@ To inspect the attempt, open **Developer Tools → Console** in Obsidian Desktop
 
 <!-- coderabbit-ai-generated-section:v1:208185efcc1df388202b95aa516f2902c91bd3b50c4a138e5afc5cf1ac8397b4 -->
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:66e60574a3a940f2be8651c042d2e98afdfb846349a888a09ab8bbe648622e32 -->
+
+## Google event reminders
+
+In **New Google event**, leave **Reminders** on **Google default** to use the selected calendar's defaults. Click the value to open Task Board's Reminder picker and set custom popup reminders. Google accepts up to five reminders in whole minutes, from the event start to four weeks before it.
+
+In **Two way sync**, reminders added to a linked task note also update the Google event. Task Board resolves absolute and relative note reminders against the event start and reports times Google cannot represent. Changes affect Google popup reminders; existing Google email reminders are preserved. Clearing the note reminders returns the event to calendar defaults if it has no email overrides. An imported note starts without copying Google reminders into Task Board's own reminder system.
+
 ## Map Google events to task notes
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 In **Two way sync**, open a single Google event and choose **Create task note**. To save single events as Task Board fetches them, enable **Auto convert an event to task-note** under **Google Calendar → Storage**. Choose the **New event note folder** and include it in Task Board's vault scan. Imported notes can appear in the Calendar from the local task cache before Google responds.
 

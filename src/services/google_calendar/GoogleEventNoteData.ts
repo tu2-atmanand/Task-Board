@@ -1,9 +1,9 @@
 import { splitGoogleNoteDescription } from "./GoogleNoteDescription.js";
-import type { Boundary, GoogleEvent } from "./GoogleCalendarApi.js";
+import type { Boundary, GoogleEvent, GoogleReminders } from "./GoogleCalendarApi.js";
 import type { Schedule } from "./TaskSchedule.js";
 
 export const GOOGLE_EVENT_NOTE_KEY = "googleCalendarEvent";
-export type EventSnapshot = Schedule & { summary: string; description?: string; location?: string; updated?: string };
+export type EventSnapshot = Schedule & { summary: string; description?: string; location?: string; updated?: string; reminders?: GoogleReminders };
 export interface GoogleEventNoteLink {
 	accountId: string;
 	calendarId: string;
@@ -11,6 +11,7 @@ export interface GoogleEventNoteLink {
 	event: EventSnapshot;
 	localSchedule: string;
 	localTitle: string;
+	localReminders?: string;
 	noteContent?: { local: string; remote: string };
 	archived?: boolean;
 }
@@ -50,6 +51,7 @@ export function eventSnapshot(event: GoogleEvent): EventSnapshot | undefined {
 	const { description } = splitGoogleNoteDescription(event.description);
 	return { summary: event.summary?.trim() || "Untitled Google event", start: clean(start), end: clean(end),
 		...(description ? { description } : {}), ...(event.location ? { location: event.location } : {}),
+		...(event.reminders ? { reminders: event.reminders } : {}),
 		...(event.updated && Number.isFinite(Date.parse(event.updated)) ? { updated: event.updated } : {}) };
 }
 

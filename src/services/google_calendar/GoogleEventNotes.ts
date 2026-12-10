@@ -11,11 +11,12 @@ import { extractTaskNoteProperties, isTaskNotePresentInTags } from "../../utils/
 import { canEditEvent, canWrite, type GoogleCalendar, type GoogleCalendarApi, type GoogleEvent, type GoogleEventFields } from "./GoogleCalendarApi.js";
 import type { CalendarEntry } from "./GoogleCalendarService.js";
 import { GOOGLE_EVENT_NOTE_KEY, eventNoteKey, eventSnapshot, readEventNoteLink, reconcileEventField, type EventSnapshot, type GoogleEventNoteLink } from "./GoogleEventNoteData.js";
+import { googleReminderKey, mergeGoogleReminders, noteReminderKey, toGoogleReminderOverrides } from "./GoogleReminders.js";
 import { GoogleCalendarError } from "./GoogleOAuth.js";
 import { ensureTaskId } from "./TaskCalendarFiles.js";
 import { getTaskSchedule } from "./TaskSchedule.js";
 import { compareNoteContent, googleDescriptionWithNote, splitGoogleNoteDescription } from "./GoogleNoteDescription.js";
-import { localNoteScheduleKey, reconcileNoteSchedule } from "./GoogleEventNoteSchedule.js";
+import { localNoteScheduleKey, mappedNoteSchedule, reconcileNoteSchedule } from "./GoogleEventNoteSchedule.js";
 
 export interface EventNotesContext {
 	accountId: string;
@@ -80,7 +81,8 @@ export class GoogleEventNotes {
 
 	private readTask(fm: Frontmatter, file: Pick<TFile, "basename">) {
 		const values = extractTaskNoteProperties(fm as customFrontmatterCache, this.plugin.settings);
-		return { title: values.title || file.basename, schedule: getTaskSchedule(this.data, values as taskItem, false), id: String(values.id ?? ""),
+		const task = values as taskItem;
+		return { task, title: values.title || file.basename, schedule: getTaskSchedule(this.data, task, false), id: String(values.id ?? ""),
 			isNote: isTaskNotePresentInTags(this.data.taskNoteIdentifierTag, values.tags ?? []), recurrence: values.recurrence };
 	}
 
@@ -268,6 +270,7 @@ export class GoogleEventNotes {
 		const noteKey = await digest(JSON.stringify([vaultId, id]));
 		context.assertCurrent();
 		let event: GoogleEvent | undefined;
+		let created = false;
 		if (existingEventId) {
 			event = await context.api.getEvent(target.id, existingEventId);
 			if (event.extendedProperties?.private?.taskBoardVault !== vaultId)
@@ -278,13 +281,18 @@ export class GoogleEventNotes {
 			if (candidates.length > 1) throw new GoogleCalendarError("More than one Google event is already associated with this task note.", 409);
 			event = candidates[0];
 			context.assertCurrent();
-			event ??= await context.api.createEvent(target.id, {
-				summary: local.title, start: local.schedule.start, end: local.schedule.end,
-				...(this.data.calendarView.syncEventNoteContent ? {
-					description: googleDescriptionWithNote("", renderNote(this.portable(fm), document.body)),
-				} : {}),
-				extendedProperties: { private: { taskBoardVault: vaultId, taskBoardNote: noteKey } },
-			});
+			if (!event) {
+				const reminders = toGoogleReminderOverrides(local.task, local.schedule.start, this.data.taskProperties, target.timeZone);
+				event = await context.api.createEvent(target.id, {
+					summary: local.title, start: local.schedule.start, end: local.schedule.end,
+					...(reminders.length ? { reminders: { useDefault: false, overrides: reminders } } : {}),
+					...(this.data.calendarView.syncEventNoteContent ? {
+						description: googleDescriptionWithNote("", renderNote(this.portable(fm), document.body)),
+					} : {}),
+					extendedProperties: { private: { taskBoardVault: vaultId, taskBoardNote: noteKey } },
+				});
+				created = true;
+			}
 		}
 		const snapshot = eventSnapshot(event);
 		if (!snapshot) throw new GoogleCalendarError("The returned Google event could not be linked.");
@@ -292,6 +300,7 @@ export class GoogleEventNotes {
 		if (existingFile && existingFile.path !== file.path)
 			throw new GoogleCalendarError("This Google event is already linked to another note.", 409);
 		const link = this.link(context, target.id, event.id, snapshot, fm, file);
+		if (created) link.localReminders = noteReminderKey(local.task, snapshot.start);
 		if (this.data.calendarView.syncEventNoteContent) {
 			const shared = this.fromDescription(event.description).note;
 			const localHash = await this.contentHash(document);
@@ -357,10 +366,12 @@ export class GoogleEventNotes {
 		if (!link || link.archived || link.accountId !== context.accountId) return;
 		const local = this.readTask(raw, file);
 		const localKey = localNoteScheduleKey(local.schedule);
+		const currentReminderKey = noteReminderKey(local.task, mappedNoteSchedule(link, local.schedule).start);
+		const savedReminderKey = link.localReminders ?? "";
 		const share = this.data.calendarView.syncEventNoteContent === true;
 		const localHash = share ? await this.contentHash(document) : "";
 		if (onlyEdited && local.title === link.localTitle && localKey === link.localSchedule &&
-			(!share || localHash === link.noteContent?.local)) return;
+			currentReminderKey === savedReminderKey && (!share || localHash === link.noteContent?.local)) return;
 		const calendar = context.calendars.find(c => c.id === link.calendarId);
 		if (!calendar || !local.isNote || local.recurrence) return;
 		let event: GoogleEvent | undefined;
@@ -373,7 +384,8 @@ export class GoogleEventNotes {
 				const current = this.readTask(fm, file);
 				if (JSON.stringify(readEventNoteLink(fm[GOOGLE_EVENT_NOTE_KEY])) !== JSON.stringify(link) ||
 					current.id !== local.id || current.title !== local.title || current.recurrence !== local.recurrence ||
-					current.isNote !== local.isNote || localNoteScheduleKey(current.schedule) !== localKey) throw stale();
+					current.isNote !== local.isNote || localNoteScheduleKey(current.schedule) !== localKey ||
+					noteReminderKey(current.task, mappedNoteSchedule(link, current.schedule).start) !== currentReminderKey) throw stale();
 				update(fm);
 			});
 			await this.rescan(file);
@@ -424,14 +436,26 @@ export class GoogleEventNotes {
 			this.addTaskNoteTag(fm);
 			body = remoteDocument.body;
 		}
+		const projected = { ...fm };
+		const finalSchedule = { ...remote, start: fields.start ?? remote.start, end: fields.end ?? remote.end };
+		project(projected, finalSchedule);
+		const projectedTask = this.readTask(projected, file).task;
+		const nextReminderKey = noteReminderKey(projectedTask, finalSchedule.start);
+		let syncedReminderKey = savedReminderKey;
+		if (writable && nextReminderKey !== savedReminderKey) {
+			const overrides = toGoogleReminderOverrides(projectedTask, finalSchedule.start, this.data.taskProperties, calendar.timeZone);
+			const nextReminders = mergeGoogleReminders(overrides, event.reminders);
+			const currentGoogleKey = googleReminderKey(event.reminders);
+			if (googleReminderKey(nextReminders) !== currentGoogleKey) {
+				if (currentGoogleKey !== googleReminderKey(link.event.reminders) && link.localReminders !== undefined)
+					throw new GoogleCalendarError("Reminders changed in the task note and in Google Calendar. Make them agree, then refresh.", 409);
+				if (!event.etag) throw new GoogleCalendarError("Google did not provide a revision for the reminders. Refresh and try again.", 409);
+				fields.reminders = nextReminders;
+			}
+			syncedReminderKey = nextReminderKey;
+		}
+
 		if (decoded && writable) {
-			const projected = { ...fm };
-			project(projected, {
-				...remote,
-				summary: fields.summary ?? remote.summary,
-				start: fields.start ?? remote.start,
-				end: fields.end ?? remote.end,
-			});
 			const markdown = renderNote(this.portable(projected), body);
 			// Refresh the complete snapshot for modeled changes without rewriting it on every read.
 			if (contentAction === "push" || (contentAction !== "pull" &&
@@ -444,6 +468,7 @@ export class GoogleEventNotes {
 				if (await this.plugin.app.vault.read(file) !== document.content) throw stale();
 			}
 		}
+		if (fields.reminders && await this.plugin.app.vault.read(file) !== document.content) throw stale();
 		context.assertCurrent();
 		const result = Object.keys(fields).length ? await context.api.updateEvent(calendar.id, event, fields) : event;
 		const next = eventSnapshot(result);
@@ -457,6 +482,7 @@ export class GoogleEventNotes {
 			if (title === "push" && !fields.summary) updated.localTitle = link.localTitle;
 			if (schedule === "push" && !fields.start) updated.localSchedule = link.localSchedule;
 			if (link.noteContent) updated.noteContent = link.noteContent;
+			if (syncedReminderKey || link.localReminders !== undefined) updated.localReminders = syncedReminderKey;
 			return updated;
 		};
 		if (share) {
@@ -479,7 +505,7 @@ export class GoogleEventNotes {
 		} else if (title === "pull" || schedule === "pull" ||
 			(title === "same" && local.title === next.summary && local.title !== link.localTitle) ||
 			(schedule === "same" && localKey !== link.localSchedule && local.schedule) ||
-			JSON.stringify(link.event) !== JSON.stringify(next) || Object.keys(fields).length) {
+			syncedReminderKey !== savedReminderKey || JSON.stringify(link.event) !== JSON.stringify(next) || Object.keys(fields).length) {
 			await mutate(fm => {
 				project(fm, next);
 				fm[GOOGLE_EVENT_NOTE_KEY] = nextLink(fm);
