@@ -197,7 +197,7 @@
       }
     ],
     "autoAddUniqueID": false,
-    "uniqueIdCounter": 2324,
+    "uniqueIdCounter": 2325,
     "experimentalFeatures": false,
     "safeGuardFeature": true,
     "lastViewHistory": {
@@ -217,7 +217,15 @@
       "edgeType": "default"
     },
     "calendarView": {
-      "newTaskType": "askEveryTime"
+      "newTaskType": "askEveryTime",
+      "calendarShowRecurringOccurrences": true,
+      "calendarShowCompletedTasks": true,
+      "calendarShowAllDayRow": false,
+      "calendarTimeDisplay": "assigned",
+      "autoConvertEventToNote": false,
+      "syncEventNoteContent": false,
+      "newNoteFolder": "Meta/Task_Board/Task_Notes/Google_Events",
+      "googleCalendarEventColor": "#D97706"
     },
     "taskBoardFilesRegistry": {
       "board_241148547": {
@@ -542,10 +550,6 @@
     "dateHumanReadable": false,
     "scanForAllFormat": true,
     "usePipeToSeparateProperties": true,
-    "calendarShowRecurringOccurrences": true,
-    "calendarShowCompletedTasks": true,
-    "calendarShowAllDayRow": false,
-    "calendarTimeDisplay": "assigned",
     "taskEditorVisibleProperties": [
       "status",
       "assignee",
@@ -577,10 +581,15 @@
     ],
     "pomodoroStoreNewEntryForPause": false,
     "activePomodoroSessions": [],
+    "calendarShowRecurringOccurrences": true,
+    "calendarShowCompletedTasks": true,
+    "calendarShowAllDayRow": false,
+    "calendarTimeDisplay": "assigned",
     "autoAddCreatedDate": false,
     "taskCompletionInLocalTime": true,
     "taskCompletionShowUtcOffset": false,
     "autoAddUniversalDate": true,
-    "searchQuery": ""
+    "searchQuery": "",
+    "googleCalendarEventColor": "#D97706"
   }
 }

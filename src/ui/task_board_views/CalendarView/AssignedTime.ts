@@ -9,26 +9,11 @@ import { formatDateStringAsPerSettings } from "../../../utils/DateTimeCalculatio
 import { defaultDuration, formatClockTime, getDurationDate, validDuration } from "../../../utils/TimeEstimate.js";
 import { HALF_HOUR_MINUTES, type CalendarTask } from "./TaskCard.js";
 
-export const parseClockTime = (value: string): number | null => {
-	const match = value.trim().match(/^(\d{1,2})(?::(\d{2}))?\s*(am|pm)?$/i);
-	if (!match) return null;
-
-	let hours = Number(match[1]);
-	const minutes = Number(match[2] ?? "0");
-	const meridiem = match[3]?.toLowerCase();
-	if (minutes > 59) return null;
-
-	if (meridiem) {
-		if (hours < 1 || hours > 12) return null;
-		hours = (hours % 12) + (meridiem === "pm" ? 12 : 0);
-	} else if (hours === 24 && minutes === 0) {
-		return 24 * 60;
-	} else if (hours > 23) {
-		return null;
-	}
-
-	return hours * 60 + minutes;
-};
+import { parseClockTime } from "../../../utils/ClockTime.js";
+import { getTaskSchedule } from "../../../services/google_calendar/TaskSchedule.js";
+import { mappedNoteSchedule } from "../../../services/google_calendar/GoogleEventNoteSchedule.js";
+import { readEventNoteLink } from "../../../services/google_calendar/GoogleEventNoteData.js";
+import { googleEventsByDay } from "../../../services/google_calendar/CalendarEventLayout.js";
 
 const getTaskTimeRange = (value: string): { start: number; end: number } | null => {
 	if (!value.trim()) return null;
@@ -43,8 +28,8 @@ const getTaskTimeRange = (value: string): { start: number; end: number } | null 
 
 export function assignedTimeByDay(plugin: TaskBoard, tasks: taskJsonMerged, from: string, to: string, today: string) {
 	const settings = plugin.settings.data;
-	const showOccurrences = settings.calendarShowRecurringOccurrences ?? false;
-	const showCompleted = settings.calendarShowCompletedTasks ?? true;
+	const showOccurrences = settings.calendarView?.calendarShowRecurringOccurrences ?? false;
+	const showCompleted = settings.calendarView?.calendarShowCompletedTasks ?? true;
 	const grouped = new Map<string, CalendarTask[]>();
 	const taskDate = (task: taskItem, key: DEFAULT_TASK_CACHE_KEYS) => {
 		const value = task[key];
@@ -68,10 +53,31 @@ export function assignedTimeByDay(plugin: TaskBoard, tasks: taskJsonMerged, from
 			entries.push({ task: item, dateKey, state, timeLabel: start === undefined ? item.time : `${formatClockTime(start)} · ${duration} min`, startMinutes: time?.start ?? null, endMinutes: time?.end ?? null });
 			grouped.set(dateKey, entries);
 		};
+		const eventNote = readEventNoteLink(task.googleCalendarEvent);
+		if (eventNote && !recurring) {
+			if (finished && !showCompleted) return;
+			const local = getTaskSchedule(settings, task, false);
+			const schedule = mappedNoteSchedule(eventNote, local);
+			const event = { id: eventNote.eventId, ...schedule };
+			for (const [day, rows] of googleEventsByDay([{
+				calendar: { id: eventNote.calendarId, summary: "", accessRole: "reader" }, event,
+			}], from, to)) {
+				const groupedEntries = grouped.get(day) ?? [];
+				for (const row of rows) {
+					const timeLabel = row.startMinutes === null ? undefined
+						: `${formatClockTime(Math.floor(row.startMinutes))} – ${formatClockTime(Math.floor(row.endMinutes ?? row.startMinutes))}`;
+					groupedEntries.push({ task, dateKey: day, startMinutes: row.startMinutes, endMinutes: row.endMinutes, timeLabel, googleEventNote: true });
+				}
+				grouped.set(day, groupedEntries);
+			}
+			return;
+		}
 		if (!recurring) {
 			const dateTime = getDurationDate(settings, task);
-			const date = dateTime !== undefined ? format(dateTime, "yyyy-MM-dd") :
-				taskDate(task, DEFAULT_TASK_CACHE_KEYS.StartDate) ?? taskDate(task, DEFAULT_TASK_CACHE_KEYS.ScheduledDate) ?? taskDate(task, DEFAULT_TASK_CACHE_KEYS.DueDate);
+			const linkedBoundary = plugin.googleCalendar?.hasLink(task) ? getTaskSchedule(settings, task, false)?.start : undefined;
+			const linkedDate = linkedBoundary?.date ?? (linkedBoundary?.dateTime ? format(new Date(linkedBoundary.dateTime), "yyyy-MM-dd") : undefined);
+			const date = linkedDate ?? (dateTime !== undefined ? format(dateTime, "yyyy-MM-dd") :
+				taskDate(task, DEFAULT_TASK_CACHE_KEYS.StartDate) ?? taskDate(task, DEFAULT_TASK_CACHE_KEYS.ScheduledDate) ?? taskDate(task, DEFAULT_TASK_CACHE_KEYS.DueDate));
 			if (date && (!finished || showCompleted)) append(task, date);
 			return;
 		}

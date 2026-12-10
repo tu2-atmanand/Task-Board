@@ -299,7 +299,7 @@ test("scheduled end stops a paused task without adding the paused time", async (
 
 
 test("new vault defaults select scheduled tasks, keep tracking after the estimate, and use the assigned calendar", async () => {
- const { pomodoroAutoSelectNextTask, pomodoroAutoStopTaskOnDurationComplete, pomodoroAutoStopTaskOnEndTime, calendarTimeDisplay } = DEFAULT_SETTINGS.data;
+ const { pomodoroAutoSelectNextTask, pomodoroAutoStopTaskOnDurationComplete, pomodoroAutoStopTaskOnEndTime, calendarView: { calendarTimeDisplay } } = DEFAULT_SETTINGS.data;
  assert.deepEqual({ pomodoroAutoSelectNextTask, pomodoroAutoStopTaskOnDurationComplete, pomodoroAutoStopTaskOnEndTime, calendarTimeDisplay }, {
   pomodoroAutoSelectNextTask: true, pomodoroAutoStopTaskOnDurationComplete: false,
   pomodoroAutoStopTaskOnEndTime: false, calendarTimeDisplay: "assigned",

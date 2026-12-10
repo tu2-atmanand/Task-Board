@@ -1,3 +1,6 @@
+import { format } from "date-fns";
+import { canWrite } from "../../../services/google_calendar/GoogleCalendarApi.js";
+import { GoogleEventModal } from "../../../services/google_calendar/GoogleEventModal.js";
 import { Menu, Notice } from "obsidian";
 import type TaskBoard from "../../../../main.js";
 import { CalendarNewItem } from "../../../interfaces/GlobalSettings.js";
@@ -59,5 +62,10 @@ export function runCalendarRangeAction(
 
  const menu = new Menu();
  for (const [type, title, icon] of options) menu.addItem(item => item.setTitle(title).setIcon(icon).onClick(() => run(type)));
+ const google = plugin.googleCalendar;
+ if (google?.ready && google.calendars.some(canWrite)) {
+  menu.addItem(item => item.setTitle("Create Google event").setIcon("calendar-plus")
+   .onClick(() => new GoogleEventModal(plugin, format(range.day, "yyyy-MM-dd"), undefined, range).open()));
+ }
  menu.showAtPosition({ x: anchor.x, y: anchor.y }, anchor.document);
 }

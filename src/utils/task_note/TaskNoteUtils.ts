@@ -1,3 +1,4 @@
+import { GOOGLE_EVENT_NOTE_KEY, readEventNoteLink } from "../../services/google_calendar/GoogleEventNoteData.js";
 import { canOverrideInstanceProperty, occurrenceDateFields, occurrenceOutcome, occurrenceOutcomeDates, occurrenceDay, occurrenceDateValue, readModifiedInstances, universalDateKey, writeModifiedInstances, type ModifiedInstance } from "../../core/managers/Recurrence/Instances.js";
 import { readTimeEntries } from "../../core/managers/Pomodoro/TimeEntries.js";
 // /src/utils/TaskNoteUtils.ts
@@ -147,6 +148,13 @@ export function extractTaskNoteProperties(
 						);
 				}
 				break;
+			case DEFAULT_TASK_CACHE_KEYS.Reminder:
+				if (Array.isArray(rawValue)) taskPropertiesByKey[property.key] = rawValue;
+				else {
+					const value = coerceCustomTaskPropertyValue(rawValue, property.type, settings.data.dateTimeFormat, settings.data.dateFormat);
+					if (value !== undefined) taskPropertiesByKey[property.key] = value;
+				}
+				break;
 			case DEFAULT_TASK_CACHE_KEYS.Recurrence:
 				if (typeof rawValue === "string" && rawValue.trim()) {
 					taskItemData[DEFAULT_TASK_CACHE_KEYS.Recurrence] = rawValue.trim();
@@ -181,6 +189,8 @@ export function extractTaskNoteProperties(
 		}
 	}
 
+	const eventLink = readEventNoteLink(frontmatter[GOOGLE_EVENT_NOTE_KEY]);
+	if (eventLink) taskItemData.googleCalendarEvent = JSON.stringify(eventLink);
 	const timeEntries = readTimeEntries(frontmatter.timeEntries);
 	if (timeEntries) taskItemData.timeEntries = timeEntries;
 	if (taskItemData[DEFAULT_TASK_CACHE_KEYS.Recurrence]) {

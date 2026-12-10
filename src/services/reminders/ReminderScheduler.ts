@@ -1,10 +1,14 @@
 import { DEFAULT_TASK_CACHE_KEYS as Key } from "../../interfaces/Enums.js";
+import { resolveReminders } from "./ReminderValues.js";
+import type { PropertyTypeConfig } from "../../interfaces/Enums.js";
+import type { Reminder } from "../../interfaces/TaskItem.js";
 import type { taskItem } from "../../interfaces/TaskItem.js";
 
 interface SchedulerDependencies {
 	getPendingTasks(): taskItem[];
 	isEnabled(): boolean;
-	deliver(task: taskItem): void;
+	deliver(task: taskItem, timestamp: number, reminder?: Reminder): void;
+	getDateType?(key: string): PropertyTypeConfig | undefined;
 	loadDelivered(): unknown;
 	saveDelivered(keys: string[]): void;
 	now(): number;
@@ -17,6 +21,7 @@ interface SchedulerDependencies {
 export function reminderKey(
 	task: taskItem,
 	timestamp: number | undefined,
+	id?: string,
 ): string {
 	return JSON.stringify([
 		task[Key.FilePath],
@@ -24,6 +29,7 @@ export function reminderKey(
 			? `id:${task[Key.LegacyID]}`
 			: `line:${task[Key.TaskLocation]?.startLine}`,
 		timestamp,
+		...(id === undefined ? [] : [id]),
 	]);
 }
 
@@ -66,10 +72,8 @@ export class ReminderScheduler {
 		let nextDelay = 60_000;
 		let changed = false;
 		for (const task of this.deps.getPendingTasks()) {
-			const timestamp = task[Key.Reminder];
-			if (typeof timestamp !== "number" || !Number.isFinite(timestamp))
-				continue;
-			const key = reminderKey(task, timestamp);
+			for (const { timestamp, reminder } of resolveReminders(task, this.deps.getDateType)) {
+			const key = reminderKey(task, timestamp, reminder?.id);
 			active.add(key);
 			if (this.delivered.has(key)) continue;
 			if (timestamp > now) {
@@ -80,9 +84,10 @@ export class ReminderScheduler {
 				(timestamp === now || this.scheduled.has(key))
 			) {
 				this.scheduled.delete(key);
-				this.deps.deliver(task);
+				this.deps.deliver(task, timestamp, reminder);
 				this.delivered.add(key);
 				changed = true;
+			}
 			}
 		}
 		for (const key of this.scheduled) {

@@ -403,7 +403,7 @@ test("recurring task notes keep occurrence identity when moved and advance only 
  const file = { path: "note.md" };
  const plugin = {
   settings: { data: {
-   universalDate: "scheduledDate", calendarShowRecurringOccurrences: true, calendarShowCompletedTasks: true,
+   universalDate: "scheduledDate", calendarView: { calendarShowRecurringOccurrences: true, calendarShowCompletedTasks: true },
    dateFormat: "yyyy-MM-dd", dateTimeFormat: "yyyy-MM-dd HH:mm", taskNoteIdentifierTag: "taskNote",
    taskProperties: [prop("scheduledDate", "planned", "date"), prop("startDate", "start", "date"),
     prop("endDate", "end", "date"), prop("dueDate", "due", "date"), prop("title", "title"),
@@ -461,7 +461,7 @@ test("occurrence outcomes use configured statuses and revert only the selected o
  const plugin = {
   settings: { data: {
    universalDate: "scheduledDate", dateFormat: "yyyy-MM-dd", dateTimeFormat: "yyyy-MM-dd HH:mm",
-   taskNoteIdentifierTag: "taskNote", calendarShowRecurringOccurrences: true,
+   taskNoteIdentifierTag: "taskNote", calendarView: { calendarShowRecurringOccurrences: true },
    taskProperties: [property("scheduledDate", "planned", "date"), property("dueDate", "due", "date"),
     property("status", "state"), property("time", "time"), property("recurrence", "recurrence"), property("tags", "tags", "list")],
    customStatuses: [{ symbol: " ", name: "Todo", type: "TODO" }, { symbol: "d", name: "Delivered", type: "DONE" },
@@ -505,4 +505,22 @@ test("occurrence outcomes use configured statuses and revert only the selected o
   { instance: "2026-12-08", skippedDate: "2026-12-09T17:00:00.000Z" },
  ]);
  assert.deepEqual([fm.planned, fm.state, fm.due, fm.time], ["2026-12-10", "Todo", "2026-12-31", "12:00 - 13:00"]);
+});
+
+test("task-note reminder arrays survive frontmatter extraction and updates", async () => {
+  const reminders = [
+    { id: "a", type: "absolute", absoluteTime: "2030-01-01T10:15:00Z", description: "Call" },
+    { id: "b", type: "relative", relatedTo: "due", offset: "-PT1H" },
+    { id: "c", type: "relative", relatedTo: "meeting", offset: "P2D" },
+  ];
+  const settings = structuredClone(DEFAULT_SETTINGS);
+  const reminder = settings.data.taskProperties.find(p => p.key === "reminder");
+  const frontmatter = { [reminder.id]: reminders, unrelated: "keep" };
+  const extracted = extractTaskNoteProperties(frontmatter, settings);
+  assert.deepEqual(extracted.reminder, reminders);
+  const file = { path: "reminders.md" };
+  const plugin = { settings, vaultScanner: { generateTaskId: () => "1" }, app: { vault: { getFileByPath: () => file }, fileManager: { processFrontMatter: async (_, fn) => fn(frontmatter) } } };
+  await updateFrontmatterInMarkdownFile(plugin, { ...extracted, filePath: file.path, title: "Reminder", status: " ", tags: [], taskLocation: { startLine: 1 } });
+  assert.deepEqual(frontmatter[reminder.id], reminders);
+  assert.equal(frontmatter.unrelated, "keep");
 });

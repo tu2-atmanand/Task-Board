@@ -1,3 +1,4 @@
+import { googleCalendarSettings } from "../services/google_calendar/GoogleCalendarSettings.js";
 import {
 	pomodoroAutomationSettings,
 	renderPomodoroSettings,
@@ -1778,6 +1779,10 @@ export class TaskBoardSettingTab extends PluginSettingTab {
 								type: "page",
 								name: t("calendar"),
 								items: [
+									{
+										type: "group",
+										items: [googleCalendarSettings(this.plugin, () => this.update())],
+									},
 									{
 										type: "group",
 										items: [

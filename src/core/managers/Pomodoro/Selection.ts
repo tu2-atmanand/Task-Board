@@ -1,4 +1,4 @@
-import { parseClockTime } from "../../../ui/task_board_views/CalendarView/AssignedTime.js";
+import { parseClockTime } from "../../../utils/ClockTime.js";
 import type TaskBoard from "../../../../main.js";
 import { DEFAULT_TASK_CACHE_KEYS as Key } from "../../../interfaces/Enums.js";
 import { TimeEstimatePropertyTypes } from "../../../interfaces/GlobalSettings.js";

@@ -155,6 +155,7 @@ export default class VaultScanner {
 	async extractTasksFromFile(
 		file: TFile,
 		scanFilters: VaultScannnerFilters,
+		readCurrentFrontmatter = false,
 	): Promise<string> {
 		try {
 			const userConfiguredDateFormat =
@@ -169,6 +170,14 @@ export default class VaultScanner {
 
 			const lines = fileContent.split("\n");
 
+			// Extract frontmatter from the file
+			let frontmatter = extractFrontmatterFromFile(this.plugin, file);
+			if (readCurrentFrontmatter) {
+				// A plugin edit can finish before Obsidian indexes the new properties.
+				const info = getFrontMatterInfo(fileContent);
+				frontmatter = info.exists ? (parseYaml(info.frontmatter) as customFrontmatterCache | null) ?? undefined : undefined;
+			}
+
 			const oldPendingFileCache =
 				this.tasksCache.Pending[fileNameWithPath];
 			const oldCompletedFileCache =
@@ -176,9 +185,6 @@ export default class VaultScanner {
 
 			this.tasksCache.Pending[fileNameWithPath] = [];
 			this.tasksCache.Completed[fileNameWithPath] = [];
-
-			// Extract frontmatter from the file
-			const frontmatter = extractFrontmatterFromFile(this.plugin, file);
 
 			/**
 			 * @deprecated v1.9.0
@@ -648,6 +654,7 @@ export default class VaultScanner {
 	async extractTasksFromFiles(
 		files: (TFile | null)[],
 		showNotice: boolean,
+		readCurrentFrontmatter = false,
 	): Promise<boolean> {
 		if (!files || files.length === 0) {
 			return true;
@@ -669,6 +676,7 @@ export default class VaultScanner {
 					isFileScanned = await this.extractTasksFromFile(
 						file,
 						scanFilters,
+						readCurrentFrontmatter,
 					);
 				} else {
 					if (showNotice) {

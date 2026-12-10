@@ -40,6 +40,7 @@ export function getTaskPropertyMarkdownValue(
 	property: SupportedPropertiesConfig,
 	value: unknown,
 ): unknown {
+	if (property.key === DEFAULT_TASK_CACHE_KEYS.Reminder && Array.isArray(value)) return value;
 	const convertedValue = coerceCustomTaskPropertyValue(
 		value,
 		property.type,

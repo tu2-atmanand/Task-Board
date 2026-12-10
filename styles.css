@@ -13783,3 +13783,144 @@ button.taskBoardCalendarSlotAction {
 	cursor: pointer;
 	box-shadow: none;
 }
+
+.taskBoardCalendarCard.taskBoardCalendarGoogleEvent {
+	--google-event-accent: var(--task-board-google-event-color, var(--interactive-accent));
+	background: color-mix(in srgb, var(--google-event-accent) 18%, var(--background-primary));
+	border: 1px solid color-mix(in srgb, var(--google-event-accent) 55%, transparent);
+	border-inline-start: 3px solid var(--google-event-accent);
+}
+
+.taskBoardCalendarGoogleEvent.is-draggable,
+.taskBoardCalendarGoogleEvent.is-draggable .taskBoardCalendarCardOpen {
+	cursor: grab;
+	touch-action: none;
+}
+
+.taskBoardCalendarGoogleEvent.is-draggable:active .taskBoardCalendarCardOpen {
+	cursor: grabbing;
+}
+
+.taskBoardCalendar [data-google-drop-highlight="true"] {
+	box-shadow: inset 0 0 0 2px var(--task-board-google-event-color, var(--interactive-accent));
+}
+
+.taskBoardGoogleConnected {
+	display: inline-block;
+	padding: 0.1em 0.65em;
+	border-radius: 1em;
+	background-color: color-mix(in srgb, var(--color-green) 16%, transparent);
+	color: color-mix(in srgb, var(--color-green) 65%, var(--text-normal));
+	font-weight: 600;
+}
+
+.taskBoardGoogleRefreshStatus {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.35em;
+	color: var(--text-muted);
+	font-size: var(--font-ui-small);
+}
+
+.taskBoardGoogleRefreshSpinner {
+	display: inline-block;
+	width: 0.9em;
+	height: 0.9em;
+	margin-inline-end: 0.3em;
+	vertical-align: middle;
+	border: 2px solid currentColor;
+	border-inline-end-color: transparent;
+	border-radius: 50%;
+	animation: taskBoardGoogleRefreshSpin 0.8s linear infinite;
+}
+
+.taskBoardGoogleColorSwatch {
+	display: inline-block;
+	width: 1em;
+	height: 1em;
+	margin-inline-end: 0.4em;
+	vertical-align: middle;
+	border: 1px solid var(--background-modifier-border);
+	border-radius: var(--radius-s);
+}
+
+@keyframes taskBoardGoogleRefreshSpin {
+	to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.taskBoardGoogleRefreshSpinner { animation: none; }
+}
+
+.taskBoardCalendarGoogleEvent .taskBoardCalendarCardTitle > svg {
+	margin-inline-end: 4px;
+	vertical-align: text-bottom;
+}
+
+.taskBoardCalendarGoogleStatus {
+	color: var(--text-muted);
+	padding: var(--size-4-2);
+}
+
+.taskBoardCalendarCardOpen > .taskBoardCalendarCardHeading {
+	box-sizing: border-box;
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	min-width: 0;
+	max-width: 100%;
+	padding-inline: 4px;
+}
+
+.taskBoardCalendarCardHeading > .taskBoardCalendarCardTitle {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font-weight: 600;
+	color: var(--text-normal);
+}
+
+.taskBoardCalendarCardHeading > .taskBoardCalendarTypePill {
+	flex: none;
+	max-width: 51%;
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+	border-radius: 999px;
+	padding: 0 5px;
+	background: var(--background-modifier-hover);
+	color: var(--text-normal);
+	font-size: 0.625rem;
+	font-weight: 500;
+	line-height: 1.5;
+}
+
+.taskBoardCalendarTypePill[data-task-type="Task note"] {
+	background: color-mix(in srgb, var(--interactive-accent) 18%, var(--background-primary));
+}
+
+.taskBoardCalendarTypePill[data-task-type="Google event"] {
+	background: color-mix(in srgb, var(--google-event-accent) 23%, var(--background-primary));
+}
+
+/* Task-note reminders */
+.task-board-reminder-modal { width: min(520px, calc(100vw - 32px)); }
+.task-board-reminder-modal h2 { margin: 0 0 4px; }
+.task-board-reminder-modal .tb-reminder-task { overflow-wrap: anywhere; }
+.task-board-reminder-modal .tb-reminder-section { display: flex; flex-direction: column; gap: 8px; margin-top: 16px; }
+.task-board-reminder-modal h3 { margin: 0; color: var(--text-muted); font-size: var(--font-ui-small); font-weight: var(--font-medium); }
+.task-board-reminder-modal .tb-reminder-muted { color: var(--text-muted); font-size: var(--font-ui-small); }
+.task-board-reminder-modal .tb-reminder-row { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 2px 4px; border-radius: var(--radius-s); }
+.task-board-reminder-modal .tb-reminder-row:hover { background: var(--background-modifier-hover); }
+.task-board-reminder-modal .tb-reminder-icon { display: flex; color: var(--text-muted); }
+.task-board-reminder-modal .tb-reminder-icon svg { width: 16px; height: 16px; }
+.task-board-reminder-modal .tb-reminder-info { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.task-board-reminder-modal .tb-reminder-quick, .task-board-reminder-modal .tb-reminder-tabs, .task-board-reminder-modal .tb-reminder-timing { display: flex; flex-wrap: wrap; gap: 4px; }
+.task-board-reminder-modal .tb-reminder-quick button { background: transparent; border: 1px solid var(--background-modifier-border); box-shadow: none; font-size: var(--font-ui-smaller); }
+.task-board-reminder-modal .tb-reminder-tabs { background: var(--background-secondary); border-radius: var(--radius-m); padding: 3px; }
+.task-board-reminder-modal .tb-reminder-tabs button { flex: 1; background: transparent; box-shadow: none; }
+.task-board-reminder-modal .tb-reminder-tabs button.is-active { background: var(--background-primary); box-shadow: var(--shadow-s); }
+.task-board-reminder-modal .tb-reminder-field { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.task-board-reminder-modal .tb-reminder-timing input { width: 70px; }
+.task-board-reminder-modal .tb-reminder-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }

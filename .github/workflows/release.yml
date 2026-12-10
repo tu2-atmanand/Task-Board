@@ -44,6 +44,9 @@ jobs:
                   cache: npm
 
             - name: Build plugin
+              env:
+                  TASK_BOARD_GOOGLE_OAUTH_CLIENT_ID: ${{ vars.TASK_BOARD_GOOGLE_OAUTH_CLIENT_ID }}
+                  TASK_BOARD_GOOGLE_OAUTH_CLIENT_SECRET: ${{ secrets.TASK_BOARD_GOOGLE_OAUTH_CLIENT_SECRET }}
               run: |
                   npm ci
                   npm run build

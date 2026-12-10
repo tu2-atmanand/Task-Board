@@ -1,5 +1,7 @@
 import { addRecurringInstanceMenu } from "./RecurringInstanceMenu.js";
-import { Menu, Notice, Platform, TFile, type MenuItem } from "obsidian";
+import { readEventNoteLink } from "../../services/google_calendar/GoogleEventNoteData.js";
+import { googleErrorMessage } from "../../services/google_calendar/GoogleCalendarService.js";
+import { Menu, Modal, Notice, Platform, Setting, TFile, type MenuItem } from "obsidian";
 import type { MouseEvent } from "react";
 import type TaskBoard from "../../../main.js";
 import { DEFAULT_TASK_CACHE_KEYS, EditButtonMode, PropertyTypeConfig } from "../../interfaces/Enums.js";
@@ -24,6 +26,43 @@ export function showTaskContextMenu(plugin: TaskBoard, task: taskItem, event: Mo
 
 	const taskItemMenu = new Menu();
 	if (isTaskNote) addRecurringInstanceMenu(taskItemMenu, plugin, task);
+	const google = plugin.googleCalendar;
+	const supportsNoteMapping = isTaskNote && !task.recurrence && !task.recurrenceInstance;
+	if (google?.mode === "two-way" && google.ready && (isTaskNote || google.canSync(task))) {
+		taskItemMenu.addItem(item => {
+			const menu = item.setTitle("Google Calendar").setIcon("calendar").setSubmenu();
+			const link = readEventNoteLink(task.googleCalendarEvent);
+			if (link) {
+				menu.addItem(option => option.setTitle("Remove from Google").setIcon("trash-2")
+					.setDisabled(!google.canRemoveEventNote(task)).onClick(() => {
+						const modal = new Modal(plugin.app);
+						modal.setTitle("Remove this event from Google Calendar?");
+						modal.contentEl.createEl("p", { text: "The Google event will be removed. The task note will stay in your vault." });
+						new Setting(modal.contentEl).addButton(button => button.setButtonText("Remove from Google").setWarning().onClick(async () => {
+							button.setDisabled(true);
+							try {
+								await google.removeEventNote(task);
+								modal.close();
+								new Notice("Google event removed. Task note kept.");
+							} catch (error) { new Notice(googleErrorMessage(error)); }
+							finally { button.setDisabled(false); }
+						}));
+						modal.open();
+					}));
+			} else {
+				menu.addItem(option => option.setTitle("Sync in Google").setIcon("calendar-sync")
+					.setDisabled(supportsNoteMapping ? !google.canExportEventNote(task) : !google.canSync(task))
+					.onClick(async () => {
+						try {
+							if (supportsNoteMapping) await google.exportEventNote(task);
+							else await google.syncTask(task);
+							new Notice("Task synced with Google Calendar.");
+						} catch (error) { new Notice(googleErrorMessage(error)); }
+					}));
+			}
+		});
+	}
+
 	const sessions = plugin.pomodoroSessions;
 	if (isTaskNote && sessions) {
 		const focus = sessions.active(task.filePath);
