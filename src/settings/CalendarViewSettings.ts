@@ -21,5 +21,6 @@ export function migrateCalendarView(stored?: StoredSettings): CalendarSettings {
 	}
 	if (typeof next.newNoteFolder !== "string") next.newNoteFolder = DEFAULT_SETTINGS.data.calendarView.newNoteFolder;
 	next.autoConvertEventToNote = next.autoConvertEventToNote === true;
+	next.syncEventNoteContent = next.syncEventNoteContent === true;
 	return next;
 }

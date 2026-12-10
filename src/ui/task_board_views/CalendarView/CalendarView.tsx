@@ -3,6 +3,7 @@ import { googleEventsByDay, movedGoogleSchedule, type GoogleDayEntry } from "../
 import { canEditEvent, canWrite } from "../../../services/google_calendar/GoogleCalendarApi.js";
 import { GOOGLE_CALENDAR_CHANGED, GOOGLE_CALENDAR_STATUS_CHANGED, googleErrorMessage, type CalendarEntry } from "../../../services/google_calendar/GoogleCalendarService.js";
 import { GoogleEventModal } from "../../../services/google_calendar/GoogleEventModal.js";
+import type { CalendarCardType } from "./CalendarCardTooltip.js";
 import { GoogleEventCard } from "./GoogleEventCard.js";
 import { universalDateKey, occurrenceDateValue } from "../../../core/managers/Recurrence/Instances.js";
 import { showTaskContextMenu } from "../../menus/TaskContextMenu.js";
@@ -127,6 +128,20 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat, 
 	const [interactionPreview, setInteractionPreview] = useState<CalendarInteractionPreview | null>(null);
 	const [googleDropDay, setGoogleDropDay] = useState<string>();
 	const [selectedSlot, setSelectedSlot] = useState<{ dateKey: string; slot: number } | null>(null);
+	const slotButtonRef = useRef<HTMLButtonElement>(null);
+	const dismissedSlotPointer = useRef<PointerEvent>();
+	useEffect(() => {
+		const button = slotButtonRef.current;
+		if (!selectedSlot || !button) return;
+		const doc = button.ownerDocument;
+		const outside = (event: PointerEvent) => {
+			if (event.composedPath().includes(button)) return;
+			dismissedSlotPointer.current = event;
+			setSelectedSlot(null);
+		};
+		doc.addEventListener("pointerdown", outside, true);
+		return () => doc.removeEventListener("pointerdown", outside, true);
+	}, [selectedSlot]);
 
 	// Align updates to the minute and refresh on return from a suspended window.
 	useEffect(() => {
@@ -417,6 +432,8 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat, 
 		"data-google-drop-day": day,
 		"data-google-drop-highlight": googleDropDay === day ? "true" : undefined,
 	});
+	const cardType = (entry: CalendarTask): CalendarCardType => entry.googleEventNote || entry.task.googleCalendarEvent ? "Google event"
+		: isTaskNotePresentInTags(settings.taskNoteIdentifierTag, entry.task.tags ?? []) ? "Task note" : "Inline task";
 	const startFocusAction = (entry: CalendarTask) => {
 		const sessions = plugin.pomodoroSessions;
 		const { filePath, tags } = entry.task;
@@ -429,7 +446,7 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat, 
 		<GoogleEventCard key={entryKey(entry, index)} plugin={plugin} entry={entry} day={format(visibleDays[dayIndex], "yyyy-MM-dd")} variant="allDay"
 			{...googleMoveHandlers(entry, format(visibleDays[dayIndex], "yyyy-MM-dd"), dayIndex)} />
 	) : (
-		<TaskCard key={`${entry.task.id}-${index}`} entry={entry} variant="allDay"
+		<TaskCard key={`${entry.task.id}-${index}`} entry={entry} type={cardType(entry)} variant="allDay"
 			onOpen={(event) => openTask(entry.task, event)}
 			onStartFocus={startFocusAction(entry)}
 			onContextMenu={event => showTaskContextMenu(plugin, entry.task, event)}
@@ -806,7 +823,7 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat, 
 										{(expandedDays.has(format(day, "yyyy-MM-dd")) ? dayTasks : dayTasks.slice(0, 3)).map((entry, index) => "google" in entry ? (
 											<GoogleEventCard key={entryKey(entry, index)} plugin={plugin} entry={entry} day={dayKey} variant="month" {...googleMoveHandlers(entry, dayKey)} />
 										) : (
-											<TaskCard key={`${entry.task.id}-${index}`} entry={entry} variant="month" onContextMenu={event => showTaskContextMenu(plugin, entry.task, event)} onOpen={(event) => openTask(entry.task, event)} />
+											<TaskCard key={`${entry.task.id}-${index}`} entry={entry} type={cardType(entry)} variant="month" onContextMenu={event => showTaskContextMenu(plugin, entry.task, event)} onOpen={(event) => openTask(entry.task, event)} />
 										))}
 										{dayTasks.length > 3 && (
 											<button type="button" className="taskBoardCalendarMoreTasks"
@@ -921,7 +938,8 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat, 
 									ref={dayColumnsRef}
 									style={{ gridTemplateColumns: `repeat(${visibleDays.length}, minmax(0, 1fr))` }}
 									onPointerDown={(event) => {
-										if (!showAssigned || (event.target as HTMLElement).closest(".taskBoardCalendarTimedTask, .taskBoardCalendarSlotAction")) return;
+										if (!showAssigned || dismissedSlotPointer.current === event.nativeEvent ||
+											(event.target as HTMLElement).closest(".taskBoardCalendarTimedTask, .taskBoardCalendarSlotAction")) return;
 										const position = getGridPosition(event.clientX, event.clientY);
 										if (!position) return;
 										startInteraction(event, {
@@ -949,7 +967,7 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat, 
 															<GoogleEventCard key={entryKey(entry, index)} plugin={plugin} entry={entry} day={dayKey} variant="timed" rowHeight={rowHeight} lane={lane} lanes={lanes}
 																{...googleMoveHandlers(entry, dayKey, dayIndex)} />
 														) : (
-															<TaskCard key={`${entry.task.id}-${index}`} entry={entry} variant="timed" rowHeight={rowHeight} lane={lane} lanes={lanes}
+															<TaskCard key={`${entry.task.id}-${index}`} entry={entry} type={cardType(entry)} variant="timed" rowHeight={rowHeight} lane={lane} lanes={lanes}
 																onOpen={(event) => openTask(entry.task, event)}
 																properties={propertiesVisibleInUI && canReschedule(entry) && footerProperties.get(entry.task)?.length
 																	? renderTaskCardFooter({ cardLoadingAnimation: false, propertiesVisibleInUI }, footerProperties.get(entry.task) ?? [], "icons", "span")
@@ -965,7 +983,9 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat, 
 															/>
 														))}
 														{selectedSlot?.dateKey === dayKey && (
-															<button type="button" className="taskBoardCalendarInteractionPreview taskBoardCalendarSlotAction"
+															<button type="button" ref={slotButtonRef} className="taskBoardCalendarInteractionPreview taskBoardCalendarSlotAction"
+																onPointerLeave={event => { if (event.pointerType !== "touch") setSelectedSlot(null); }}
+																onKeyDown={event => { if (event.key === "Escape") setSelectedSlot(null); }}
 																style={{ top: selectedSlot.slot * rowHeight, height: rowHeight }}
 																aria-label={`Add to Calendar at ${formatClockTime(selectedSlot.slot * HALF_HOUR_MINUTES)}`}
 																onClick={event => {
@@ -991,7 +1011,7 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat, 
 													</div>}
 													{showActual && <div className="taskBoardCalendarActualLane">
 														{layoutTimedCards(sessionsByDate.get(dayKey) ?? [], ACTUAL_CARD_MIN_HEIGHT / rowHeight * HALF_HOUR_MINUTES).map(({ entry, lane, lanes }) => (
-															<TaskCard key={`${entry.task.id}-${entry.sessionId}`} entry={entry} variant="timed" rowHeight={rowHeight} lane={lane} lanes={lanes}
+															<TaskCard key={`${entry.task.id}-${entry.sessionId}`} entry={entry} type={cardType(entry)} variant="timed" rowHeight={rowHeight} lane={lane} lanes={lanes}
 																onOpen={(event) => openTask(entry.task, event)} />
 														))}
 													</div>}

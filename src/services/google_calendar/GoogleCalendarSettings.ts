@@ -325,6 +325,21 @@ export function googleCalendarSettings(plugin: TaskBoard, update: () => void): S
 						},
 					},
 					{
+						name: "Sync linked note content through Google Calendar",
+						desc: "Sync the note body and properties through the event description in Two way sync. People who can see the description can read the note. Enable this on each device you want to sync.",
+						render: setting => {
+							const data = plugin.settings.data.calendarView;
+							setting.addToggle(toggle => toggle.setValue(data.syncEventNoteContent).onChange(async value => {
+								data.syncEventNoteContent = value;
+								await plugin.saveSettings();
+								if (value && service.mode === "two-way" && service.ready) {
+									try { await service.refreshEvents(); }
+									catch (error) { new Notice(googleErrorMessage(error)); }
+								}
+							}));
+						},
+					},
+					{
 						name: "New event note folder",
 						desc: "Vault folder for manually or automatically imported events. Leave blank to use the vault root.",
 						render: setting => {

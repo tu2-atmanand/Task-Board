@@ -192,6 +192,7 @@ export interface globalSettingsData {
 		googleCalendarVaultId?: string;
 		googleCalendarEventColor?: string;
 		autoConvertEventToNote: boolean;
+		syncEventNoteContent: boolean;
 		newNoteFolder: string;
 	};
 
@@ -977,6 +978,7 @@ export const DEFAULT_SETTINGS: PluginDataJson = {
 			calendarShowAllDayRow: true,
 			calendarTimeDisplay: "assigned",
 			autoConvertEventToNote: false,
+			syncEventNoteContent: false,
 			newNoteFolder: "Meta/Task_Board/Task_Notes/Google_Events",
 		},
 		taskBoardFilesRegistry: FRESH_INSTALL_BOARD,

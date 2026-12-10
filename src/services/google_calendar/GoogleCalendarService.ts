@@ -1,3 +1,5 @@
+import { TFile } from "obsidian";
+import { splitGoogleNoteDescription } from "./GoogleNoteDescription.js";
 import type TaskBoard from "../../../main.js";
 import { addDays, startOfDay } from "date-fns";
 import type { taskItem } from "../../interfaces/TaskItem.js";
@@ -110,6 +112,13 @@ export class GoogleCalendarService {
 
 	start() {
 		eventEmitter.on("TASKS_CACHE_UPDATED", this.scheduleSync);
+		this.plugin.registerEvent(this.plugin.app.vault.on("modify", file => {
+			// Body-only edits may leave the task cache unchanged.
+			if (!(file instanceof TFile) || !this.plugin.settings.data.calendarView.syncEventNoteContent ||
+				this.mode !== "two-way" || !this.ready) return;
+			const fm = this.plugin.app.metadataCache.getFileCache(file)?.frontmatter;
+			if (readEventNoteLink(fm?.googleCalendarEvent)?.accountId === this.account) this.scheduleSync();
+		}));
 		this.interval = setInterval(() => { void this.refresh().catch(() => undefined); }, REFRESH_MS);
 		const mode = this.mode;
 		if (mode && this.oauth.available) {
@@ -302,8 +311,10 @@ export class GoogleCalendarService {
 
 	canImportEvent(entry: CalendarEntry) {
 		if (this.mode !== "two-way" || !this.ready || !eventSnapshot(entry.event)) return false;
-		const ownVault = this.plugin.settings.data.calendarView.googleCalendarVaultId;
-		if (ownVault && entry.event.extendedProperties?.private?.taskBoardVault === ownVault) return false;
+		const { googleCalendarVaultId: ownVault, syncEventNoteContent } = this.plugin.settings.data.calendarView;
+		const properties = entry.event.extendedProperties?.private;
+		if (ownVault && properties?.taskBoardVault === ownVault &&
+			!(syncEventNoteContent && properties.taskBoardNote && splitGoogleNoteDescription(entry.event.description).markdown)) return false;
 		return !Object.values(this.settings?.bindings ?? {}).some(binding => binding.deleted &&
 			binding.calendarId === entry.calendar.id && binding.eventId === entry.event.id);
 	}

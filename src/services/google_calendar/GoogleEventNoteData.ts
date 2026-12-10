@@ -1,8 +1,9 @@
+import { splitGoogleNoteDescription } from "./GoogleNoteDescription.js";
 import type { Boundary, GoogleEvent } from "./GoogleCalendarApi.js";
 import type { Schedule } from "./TaskSchedule.js";
 
 export const GOOGLE_EVENT_NOTE_KEY = "googleCalendarEvent";
-export type EventSnapshot = Schedule & { summary: string; description?: string; location?: string };
+export type EventSnapshot = Schedule & { summary: string; description?: string; location?: string; updated?: string };
 export interface GoogleEventNoteLink {
 	accountId: string;
 	calendarId: string;
@@ -10,6 +11,7 @@ export interface GoogleEventNoteLink {
 	event: EventSnapshot;
 	localSchedule: string;
 	localTitle: string;
+	noteContent?: { local: string; remote: string };
 	archived?: boolean;
 }
 
@@ -45,8 +47,10 @@ export function eventSnapshot(event: GoogleEvent): EventSnapshot | undefined {
 		: !start.dateTime || !end.dateTime || Date.parse(start.dateTime) >= Date.parse(end.dateTime)) return;
 	const clean = (value: Boundary): Boundary => value.date ? { date: value.date }
 		: { dateTime: new Date(value.dateTime!).toISOString(), ...(value.timeZone ? { timeZone: value.timeZone } : {}) };
+	const { description } = splitGoogleNoteDescription(event.description);
 	return { summary: event.summary?.trim() || "Untitled Google event", start: clean(start), end: clean(end),
-		...(event.description ? { description: event.description } : {}), ...(event.location ? { location: event.location } : {}) };
+		...(description ? { description } : {}), ...(event.location ? { location: event.location } : {}),
+		...(event.updated && Number.isFinite(Date.parse(event.updated)) ? { updated: event.updated } : {}) };
 }
 
 export function reconcileEventField(previousLocal: string, previousRemote: string, local: string, remote: string) {

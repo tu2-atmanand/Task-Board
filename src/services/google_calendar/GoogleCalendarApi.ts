@@ -12,6 +12,7 @@ export interface GoogleEventFields {
 export interface GoogleEvent extends GoogleEventFields {
 	id: string;
 	etag?: string;
+	updated?: string;
 	htmlLink?: string;
 	status?: string;
 	recurringEventId?: string;

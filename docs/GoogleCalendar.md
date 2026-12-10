@@ -58,7 +58,19 @@ Each note keeps its Task Board ID. Its `googleCalendarEvent` frontmatter records
 
 To send a normal task note to Google, give it a universal date, select a writable **Task event calendar**, and choose **Google Calendar → Sync in Google** in the task menu. **Remove from Google** deletes the linked event and clears its Google frontmatter while keeping the task note. Recurring Google events and instances remain visible as Google events; importing their recurrence into task notes is not supported yet.
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:ba84895b2742c198337fce1ac82ead236bd5595de57ca9ccba55bbf08aff3453 -->
+
+### Sync the complete linked note
+
+Enable **Sync linked note content through Google Calendar** under **Google Calendar → Storage** on each device that should participate. Task Board preserves the regular Google description and adds an encoded copy of the note body and frontmatter. The destination keeps its own Task Board ID and Google link metadata. Anyone who can see the event description can read the encoded note. Turning the setting off stops document sync; copies already published in Google stay there.
+
+Open the Google event on another device and choose **Create task note**, or use automatic import. An untouched imported note can also pull a copy when you enable sync. If both copies change before syncing, Task Board leaves both intact and reports a conflict in **Task sync status**. The linked note stores Google's last modification time in `googleCalendarEvent.event.updated` when Google provides it.
+
 ## Sync tasks
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 - Enable **Automatically sync eligible tasks**
 

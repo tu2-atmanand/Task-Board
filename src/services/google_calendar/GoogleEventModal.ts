@@ -1,3 +1,4 @@
+import { googleDescriptionWithNote, splitGoogleNoteDescription } from "./GoogleNoteDescription.js";
 import { addDays, format } from "date-fns";
 import { Modal, Notice, Setting } from "obsidian";
 import type TaskBoard from "../../../main.js";
@@ -7,8 +8,14 @@ import { googleErrorMessage, type CalendarEntry } from "./GoogleCalendarService.
 const DATE = "yyyy-MM-dd";
 const DATE_TIME = "yyyy-MM-dd'T'HH:mm";
 
+function slotAt(day: string, minutes: number) {
+	const date = new Date(`${day}T00:00:00`);
+	date.setMinutes(minutes);
+	return format(date, DATE_TIME);
+}
+
 export class GoogleEventModal extends Modal {
-	constructor(private readonly plugin: TaskBoard, private readonly day: string, private readonly entry?: CalendarEntry) {
+	constructor(private readonly plugin: TaskBoard, private readonly day: string, private readonly entry?: CalendarEntry, private readonly initialRange?: { start: number; end: number }) {
 		super(plugin.app);
 	}
 
@@ -23,7 +30,8 @@ export class GoogleEventModal extends Modal {
 			service.calendars.find(canWrite)?.id ?? "";
 		let summary = event?.summary ?? "";
 		let location = event?.location ?? "";
-		let description = event?.description ?? "";
+		const originalDescription = splitGoogleNoteDescription(event?.description);
+		let description = originalDescription.description;
 		let allDay = !!event?.start?.date;
 		let start = "";
 		let end = "";
@@ -59,8 +67,8 @@ export class GoogleEventModal extends Modal {
 					const parsed = new Date(value ?? "");
 					return Number.isFinite(+parsed) ? format(parsed, DATE_TIME) : fallback;
 				};
-				from.value = local(event?.start?.dateTime, `${start.slice(0, 10) || this.day}T09:00`);
-				to.value = local(event?.end?.dateTime, `${from.value.slice(0, 10)}T09:30`);
+				from.value = local(event?.start?.dateTime, start.includes("T") ? start : slotAt(start || this.day, this.initialRange?.start ?? 540));
+				to.value = local(event?.end?.dateTime, end.includes("T") ? end : slotAt(start.slice(0, 10) || this.day, this.initialRange?.end ?? 570));
 			}
 			ends.setDesc(allDay ? "The first day after the event." : "Local time");
 			start = from.value;
@@ -73,6 +81,8 @@ export class GoogleEventModal extends Modal {
 		from.addEventListener("input", () => { start = from.value; });
 		to.addEventListener("input", () => { end = to.value; });
 		timeMode.addToggle(toggle => toggle.setValue(allDay).setDisabled(!writable).onChange(value => { allDay = value; dates(); }));
+		if (event?.updated && Number.isFinite(Date.parse(event.updated)))
+			new Setting(this.contentEl).setName("Last modified in Google").setDesc(new Date(event.updated).toLocaleString());
 		if (event?.recurringEventId) new Setting(this.contentEl).setName("Recurring event").setDesc("Changes apply to this occurrence.");
 		const link = event?.htmlLink;
 		if (link) {
@@ -115,7 +125,8 @@ export class GoogleEventModal extends Modal {
 			const fields: GoogleEventFields = {};
 			if (summary !== event?.summary) fields.summary = summary.trim();
 			if (location !== (event?.location ?? "")) fields.location = location;
-			if (description !== (event?.description ?? "")) fields.description = description;
+			if (description !== originalDescription.description)
+				fields.description = originalDescription.markdown === undefined ? description : googleDescriptionWithNote(description, originalDescription.markdown);
 			if (scheduleChanged) {
 				fields.start = allDay ? { date: start } : { dateTime: new Date(start).toISOString() };
 				fields.end = allDay ? { date: end } : { dateTime: new Date(end).toISOString() };

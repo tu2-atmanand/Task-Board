@@ -13,6 +13,7 @@ const { outputFiles } = await build({
     export * from "./src/services/google_calendar/GoogleCalendarService.ts";
     export * from "./src/services/google_calendar/GoogleEventNotes.ts";
     export * from "./src/services/google_calendar/GoogleEventNoteData.ts";
+    export * from "./src/services/google_calendar/GoogleNoteDescription.ts";
     export * from "./src/settings/CalendarViewSettings.ts";
     export { assignedTimeByDay } from "./src/ui/task_board_views/CalendarView/AssignedTime.ts";
     export * from "./src/services/google_calendar/CalendarEventLayout.ts";
@@ -39,7 +40,7 @@ const { outputFiles } = await build({
       export const stringifyYaml = JSON.stringify;
       export const getFrontMatterInfo = content => {
         const end = content.indexOf("\n---", 4);
-        return { exists: content.startsWith("---\n") && end >= 0, frontmatter: content.slice(4, end) };
+        return { exists: content.startsWith("---\n") && end >= 0, frontmatter: content.slice(4, end), contentStart: end + 5 };
       };
       export const normalizePath = path => path;
       export const openDiffContentCompareModal = () => {};
@@ -49,7 +50,7 @@ const { outputFiles } = await build({
   } }],
 });
 const {
-  authorizeDesktop, GoogleCalendarError, GoogleCalendarApi, GoogleCalendarSync, GoogleCalendarService, getTaskSchedule, scheduleToTaskFields, scheduleKey, googleEventsByDay, movedGoogleSchedule, DEFAULT_SETTINGS, applyGoogleSchedule, ensureTaskId, extractTaskNoteProperties, GoogleEventNotes, readEventNoteLink, migrateCalendarView, assignedTimeByDay,
+  authorizeDesktop, GoogleCalendarError, GoogleCalendarApi, GoogleCalendarSync, GoogleCalendarService, getTaskSchedule, scheduleToTaskFields, scheduleKey, googleEventsByDay, movedGoogleSchedule, DEFAULT_SETTINGS, applyGoogleSchedule, ensureTaskId, extractTaskNoteProperties, GoogleEventNotes, readEventNoteLink, migrateCalendarView, assignedTimeByDay, splitGoogleNoteDescription,
 } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString("base64")}`);
 
 const dueDate = Date.UTC(2026, 11, 9, 12);
@@ -588,4 +589,116 @@ test("single Google events become distinct offline task notes, reconcile changes
   await notes.refresh(context);
   assert.equal(file.fm.googleCalendarEvent.archived, true);
   assert.equal(file.fm[prop("id")], "9");
+});
+
+test("note documents sync across two vaults with timestamps, description preservation and conflict checks", async () => {
+  const calendar = { id: "calendar", accessRole: "owner" };
+  let event = {
+    id: "syncable-event", etag: '"r1"', summary: "Review",
+    start: { date: "2026-12-10" }, end: { date: "2026-12-11" },
+    updated: "2026-12-10T08:00:00Z", description: "<b>Original agenda</b>",
+  };
+  let patches = 0;
+  const context = {
+    accountId: "signed-in-account", calendars: [calendar], assertCurrent() {},
+    api: {
+      getEvent: async () => event,
+      updateEvent: async (_calendar, old, fields) => {
+        assert.equal(old.etag, event.etag);
+        patches++;
+        return event = { ...event, ...fields, updated: `2026-12-10T08:${String(patches).padStart(2, "0")}:00Z`, etag: `"patch-${patches}"` };
+      },
+    },
+  };
+  const vault = firstId => {
+    const data = structuredClone(DEFAULT_SETTINGS.data);
+    data.calendarView.newNoteFolder = "";
+    const files = new Map();
+    const read = file => `---\n${JSON.stringify(file.fm)}\n---\n${file.body}`;
+    const store = (file, content) => {
+      const end = content.indexOf("\n---", 4);
+      file.fm = JSON.parse(content.slice(4, end));
+      file.body = content.slice(end + 5);
+    };
+    const plugin = {
+      settings: { ...DEFAULT_SETTINGS, data },
+      app: {
+        metadataCache: { getFileCache: file => ({ frontmatter: file.fm }) },
+        vault: {
+          getMarkdownFiles: () => [...files.values()], getFileByPath: path => files.get(path),
+          read: async file => read(file),
+          create: async (path, content) => {
+            const file = { path, basename: path.slice(0, -3) };
+            store(file, content);
+            files.set(path, file);
+            return file;
+          },
+          process: async (file, callback) => store(file, callback(read(file))),
+        },
+        fileManager: { processFrontMatter: async (file, callback) => callback(file.fm) },
+      },
+      vaultScanner: { generateTaskId: () => String(firstId++), extractTasksFromFiles: async () => true },
+    };
+    return { data, notes: new GoogleEventNotes(plugin), property: key => data.taskProperties.find(prop => prop.key === key).id };
+  };
+
+  const first = vault(101);
+  const existingCopy = vault(201);
+  const previousImport = await existingCopy.notes.import(context, { calendar, event });
+  const file = await first.notes.import(context, { calendar, event });
+  assert.equal(file.fm.googleCalendarEvent.event.updated, event.updated);
+  file.fm[first.property("priority")] = "high";
+  file.fm.project = ["calendar"];
+  file.body = "Notes about café ☕\n\n<literal>\n";
+  await first.notes.refresh(context, true);
+  assert.equal(patches, 0, "Document sync is off by default");
+  event = { ...event, updated: "2026-12-10T08:00:30Z" };
+  await first.notes.refresh(context);
+  assert.equal(file.fm.googleCalendarEvent.event.updated, event.updated);
+  assert.equal(file.body, "Notes about café ☕\n\n<literal>\n");
+
+  first.data.calendarView.syncEventNoteContent = true;
+  await first.notes.refresh(context, true);
+  assert.equal(patches, 1);
+  const payload = splitGoogleNoteDescription(event.description);
+  assert.equal(payload.description, "<b>Original agenda</b>");
+  assert.match(payload.markdown, /"project":\["calendar"\]/);
+  assert.ok(payload.markdown.endsWith(file.body));
+  assert.ok(!payload.markdown.includes("googleCalendarEvent"));
+  assert.equal(file.fm.googleCalendarEvent.event.updated, event.updated);
+
+  existingCopy.data.calendarView.syncEventNoteContent = true;
+  await existingCopy.notes.refresh(context);
+  assert.equal(previousImport.fm[existingCopy.property("id")], "201");
+  assert.equal(previousImport.body, file.body);
+  assert.deepEqual(previousImport.fm.project, ["calendar"]);
+
+  const second = vault(301);
+  second.data.calendarView.syncEventNoteContent = true;
+  const restored = await second.notes.import(context, { calendar, event });
+  assert.equal(restored.fm[second.property("id")], "301");
+  assert.equal(restored.fm[second.property("priority")], "high");
+  assert.equal(restored.body, file.body);
+  assert.deepEqual(restored.fm.project, ["calendar"]);
+  await second.notes.refresh(context, true);
+  assert.equal(patches, 1, "Restoring a copy with a different internal ID does not republish it");
+
+  restored.body = "Updated from the second vault\n";
+  restored.fm.project = ["updated"];
+  event = { ...event, summary: "New Google title", updated: "2026-12-10T08:02:00Z", etag: '"google-edit"' };
+  await second.notes.refresh(context, true);
+  await first.notes.refresh(context);
+  assert.equal(patches, 2);
+  assert.equal(file.fm[first.property("title")], "New Google title");
+  assert.equal(file.fm[first.property("id")], "101");
+  assert.equal(file.body, restored.body);
+  assert.deepEqual(file.fm.project, ["updated"]);
+  assert.equal(file.fm.googleCalendarEvent.event.description, "<b>Original agenda</b>");
+
+  restored.body = "Second device edit\n";
+  await second.notes.refresh(context, true);
+  file.body = "Conflicting first device edit\n";
+  await assert.rejects(first.notes.refresh(context, true), /content differs/);
+  assert.equal(file.body, "Conflicting first device edit\n");
+  assert.equal(patches, 3);
 });

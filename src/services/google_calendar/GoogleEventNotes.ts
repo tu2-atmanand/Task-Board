@@ -14,6 +14,7 @@ import { GOOGLE_EVENT_NOTE_KEY, eventNoteKey, eventSnapshot, readEventNoteLink, 
 import { GoogleCalendarError } from "./GoogleOAuth.js";
 import { ensureTaskId } from "./TaskCalendarFiles.js";
 import { getTaskSchedule } from "./TaskSchedule.js";
+import { compareNoteContent, googleDescriptionWithNote, splitGoogleNoteDescription } from "./GoogleNoteDescription.js";
 import { localNoteScheduleKey, reconcileNoteSchedule } from "./GoogleEventNoteSchedule.js";
 
 export interface EventNotesContext {
@@ -24,6 +25,21 @@ export interface EventNotesContext {
 }
 
 type Frontmatter = Record<string, unknown>;
+type NoteDocument = { content: string; frontmatter: Frontmatter; body: string };
+
+function parseNote(content: string): NoteDocument {
+	const info = getFrontMatterInfo(content);
+	const parsed: unknown = info.exists ? parseYaml(info.frontmatter) : {};
+	if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw stale();
+	return { content, frontmatter: parsed as Frontmatter, body: info.exists ? content.slice(info.contentStart) : content };
+}
+
+function renderNote(frontmatter: Frontmatter, body: string) {
+	return `---
+${stringifyYaml(frontmatter).trimEnd()}
+---
+${body}`;
+}
 const dateKey = "yyyy-MM-dd";
 const stale = () => new GoogleCalendarError("The task note changed during Google sync. Try again.", 409);
 const gone = (error: unknown) => error instanceof GoogleCalendarError && (error.status === 404 || error.status === 410);
@@ -91,11 +107,52 @@ export class GoogleEventNotes {
 		}
 	}
 
-	private async read(file: TFile): Promise<Frontmatter> {
-		const info = getFrontMatterInfo(await this.plugin.app.vault.read(file));
-		const parsed: unknown = info.exists ? parseYaml(info.frontmatter) : {};
-		if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw stale();
-		return parsed as Frontmatter;
+	private async readNote(file: TFile): Promise<NoteDocument> {
+		return parseNote(await this.plugin.app.vault.read(file));
+	}
+
+	private async read(file: TFile): Promise<Frontmatter> { return (await this.readNote(file)).frontmatter; }
+
+	private portable(frontmatter: Frontmatter, excludeProjected = false) {
+		const excluded = new Set([GOOGLE_EVENT_NOTE_KEY, "__proto__", "constructor", "prototype", this.property(Key.ID)?.id]);
+		if (excludeProjected) {
+			for (const key of [Key.Title, this.data.universalDate, Key.EndDate, Key.Time, Key.Duration]) excluded.add(this.property(key)?.id);
+		}
+		return Object.fromEntries(Object.keys(frontmatter).filter(key => !excluded.has(key)).sort()
+			.map(key => [key, frontmatter[key]]));
+	}
+
+	private contentHash(note: Pick<NoteDocument, "frontmatter" | "body">) {
+		return digest(renderNote(this.portable(note.frontmatter, true), note.body));
+	}
+
+	private isPristineImport(note: NoteDocument): boolean {
+		const props = this.portable(note.frontmatter, true);
+		const tagKey = this.property(Key.Tags)?.id;
+		return !note.body.trim() && Object.keys(props).every(key => key === tagKey) &&
+			(!tagKey || JSON.stringify(props[tagKey]) === JSON.stringify([this.data.taskNoteIdentifierTag]));
+	}
+
+	private fromDescription(description: string | undefined) {
+		const decoded = splitGoogleNoteDescription(description);
+		if (decoded.malformed) throw new GoogleCalendarError("The linked note data in the Google event description is damaged.", 409);
+		if (decoded.markdown !== undefined && !getFrontMatterInfo(decoded.markdown).exists)
+			throw new GoogleCalendarError("The linked note in the Google event description is missing its properties.", 409);
+		try {
+			const note = decoded.markdown === undefined ? undefined : parseNote(decoded.markdown);
+			return { ...decoded, note };
+		} catch {
+			throw new GoogleCalendarError("The linked note in the Google event description has unreadable properties.", 409);
+		}
+	}
+
+	private addTaskNoteTag(fm: Frontmatter) {
+		const key = this.property(Key.Tags)?.id;
+		if (!key) return;
+		const values = extractTaskNoteProperties(fm as customFrontmatterCache, this.plugin.settings);
+		if (!isTaskNotePresentInTags(this.data.taskNoteIdentifierTag, values.tags ?? [])) {
+			fm[key] = [...(values.tags ?? []), this.data.taskNoteIdentifierTag];
+		}
 	}
 
 	private index(accountId: string) {
@@ -163,15 +220,20 @@ export class GoogleEventNotes {
 			if (link?.accountId === context.accountId && eventNoteKey(link.calendarId, link.eventId) === key) return collision;
 			throw new GoogleCalendarError("An unrelated note already uses the Google event's file name.", 409);
 		}
+		const shared = this.data.calendarView.syncEventNoteContent ? this.fromDescription(entry.event.description).note : undefined;
 		const fm: Frontmatter = {
+			...(shared ? this.portable(shared.frontmatter) : {}),
 			[id.id]: this.plugin.vaultScanner.generateTaskId(),
 			[title.id]: event.summary,
-			[tags.id]: [this.data.taskNoteIdentifierTag],
 		};
+		this.addTaskNoteTag(fm);
 		this.projectSchedule(fm, event);
 		const link = this.link(context, entry.calendar.id, entry.event.id, event, fm, { basename });
+		const body = shared?.body ?? "";
+		if (shared) link.noteContent = { local: await this.contentHash({ frontmatter: fm, body }), remote: await this.contentHash(shared) };
 		fm[GOOGLE_EVENT_NOTE_KEY] = link;
-		const file = await this.plugin.app.vault.create(path, `---\n${stringifyYaml(fm).trimEnd()}\n---\n`);
+		context.assertCurrent();
+		const file = await this.plugin.app.vault.create(path, renderNote(fm, body));
 		this.remember(link, file);
 		index.set(key, file);
 		await this.rescan(file);
@@ -198,7 +260,8 @@ export class GoogleEventNotes {
 			throw new GoogleCalendarError("Multiple tasks share this Task Board ID. Give them different IDs before syncing.", 409);
 		const file = this.plugin.app.vault.getFileByPath(task.filePath);
 		if (!file) throw stale();
-		const fm = await this.read(file);
+		const document = await this.readNote(file);
+		const fm = document.frontmatter;
 		const local = this.readTask(fm, file);
 		if (!local.isNote || local.recurrence || local.id !== id || fm[GOOGLE_EVENT_NOTE_KEY] !== undefined) throw stale();
 		if (!local.schedule) throw new GoogleCalendarError("Set the task note's universal date before syncing.");
@@ -217,6 +280,9 @@ export class GoogleEventNotes {
 			context.assertCurrent();
 			event ??= await context.api.createEvent(target.id, {
 				summary: local.title, start: local.schedule.start, end: local.schedule.end,
+				...(this.data.calendarView.syncEventNoteContent ? {
+					description: googleDescriptionWithNote("", renderNote(this.portable(fm), document.body)),
+				} : {}),
 				extendedProperties: { private: { taskBoardVault: vaultId, taskBoardNote: noteKey } },
 			});
 		}
@@ -226,6 +292,11 @@ export class GoogleEventNotes {
 		if (existingFile && existingFile.path !== file.path)
 			throw new GoogleCalendarError("This Google event is already linked to another note.", 409);
 		const link = this.link(context, target.id, event.id, snapshot, fm, file);
+		if (this.data.calendarView.syncEventNoteContent) {
+			const shared = this.fromDescription(event.description).note;
+			const localHash = await this.contentHash(document);
+			if (shared && await this.contentHash(shared) === localHash) link.noteContent = { local: localHash, remote: localHash };
+		}
 		await this.plugin.app.fileManager.processFrontMatter(file, (current: Frontmatter) => {
 			context.assertCurrent();
 			const now = this.readTask(current, file);
@@ -280,12 +351,16 @@ export class GoogleEventNotes {
 	}
 
 	private async refreshNote(context: EventNotesContext, file: TFile, onlyEdited: boolean) {
-		const raw = await this.read(file);
+		const document = await this.readNote(file);
+		const raw = document.frontmatter;
 		const link = readEventNoteLink(raw[GOOGLE_EVENT_NOTE_KEY]);
 		if (!link || link.archived || link.accountId !== context.accountId) return;
 		const local = this.readTask(raw, file);
 		const localKey = localNoteScheduleKey(local.schedule);
-		if (onlyEdited && local.title === link.localTitle && localKey === link.localSchedule) return;
+		const share = this.data.calendarView.syncEventNoteContent === true;
+		const localHash = share ? await this.contentHash(document) : "";
+		if (onlyEdited && local.title === link.localTitle && localKey === link.localSchedule &&
+			(!share || localHash === link.noteContent?.local)) return;
 		const calendar = context.calendars.find(c => c.id === link.calendarId);
 		if (!calendar || !local.isNote || local.recurrence) return;
 		let event: GoogleEvent | undefined;
@@ -313,34 +388,101 @@ export class GoogleEventNotes {
 		const { action: schedule, desired } = reconcileNoteSchedule(link, local.schedule, remote);
 		if (title === "conflict" || schedule === "conflict")
 			throw new GoogleCalendarError("A task note and its Google event changed the same field. Make them agree, then refresh Google Calendar.", 409);
+		const writable = canEditEvent(calendar, event);
 		const fields: GoogleEventFields = {};
-		if (title === "push" && canEditEvent(calendar, event)) fields.summary = local.title;
-		if (schedule === "push" && local.schedule && canEditEvent(calendar, event)) {
+		if (title === "push" && writable) fields.summary = local.title;
+		if (schedule === "push" && local.schedule && writable) {
 			fields.start = desired.start;
 			fields.end = desired.end;
 		}
-		const next = Object.keys(fields).length
-			? eventSnapshot(await context.api.updateEvent(calendar.id, event, fields)) : remote;
-		if (!next) throw new GoogleCalendarError("The updated Google event could not be read.");
+		const project = (fm: Frontmatter, snapshot: EventSnapshot) => {
+			if (title === "pull") this.writeField(fm, Key.Title, snapshot.summary);
+			if (schedule === "pull") this.projectSchedule(fm, snapshot);
+			if (fields.end && this.data.universalDate !== Key.EndDate) {
+				this.writeField(fm, Key.EndDate, snapshot.end.date
+					? getDateOnlyEpochFromLocalDate(new Date(`${snapshot.end.date}T00:00:00`))
+					: Date.parse(snapshot.end.dateTime!));
+			}
+		};
+		const decoded = share ? this.fromDescription(event.description) : undefined;
+		const remoteDocument = decoded?.note;
+		const remoteHash = remoteDocument ? await this.contentHash(remoteDocument) : "";
+		let contentAction = share ? compareNoteContent(link.noteContent, localHash, remoteHash) : "same";
+		if (contentAction === "conflict" && !link.noteContent && remoteDocument && this.isPristineImport(document)) contentAction = "pull";
+		if (contentAction === "conflict")
+			throw new GoogleCalendarError("The linked note content differs in Obsidian and Google Calendar. Keep the desired copy before syncing again.", 409);
+
+		let body = document.body;
+		let fm = { ...raw };
+		if (contentAction === "pull" && remoteDocument) {
+			// Title and schedule have their own three-way merge. The cloud document governs the other fields and body.
+			const transferable = this.portable(raw, true);
+			fm = {
+				...Object.fromEntries(Object.entries(raw).filter(([key]) => !Object.hasOwn(transferable, key))),
+				...this.portable(remoteDocument.frontmatter, true),
+			};
+			this.addTaskNoteTag(fm);
+			body = remoteDocument.body;
+		}
+		if (decoded && writable) {
+			const projected = { ...fm };
+			project(projected, {
+				...remote,
+				summary: fields.summary ?? remote.summary,
+				start: fields.start ?? remote.start,
+				end: fields.end ?? remote.end,
+			});
+			const markdown = renderNote(this.portable(projected), body);
+			// Refresh the complete snapshot for modeled changes without rewriting it on every read.
+			if (contentAction === "push" || (contentAction !== "pull" &&
+				(title === "pull" || schedule === "pull" || Object.keys(fields).length))) {
+				if (markdown !== decoded.markdown) fields.description = googleDescriptionWithNote(decoded.description, markdown);
+			}
+			if (this.data.calendarView.syncEventNoteContent !== true) throw stale();
+			if (fields.description) {
+				if (!event.etag) throw new GoogleCalendarError("Google did not provide a revision for the linked note. Refresh and try again.", 409);
+				if (await this.plugin.app.vault.read(file) !== document.content) throw stale();
+			}
+		}
 		context.assertCurrent();
-		// Only update properties managed by the link. Note body, status, tags, and custom fields stay untouched.
-		if (title === "pull" || schedule === "pull" ||
+		const result = Object.keys(fields).length ? await context.api.updateEvent(calendar.id, event, fields) : event;
+		const next = eventSnapshot(result);
+		if (!next) throw new GoogleCalendarError("The updated Google event could not be read.");
+		if (fields.description && splitGoogleNoteDescription(fields.description).markdown !== splitGoogleNoteDescription(result.description).markdown)
+			throw new GoogleCalendarError("Google Calendar could not preserve the full note in the event description.", 409);
+		context.assertCurrent();
+		const nextLink = (now: Frontmatter) => {
+			const updated = this.link(context, calendar.id, event.id, next, now, file);
+			// A read-only event's local title/schedule are still considered unsynced.
+			if (title === "push" && !fields.summary) updated.localTitle = link.localTitle;
+			if (schedule === "push" && !fields.start) updated.localSchedule = link.localSchedule;
+			if (link.noteContent) updated.noteContent = link.noteContent;
+			return updated;
+		};
+		if (share) {
+			project(fm, next);
+			const updated = nextLink(fm);
+			const resultingDoc = this.fromDescription(result.description).note;
+			updated.noteContent = {
+				local: contentAction === "push" && !fields.description && link.noteContent
+					? link.noteContent.local : await this.contentHash({ frontmatter: fm, body }),
+				remote: resultingDoc ? await this.contentHash(resultingDoc) : "",
+			};
+			if (JSON.stringify(link) === JSON.stringify(updated) && contentAction !== "pull") return;
+			fm[GOOGLE_EVENT_NOTE_KEY] = updated;
+			await this.plugin.app.vault.process(file, current => {
+				context.assertCurrent();
+				if (current !== document.content || this.data.calendarView.syncEventNoteContent !== true) throw stale();
+				return renderNote(fm, body);
+			});
+			await this.rescan(file);
+		} else if (title === "pull" || schedule === "pull" ||
 			(title === "same" && local.title === next.summary && local.title !== link.localTitle) ||
-			(schedule === "same" && localKey !== link.localSchedule && local.schedule && !link.archived) ||
+			(schedule === "same" && localKey !== link.localSchedule && local.schedule) ||
 			JSON.stringify(link.event) !== JSON.stringify(next) || Object.keys(fields).length) {
 			await mutate(fm => {
-				if (title === "pull") this.writeField(fm, Key.Title, next.summary);
-				if (schedule === "pull") this.projectSchedule(fm, next);
-				if (fields.end && this.data.universalDate !== Key.EndDate) {
-					this.writeField(fm, Key.EndDate, next.end.date
-						? getDateOnlyEpochFromLocalDate(new Date(`${next.end.date}T00:00:00`))
-						: Date.parse(next.end.dateTime!));
-				}
-				const updated = this.link(context, calendar.id, event!.id, next, fm, file);
-				// A read-only event's local title/schedule are still considered unsynced.
-				if (title === "push" && !fields.summary) updated.localTitle = link.localTitle;
-				if (schedule === "push" && !fields.start) updated.localSchedule = link.localSchedule;
-				fm[GOOGLE_EVENT_NOTE_KEY] = updated;
+				project(fm, next);
+				fm[GOOGLE_EVENT_NOTE_KEY] = nextLink(fm);
 			});
 		}
 	}
