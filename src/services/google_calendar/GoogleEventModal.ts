@@ -1,3 +1,8 @@
+import { DEFAULT_TASK_CACHE_KEYS as Key, PropertyTypeConfig } from "../../interfaces/Enums.js";
+import { EMPTY_TASK_ITEM } from "../../interfaces/Mapping.js";
+import type { Reminder } from "../../interfaces/TaskItem.js";
+import { openReminderPicker } from "../../ui/modals/reminder_picker/ReminderPicker.js";
+import { GOOGLE_EVENT_START, toGoogleReminderOverrides } from "./GoogleReminders.js";
 import { googleDescriptionWithNote, splitGoogleNoteDescription } from "./GoogleNoteDescription.js";
 import { addDays, format } from "date-fns";
 import { Modal, Notice, Setting } from "obsidian";
@@ -81,6 +86,33 @@ export class GoogleEventModal extends Modal {
 		from.addEventListener("input", () => { start = from.value; });
 		to.addEventListener("input", () => { end = to.value; });
 		timeMode.addToggle(toggle => toggle.setValue(allDay).setDisabled(!writable).onChange(value => { allDay = value; dates(); }));
+		let reminders: Reminder[] = [];
+		const startBoundary = () => allDay ? { date: start } : { dateTime: new Date(start).toISOString() };
+		const calendarZone = () => service.calendars.find(calendar => calendar.id === calendarId)?.timeZone;
+		if (!entry) {
+			const data = this.plugin.settings.data;
+			const anchor = data.taskProperties.find(property => property.key === Key.StartDate);
+			if (anchor) {
+				const settings = { ...data, universalDate: GOOGLE_EVENT_START, taskProperties: [
+					{ ...anchor, key: GOOGLE_EVENT_START, name: "Event start", type: PropertyTypeConfig.dateTime },
+				] };
+				const row = new Setting(this.contentEl).setName("Reminders");
+				const button = row.controlEl.createEl("button", { attr: { type: "button", "aria-haspopup": "menu" } });
+				const label = button.createEl("span", { text: "Google default" });
+				button.onclick = () => {
+					if (!start || !Number.isFinite(+new Date(start))) { new Notice("Choose an event start first."); return; }
+					const draft = { ...EMPTY_TASK_ITEM, title: summary || "Google event", [GOOGLE_EVENT_START]: +new Date(start), [Key.Reminder]: reminders };
+					openReminderPicker(this.plugin.app, settings, draft, next => {
+						try {
+							toGoogleReminderOverrides({ ...draft, [Key.Reminder]: next }, startBoundary(), settings.taskProperties, calendarZone());
+							reminders = next;
+							label.textContent = next.length ? `${next.length} custom reminder${next.length === 1 ? "" : "s"}` : "Google default";
+						} catch (error) { new Notice(googleErrorMessage(error)); }
+					}, button);
+				};
+			}
+		}
+
 		if (event?.updated && Number.isFinite(Date.parse(event.updated)))
 			new Setting(this.contentEl).setName("Last modified in Google").setDesc(new Date(event.updated).toLocaleString());
 		if (event?.recurringEventId) new Setting(this.contentEl).setName("Recurring event").setDesc("Changes apply to this occurrence.");
@@ -133,6 +165,9 @@ export class GoogleEventModal extends Modal {
 			}
 			button.setDisabled(true);
 			try {
+				if (!entry && reminders.length) fields.reminders = { useDefault: false, overrides: toGoogleReminderOverrides(
+					{ ...EMPTY_TASK_ITEM, [Key.Reminder]: reminders }, startBoundary(), [], calendarZone(),
+				) };
 				if (entry) { if (Object.keys(fields).length) await service.update(entry, fields); }
 				else await service.create(calendarId, fields);
 				this.close();

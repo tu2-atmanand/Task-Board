@@ -2,10 +2,21 @@ import { requestUrl } from "obsidian";
 import { GoogleCalendarError, type GoogleOAuth } from "./GoogleOAuth.js";
 
 export type Boundary = { date?: string; dateTime?: string; timeZone?: string };
+export interface GoogleReminderOverride {
+	method: "popup" | "email";
+	minutes: number;
+}
+
+export interface GoogleReminders {
+	useDefault: boolean;
+	overrides?: GoogleReminderOverride[];
+}
+
 export interface GoogleEventFields {
 	summary?: string;
 	description?: string;
 	location?: string;
+	reminders?: GoogleReminders;
 	start?: Boundary;
 	end?: Boundary;
 }
@@ -28,6 +39,7 @@ export interface GoogleCalendar {
 	summaryOverride?: string;
 	backgroundColor?: string;
 	primary?: boolean;
+	timeZone?: string;
 	selected?: boolean;
 	hidden?: boolean;
 	accessRole: "freeBusyReader" | "reader" | "writer" | "owner";
