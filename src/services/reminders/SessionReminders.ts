@@ -26,6 +26,7 @@ import {
 	getCustomFrontmatterKey,
 	isTaskNotePresentInTags,
 } from "../../utils/task_note/TaskNoteUtils.js";
+import { resolveReminders } from "./ReminderValues.js";
 import { reminderKey } from "./ReminderScheduler.js";
 
 export interface ReminderToastContent {
@@ -60,11 +61,11 @@ export class SessionReminders {
 		};
 	}
 
-	show(task: taskItem, key: string, showToast = true, content?: ReminderToastContent): void {
+	show(task: taskItem, key: string, showToast = true, content?: ReminderToastContent, description?: string): void {
 		this.remove(key);
 		const entry: ReminderEntry = { task };
 		this.entries.set(key, entry);
-		if (showToast) this.showToast(task, key, entry, content);
+		if (showToast) this.showToast(task, key, entry, content, description);
 		this.changed();
 	}
 
@@ -73,7 +74,7 @@ export class SessionReminders {
 		if (entry) entry.closeNotification = close;
 	}
 
-	private showToast(task: taskItem, key: string, entry: ReminderEntry, content?: ReminderToastContent): void {
+	private showToast(task: taskItem, key: string, entry: ReminderEntry, content?: ReminderToastContent, description?: string): void {
 		this.container ??= document.body.createDiv({
 			cls: "task-board-reminder-toasts",
 			attr: {
@@ -106,6 +107,7 @@ export class SessionReminders {
 		setIcon(close, "x");
 		close.addEventListener("click", () => content ? this.remove(key) : this.hideToast(entry));
 		if (!content) {
+			if (description) el.createDiv({ text: description });
 			this.appendActions(el, key);
 			return;
 		}
@@ -201,7 +203,7 @@ export class SessionReminders {
 						return;
 					}
 					const current = await this.getCurrent(entry, key);
-					if (await this.snooze(current, date)) this.remove(key);
+					if (await this.snooze(current, date, key)) this.remove(key);
 				});
 			picker.open();
 		});
@@ -210,9 +212,9 @@ export class SessionReminders {
 
 	sync(tasks: taskItem[]): void {
 		if (!this.entries.size) return;
-		const pending = new Map(
-			tasks.map((task) => [reminderKey(task, task[Key.Reminder]), task]),
-		);
+		const pending = new Map<string, taskItem>();
+		for (const task of tasks) for (const item of this.resolved(task))
+			pending.set(reminderKey(task, item.timestamp, item.reminder?.id), task);
 		let changed = false;
 		for (const [key, entry] of this.entries) {
 			const current = pending.get(key);
@@ -260,6 +262,10 @@ export class SessionReminders {
 		for (const listener of this.listeners) listener();
 	}
 
+	private resolved(task: taskItem) {
+		return resolveReminders(task, key => this.plugin.settings.data.taskProperties?.find(property => property.key === key)?.type);
+	}
+
 	private async getCurrent(
 		entry: ReminderEntry,
 		key: string,
@@ -269,7 +275,7 @@ export class SessionReminders {
 		await this.plugin.realTimeScanner.processAllUpdatedFiles(path);
 		const current = this.plugin.vaultScanner.tasksCache.Pending[path]?.find(
 			(candidate) =>
-				reminderKey(candidate, candidate[Key.Reminder]) === key &&
+				this.resolved(candidate).some(item => reminderKey(candidate, item.timestamp, item.reminder?.id) === key) &&
 				(task[Key.LegacyID] ||
 					candidate[Key.Title] === task[Key.Title]),
 		);
@@ -278,7 +284,7 @@ export class SessionReminders {
 		return current;
 	}
 
-	private async snooze(task: taskItem, date: Date): Promise<boolean> {
+	private async snooze(task: taskItem, date: Date, key: string): Promise<boolean> {
 		const {
 			app,
 			settings: { data },
@@ -299,6 +305,7 @@ export class SessionReminders {
 		// 	)?.getTime() !== date.getTime()
 		// ){}
 		if (
+			!Array.isArray(task[Key.Reminder]) &&
 			getReminderEpoch(formatted, data.dateTimeFormat) !== date.getTime()
 		) {
 			new Notice(t("reminder-toast-format-required"));
@@ -318,6 +325,14 @@ export class SessionReminders {
 				file,
 				(frontmatter: Record<string, unknown>) => {
 					const old = frontmatter[field];
+					if (Array.isArray(task[Key.Reminder])) {
+						if (JSON.stringify(old) !== JSON.stringify(task[Key.Reminder])) throw new Error("Reminder changed");
+						const selected = this.resolved(task).find(item => reminderKey(task, item.timestamp, item.reminder?.id) === key)?.reminder;
+						if (!selected) throw new Error("Reminder changed");
+						frontmatter[field] = task[Key.Reminder].map(item => item.id === selected.id
+							? { id: item.id, type: "absolute", absoluteTime: date.toISOString(), ...(item.description ? { description: item.description } : {}) } : item);
+						return;
+					}
 					// const previous =
 					// 	typeof old === "number"
 					// 		? old

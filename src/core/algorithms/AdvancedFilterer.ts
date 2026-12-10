@@ -266,8 +266,8 @@ export class AdvancedFilterer {
 					.includes(String(value).toLowerCase());
 			}
 			if (Array.isArray(taskValue)) {
-				return taskValue.some((item: string) =>
-					matchTagsWithWildcards(String(value), item),
+				return taskValue.some((item) =>
+					typeof item === "string" && !!matchTagsWithWildcards(String(value), item),
 				);
 			}
 			return false;
@@ -278,8 +278,8 @@ export class AdvancedFilterer {
 					.includes(String(value).toLowerCase());
 			}
 			if (Array.isArray(taskValue)) {
-				return !taskValue.some((item: string) =>
-					matchTagsWithWildcards(String(value), item),
+				return !taskValue.some((item) =>
+					typeof item === "string" && !!matchTagsWithWildcards(String(value), item),
 				);
 			}
 			return true;
@@ -396,14 +396,14 @@ export class AdvancedFilterer {
 		case "hasTag":
 			if (Array.isArray(taskValue)) {
 				return (
-					matchTagsWithWildcards(String(value), taskValue) !== null
+					matchTagsWithWildcards(String(value), taskValue.filter((item): item is string => typeof item === "string")) !== null
 				);
 			}
 			return false;
 		case "doesNotHaveTag":
 			if (Array.isArray(taskValue)) {
 				return (
-					matchTagsWithWildcards(String(value), taskValue) === null
+					matchTagsWithWildcards(String(value), taskValue.filter((item): item is string => typeof item === "string")) === null
 				);
 			}
 			return true;

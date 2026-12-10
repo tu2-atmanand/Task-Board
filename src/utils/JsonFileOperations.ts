@@ -147,6 +147,7 @@ export const loadJsonCacheDataFromDisk = async (
 							if (!property.key || task[property.key] == null) {
 								continue;
 							}
+							if (property.key === DEFAULT_TASK_CACHE_KEYS.Reminder && Array.isArray(task[property.key])) continue;
 							const convertedValue =
 								coerceCustomTaskPropertyValue(
 									task[property.key],
