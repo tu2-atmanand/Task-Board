@@ -15,6 +15,8 @@ export interface taskLocation {
 	endCharIndex: number; // The character position where the task ends
 }
 
+export type GoogleReminderMethod = "popup" | "email";
+
 export interface Reminder {
 	id: string;
 	type: "absolute" | "relative";
@@ -22,6 +24,7 @@ export interface Reminder {
 	offset?: string;
 	absoluteTime?: string;
 	description?: string;
+	googleMethod?: GoogleReminderMethod;
 }
 
 export type CustomTaskPropertyValueType = string | number | boolean | string[];

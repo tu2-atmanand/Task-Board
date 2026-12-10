@@ -15,6 +15,7 @@ const { outputFiles } = await build({
     export * from "./src/services/google_calendar/GoogleEventNoteData.ts";
     export * from "./src/services/google_calendar/GoogleNoteDescription.ts";
     export * from "./src/services/google_calendar/GoogleReminders.ts";
+    export { resolveReminders } from "./src/services/reminders/ReminderValues.ts";
     export * from "./src/settings/CalendarViewSettings.ts";
     export { assignedTimeByDay } from "./src/ui/task_board_views/CalendarView/AssignedTime.ts";
     export * from "./src/services/google_calendar/CalendarEventLayout.ts";
@@ -51,7 +52,7 @@ const { outputFiles } = await build({
   } }],
 });
 const {
-  authorizeDesktop, GoogleCalendarError, GoogleCalendarApi, GoogleCalendarSync, GoogleCalendarService, getTaskSchedule, scheduleToTaskFields, scheduleKey, googleEventsByDay, movedGoogleSchedule, DEFAULT_SETTINGS, applyGoogleSchedule, ensureTaskId, extractTaskNoteProperties, GoogleEventNotes, readEventNoteLink, migrateCalendarView, assignedTimeByDay, splitGoogleNoteDescription, toGoogleReminderOverrides, GOOGLE_EVENT_START,
+  authorizeDesktop, GoogleCalendarError, GoogleCalendarApi, GoogleCalendarSync, GoogleCalendarService, getTaskSchedule, scheduleToTaskFields, scheduleKey, googleEventsByDay, movedGoogleSchedule, DEFAULT_SETTINGS, applyGoogleSchedule, ensureTaskId, extractTaskNoteProperties, GoogleEventNotes, readEventNoteLink, migrateCalendarView, assignedTimeByDay, splitGoogleNoteDescription, toGoogleReminderOverrides, fromGoogleReminders, resolveReminders, GOOGLE_EVENT_START,
 } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString("base64")}`);
 
 const dueDate = Date.UTC(2026, 11, 9, 12);
@@ -141,6 +142,22 @@ test("Google reminder conversion resolves timestamps, anchors and calendar time 
   for (const offset of ["PT1M", "-P29D", "-PT30S"]) assert.throws(() => toOverrides([relative(offset)]), /whole number of minutes/);
   assert.throws(() => toOverrides([relative("-PT5M", "scheduled")]), /valid date and time/);
   assert.throws(() => toOverrides(Array.from({ length: 6 }, (_, i) => relative(`-PT${i}M`))), /up to five/);
+});
+
+test("native Google reminders round-trip delivery methods at the same offset", () => {
+  const start = { date: "2026-12-10", timeZone: "Asia/Kolkata" };
+  const overrides = [{ method: "email", minutes: 15 }, { method: "popup", minutes: 15 }];
+  const reminder = fromGoogleReminders({ useDefault: false, overrides });
+  const task = {
+    reminder, googleCalendarEvent: {
+      accountId: "account", calendarId: "calendar", eventId: "event", localSchedule: "[]", localTitle: "Title",
+      event: { summary: "Title", start, end: { date: "2026-12-11" } },
+    },
+  };
+  assert.deepEqual(toGoogleReminderOverrides(task, start, DEFAULT_SETTINGS.data.taskProperties), overrides);
+  assert.deepEqual(resolveReminders(task).map(r => r.timestamp), Array(2).fill(Date.parse("2026-12-09T18:15:00Z")));
+  assert.deepEqual(fromGoogleReminders({ useDefault: false }), []);
+  assert.equal(fromGoogleReminders({ useDefault: true }), undefined);
 });
 
 test("OAuth binds to loopback, rejects mismatched state, and exchanges the PKCE verifier", async () => {
@@ -523,7 +540,8 @@ test("single Google events become distinct offline task notes, reconcile changes
   const otherCalendar = { id: "private", accessRole: "owner" };
   const key = (id, eventId) => `${id}:${eventId}`;
   const event = { id: "original-google-id", summary: "Workshop", location: "Studio", etag: '"one"',
-    start: { date: "2026-12-08" }, end: { date: "2026-12-11" }, attendees: [{ email: "unused@example.invalid" }] };
+    start: { date: "2026-12-08" }, end: { date: "2026-12-11" }, attendees: [{ email: "unused@example.invalid" }],
+    reminders: { useDefault: false, overrides: [{ method: "email", minutes: 20 }] } };
   storage.set(key(calendar.id, event.id), event);
   let patches = 0;
   let deletes = 0;
@@ -565,6 +583,7 @@ test("single Google events become distinct offline task notes, reconcile changes
   assert.equal(file.fm.googleCalendarEvent.eventId, event.id);
   assert.equal(file.fm.googleCalendarEvent.event.location, "Studio");
   assert.equal(file.fm.googleCalendarEvent.event.attendees, undefined);
+  assert.deepEqual(file.fm[prop("reminder")], fromGoogleReminders(event.reminders));
   const offline = assignedTimeByDay(plugin, { Pending: [toTask(file)], Completed: [] }, "2026-12-08", "2026-12-12", "2026-12-09");
   assert.deepEqual([...offline.keys()], ["2026-12-08", "2026-12-09", "2026-12-10"]);
   assert.equal(offline.get("2026-12-10")[0].startMinutes, null);
@@ -617,12 +636,22 @@ test("single Google events become distinct offline task notes, reconcile changes
   ] } });
   await notes.refresh(context);
   assert.equal(patches, 2, "An external reminder edit alone is not overwritten");
+  assert.deepEqual(file.fm[prop("reminder")], [
+    { id: "due", type: "relative", relatedTo: "due", offset: "-PT15M" },
+    fromGoogleReminders(storage.get(remoteID).reminders)[1],
+  ]);
   file.fm[prop("reminder")][0].offset = "-PT5M";
   await notes.refresh(context, true);
   assert.deepEqual(storage.get(remoteID).reminders.overrides, [{ method: "popup", minutes: 5 }, { method: "email", minutes: 30 }]);
   file.fm[prop("reminder")] = [];
   await notes.refresh(context, true);
-  assert.deepEqual(storage.get(remoteID).reminders.overrides, [{ method: "email", minutes: 30 }]);
+  assert.deepEqual(storage.get(remoteID).reminders, { useDefault: false, overrides: [] });
+  delete file.fm[prop("reminder")];
+  await notes.refresh(context, true);
+  assert.deepEqual(storage.get(remoteID).reminders, { useDefault: true });
+  storage.set(remoteID, { ...storage.get(remoteID), reminders: { useDefault: false, overrides: [] } });
+  await notes.refresh(context);
+  assert.deepEqual(file.fm[prop("reminder")], []);
   storage.get(remoteID).reminders = { useDefault: false, overrides: [{ method: "popup", minutes: 10 }] };
   file.fm[prop("reminder")] = [{ id: "other", type: "relative", relatedTo: "due", offset: "-PT20M" }];
   await assert.rejects(notes.refresh(context, true), /Reminders changed/);
@@ -725,16 +754,18 @@ test("note documents sync across two vaults with timestamps, description preserv
   await second.notes.refresh(context, true);
   assert.equal(patches, 1, "Restoring a copy with a different internal ID does not republish it");
 
+  file.fm[first.property("reminder")] = []; // Change only the native field on the other device.
   restored.body = "Updated from the second vault\n";
   restored.fm.project = ["updated"];
   event = { ...event, summary: "New Google title", updated: "2026-12-10T08:02:00Z", etag: '"google-edit"' };
   await second.notes.refresh(context, true);
   await first.notes.refresh(context);
-  assert.equal(patches, 2);
+  assert.equal(patches, 3);
   assert.equal(file.fm[first.property("title")], "New Google title");
   assert.equal(file.fm[first.property("id")], "101");
   assert.equal(file.body, restored.body);
   assert.deepEqual(file.fm.project, ["updated"]);
+  assert.deepEqual(event.reminders, { useDefault: false, overrides: [] });
   assert.equal(file.fm.googleCalendarEvent.event.description, "<b>Original agenda</b>");
 
   restored.body = "Second device edit\n";
@@ -742,5 +773,20 @@ test("note documents sync across two vaults with timestamps, description preserv
   file.body = "Conflicting first device edit\n";
   await assert.rejects(first.notes.refresh(context, true), /content differs/);
   assert.equal(file.body, "Conflicting first device edit\n");
-  assert.equal(patches, 3);
+  assert.equal(patches, 4);
+
+  // A local-only reminder label should survive the optional document sync.
+  const reminderProperty = second.property("reminder");
+  restored.fm[reminderProperty] = [{ id: "named", type: "relative", relatedTo: GOOGLE_EVENT_START,
+    offset: "-PT15M", googleMethod: "email" }];
+  await second.notes.refresh(context, true);
+  const reader = vault(401);
+  reader.data.calendarView.syncEventNoteContent = true;
+  const readerFile = await reader.notes.import(context, { calendar, event });
+  restored.fm[reminderProperty][0].description = "Bring the agenda";
+  await second.notes.refresh(context, true);
+  await reader.notes.refresh(context);
+  assert.deepEqual(readerFile.fm[reader.property("reminder")], restored.fm[reminderProperty]);
+  assert.deepEqual(event.reminders, { useDefault: false, overrides: [{ method: "email", minutes: 15 }] });
+  assert.equal(patches, 6);
 });

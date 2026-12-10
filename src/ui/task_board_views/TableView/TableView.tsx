@@ -446,13 +446,14 @@ const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndS
 		const commit = (next: string) => void saveCellEdit({ task, column, value: next, original: value });
 		const label = columnLabel(column);
 		if (column === Key.Reminder && isTaskNoteFor(task)) {
-			openReminderPicker(plugin.app, settings, task, (reminders) => {
+			const saveReminders = (reminders: taskItem["reminder"]) => {
 				if (savingTask) return;
 				setSavingTask(task);
 				void persistTask(task, { ...task, reminder: reminders }, true)
 					.catch((error: unknown) => new Notice(`Could not update reminders: ${String(error)}`))
 					.finally(() => { setSavingTask(null); endCellEdit(); });
-			}, trigger);
+			};
+			openReminderPicker(plugin.app, settings, task, saveReminders, trigger, { useGoogleDefaults: () => saveReminders(undefined) });
 		} else if (column === Key.Recurrence) {
 			const current = task.recurrence ? { rule: task.recurrence, anchor: task.recurrenceAnchor ?? "scheduled" as const } : undefined;
 			const date = [task.scheduledDate, task.dueDate, task.startDate]

@@ -12,7 +12,8 @@ export interface GoogleEventNoteLink {
 	localSchedule: string;
 	localTitle: string;
 	localReminders?: string;
-	noteContent?: { local: string; remote: string };
+	nativeReminders?: true;
+	noteContent?: { local: string; remote: string; version?: 2; reminders?: { local: string; remote: string } };
 	archived?: boolean;
 }
 
@@ -40,13 +41,13 @@ export function eventNoteKey(calendarId: string, eventId: string) {
 	return JSON.stringify([calendarId, eventId]);
 }
 
-export function eventSnapshot(event: GoogleEvent): EventSnapshot | undefined {
+export function eventSnapshot(event: GoogleEvent, calendarZone?: string): EventSnapshot | undefined {
 	if (event.recurringEventId || event.recurrence?.length || event.status === "cancelled" ||
 		!boundary(event.start) || !boundary(event.end)) return;
 	const { start, end } = event;
 	if (start.date && end.date ? start.date >= end.date
 		: !start.dateTime || !end.dateTime || Date.parse(start.dateTime) >= Date.parse(end.dateTime)) return;
-	const clean = (value: Boundary): Boundary => value.date ? { date: value.date }
+	const clean = (value: Boundary): Boundary => value.date ? { date: value.date, ...(calendarZone ? { timeZone: calendarZone } : {}) }
 		: { dateTime: new Date(value.dateTime!).toISOString(), ...(value.timeZone ? { timeZone: value.timeZone } : {}) };
 	const { description } = splitGoogleNoteDescription(event.description);
 	return { summary: event.summary?.trim() || "Untitled Google event", start: clean(start), end: clean(end),

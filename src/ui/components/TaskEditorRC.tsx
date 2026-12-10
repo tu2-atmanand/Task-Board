@@ -1709,13 +1709,13 @@ export const TaskEditorRC: React.FC<{
 			: customPropertyValues[property.id];
 		if (isTaskNote && property.key === DEFAULT_TASK_CACHE_KEYS.Reminder) {
 			const reminders = remindersForEditing(value as taskItem[DEFAULT_TASK_CACHE_KEYS.Reminder]);
-			const apply = (next: typeof reminders) => {
+			const apply = (next: typeof reminders | undefined) => {
 				setCustomPropertyValues(previous => ({ ...previous, [property.id]: next }));
 				setIsEdited(true);
 				setIsEditorContentChanged(true);
 			};
 			return renderPickerField(property.id, property.name, reminders.length ? `${reminders.length} reminder${reminders.length === 1 ? "" : "s"}` : "",
-				(anchor) => openReminderPicker(plugin.app, globalSettings, modifiedTask, apply, anchor), () => apply([]));
+				(anchor) => openReminderPicker(plugin.app, globalSettings, modifiedTask, apply, anchor, { useGoogleDefaults: () => apply(undefined) }), () => apply([]));
 		}
 		if (property.key === DEFAULT_TASK_CACHE_KEYS.Recurrence) {
 			const current = typeof value === "string" && value ? { rule: value, anchor: recurrenceAnchor } : undefined;

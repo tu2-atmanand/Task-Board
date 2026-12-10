@@ -56,9 +56,15 @@ To inspect the attempt, open **Developer Tools → Console** in Obsidian Desktop
 
 ## Google event reminders
 
-In **New Google event**, leave **Reminders** on **Google default** to use the selected calendar's defaults. Click the value to open Task Board's Reminder picker and set custom popup reminders. Google accepts up to five reminders in whole minutes, from the event start to four weeks before it.
+<!-- coderabbit-ai-generated:v1 -->
 
-In **Two way sync**, reminders added to a linked task note also update the Google event. Task Board resolves absolute and relative note reminders against the event start and reports times Google cannot represent. Changes affect Google popup reminders; existing Google email reminders are preserved. Clearing the note reminders returns the event to calendar defaults if it has no email overrides. An imported note starts without copying Google reminders into Task Board's own reminder system.
+<!-- coderabbit-ai-generated-section:v1:31f500f81e042f752aa9c6f9102a69452ab7304546bf65c97cc2a650f5137a43 -->
+
+In **New Google event** or **Edit Google event**, click **Reminders** to open Task Board’s Reminder picker. Choose **Notification** or **Email** under **Delivery for new reminders**, or change the delivery of an existing reminder under **Manage all reminders**. Choose **No reminders** to disable reminders for an event, or **Use Google default** to restore the calendar’s defaults. Google accepts up to five custom reminders in whole minutes, from the event start to four weeks before it.
+
+In **Two way sync**, custom Google reminders are copied into a linked task note’s Reminder property and edits sync in both directions. The note’s Reminder picker shows a **Google delivery** field for each reminder. Task Board converts absolute and relative times to minutes before the event starts and reports times Google cannot represent. An empty list in the note means no reminders; removing the property restores Google’s defaults. Calendar defaults are managed in Google and are not copied into the note as custom reminders. If reminders are changed on both sides and the changes differ, Task Board asks you to make them agree before syncing.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 ## Map Google events to task notes
 

@@ -1,5 +1,7 @@
 import { DEFAULT_TASK_CACHE_KEYS as Key, PropertyTypeConfig } from "../../interfaces/Enums.js";
 import type { taskItem, Reminder } from "../../interfaces/TaskItem.js";
+import { readEventNoteLink } from "../google_calendar/GoogleEventNoteData.js";
+import { GOOGLE_EVENT_START, googleEventStartInstant } from "../google_calendar/GoogleReminderTiming.js";
 import { getReminderEpoch } from "../../utils/DateTimeCalculations.js";
 
 /** TaskNotes uses due/scheduled; other values are Task Board property keys. */
@@ -30,7 +32,8 @@ export function resolveReminders(task: taskItem, getDateType?: (key: string) => 
 		if (reminder.type === "absolute") timestamp = getReminderEpoch(reminder.absoluteTime);
 		else if (reminder.type === "relative" && reminder.relatedTo && reminder.offset) {
 			const key = reminderAnchorKey(reminder.relatedTo);
-			const anchor = task[key];
+			const start = key === GOOGLE_EVENT_START ? readEventNoteLink(task.googleCalendarEvent)?.event.start : undefined;
+			const anchor = start ? googleEventStartInstant(start, start.timeZone) : task[key];
 			const offset = durationMilliseconds(reminder.offset);
 			if (typeof anchor === "number" && Number.isFinite(anchor) && offset !== undefined) {
 				// Date-only cache values encode the calendar day at UTC noon. TaskNotes
