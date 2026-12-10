@@ -197,7 +197,7 @@
       }
     ],
     "autoAddUniqueID": false,
-    "uniqueIdCounter": 2325,
+    "uniqueIdCounter": 2327,
     "experimentalFeatures": false,
     "safeGuardFeature": true,
     "lastViewHistory": {
@@ -223,7 +223,7 @@
       "calendarShowAllDayRow": false,
       "calendarTimeDisplay": "assigned",
       "autoConvertEventToNote": false,
-      "syncEventNoteContent": false,
+      "syncEventNoteContent": true,
       "newNoteFolder": "Meta/Task_Board/Task_Notes/Google_Events",
       "googleCalendarEventColor": "#D97706"
     },

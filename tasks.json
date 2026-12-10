@@ -1,7 +1,167 @@
 {
     "VaultName": "TemplateToDevelopPlugin",
-    "Modified_at": "2026-12-10T12:17",
+    "Modified_at": "2026-12-10T22:31",
     "Pending": {
+        "Meta/Task_Board/Task_Notes/Google_Events/SnowPro Session (2d64e7919b7979016b11).md": [
+            {
+                "id": 2325,
+                "title": "SnowPro Session",
+                "status": "<",
+                "priority": 2,
+                "tags": [
+                    "taskNote"
+                ],
+                "time": "15:00 - 16:00",
+                "duration": 60,
+                "reminder": [
+                    {
+                        "id": "google_popup_60",
+                        "type": "relative",
+                        "relatedTo": "googleEventStart",
+                        "offset": "-PT60M",
+                        "googleMethod": "popup"
+                    }
+                ],
+                "endDate": 1796904000000,
+                "scheduledDate": 1796904000000,
+                "filePath": "Meta/Task_Board/Task_Notes/Google_Events/SnowPro Session (2d64e7919b7979016b11).md",
+                "googleCalendarEvent": "{\"accountId\":\"sanketgauns8@gmail.com\",\"calendarId\":\"sanketgauns8@gmail.com\",\"eventId\":\"6cqra6l4bddd2suc6dhf0q23si\",\"event\":{\"summary\":\"SnowPro Session\",\"start\":{\"dateTime\":\"2026-12-10T09:30:00.000Z\",\"timeZone\":\"Asia/Kolkata\"},\"end\":{\"dateTime\":\"2026-12-10T10:30:00.000Z\",\"timeZone\":\"Asia/Kolkata\"},\"reminders\":{\"useDefault\":false,\"overrides\":[{\"method\":\"popup\",\"minutes\":60}]},\"updated\":\"2026-12-10T16:38:37.557Z\"},\"localTitle\":\"SnowPro Session\",\"localSchedule\":\"[\\\"2026-12-10T15:00:00.000\\\",\\\"2026-12-10T16:00:00.000\\\"]\",\"noteContent\":{\"local\":\"121a2b5deae3a929a35aaa89d160eefd032835a6cb0c3aa13a95d2ba793f6814\",\"remote\":\"121a2b5deae3a929a35aaa89d160eefd032835a6cb0c3aa13a95d2ba793f6814\",\"version\":2,\"reminders\":{\"local\":\"1031da8c420323188ac161f2d1bb4cc85fe3f7ce7c76b43145219b570783b563\",\"remote\":\"1031da8c420323188ac161f2d1bb4cc85fe3f7ce7c76b43145219b570783b563\"}},\"nativeReminders\":true,\"localReminders\":\"[[[\\\"relative\\\",\\\"googleEventStart\\\",\\\"-PT60M\\\",null]],null]\"}",
+                "timeEntries": [
+                    {
+                        "totalTimeSpent": 3180
+                    },
+                    {
+                        "startTime": "2026-12-10T09:38:14.678Z",
+                        "endTime": "2026-12-10T10:31:15.646Z"
+                    }
+                ],
+                "legacyId": 2325,
+                "taskLocation": {
+                    "startLine": 1,
+                    "startCharIndex": 0,
+                    "endLine": 54,
+                    "endCharIndex": 92
+                }
+            }
+        ],
+        "Meta/Task_Board/Task_Notes/Google_Events/Update both the resume and send to Aman (5e46f0e3a34fb6c52232).md": [
+            {
+                "id": 2326,
+                "title": "Update both the resume and send to Aman",
+                "status": " ",
+                "tags": [
+                    "taskNote"
+                ],
+                "time": "16:00 - 17:00",
+                "duration": 60,
+                "endDate": 1796904000000,
+                "scheduledDate": 1796904000000,
+                "filePath": "Meta/Task_Board/Task_Notes/Google_Events/Update both the resume and send to Aman (5e46f0e3a34fb6c52232).md",
+                "googleCalendarEvent": "{\"accountId\":\"sanketgauns8@gmail.com\",\"calendarId\":\"sanketgauns8@gmail.com\",\"eventId\":\"4q08vrppfdu95ihj4oq4uq70jc\",\"event\":{\"summary\":\"Update both the resume and send to Aman\",\"start\":{\"dateTime\":\"2026-12-10T10:30:00.000Z\",\"timeZone\":\"Asia/Kolkata\"},\"end\":{\"dateTime\":\"2026-12-10T11:30:00.000Z\",\"timeZone\":\"Asia/Kolkata\"},\"updated\":\"2026-12-10T09:46:09.461Z\"},\"localTitle\":\"Update both the resume and send to Aman\",\"localSchedule\":\"[\\\"2026-12-10T16:00:00.000\\\",\\\"2026-12-10T17:00:00.000\\\"]\",\"noteContent\":{\"local\":\"37013be91f8d7732f69adda959436047df1d79347594e67b3abb8bda94b0717c\",\"remote\":\"37013be91f8d7732f69adda959436047df1d79347594e67b3abb8bda94b0717c\"}}",
+                "timeEntries": [
+                    {
+                        "totalTimeSpent": 7368
+                    },
+                    {
+                        "startTime": "2026-12-10T10:31:16.815Z",
+                        "endTime": "2026-12-10T12:34:05.478Z"
+                    }
+                ],
+                "legacyId": 2326,
+                "taskLocation": {
+                    "startLine": 1,
+                    "startCharIndex": 0,
+                    "endLine": 38,
+                    "endCharIndex": 99
+                }
+            }
+        ],
+        "Meta/Task_Board/Task_Notes/2026-12-09T01_50.md": [
+            {
+                "title": "Daily task note to work on the future.",
+                "status": "?",
+                "priority": 2,
+                "tags": [
+                    "taskNote",
+                    "test"
+                ],
+                "time": "08:00 - 09:00",
+                "reminder": [
+                    {
+                        "id": "rem_1796895596989_6l6onlq",
+                        "type": "relative",
+                        "relatedTo": "scheduled",
+                        "offset": "-PT5M"
+                    }
+                ],
+                "startDate": 1796990400000,
+                "scheduledDate": 1796990400000,
+                "filePath": "Meta/Task_Board/Task_Notes/2026-12-09T01_50.md",
+                "recurrence": "DTSTART:20261201;FREQ=DAILY",
+                "assignee": "Me",
+                "recurrenceAnchor": "scheduled",
+                "id": "1504924842",
+                "legacyId": "",
+                "taskLocation": {
+                    "startLine": 1,
+                    "startCharIndex": 0,
+                    "endLine": 22,
+                    "endCharIndex": 0
+                }
+            }
+        ],
+        "Meta/Task_Board/Task_Notes/2026-02-09T09_38_20.md": [
+            {
+                "id": 604,
+                "title": "Pending:  Test the below things for the recurrence feature",
+                "status": "<",
+                "tags": [
+                    "taskNote"
+                ],
+                "time": "12:00 - 13:00",
+                "scheduledDate": 1796904000000,
+                "filePath": "Meta/Task_Board/Task_Notes/2026-02-09T09_38_20.md",
+                "recurrence": "DTSTART:20261201;FREQ=WEEKLY;INTERVAL=1;BYDAY=TU,TH,SA",
+                "assignee": "Marry",
+                "timeEntries": [
+                    {
+                        "totalTimeSpent": 12915
+                    },
+                    {
+                        "startTime": "2026-12-01T07:41:45.963Z",
+                        "endTime": "2026-12-01T07:42:09.011Z"
+                    },
+                    {
+                        "startTime": "2026-12-01T07:42:19.322Z",
+                        "endTime": "2026-12-01T08:01:03.075Z"
+                    },
+                    {
+                        "startTime": "2026-12-01T08:01:06.338Z",
+                        "endTime": "2026-12-01T08:06:59.537Z"
+                    },
+                    {
+                        "startTime": "2026-12-03T06:31:24.290Z",
+                        "endTime": "2026-12-03T07:34:46.706Z"
+                    },
+                    {
+                        "startTime": "2026-12-10T07:30:48.688Z",
+                        "endTime": "2026-12-10T09:37:43.360Z"
+                    }
+                ],
+                "recurrenceAnchor": "scheduled",
+                "legacyId": 604,
+                "body": [
+                    "- [ ] Use date-time value for the different dates and see if it correctly changes the time value on the date as well.",
+                    "- [ ] Allow user to select other date-type task properties other than just the Schedule and Completion."
+                ],
+                "taskLocation": {
+                    "startLine": 1,
+                    "startCharIndex": 0,
+                    "endLine": 42,
+                    "endCharIndex": 103
+                }
+            }
+        ],
         "Meta/Task_Board/Task_Notes/2026-12-09T22_56.md": [
             {
                 "title": "This task-note should sync in the Google Calendar as an event.",
@@ -14,37 +174,13 @@
                 "time": "23:30 - 24:00",
                 "startDate": 1796817600000,
                 "filePath": "Meta/Task_Board/Task_Notes/2026-12-09T22_56.md",
-                "id": "3193233945",
+                "id": "1294756409",
                 "legacyId": "",
                 "taskLocation": {
                     "startLine": 1,
                     "startCharIndex": 0,
                     "endLine": 14,
                     "endCharIndex": 66
-                }
-            }
-        ],
-        "Meta/Task_Board/Task_Notes/Google_Events/SnowPro Session (2d64e7919b7979016b11).md": [
-            {
-                "id": 2325,
-                "title": "SnowPro Session",
-                "status": "<",
-                "priority": 2,
-                "tags": [
-                    "taskNote"
-                ],
-                "time": "14:00 - 15:00",
-                "duration": 60,
-                "endDate": 1796904000000,
-                "scheduledDate": 1796904000000,
-                "filePath": "Meta/Task_Board/Task_Notes/Google_Events/SnowPro Session (2d64e7919b7979016b11).md",
-                "googleCalendarEvent": "{\"accountId\":\"sanketgauns8@gmail.com\",\"calendarId\":\"sanketgauns8@gmail.com\",\"eventId\":\"6cqra6l4bddd2suc6dhf0q23si\",\"event\":{\"summary\":\"SnowPro Session\",\"start\":{\"dateTime\":\"2026-12-10T08:30:00.000Z\",\"timeZone\":\"Asia/Kolkata\"},\"end\":{\"dateTime\":\"2026-12-10T09:30:00.000Z\",\"timeZone\":\"Asia/Kolkata\"},\"updated\":\"2026-12-10T05:57:27.645Z\"},\"localTitle\":\"SnowPro Session\",\"localSchedule\":\"[\\\"2026-12-10T14:00:00.000\\\",\\\"2026-12-10T15:00:00.000\\\"]\"}",
-                "legacyId": 2325,
-                "taskLocation": {
-                    "startLine": 1,
-                    "startCharIndex": 0,
-                    "endLine": 30,
-                    "endCharIndex": 92
                 }
             }
         ],
@@ -102,54 +238,6 @@
                     "startCharIndex": 0,
                     "endLine": 13,
                     "endCharIndex": 15
-                }
-            }
-        ],
-        "Meta/Task_Board/Task_Notes/2026-02-09T09_38_20.md": [
-            {
-                "id": 604,
-                "title": "Pending:  Test the below things for the recurrence feature",
-                "status": "<",
-                "tags": [
-                    "taskNote"
-                ],
-                "time": "12:00 - 13:00",
-                "scheduledDate": 1796299200000,
-                "filePath": "Meta/Task_Board/Task_Notes/2026-02-09T09_38_20.md",
-                "recurrence": "DTSTART:20261201;FREQ=WEEKLY;INTERVAL=1;BYDAY=TU,TH,SA",
-                "assignee": "Marry",
-                "timeEntries": [
-                    {
-                        "totalTimeSpent": 5301
-                    },
-                    {
-                        "startTime": "2026-12-01T07:41:45.963Z",
-                        "endTime": "2026-12-01T07:42:09.011Z"
-                    },
-                    {
-                        "startTime": "2026-12-01T07:42:19.322Z",
-                        "endTime": "2026-12-01T08:01:03.075Z"
-                    },
-                    {
-                        "startTime": "2026-12-01T08:01:06.338Z",
-                        "endTime": "2026-12-01T08:06:59.537Z"
-                    },
-                    {
-                        "startTime": "2026-12-03T06:31:24.290Z",
-                        "endTime": "2026-12-03T07:34:46.706Z"
-                    }
-                ],
-                "recurrenceAnchor": "scheduled",
-                "legacyId": 604,
-                "body": [
-                    "- [ ] Use date-time value for the different dates and see if it correctly changes the time value on the date as well.",
-                    "- [ ] Allow user to select other date-type task properties other than just the Schedule and Completion."
-                ],
-                "taskLocation": {
-                    "startLine": 1,
-                    "startCharIndex": 0,
-                    "endLine": 32,
-                    "endCharIndex": 103
                 }
             }
         ],
@@ -321,32 +409,6 @@
                     "startCharIndex": 0,
                     "endLine": 24,
                     "endCharIndex": 18
-                }
-            }
-        ],
-        "Meta/Task_Board/Task_Notes/2026-12-09T01_50.md": [
-            {
-                "title": "Daily task note to work on the future.",
-                "status": "?",
-                "priority": 2,
-                "tags": [
-                    "taskNote",
-                    "test"
-                ],
-                "time": "08:00 - 09:00",
-                "startDate": 1796990400000,
-                "scheduledDate": 1796990400000,
-                "filePath": "Meta/Task_Board/Task_Notes/2026-12-09T01_50.md",
-                "recurrence": "DTSTART:20261201;FREQ=DAILY",
-                "assignee": "Me",
-                "recurrenceAnchor": "scheduled",
-                "id": "4037608114",
-                "legacyId": "",
-                "taskLocation": {
-                    "startLine": 1,
-                    "startCharIndex": 0,
-                    "endLine": 19,
-                    "endCharIndex": 0
                 }
             }
         ],
@@ -4668,6 +4730,39 @@
         "Task source 2.md": []
     },
     "Completed": {
+        "Meta/Task_Board/Task_Notes/Google_Events/Remind this before 20min (7e5b5fb73ea3c297cfe1).md": [
+            {
+                "id": 2327,
+                "title": "Remind this before 20min",
+                "status": "x",
+                "tags": [
+                    "taskNote"
+                ],
+                "time": "23:00 - 23:30",
+                "duration": 30,
+                "reminder": [
+                    {
+                        "id": "rem_1796920871522_joyxz7c",
+                        "type": "relative",
+                        "relatedTo": "googleEventStart",
+                        "offset": "-PT30M",
+                        "googleMethod": "popup"
+                    }
+                ],
+                "endDate": 1796904000000,
+                "scheduledDate": 1796904000000,
+                "completedDate": 1796904000000,
+                "filePath": "Meta/Task_Board/Task_Notes/Google_Events/Remind this before 20min (7e5b5fb73ea3c297cfe1).md",
+                "googleCalendarEvent": "{\"accountId\":\"sanketgauns8@gmail.com\",\"calendarId\":\"sanketgauns8@gmail.com\",\"eventId\":\"o990fcvk36t4tqdg6gdq69kias\",\"event\":{\"summary\":\"Remind this before 20min\",\"start\":{\"dateTime\":\"2026-12-10T17:30:00.000Z\",\"timeZone\":\"Asia/Kolkata\"},\"end\":{\"dateTime\":\"2026-12-10T18:00:00.000Z\",\"timeZone\":\"Asia/Kolkata\"},\"description\":\"This is a test to see if I can change the reminder directly from Task Board plugin.\",\"location\":\"Task Board\",\"reminders\":{\"useDefault\":false,\"overrides\":[{\"method\":\"popup\",\"minutes\":30}]},\"updated\":\"2026-12-10T17:01:05.931Z\"},\"localTitle\":\"Remind this before 20min\",\"localSchedule\":\"[\\\"2026-12-10T23:00:00.000\\\",\\\"2026-12-10T23:30:00.000\\\"]\",\"noteContent\":{\"local\":\"9d84381b9f3ce5ba26d762f50d90f84685170c816543ca8d2f0fea662797a59e\",\"remote\":\"9d84381b9f3ce5ba26d762f50d90f84685170c816543ca8d2f0fea662797a59e\",\"version\":2,\"reminders\":{\"local\":\"cb60af90cb37b55dac9c9d26c675aa3c30a2fe512f6b6dcdb31d4665621ab814\",\"remote\":\"cb60af90cb37b55dac9c9d26c675aa3c30a2fe512f6b6dcdb31d4665621ab814\"}},\"nativeReminders\":true,\"localReminders\":\"[[[\\\"relative\\\",\\\"googleEventStart\\\",\\\"-PT30M\\\",null]],null]\"}",
+                "legacyId": 2327,
+                "taskLocation": {
+                    "startLine": 1,
+                    "startCharIndex": 0,
+                    "endLine": 52,
+                    "endCharIndex": 0
+                }
+            }
+        ],
         "Welcome to TileLineBase.md": [],
         "Untitled 2.md": [],
         "Task/Testing Indentation.md": [],
