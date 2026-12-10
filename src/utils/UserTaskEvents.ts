@@ -19,12 +19,13 @@ import {
 import { bugReporterManagerInsatance } from "../core/managers/BugReporter.js";
 import { eventEmitter } from "../services/EventEmitter.js";
 import {
+	chooseRecurringTaskEdit,
 	openEditTaskNoteModal,
 	openEditTaskModal,
 	openEditTaskView,
 } from "../ui/modals/OpenModals.js";
 import { openTasksPluginEditModal } from "../services/tasks_plugin/helpers.js";
-import { verifySubtasksAndChildtasksAreComplete } from "../core/algorithms/ScanningFilterer.js";
+import { verifySubtasksAndBlockedByTasksAreComplete } from "../core/algorithms/ScanningFilterer.js";
 import {
 	sanitizeStatus,
 	sanitizePriority,
@@ -83,28 +84,16 @@ export const handleEditTask = (
 				openEditTaskModal(plugin, task);
 			}
 			break;
-		case EditButtonMode.ViewInSplitTab:
-			void openEditTaskView(
-				plugin,
-				isThisATaskNote,
-				false,
-				true,
-				task,
-				task[DEFAULT_TASK_CACHE_KEYS.FilePath],
-				"split",
-			);
+		case EditButtonMode.ViewInSplitTab: {
+			const open = (base: taskItem) => { void openEditTaskView(plugin, isThisATaskNote, false, true, base, base.filePath, "split"); };
+			if (!isThisATaskNote || !chooseRecurringTaskEdit(plugin, task, open)) open(task);
 			break;
-		case EditButtonMode.ViewInWindow:
-			void openEditTaskView(
-				plugin,
-				isThisATaskNote,
-				false,
-				true,
-				task,
-				task[DEFAULT_TASK_CACHE_KEYS.FilePath],
-				"window",
-			);
+		}
+		case EditButtonMode.ViewInWindow: {
+			const open = (base: taskItem) => { void openEditTaskView(plugin, isThisATaskNote, false, true, base, base.filePath, "window"); };
+			if (!isThisATaskNote || !chooseRecurringTaskEdit(plugin, task, open)) open(task);
 			break;
+		}
 		case EditButtonMode.TasksPluginModal:
 			if (isThisATaskNote) {
 				openEditTaskNoteModal(plugin, task);
@@ -254,14 +243,14 @@ export const updateTaskItemStatus = async (
 	const statusType = statusConfig ? statusConfig.type : statusTypeNames.TODO;
 
 	if (statusType === statusTypeNames.DONE) {
-		const allowed = await verifySubtasksAndChildtasksAreComplete(
+		const allowed = await verifySubtasksAndBlockedByTasksAreComplete(
 			plugin,
 			taskUpdated,
 		);
 
 		if (!allowed) {
 			new Notice(
-				t("verifySubtasksAndChildtasksAreComplete-false-message"),
+				t("blocked-by-tasks-and-subtasks-incomplete"),
 			);
 			return;
 		}
@@ -297,7 +286,10 @@ export const updateTaskItemStatus = async (
 						});
 				}, 1000);
 			})
-			.catch((error) => {});
+			.catch((error) => {
+				eventEmitter.emit("UPDATE_TASK", { ...eventData, state: false });
+				new Notice(`Unable to update task note: ${String(error)}`);
+			});
 	} else {
 		newTask[DEFAULT_TASK_CACHE_KEYS.Title] = sanitizeStatus(
 			plugin.settings.data,
@@ -785,8 +777,8 @@ export const updateTaskItemProperty = async (
 		case "time":
 			updatedTask[DEFAULT_TASK_CACHE_KEYS.Time] = newValue as string;
 			break;
-		case "dependsOn":
-			updatedTask[DEFAULT_TASK_CACHE_KEYS.Dependencies] =
+		case String(DEFAULT_TASK_CACHE_KEYS.BlockedByTasks):
+			updatedTask[DEFAULT_TASK_CACHE_KEYS.BlockedByTasks] =
 				newValue as string[];
 			break;
 		case "filePath":

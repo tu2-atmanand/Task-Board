@@ -100,6 +100,7 @@ export interface DefaultTaskSerializerSymbols {
 		Lowest: string;
 		None: string;
 	};
+	readonly time: string;
 	readonly reminder: string;
 	readonly duration: string;
 	readonly startDateSymbol: string;
@@ -175,7 +176,8 @@ export const TASKS_PLUGIN_DEFAULT_SYMBOLS: DefaultTaskSerializerSymbols = {
 		Lowest: "⏬",
 		None: "",
 	},
-	duration: "⏰",
+	time: "⏰",
+	duration: "🕐",
 	reminder: "🔔",
 	startDateSymbol: "🛫",
 	createdDateSymbol: "➕",

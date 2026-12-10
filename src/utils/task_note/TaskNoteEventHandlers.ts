@@ -54,13 +54,8 @@ export const handleTaskNoteStatusChange = async (
 			updatedTask[DEFAULT_TASK_CACHE_KEYS.CompletedDate] = undefined;
 			updatedTask[DEFAULT_TASK_CACHE_KEYS.CancelledDate] = undefined;
 		}
-		const newStatusName = getStatusNameFromStatusSymbol(
-			newStatus.newSymbol,
-			plugin.settings.data.customStatuses ?? [],
-		);
-
 		// Update frontmatter with new status
-		await updateFrontmatterInMarkdownFile(plugin, updatedTask).then(() => {
+		const savedTask = await updateFrontmatterInMarkdownFile(plugin, updatedTask).then((saved) => {
 			// This delay is required to rescan the updated file and refresh the board.
 			window.setTimeout(() => {
 				plugin.realTimeScanner
@@ -76,9 +71,17 @@ export const handleTaskNoteStatusChange = async (
 						);
 					});
 			}, 1000);
+			return saved;
 		});
 
-		new Notice(`Task note status updated to ${newStatusName}`);
+		if (!savedTask) return;
+		const savedStatus = savedTask[DEFAULT_TASK_CACHE_KEYS.Status];
+		if (savedStatus !== newStatus.newSymbol) {
+			new Notice("Occurrence completed. The task note was rescheduled.");
+		} else {
+			const name = getStatusNameFromStatusSymbol(savedStatus, globalSettings.customStatuses);
+			new Notice(`Task note status updated to ${name}`);
+		}
 	} catch (error) {
 		bugReporterManagerInsatance.showNotice(
 			153,

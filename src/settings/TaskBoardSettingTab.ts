@@ -1,3 +1,13 @@
+import { googleCalendarSettings } from "../services/google_calendar/GoogleCalendarSettings.js";
+import {
+	pomodoroAutomationSettings,
+	renderPomodoroSettings,
+	renderPomodoroTimerStyle,
+} from "../core/managers/Pomodoro/Settings.js";
+import {
+	getGanttDateProperties,
+	resolveGanttDateProperties,
+} from "../utils/GanttDates.js";
 import { eventEmitter } from "../services/EventEmitter.js";
 // src/views/TaskBoardSettingTab.ts
 
@@ -14,15 +24,19 @@ import {
 	SettingDefinition,
 	SettingDefinitionGroup,
 	SettingDefinitionItem,
+	SettingDefinitionList,
 	SettingDefinitionPage,
 } from "obsidian";
 import TaskBoard from "../../main.js";
 import { PropertyConfigurationModal } from "../ui/modals/PropertyConfigurationModal.js";
 import {
+	CalendarNewItem,
 	CustomPriority,
 	CustomStatus,
 	globalSettingsData,
 	SupportedPropertiesConfig,
+	TaskTypes,
+	TimeEstimatePropertyTypes,
 } from "../interfaces/GlobalSettings.js";
 import {
 	DEFAULT_TASK_CACHE_KEYS,
@@ -275,10 +289,10 @@ export class TaskBoardSettingTab extends PluginSettingTab {
 		this.update();
 	}
 
-	private renderTaskEditorPopertiesConfiguration(): SettingDefinitionPage {
+	private renderTaskEditorPopertiesConfiguration(): SettingDefinitionList {
 		const notAllowedPropertiesInSidebar: string[] = [
 			DEFAULT_TASK_CACHE_KEYS.Title,
-			DEFAULT_TASK_CACHE_KEYS.Dependencies,
+			DEFAULT_TASK_CACHE_KEYS.BlockedByTasks,
 			DEFAULT_TASK_CACHE_KEYS.FilePath,
 			DEFAULT_TASK_CACHE_KEYS.ID,
 		];
@@ -338,51 +352,47 @@ export class TaskBoardSettingTab extends PluginSettingTab {
 		};
 
 		return {
-			type: "page",
-			name: t("task-editor-visible-properties"),
-			desc: t("task-editor-visible-properties-info"),
-			// displayValue: () =>
-			// 	getVisiblePropertyKeys()
-			// 		.map((key) => propertyByKey.get(key)?.name ?? key)
-			// 		.join(", "),
-			items: [
-				{
-					type: "list",
-					onReorder: (from, to) => {
-						const visibleKeys = new Set(getVisiblePropertyKeys());
-						saveVisiblePropertyKeys(
-							reorder(displayedKeys, from, to).filter((key) =>
-								visibleKeys.has(key),
-							),
-						);
-						this.updateNativeSettingsDefinitions();
-					},
-					items: displayedProperties.map((property) => ({
-						name: property.name,
-						render: (setting) => {
-							setting.setName(property.name).addToggle((toggle) =>
-								toggle
-									.setValue(
-										getVisiblePropertyKeys().includes(
-											property.key,
+			type: "list",
+			heading: t("right-sidebar-properties"),
+			onReorder: (from, to) => {
+				const visibleKeys = new Set(getVisiblePropertyKeys());
+				saveVisiblePropertyKeys(
+					reorder(displayedKeys, from, to).filter((key) =>
+						visibleKeys.has(key),
+					),
+				);
+				this.updateNativeSettingsDefinitions();
+			},
+			items: displayedProperties.map((property) => ({
+				name: property.name,
+				displayValue: property.type,
+				render: (setting) => {
+					setting
+						.setClass("taskboard-task-editor-properties-item")
+						.setIcon(property.icon)
+						.setName(property.name)
+						// .setDesc(property.desc)
+						.addToggle((toggle) =>
+							toggle
+								.setValue(
+									getVisiblePropertyKeys().includes(
+										property.key,
+									),
+								)
+								.onChange((enabled) => {
+									const visibleKeys =
+										getVisiblePropertyKeys();
+									saveVisiblePropertyKeys(
+										displayedKeys.filter((key) =>
+											key === property.key
+												? enabled
+												: visibleKeys.includes(key),
 										),
-									)
-									.onChange((enabled) => {
-										const visibleKeys =
-											getVisiblePropertyKeys();
-										saveVisiblePropertyKeys(
-											displayedKeys.filter((key) =>
-												key === property.key
-													? enabled
-													: visibleKeys.includes(key),
-											),
-										);
-									}),
-							);
-						},
-					})),
+									);
+								}),
+						);
 				},
-			],
+			})),
 		};
 	}
 
@@ -931,7 +941,69 @@ export class TaskBoardSettingTab extends PluginSettingTab {
 					{
 						type: "group",
 						heading: t("components"),
-						items: [this.renderTaskEditorPopertiesConfiguration()],
+						items: [
+							{
+								type: "page",
+								name: t("task-editor"),
+								items: [
+									{
+										type: "group",
+										items: [
+											{
+												name: t(
+													"default-note-type-creation",
+												),
+												desc: "default-note-type-creation-desc",
+												render: (setting) => {
+													setting
+														.setName(
+															t(
+																"default-note-type-creation",
+															),
+														)
+														.setDesc(
+															t(
+																"default-note-type-creation-desc",
+															),
+														)
+														.addDropdown(
+															(dropdown) =>
+																dropdown
+																	.addOptions(
+																		{
+																			[TaskTypes.InlineTask]:
+																				t(
+																					"inline-task",
+																				),
+																			[taskCardStyleNames.BASES]:
+																				t(
+																					"task-note",
+																				),
+																		},
+																	)
+																	.setValue(
+																		this
+																			.globalSettings
+																			.taskEditorDefaultTaskType,
+																	)
+																	.onChange(
+																		(
+																			value,
+																		) => {
+																			this.globalSettings.taskEditorDefaultTaskType =
+																				value as TaskTypes;
+																			void this.saveSettings();
+																		},
+																	),
+														);
+												},
+											},
+										],
+									},
+									this.renderTaskEditorPopertiesConfiguration(),
+								],
+							},
+						],
 					},
 					{
 						type: "group",
@@ -962,66 +1034,6 @@ export class TaskBoardSettingTab extends PluginSettingTab {
 												.onChange((value) => {
 													this.globalSettings.taskCardStyle =
 														value as taskCardStyleNames;
-													void this.saveSettings();
-												}),
-										);
-								},
-							},
-							{
-								name: t("show-task-without-metadata"),
-								desc: t("show-task-without-metadata-info"),
-								render: (setting) => {
-									setting
-										.setName(
-											t("show-task-without-metadata"),
-										)
-										.setDesc(
-											t(
-												"show-task-without-metadata-info",
-											),
-										)
-										.addToggle((toggle) =>
-											toggle
-												.setValue(
-													this.globalSettings
-														.showTaskWithoutMetadata,
-												)
-												.onChange((value) => {
-													this.globalSettings.showTaskWithoutMetadata =
-														value;
-													void this.saveSettings();
-												}),
-										);
-								},
-							},
-							{
-								name: t(
-									"use-pipe-symbol-to-separate-properties",
-								),
-								desc: t(
-									"use-pipe-symbol-to-separate-properties-info",
-								),
-								render: (setting) => {
-									setting
-										.setName(
-											t(
-												"use-pipe-symbol-to-separate-properties",
-											),
-										)
-										.setDesc(
-											t(
-												"use-pipe-symbol-to-separate-properties-info",
-											),
-										)
-										.addToggle((toggle) =>
-											toggle
-												.setValue(
-													this.globalSettings
-														.usePipeToSeparateProperties,
-												)
-												.onChange((value) => {
-													this.globalSettings.usePipeToSeparateProperties =
-														value;
 													void this.saveSettings();
 												}),
 										);
@@ -1295,7 +1307,7 @@ export class TaskBoardSettingTab extends PluginSettingTab {
 						items: [
 							{
 								type: "page",
-								name: t("dependency-map-view"),
+								name: t("dependency-map"),
 								desc: t("map-view-tab-info"),
 								items: [
 									{
@@ -1763,6 +1775,176 @@ export class TaskBoardSettingTab extends PluginSettingTab {
 									},
 								],
 							},
+							{
+								type: "page",
+								name: t("calendar"),
+								items: [
+									{
+										type: "group",
+										items: [googleCalendarSettings(this.plugin, () => this.update())],
+									},
+									{
+										type: "group",
+										items: [
+											{
+												name: t(
+													"grid-click-and-drag-action",
+												),
+												desc: t(
+													"grid-click-and-drag-action-desc",
+												),
+												render: (setting) => {
+													setting
+														.setName(
+															t(
+																"grid-click-and-drag-action",
+															),
+														)
+														.setDesc(
+															t(
+																"grid-click-and-drag-action-desc",
+															),
+														)
+														.addDropdown(
+															(dropdown) => {
+																dropdown.addOption(
+																	CalendarNewItem.AskEveryTime,
+																	t(
+																		"ask-every-time",
+																	),
+																);
+																dropdown.addOption(
+																	CalendarNewItem.InlineTask,
+																	t(
+																		"inline-task",
+																	),
+																);
+																dropdown.addOption(
+																	CalendarNewItem.NoteTask,
+																	t(
+																		"task-note",
+																	),
+																);
+																dropdown.addOption(
+																	CalendarNewItem.SelectExisting,
+																	t(
+																		"select-existing",
+																	),
+																);
+																dropdown.addOption(
+																	CalendarNewItem.TimeEntry,
+																	t(
+																		"add-time-entry",
+																	),
+																);
+																dropdown.setValue(this.globalSettings.calendarView.newTaskType);
+																dropdown.onChange(
+																	(value) => {
+																		this.globalSettings.calendarView.newTaskType =
+																			value as CalendarNewItem;
+																		void this.saveSettings();
+																	},
+																);
+															},
+														);
+												},
+											},
+										],
+									},
+								],
+							},
+							{
+								type: "page",
+								name: t("gantt-chart"),
+								items: [
+									{
+										type: "group",
+										items: (
+											["start", "end"] as const
+										).map<SettingDefinition>(
+											(endpoint) => ({
+												name: t(
+													endpoint === "start"
+														? "gantt-start-property"
+														: "gantt-end-property",
+												),
+												render: (setting) => {
+													setting.addDropdown(
+														(dropdown) => {
+															const key =
+																endpoint ===
+																"start"
+																	? "ganttStartProperty"
+																	: "ganttEndProperty";
+															for (const property of getGanttDateProperties(
+																this
+																	.globalSettings,
+															).sort(
+																(a, b) =>
+																	a.rank -
+																	b.rank,
+															)) {
+																dropdown.addOption(
+																	property.key,
+																	property.name,
+																);
+															}
+															dropdown.setValue(
+																resolveGanttDateProperties(
+																	this
+																		.globalSettings,
+																)[endpoint]
+																	?.key ?? "",
+															);
+															dropdown.onChange(
+																async (
+																	value,
+																) => {
+																	const current =
+																		resolveGanttDateProperties(
+																			this
+																				.globalSettings,
+																		);
+																	if (
+																		value ===
+																		current[
+																			endpoint ===
+																			"start"
+																				? "end"
+																				: "start"
+																		]?.key
+																	) {
+																		dropdown.setValue(
+																			current[
+																				endpoint
+																			]
+																				?.key ??
+																				"",
+																		);
+																		new Notice(
+																			t(
+																				"gantt-distinct-properties",
+																			),
+																		);
+																		return;
+																	}
+																	this.globalSettings[
+																		key
+																	] = value;
+																	await this.saveSettings();
+																	eventEmitter.emit(
+																		"SOFT_REFRESH",
+																	);
+																},
+															);
+														},
+													);
+												},
+											}),
+										),
+									},
+								],
+							},
 						],
 					},
 					{
@@ -1804,7 +1986,9 @@ export class TaskBoardSettingTab extends PluginSettingTab {
 																		this.globalSettings.reminderDelivery =
 																			value;
 																		void this.saveSettings();
-																		eventEmitter.emit("REMINDER_DELIVERY_CHANGED");
+																		eventEmitter.emit(
+																			"REMINDER_DELIVERY_CHANGED",
+																		);
 																		this.updateNativeSettingsDefinitions();
 																	},
 																),
@@ -1845,7 +2029,9 @@ export class TaskBoardSettingTab extends PluginSettingTab {
 																		this.globalSettings.showSystemNotification =
 																			value;
 																		void this.saveSettings();
-																		eventEmitter.emit("REMINDER_DELIVERY_CHANGED");
+																		eventEmitter.emit(
+																			"REMINDER_DELIVERY_CHANGED",
+																		);
 																		this.updateNativeSettingsDefinitions();
 																	},
 																),
@@ -1944,6 +2130,34 @@ export class TaskBoardSettingTab extends PluginSettingTab {
 												},
 											},
 										],
+									},
+								],
+							},
+						],
+					},
+					{
+						type: "group",
+						items: [
+							{
+								type: "page",
+								name: t("pomodoro"),
+								items: [
+									...pomodoroAutomationSettings(this.plugin),
+									{
+										name: "Timer style",
+										render: (setting) =>
+											renderPomodoroTimerStyle(
+												setting,
+												this.plugin,
+											),
+									},
+									{
+										name: t("default-pomodoro-interval"),
+										render: (setting) =>
+											renderPomodoroSettings(
+												setting,
+												this.plugin,
+											),
 									},
 								],
 							},
@@ -2086,6 +2300,51 @@ export class TaskBoardSettingTab extends PluginSettingTab {
 							},
 						],
 					},
+
+					{
+						type: "group",
+						heading: t("time-estimate"),
+						items: [
+							{
+								name: t("select-time-estimate-property"),
+								desc: t("select-time-estimate-property-desc"),
+								render: (setting) => {
+									setting
+										.setName(
+											t("select-time-estimate-property"),
+										)
+										.setDesc(
+											t(
+												"select-time-estimate-property-desc",
+											),
+										)
+										.addDropdown((dropdown) => {
+											dropdown.addOption(
+												TimeEstimatePropertyTypes.StartAndEndTime,
+												t("start-end-time"),
+											);
+											dropdown.addOption(
+												TimeEstimatePropertyTypes.Duration,
+												t("duration"),
+											);
+
+											dropdown.setValue(
+												this.globalSettings
+													.timeEstimateProperty,
+											);
+											dropdown.onChange((value) => {
+												this.globalSettings.timeEstimateProperty =
+													value as TimeEstimatePropertyTypes;
+												void this.saveSettings();
+												this.update();
+
+												this.openReloadNoticeIfNeeded();
+											});
+										});
+								},
+							},
+						],
+					},
 				],
 			},
 			// Inline tasks page
@@ -2199,6 +2458,72 @@ export class TaskBoardSettingTab extends PluginSettingTab {
 												)
 												.onChange((value) => {
 													this.globalSettings.showFrontmatterTagsOnCards =
+														value;
+													void this.saveSettings();
+												}),
+										);
+								},
+							},
+						],
+					},
+					{
+						type: "group",
+						heading: t("appearance"),
+						items: [
+							{
+								name: t("show-task-without-metadata"),
+								desc: t("show-task-without-metadata-info"),
+								render: (setting) => {
+									setting
+										.setName(
+											t("show-task-without-metadata"),
+										)
+										.setDesc(
+											t(
+												"show-task-without-metadata-info",
+											),
+										)
+										.addToggle((toggle) =>
+											toggle
+												.setValue(
+													this.globalSettings
+														.showTaskWithoutMetadata,
+												)
+												.onChange((value) => {
+													this.globalSettings.showTaskWithoutMetadata =
+														value;
+													void this.saveSettings();
+												}),
+										);
+								},
+							},
+							{
+								name: t(
+									"use-pipe-symbol-to-separate-properties",
+								),
+								desc: t(
+									"use-pipe-symbol-to-separate-properties-info",
+								),
+								render: (setting) => {
+									setting
+										.setName(
+											t(
+												"use-pipe-symbol-to-separate-properties",
+											),
+										)
+										.setDesc(
+											t(
+												"use-pipe-symbol-to-separate-properties-info",
+											),
+										)
+										.addToggle((toggle) =>
+											toggle
+												.setValue(
+													this.globalSettings
+														.usePipeToSeparateProperties,
+												)
+												.onChange((value) => {
+													this.globalSettings.usePipeToSeparateProperties =
 														value;
 													void this.saveSettings();
 												}),
@@ -2572,21 +2897,21 @@ export class TaskBoardSettingTab extends PluginSettingTab {
 							},
 							{
 								name: t(
-									"restrict-task-completion-to-child-tasks-and-sub-tasks",
+									"restrict-completion-to-blocked-by-tasks-and-subtasks",
 								),
 								desc: t(
-									"restrict-task-completion-to-child-tasks-info",
+									"restrict-completion-to-blocked-by-tasks-info",
 								),
 								render: (setting) => {
 									setting
 										.setName(
 											t(
-												"restrict-task-completion-to-child-tasks-and-sub-tasks",
+												"restrict-completion-to-blocked-by-tasks-and-subtasks",
 											),
 										)
 										.setDesc(
 											t(
-												"restrict-task-completion-to-child-tasks-info",
+												"restrict-completion-to-blocked-by-tasks-info",
 											),
 										)
 										.addToggle((toggle) =>

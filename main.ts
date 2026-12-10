@@ -22,6 +22,9 @@
  */
 
 import { around } from "monkey-around";
+import type { PomodoroSessions } from "./src/core/managers/Pomodoro/Sessions.js";
+import { registerPomodoroStatusBar } from "./src/core/managers/Pomodoro/StatusBar.js";
+import { openPomodoro, openPomodoroSessions, registerPomodoro } from "./src/core/managers/Pomodoro/index.js";
 import {
 	type App,
 	Menu,
@@ -81,6 +84,7 @@ import {
 	revealFileFolderInExplorer,
 } from "./src/services/CommunityPlugins.js";
 import { eventEmitter } from "./src/services/EventEmitter.js";
+import { GoogleCalendarService } from "./src/services/google_calendar/GoogleCalendarService.js";
 import { startReminderNotifications } from "./src/services/reminders/ReminderNotifications.js";
 import { SessionReminders } from "./src/services/reminders/SessionReminders.js";
 import { ReminderListView, VIEW_TYPE_REMINDER_LIST } from "./src/ui/obsidian_views/ReminderListView.js";
@@ -91,6 +95,7 @@ import {
 	checkAndNotifyV2MigrationsRequired,
 	openMigrationModal,
 } from "./src/settings/2_x_x_Migrations/MigrationUtils.js";
+import { migrateCalendarView } from "./src/settings/CalendarViewSettings.js";
 import { migrateReminderSettings } from "./src/settings/ReminderSettings.js";
 import { migrateSettings } from "./src/settings/SettingSynchronizer.js";
 import { TaskBoardSettingTab } from "./src/settings/TaskBoardSettingTab.js";
@@ -128,6 +133,8 @@ export default class TaskBoard extends Plugin {
 	IstasksJsonDataChanged: boolean;
 	isI18nInitialized: boolean;
 
+	readonly googleCalendar: GoogleCalendarService;
+
 	private readonly sessionReminders = new SessionReminders(this);
 	private ribbonIconEl: HTMLElement | null; // Store ribbonIconEl globally for reference
 	private _editorModified: boolean = false; // Private backing field
@@ -162,6 +169,7 @@ export default class TaskBoard extends Plugin {
 		super(app, menifest);
 		// this.plugin = this;
 		this.app = app;
+		this.googleCalendar = new GoogleCalendarService(this);
 		// this.plugin.app = app;
 		// this.view = null;
 		this.settings = DEFAULT_SETTINGS;
@@ -205,6 +213,7 @@ export default class TaskBoard extends Plugin {
 
 		// Register the Kanban view
 		this.registerTaskBoardView();
+		registerPomodoro(this);
 		this.registerView(VIEW_TYPE_REMINDER_LIST, (leaf) => new ReminderListView(leaf, this, this.sessionReminders));
 		this.registerEmbedRegistry();
 
@@ -218,6 +227,7 @@ export default class TaskBoard extends Plugin {
 			void this.getRibbonIcon();
 
 			this.register(startReminderNotifications(this, this.sessionReminders));
+			this.googleCalendar.start();
 
 			// Creating Few Events
 			this.registerEvents();
@@ -253,6 +263,7 @@ export default class TaskBoard extends Plugin {
 	}
 
 	onunload() {
+		this.googleCalendar?.dispose();
 		this.clearTaskPropertyVisibilityStyles();
 		// console.log("Task Board : Uninstalling...");
 		// deleteAllLocalStorageKeys(); // TODO : Enable this while production build. This is disabled for testing purpose because the data from localStorage is required for testing.
@@ -362,6 +373,8 @@ export default class TaskBoard extends Plugin {
 		}
 	}
 
+	pomodoroSessions?: PomodoroSessions;
+	openPomodoro(path: string) { return openPomodoro(this, path); }
 	async getRibbonIcon() {
 		// Create a ribbon icon to open the Kanban board view
 		this.ribbonIconEl = this.addRibbonIcon(
@@ -386,7 +399,8 @@ export default class TaskBoard extends Plugin {
 					}
 				};
 				const hasReminders = this.sessionReminders.pending.size > 0;
-				if (!hasReminders && !showBoards) {
+				const pomodoros = this.pomodoroSessions?.entries.length ?? 0;
+				if (!hasReminders && !showBoards && pomodoros === 0) {
 					openDefault();
 					return;
 				}
@@ -396,6 +410,12 @@ export default class TaskBoard extends Plugin {
 					menu.addItem((item) => item.setTitle(t("reminder-list")).setIcon("bell").onClick(() => this.openReminderList()));
 					menu.addSeparator();
 				}
+
+				if (pomodoros > 0) {
+					menu.addItem(item => item.setTitle(`${pomodoros} pomodoro`).setIcon("timer").onClick(() => openPomodoroSessions(this)));
+					menu.addSeparator();
+				}
+
 				if (showBoards) {
 					for (const board of registryValues) {
 						menu.addItem((item) => item.setTitle(board.boardName).setIcon(TaskBoardIcon).onClick(() => openBoard(board.filePath)));
@@ -444,6 +464,7 @@ export default class TaskBoard extends Plugin {
 				...DEFAULT_SETTINGS.data,
 				...storedSettings?.data,
 				...migrateReminderSettings(storedSettings?.data),
+				calendarView: migrateCalendarView(storedSettings?.data),
 			},
 		};
 		this.settings.data.notificationService = normalizePhoneNotificationService(
@@ -797,10 +818,7 @@ export default class TaskBoard extends Plugin {
 	}
 
 	registerTaskBoardStatusBar() {
-		return;
-		// This adds a status bar item to the bottom of the app. Does not work on mobile apps.
-		// const statusBarItemEl = this.addStatusBarItem();
-		// statusBarItemEl.setText("Next task in # min");
+		registerPomodoroStatusBar(this, path => openPomodoro(this, path));
 	}
 
 	async registerCommands() {

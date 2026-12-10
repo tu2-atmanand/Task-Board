@@ -1,3 +1,5 @@
+import { readModifiedInstances } from "../../core/managers/Recurrence/Instances.js";
+import { projectTaskInstance, recurringNoteFrontmatter } from "../../utils/task_note/TaskNoteUtils.js";
 // /src/modal/TaskEditorModal.tsx
 
 import { t } from "i18next";
@@ -169,7 +171,11 @@ export class TaskEditorModal extends Modal {
 			if (!this.taskExists) return;
 
 			const cache = payload ?? this.plugin.vaultScanner.tasksCache;
-			const freshTask = findTaskInUpdatedCache(cache, this.task);
+			const baseTask = findTaskInUpdatedCache(cache, this.task);
+			const instance = this.task.recurrenceInstance;
+			const freshTask = baseTask && instance
+				? projectTaskInstance(this.plugin, baseTask, instance, readModifiedInstances(recurringNoteFrontmatter(this.plugin, baseTask)).get(instance))
+				: baseTask;
 			if (!hasTaskCacheChanged(this.task, freshTask)) return;
 
 			this.freshTaskFromCache = freshTask ?? null;

@@ -63,7 +63,7 @@
     ],
     "editButtonAction": "popUp",
     "cardDoubleClickAction": "none",
-    "universalDate": "dueDate",
+    "universalDate": "scheduledDate",
     "tagColorsType": "text",
     "customStatuses": [
       {
@@ -106,7 +106,9 @@
         "nextStatusSymbol": " ",
         "availableAsCommand": true,
         "type": "DONE",
-        "lucideIcon": ""
+        "lucideIcon": "circle-check-big",
+        "color": "rgb(22, 163, 74)",
+        "desc": ""
       },
       {
         "symbol": "X",
@@ -195,7 +197,7 @@
       }
     ],
     "autoAddUniqueID": false,
-    "uniqueIdCounter": 2324,
+    "uniqueIdCounter": 2325,
     "experimentalFeatures": false,
     "safeGuardFeature": true,
     "lastViewHistory": {
@@ -210,21 +212,50 @@
       "arrowDirection": "c2p",
       "animatedEdges": false,
       "scrollAction": "zoom",
-      "showMinimap": false,
+      "showMinimap": true,
       "renderVisibleNodes": false,
       "edgeType": "default"
     },
+    "calendarView": {
+      "newTaskType": "askEveryTime",
+      "calendarShowRecurringOccurrences": true,
+      "calendarShowCompletedTasks": true,
+      "calendarShowAllDayRow": false,
+      "calendarTimeDisplay": "assigned",
+      "autoConvertEventToNote": false,
+      "syncEventNoteContent": false,
+      "newNoteFolder": "Meta/Task_Board/Task_Notes/Google_Events",
+      "googleCalendarEventColor": "#D97706"
+    },
     "taskBoardFilesRegistry": {
-      "3103563481": {
-        "boardId": "3103563481",
-        "filePath": "Meta/Task_Board/Boards/Testing Project.taskboard",
-        "boardName": "Testing Project Board",
-        "boardDescription": "This is my personal project. This is a default board created by Task Board for you to kick start your journey with Task Board. Feel free to edit or create new boards."
-      },
       "board_241148547": {
         "boardId": "board_241148547",
         "filePath": "Meta/Task_Board/Boards/Testing Project.taskboard",
         "boardName": "Testing Project Board",
+        "boardDescription": "This is my personal project. This is a default board created by Task Board for you to kick start your journey with Task Board. Feel free to edit or create new boards."
+      },
+      "board_1039059216": {
+        "boardId": "board_1039059216",
+        "filePath": "TaskBoard/A Test Board (copy).taskboard",
+        "boardName": "A Test Board (copy)",
+        "boardDescription": "This is my personal project. This is a default board created by Task Board for you to kick start your journey with Task Board. Feel free to edit or create new boards."
+      },
+      "board_3907751366": {
+        "boardId": "board_3907751366",
+        "filePath": "TaskBoard/A Test Board.taskboard",
+        "boardName": "A Test Board",
+        "boardDescription": "This is my personal project. This is a default board created by Task Board for you to kick start your journey with Task Board. Feel free to edit or create new boards."
+      },
+      "board_2553700948": {
+        "boardId": "board_2553700948",
+        "filePath": "Meta/Task_Board/Backup Boards/TaskBoard-Template-1774097758616.taskboard",
+        "boardName": "My Project",
+        "boardDescription": "This is my personal project. This is a default board created by Task Board for you to kick start your journey with Task Board. Feel free to edit or create new boards."
+      },
+      "board_762849833": {
+        "boardId": "board_762849833",
+        "filePath": "Meta/Task_Board/Backup Boards/TaskBoard-Template-1778856605183.taskboard",
+        "boardName": "My Project",
         "boardDescription": "This is my personal project. This is a default board created by Task Board for you to kick start your journey with Task Board. Feel free to edit or create new boards."
       }
     },
@@ -341,6 +372,19 @@
       },
       {
         "default": true,
+        "key": "duration",
+        "id": "duration",
+        "name": "Duration",
+        "desc": "While using the start-date-time and duration format to provide time estimate value for the task, use this property to add time estimate for the task in minutes.",
+        "type": "numeric",
+        "emoji": "🕐",
+        "icon": "clock",
+        "hidePropertyInNotesForInlineTasks": false,
+        "defaultValue": "",
+        "rank": 39
+      },
+      {
+        "default": true,
         "key": "reminder",
         "id": "reminder",
         "name": "Reminder",
@@ -377,6 +421,19 @@
         "hidePropertyInNotesForInlineTasks": false,
         "defaultValue": "",
         "rank": 9
+      },
+      {
+        "default": true,
+        "key": "endDate",
+        "id": "endDate",
+        "name": "End date",
+        "desc": "The last day of the task's planned range.",
+        "type": "date",
+        "emoji": "🔚",
+        "icon": "calendar-arrow-down",
+        "hidePropertyInNotesForInlineTasks": false,
+        "defaultValue": "",
+        "rank": 50
       },
       {
         "default": true,
@@ -437,9 +494,9 @@
       {
         "default": true,
         "key": "dependsOn",
-        "id": "dependsOn",
-        "name": "Depends on",
-        "desc": "A list of all the task ids on which the current task is dependent on. The current task is blocked-by these child-tasks.",
+        "id": "blockedByTasks",
+        "name": "Blocked by tasks",
+        "desc": "Task IDs that must be completed before this task.",
         "type": "list",
         "emoji": "⛔",
         "icon": "list-tree",
@@ -461,6 +518,19 @@
         "rank": 15
       },
       {
+        "default": true,
+        "key": "recurrence",
+        "id": "recurrence",
+        "name": "Recurrence",
+        "desc": "A repeat rule for task notes.",
+        "type": "text",
+        "emoji": "",
+        "icon": "calendar-sync",
+        "hidePropertyInNotesForInlineTasks": false,
+        "defaultValue": "",
+        "rank": 32
+      },
+      {
         "default": false,
         "key": "assignee",
         "id": "assignee",
@@ -475,6 +545,8 @@
         "color": "rgb(202, 138, 4)"
       }
     ],
+    "ganttStartProperty": "startDate",
+    "ganttEndProperty": "endDate",
     "dateHumanReadable": false,
     "scanForAllFormat": true,
     "usePipeToSeparateProperties": true,
@@ -487,12 +559,37 @@
       "startDate",
       "scheduledDate",
       "dueDate",
-      "tags"
+      "tags",
+      "recurrence"
     ],
+    "timeEstimateProperty": "startAndEndTime",
+    "taskEditorDefaultTaskType": "inlineTask",
+    "pomodoroInitialDuration": 60,
+    "pomodoroAutoSelectNextTask": true,
+    "pomodoroAutoStopTaskOnDurationComplete": false,
+    "pomodoroAutoStopTaskOnEndTime": false,
+    "pomodoroAutoClearTaskOnStop": false,
+    "pomodoroNotifyOnTaskStart": true,
+    "pomodoroNotifyOnDurationComplete": true,
+    "pomodoroTimerStyle": "circle",
+    "pomodoroTaskVisibleProperties": [
+      "status",
+      "priority",
+      "tags",
+      "id",
+      "time"
+    ],
+    "pomodoroStoreNewEntryForPause": false,
+    "activePomodoroSessions": [],
+    "calendarShowRecurringOccurrences": true,
+    "calendarShowCompletedTasks": true,
+    "calendarShowAllDayRow": false,
+    "calendarTimeDisplay": "assigned",
     "autoAddCreatedDate": false,
     "taskCompletionInLocalTime": true,
     "taskCompletionShowUtcOffset": false,
     "autoAddUniversalDate": true,
-    "searchQuery": ""
+    "searchQuery": "",
+    "googleCalendarEventColor": "#D97706"
   }
 }

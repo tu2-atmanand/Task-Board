@@ -1,33 +1,31 @@
+import { showTaskContextMenu } from "../../menus/TaskContextMenu.js";
 // Shared task-card component.
 
 import { FaEdit, FaTrash } from 'react-icons/fa';
-import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Component, Notice, Platform, Menu, TFile, MenuItem, setIcon } from 'obsidian';
+import React, { memo, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { Component, Notice, Platform, setIcon } from 'obsidian';
 import { ChevronDown, EllipsisVertical, Grip } from 'lucide-react';
 import { isToday, isBefore, isAfter, startOfDay, compareAsc } from 'date-fns';
 import { DEFAULT_DATE_FORMAT } from '../../../interfaces/Constants.js';
-import { DEFAULT_TASK_CACHE_KEYS, TagColorType, EditButtonMode, UniversalDateOptions, PropertyTypeConfig, viewTypeNames, colTypeNames, taskCardStyleNames, getAllUIVisibleTaskProperties } from '../../../interfaces/Enums.js';
+import { DEFAULT_TASK_CACHE_KEYS, TagColorType, EditButtonMode, UniversalDateOptions, viewTypeNames, colTypeNames, taskCardStyleNames, getAllUIVisibleTaskProperties } from '../../../interfaces/Enums.js';
 import type { globalSettingsData } from '../../../interfaces/GlobalSettings.js';
 import { UpdateTaskEventData, taskItem } from '../../../interfaces/TaskItem.js';
 import { bugReporterManagerInsatance } from '../../../core/managers/BugReporter.js';
 import { currentDragDataPayload, dragDropTasksManagerInsatance } from '../../../core/managers/DragDropTasksManager.js';
-import { DateTimePickerModal } from '../../modals/date_time_picker/DateTimePickerModal.js';
-import { showTextInputModal } from '../../modals/TextInputModal.js';
 import { TaskRegularExpressions, TASKS_PLUGIN_DEFAULT_SYMBOLS } from '../../../utils/regular_expressions/TasksPluginRegularExpr.js';
 import { eventEmitter } from '../../../services/EventEmitter.js';
 import { hookMarkdownLinkMouseEventHandlers, markdownButtonHoverPreviewEvent } from '../../../services/MarkdownHoverPreview.js';
 import { MarkdownUIRenderer } from '../../../services/MarkdownUIRenderer.js';
-import { openDateInputModal } from '../../modals/OpenModals.js';
-import { compareTwoTags, matchTagsWithWildcards, verifySubtasksAndChildtasksAreComplete } from '../../../core/algorithms/ScanningFilterer.js';
+import { compareTwoTags, matchTagsWithWildcards, verifySubtasksAndBlockedByTasksAreComplete } from '../../../core/algorithms/ScanningFilterer.js';
 import { isTaskCompleted, isTaskLine, extractCheckboxSymbol, checkboxStateSwitcher, getObsidianIndentationSetting } from '../../../utils/CheckBoxUtils.js';
-import { formatDateStringAsPerSettings, formatDateTimeAsPerSettings, getLocalDateFromDateOnlyEpoch, getUniversalDateFromTask } from '../../../utils/DateTimeCalculations.js';
-import { getAllTaskTags, getCustomStatusOptionsForDropdown, getPriorityOptionsForDropdown, getStatusNameFromStatusSymbol, normalizeTaskItem } from '../../../utils/TaskItemUtils.js';
+import { getLocalDateFromDateOnlyEpoch, getUniversalDateFromTask } from '../../../utils/DateTimeCalculations.js';
+import { getAllTaskTags, getStatusNameFromStatusSymbol, normalizeTaskItem } from '../../../utils/TaskItemUtils.js';
 import { cleanTaskTitleLegacy, dedentTaskBodyLines, isTaskTitleWithoutText } from '../../../utils/task_line/TaskContentFormatter.js';
 import { handleCheckboxChange, handleDeleteTask, handleSubTasksChange } from '../../../utils/task_line/TaskLineEventHandlers.js';
 import { handleTaskNoteStatusChange, handleTaskNoteBodyChange } from '../../../utils/task_note/TaskNoteEventHandlers.js';
 import { isTaskNotePresentInTags } from '../../../utils/task_note/TaskNoteUtils.js';
 import { updateRGBAOpacity } from '../../../utils/UIHelpers.js';
-import { handleEditTask, updateTaskItemStatus, updateTaskItemPriority, updateTaskItemDate, updateTaskItemReminder } from '../../../utils/UserTaskEvents.js';
+import { handleEditTask } from '../../../utils/UserTaskEvents.js';
 import { t } from '../../../utils/lang/helper.js';
 import type { TaskCardProps } from './index.js';
 import { renderBasesStyleFooter, renderBasesStyleHeader } from './BasesStyle.js';
@@ -69,6 +67,26 @@ const shouldExpandTaskDescription = (
 	);
 };
 
+
+const noFocusSubscription = () => () => { };
+
+function TaskFocusProgress({ plugin, path }: { plugin: TaskCardProps["plugin"]; path: string }) {
+	const sessions = plugin.pomodoroSessions;
+	const snapshot = () => {
+		const manager = sessions?.active(path);
+		if (!manager) return "";
+		const remaining = manager.remaining();
+		const minutes = Math.ceil(remaining / 60);
+		return `${minutes}:${manager.state.duration}:${manager.state.runningSince === undefined}:${remaining < 0}`;
+	};
+	const value = useSyncExternalStore(sessions?.subscribe ?? noFocusSubscription, snapshot);
+	if (!value) return null;
+	const [minutes, duration, paused, overtime] = value.split(":");
+	const progress = overtime === "true" ? 100 : Math.max(0, Math.min(100, (1 - Number(minutes) * 60 / Number(duration)) * 100));
+	return <div className={`tb-pomodoro-circle is-rectangle tb-task-focus ${paused === "true" ? "paused" : ""}`} style={{ "--progress": progress } as React.CSSProperties}>
+		<span>{overtime === "true" ? `+ ${Math.abs(Number(minutes))} min` : `${minutes} min left`}{paused === "true" ? " · Paused" : ""}</span>
+	</div>;
+}
 
 const TaskCardParent: React.FC<TaskCardProps> = (props) => {
 	const {
@@ -561,7 +579,7 @@ const TaskCardParent: React.FC<TaskCardProps> = (props) => {
 		// const eventData: UpdateTaskEventData = { taskID: taskIdKey, state: true };
 		// eventEmitter.emit("UPDATE_TASK", eventData); // Trigger animation
 
-		const condition = await verifySubtasksAndChildtasksAreComplete(plugin, task);
+		const condition = await verifySubtasksAndBlockedByTasksAreComplete(plugin, task);
 		if (condition || isThistaskCompleted) {
 			// if (isTaskNotePresentInTags(taskNoteIdentifierTag, task.tags)) {
 			// 	handleTaskNoteStatusChange(plugin, task);
@@ -601,7 +619,7 @@ const TaskCardParent: React.FC<TaskCardProps> = (props) => {
 			}, 2000);
 
 		} else {
-			new Notice(t("complete-all-child-tasks-before-completing-task"), 5000);
+			new Notice(t("complete-blocked-by-tasks-and-subtasks-first"), 5000);
 			// Reset loading state immediately because we didn't proceed
 			setCardLoadingAnimation(false);
 			// const isTaskCompletedNow = isTaskNote
@@ -681,380 +699,28 @@ const TaskCardParent: React.FC<TaskCardProps> = (props) => {
 		}
 	}
 
-	const handleOpenChildTaskModal = async (event: React.MouseEvent, childTaskId: string) => {
+	const handleOpenBlockedByTaskModal = async (event: React.MouseEvent, blockedByTaskId: string) => {
 		event.stopPropagation();
 		try {
-			const childTask = await plugin.vaultScanner.getTaskFromID(childTaskId);
-			if (!childTask) {
-				bugReporterManagerInsatance.showNotice(5, `Task with ID ${childTaskId} not found in the cache. Please try to search for the task in its source note and try scanning that single note again using the file menu option. If issue still persists after refreshing the board, kindly report this bug to the developer.`, "ERROR : Child task not found in the cache", "TaskCardParent.tsx/handleOpenChildTaskModal");
+			const blockedByTask = await plugin.vaultScanner.getTaskFromID(blockedByTaskId);
+			if (!blockedByTask) {
+				bugReporterManagerInsatance.showNotice(5, `Task with ID ${blockedByTaskId} not found in the cache. Please try to search for the task in its source note and try scanning that single note again using the file menu option. If issue still persists after refreshing the board, kindly report this bug to the developer.`, "ERROR : Blocked by task not found in the cache", "TaskCardParent.tsx/handleOpenBlockedByTaskModal");
 				return;
 			}
 
 			const settingOption = plugin.settings.data.editButtonAction;
 			if (settingOption !== EditButtonMode.NoteInHover) {
-				handleEditTask(plugin, childTask, settingOption);
+				handleEditTask(plugin, blockedByTask, settingOption);
 			} else {
 				event.ctrlKey = true;
-				markdownButtonHoverPreviewEvent(plugin.app, event, childTask[DEFAULT_TASK_CACHE_KEYS.FilePath]);
+				markdownButtonHoverPreviewEvent(plugin.app, event, blockedByTask[DEFAULT_TASK_CACHE_KEYS.FilePath]);
 				event.ctrlKey = false;
 			}
 		} catch (error) {
-			bugReporterManagerInsatance.showNotice(6, "Error opening child task modal", String(error), "TaskCardParent.tsx/handleOpenChildTaskModal");
+			bugReporterManagerInsatance.showNotice(6, "Error opening blocked by task", String(error), "TaskCardParent.tsx/handleOpenBlockedByTaskModal");
 		}
 	}
 
-	const handleMenuButtonClicked = (event: React.MouseEvent) => {
-		event.stopPropagation();
-
-		const taskItemMenu = new Menu();
-
-		taskItemMenu.addItem((item) => {
-			item.setTitle(t("properties"));
-			item.setIsLabel(true);
-		});
-		taskItemMenu.addItem((item) => {
-			item.setIcon("info");
-			item.setTitle(t("status"));
-			const statusMenu = item.setSubmenu()
-
-			const statusOptions = getCustomStatusOptionsForDropdown(
-				plugin.settings.data.customStatuses,
-				{ mode: 'flat' } // Context menus don't support optgroups, use flat
-			);
-
-			// Handle both output types for future-proofing
-			const options = statusOptions.type === 'flat'
-				? statusOptions.options
-				: statusOptions.groups.flatMap(group => group.options);
-
-			options.forEach((status) => {
-				statusMenu.addItem((item) => {
-					// Render status with markdown formatting
-					void MarkdownUIRenderer.safeRender(
-						plugin.app,
-						`- [${status.value}] ${status.label}`,
-						item.titleEl,
-						'',
-						null
-					);
-
-					item.onClick(() => {
-						void updateTaskItemStatus(plugin, task, task, status.value);
-					});
-				});
-			});
-
-			// Optional: Add visual separator groups if using grouped mode
-			if (statusOptions.type === 'grouped') {
-				// Rebuild menu with group separators (requires clearing and re-adding)
-				// Note: Obsidian Menu API doesn't natively support optgroups, 
-				// so this is a visual workaround using disabled items
-			}
-		});
-
-		// Priority submenu
-		taskItemMenu.addItem((item) => {
-			item.setIcon("flag");
-			item.setTitle(t("priority"));
-			const priMenu = item.setSubmenu();
-			const priorityOptions = getPriorityOptionsForDropdown(plugin.settings.data.customPriorities);
-			priorityOptions.forEach((p) => {
-				priMenu.addItem((it) => {
-					it.setTitle(p.text);
-					it.onClick(() => updateTaskItemPriority(plugin, task, task, p.value));
-				});
-			});
-		});
-
-		// Tags editor modal - TODO : It doesnt make sense to build another modal specifically changing the tags, when the TaskEditorModal can itself do this.
-		// taskItemMenu.addItem((item) => {
-		// 	item.setTitle(t("tags"));
-		// 	item.setIcon("tag");
-		// 	item.onClick(() => {
-		// 		const modal = new EditTagsModal(plugin, task.tags || [], (newTags: string[]) => {
-		// 			updateTaskItemTags(plugin, task, task, newTags.map((tg) => (tg.startsWith('#') ? tg : `#${tg}`)));
-		// 		});
-		// 		modal.open();
-		// 	});
-		// });
-
-		// Default and Custom date type properties
-		const menuExcludedProperties = new Set<string>([
-			DEFAULT_TASK_CACHE_KEYS.CreatedDate,
-			DEFAULT_TASK_CACHE_KEYS.CompletedDate,
-			DEFAULT_TASK_CACHE_KEYS.CancelledDate
-		]);
-		plugin.settings.data.taskProperties
-			.filter((property) => !menuExcludedProperties.has(property.key))
-			.filter((property) => property.type === PropertyTypeConfig.date || property.type === PropertyTypeConfig.dateTime)
-			.sort((first, second) => first.rank - second.rank)
-			.forEach((property) => {
-				taskItemMenu.addItem((item) => {
-					item.setTitle(property.name || property.key);
-					if (property.icon) {
-						item.setIcon(property.icon);
-						if (property.color) {
-							item.titleEl.parentElement
-								?.querySelector<HTMLElement>(".menu-item-icon")
-								?.style.setProperty("color", property.color);
-						}
-					}
-					item.onClick(() => {
-						void openDateInputModal(plugin, property.name, (newDate: string) => {
-							updateTaskItemDate(plugin, task, task, property.key, newDate);
-						},
-							task[property.key] === undefined
-								? ""
-								: formatDateStringAsPerSettings(
-									task[property.key] as number ?? "",
-									globalSettings.dateFormat,
-								),
-						)
-					});
-				});
-			});
-
-		// taskItemMenu.addItem((it) => {
-		// 	it.setIcon(TASK_PROPERTIES_TO_ICON_MAPPING.startDate)
-		// 	it.setTitle(t("start-date"));
-		// 	it.onClick(() => {
-		// 		void openDateInputModal(plugin, t("start"), (newDate: string) => {
-		// 			updateTaskItemDate(plugin, task, task, DEFAULT_TASK_CACHE_KEYS.StartDate, newDate);
-		// 		},
-		// 			task[DEFAULT_TASK_CACHE_KEYS.StartDate] === undefined
-		// 				? ""
-		// 				: formatDateStringAsPerSettings(
-		// 					task[DEFAULT_TASK_CACHE_KEYS.StartDate],
-		// 					globalSettings.dateFormat,
-		// 				),
-		// 		)
-		// 	});
-		// });
-		// taskItemMenu.addItem((it) => {
-		// 	it.setIcon("calendar-clock")
-		// 	it.setTitle(t("scheduled-date"));
-		// 	it.onClick(() => {
-		// 		void openDateInputModal(plugin, t("scheduled"), (newDate: string) => {
-		// 			updateTaskItemDate(plugin, task, task, DEFAULT_TASK_CACHE_KEYS.ScheduledDate, newDate);
-		// 		},
-		// 			task[DEFAULT_TASK_CACHE_KEYS.ScheduledDate] === undefined
-		// 				? ""
-		// 				: formatDateStringAsPerSettings(
-		// 					task[DEFAULT_TASK_CACHE_KEYS.ScheduledDate],
-		// 					globalSettings.dateFormat,
-		// 				),
-		// 		)
-		// 	});
-		// });
-		// taskItemMenu.addItem((it) => {
-		// 	it.setIcon("calendar")
-		// 	it.setTitle(t("due-date"));
-		// 	it.onClick(() => {
-		// 		void openDateInputModal(plugin, t("due"), (newDate: string) => {
-		// 			updateTaskItemDate(plugin, task, task, DEFAULT_TASK_CACHE_KEYS.DueDate, newDate);
-		// 		},
-		// 			task[DEFAULT_TASK_CACHE_KEYS.DueDate] === undefined
-		// 				? ""
-		// 				: formatDateStringAsPerSettings(
-		// 					task[DEFAULT_TASK_CACHE_KEYS.DueDate],
-		// 					globalSettings.dateFormat,
-		// 				),
-		// 		)
-		// 	});
-		// });
-
-		// // Reminder item - open prompt for date/time
-		// taskItemMenu.addItem((item) => {
-		// 	item.setIcon("clock");
-		// 	item.setTitle(t("reminder"));
-		// 	item.onClick(() => {
-		// 		const reminder = task[DEFAULT_TASK_CACHE_KEYS.Reminder];
-		// 		const modal = new DateTimePickerModal(
-		// 			plugin,
-		// 			t("reminder"),
-		// 			reminder === undefined
-		// 				? ""
-		// 				: formatDateTimeAsPerSettings(
-		// 					reminder,
-		// 					globalSettings.dateTimeFormat,
-		// 				),
-		// 		);
-		// 		modal.onDateTimeSelected = (dateTime) => { // e.g., "2024-01-15T14:30" or "14:30"
-		// 			updateTaskItemReminder(plugin, task, task, dateTime);
-		// 		};
-		// 		modal.open();
-		// 	});
-		// });
-
-		taskItemMenu.addSeparator();
-
-		taskItemMenu.addItem((item) => {
-			item.setTitle(t("task-actions"));
-			item.setIsLabel(true);
-		});
-		taskItemMenu.addItem((item) => {
-			item.setIcon("copy");
-			item.setTitle(t("copy-task-title"));
-			item.onClick(() => {
-				try {
-					void navigator.clipboard.writeText(
-						cleanTaskTitleLegacy(
-							task,
-							globalSettings.usePipeToSeparateProperties,
-							globalSettings,
-						),
-					);
-					new Notice(t("copy-task-title-successful"));
-				} catch (error) {
-					bugReporterManagerInsatance.addToLogs(
-						125,
-						String(error),
-						"TaskCardParent.tsx/handleMenuButtonClicked/copy-task-title",
-					);
-					new Notice(t("copy-task-title-unsuccessful"));
-				}
-			});
-		});
-		taskItemMenu.addItem((item) => {
-			item.setIcon("square-pen");
-			item.setTitle(t("open-task-editor"));
-			item.onClick(() => {
-				handleEditTask(plugin, task, EditButtonMode.Modal);
-			});
-		});
-
-		if (!Platform.isMobile) {
-			taskItemMenu.addItem((item) => {
-				item.setIcon("square-pen");
-				item.setTitle(t("open-task-editor-in"));
-				const taskEditorMenu = item.setSubmenu();
-				taskEditorMenu.addItem((subItem) => {
-					subItem.setIcon("columns-2");
-					subItem.setTitle(t("right-split"));
-					subItem.onClick(() => handleEditTask(plugin, task, EditButtonMode.ViewInSplitTab));
-				});
-
-				taskEditorMenu.addItem((subItem) => {
-					subItem.setIcon("picture-in-picture-2");
-					subItem.setTitle(t("new-window"));
-					subItem.onClick(() => handleEditTask(plugin, task, EditButtonMode.ViewInWindow));
-				});
-			});
-		}
-
-		taskItemMenu.addSeparator();
-
-		taskItemMenu.addItem((item) => {
-			item.setTitle(t("note-actions"));
-			item.setIsLabel(true);
-		});
-
-		taskItemMenu.addItem((item) => {
-			item.setIcon("file-input");
-			item.setTitle(t("open-note"));
-			item.onClick(() => {
-				handleEditTask(plugin, task, EditButtonMode.NoteInTab)
-			});
-		});
-
-		if (!Platform.isMobile) {
-			taskItemMenu.addItem((item) => {
-				item.setIcon("columns-2");
-				item.setTitle(t("open-note-to-right"));
-				item.onClick(() => {
-					handleEditTask(plugin, task, EditButtonMode.NoteInSplit)
-				});
-			});
-		}
-
-		// Note actions submenu
-		taskItemMenu.addItem((item) => {
-			item.setIcon("file-text");
-			item.setTitle(t("more-note-actions"));
-
-			const submenu = item.setSubmenu();
-
-			// Get the file for the task
-			const file = plugin.app.vault.getAbstractFileByPath(task[DEFAULT_TASK_CACHE_KEYS.FilePath]);
-			if (file instanceof TFile) {
-				// Try to populate with Obsidian's native file menu
-				try {
-					// Trigger the file-menu event to populate with default actions
-					plugin.app.workspace.trigger("file-menu", submenu, file, "file-explorer");
-				} catch (error) {
-					bugReporterManagerInsatance.addToLogs(
-						125,
-						String(error),
-						"TaskCardParent.tsx/handleMenuButtonClicked/more-note-actions",
-					);
-					console.debug("Native file menu not available, using fallback");
-				}
-
-				// Add common file actions (these will either supplement or replace the native menu)
-				submenu.addItem((subItem: MenuItem) => {
-					subItem.setIcon("pencil");
-					subItem.setTitle(t("rename-note"));
-					subItem.onClick(() => {
-						try {
-							// Modal-based rename
-							const currentName = file.basename;
-							void showTextInputModal(plugin.app, {
-								title: t("rename-note"),
-								placeholder: t("rename-note-placeholder"),
-								initialValue: currentName,
-							}).then((newName: string | null) => {
-								if (newName && newName.trim() !== "" && newName !== currentName) {
-									// Ensure the new name has the correct extension
-									const extension = file.extension;
-									const finalName = newName.endsWith(`.${extension}`)
-										? newName
-										: `${newName}.${extension}`;
-
-									// Construct the new path
-									const newPath = file.parent
-										? `${file.parent.path}/${finalName}`
-										: finalName;
-
-									// Rename the file
-									void plugin.app.vault.rename(file, newPath);
-									new Notice("File renamed successfully.");
-								}
-							})
-
-						} catch (error) {
-							new Notice("There was an error while renaming the file.");
-							bugReporterManagerInsatance.addToLogs(
-								125,
-								String(error),
-								"TaskCardParent.tsx/handleMenuButtonClicked/renaming",
-							);
-						}
-					});
-				});
-
-				submenu.addItem((subItem: MenuItem) => {
-					subItem.setIcon("trash");
-					subItem.setTitle(t("delete-note"));
-					subItem.onClick(() => {
-						void plugin.app.fileManager.trashFile(file).then(() => {
-							new Notice("File deleted successfully. Moved to system trash.");
-						}).catch((error) => {
-							bugReporterManagerInsatance.addToLogs(
-								125,
-								String(error),
-								"TaskCardParent.tsx/handleMenuButtonClicked/renaming/trashFile",
-							);
-						})
-					});
-				});
-			}
-		});
-
-		// Use native event if available (React event has nativeEvent property)
-		taskItemMenu.showAtMouseEvent(
-			(event instanceof MouseEvent ? event : event.nativeEvent)
-		);
-	}
 
 	// Handlers for drag and drop
 	const handleDragStart = useCallback((e: React.DragEvent<HTMLDivElement>) => {
@@ -1305,54 +971,54 @@ const TaskCardParent: React.FC<TaskCardProps> = (props) => {
 		}
 	};
 
-	// State to hold child tasks data
-	const [childTasksData, setChildTasksData] = useState<Record<string, taskItem | undefined>>({});
+	// State to hold blocked by tasks data
+	const [blockedByTasksData, setBlockedByTasksData] = useState<Record<string, taskItem | undefined>>({});
 
-	// Effect to load child tasks asynchronously
+	// Effect to load blocked by tasks asynchronously
 	useEffect(() => {
-		if (task?.[DEFAULT_TASK_CACHE_KEYS.Dependencies] && task[DEFAULT_TASK_CACHE_KEYS.Dependencies].length > 0) {
-			const loadChildTasks = () => {
-				const childTasksMap: Record<string, taskItem | undefined> = {};
-				void Promise.all((task?.[DEFAULT_TASK_CACHE_KEYS.Dependencies] ?? []).map(async (dependsOnId) => {
-					const childTask = await plugin.vaultScanner.getTaskFromID(dependsOnId);
-					childTasksMap[dependsOnId] = childTask;
+		if (task?.[DEFAULT_TASK_CACHE_KEYS.BlockedByTasks] && task[DEFAULT_TASK_CACHE_KEYS.BlockedByTasks].length > 0) {
+			const loadBlockedByTasks = () => {
+				const blockedByTasksMap: Record<string, taskItem | undefined> = {};
+				void Promise.all((task?.[DEFAULT_TASK_CACHE_KEYS.BlockedByTasks] ?? []).map(async (dependsOnId) => {
+					const blockedByTask = await plugin.vaultScanner.getTaskFromID(dependsOnId);
+					blockedByTasksMap[dependsOnId] = blockedByTask;
 				}));
-				setChildTasksData(childTasksMap);
+				setBlockedByTasksData(blockedByTasksMap);
 			};
-			void loadChildTasks();
+			void loadBlockedByTasks();
 		} else {
-			setChildTasksData({});
+			setBlockedByTasksData({});
 		}
-	}, [task[DEFAULT_TASK_CACHE_KEYS.Dependencies]]);
+	}, [task[DEFAULT_TASK_CACHE_KEYS.BlockedByTasks]]);
 
-	const renderChildTasks = () => {
+	const renderBlockedByTasks = () => {
 		try {
-			// Render only if the last viewed history is Kanban and there are child tasks
-			if (activeViewType === viewTypeNames.kanban && task?.[DEFAULT_TASK_CACHE_KEYS.Dependencies] && task[DEFAULT_TASK_CACHE_KEYS.Dependencies].length > 0) {
+			// Render only if the last viewed history is Kanban and there are blocked by tasks
+			if (activeViewType === viewTypeNames.kanban && task?.[DEFAULT_TASK_CACHE_KEYS.BlockedByTasks] && task[DEFAULT_TASK_CACHE_KEYS.BlockedByTasks].length > 0) {
 				return (
 					<div className="taskItemChildTasksSection">
-						{/* Placeholder for future child tasks rendering */}
+						{/* Placeholder for future blocked by tasks rendering */}
 						<div className="taskItemChildTasks">
-							{task?.[DEFAULT_TASK_CACHE_KEYS.Dependencies] && task?.[DEFAULT_TASK_CACHE_KEYS.Dependencies].map((dependsOnId) => {
-								const childTask = childTasksData[dependsOnId];
-								if (!childTask) return null; // Skip if child task not found in cache
+							{task?.[DEFAULT_TASK_CACHE_KEYS.BlockedByTasks] && task?.[DEFAULT_TASK_CACHE_KEYS.BlockedByTasks].map((dependsOnId) => {
+								const blockedByTask = blockedByTasksData[dependsOnId];
+								if (!blockedByTask) return null; // Skip if blocked by task not found in cache
 
 								const isThisATaskNote = isTaskNotePresentInTags(taskNoteIdentifierTag, task[DEFAULT_TASK_CACHE_KEYS.Tags]);
-								// Render each child task with a link to open it in the modal
-								const isChildTaskCompleted = isThisATaskNote ? isTaskCompleted(childTask[DEFAULT_TASK_CACHE_KEYS.Status], true, plugin.settings) : isTaskCompleted(childTask[DEFAULT_TASK_CACHE_KEYS.Status], false, plugin.settings);
-								const depTaskTitle = childTask[DEFAULT_TASK_CACHE_KEYS.Title] || `There was an error fetching the task with ID: ${dependsOnId}`;
+								// Render each blocked by task with a link to open it in the modal
+								const isBlockedByTaskCompleted = isThisATaskNote ? isTaskCompleted(blockedByTask[DEFAULT_TASK_CACHE_KEYS.Status], true, plugin.settings) : isTaskCompleted(blockedByTask[DEFAULT_TASK_CACHE_KEYS.Status], false, plugin.settings);
+								const depTaskTitle = blockedByTask[DEFAULT_TASK_CACHE_KEYS.Title] || `There was an error fetching the task with ID: ${dependsOnId}`;
 
 								// Simple version just showing the ID and a symbol
 								return (
 									<div key={`${task[DEFAULT_TASK_CACHE_KEYS.ID]}-dep-${dependsOnId}`} className="taskItemChildTask">
-										<div className='taskItemChildTaskContent' onClick={(event) => void handleOpenChildTaskModal(event, dependsOnId)}>
-											<span className='taskItemChildTaskSymbol' role="img" aria-label={t("child-task")}>{isChildTaskCompleted ? TASKS_PLUGIN_DEFAULT_SYMBOLS.dependsOnCompletedSymbol : TASKS_PLUGIN_DEFAULT_SYMBOLS.dependsOnSymbol}</span>
+										<div className='taskItemChildTaskContent' onClick={(event) => void handleOpenBlockedByTaskModal(event, dependsOnId)}>
+											<span className='taskItemChildTaskSymbol' role="img" aria-label={t("blocked-by-task")}>{isBlockedByTaskCompleted ? TASKS_PLUGIN_DEFAULT_SYMBOLS.dependsOnCompletedSymbol : TASKS_PLUGIN_DEFAULT_SYMBOLS.dependsOnSymbol}</span>
 											<span
-												className={`taskItemChildTaskTitleText${isChildTaskCompleted ? '-completed' : ''}`}
+												className={`taskItemChildTaskTitleText${isBlockedByTaskCompleted ? '-completed' : ''}`}
 												aria-label={depTaskTitle.slice(6)}
 											>
 												{cleanTaskTitleLegacy(
-													childTask,
+													blockedByTask,
 													globalSettings.usePipeToSeparateProperties,
 													globalSettings,
 												)}
@@ -1366,7 +1032,7 @@ const TaskCardParent: React.FC<TaskCardProps> = (props) => {
 				return null;
 			}
 		} catch (error) {
-			bugReporterManagerInsatance.addToLogs(10, error as string, "TaskCardParent.tsx/renderChildTasks");
+			bugReporterManagerInsatance.addToLogs(10, error as string, "TaskCardParent.tsx/renderBlockedByTasks");
 			return null;
 		}
 	};
@@ -1374,7 +1040,7 @@ const TaskCardParent: React.FC<TaskCardProps> = (props) => {
 	// Memoize the render functions to prevent unnecessary re-renders
 	const memoizedRenderHeader = useMemo(() => renderHeader(), [propertiesVisibleInUIsafe, task, globalSettings.taskCardStyle, globalSettings.taskProperties, globalSettings.tagColors, globalSettings.tagColorsType, activeViewType, kanbanViewData, columnData]);
 	const memoizedRenderSubTasks = useMemo(() => renderSubTasks(), [propertiesVisibleInUIsafe, task[DEFAULT_TASK_CACHE_KEYS.Body], showSubtasks]);
-	const memoizedRenderChildTasks = useMemo(() => renderChildTasks(), [task[DEFAULT_TASK_CACHE_KEYS.Dependencies], childTasksData]);
+	const memoizedRenderBlockedByTasks = useMemo(() => renderBlockedByTasks(), [task[DEFAULT_TASK_CACHE_KEYS.BlockedByTasks], blockedByTasksData]);
 	// const memoizedRenderFooter = useMemo(() => renderFooter(), [plugin.settings.data.showFooter, task.completed, universalDate, task.time]);
 
 	const isCardDraggable = (Platform.isDesktopApp || dragDropTasksManagerInsatance.shouldEnableTouchDrag()) && activeViewType === viewTypeNames.kanban;
@@ -1390,7 +1056,7 @@ const TaskCardParent: React.FC<TaskCardProps> = (props) => {
 				key={taskIdKey}
 				style={{ backgroundColor: getCardBgBasedOnTag() }}
 				onDoubleClick={handleDoubleClickOnCard}
-				onContextMenu={handleMenuButtonClicked}
+				onContextMenu={(event) => showTaskContextMenu(plugin, task, event)}
 				draggable={isCardDraggable}
 				onDragStart={handleDragStart}
 				onDragEnd={handleDragEnd}
@@ -1491,9 +1157,9 @@ const TaskCardParent: React.FC<TaskCardProps> = (props) => {
 							</div>
 						)}
 
-						{propertiesVisibleInUIsafe.includes(DEFAULT_TASK_CACHE_KEYS.Dependencies) && (
+						{propertiesVisibleInUIsafe.includes(DEFAULT_TASK_CACHE_KEYS.BlockedByTasks) && (
 							<>
-								{memoizedRenderChildTasks}
+								{memoizedRenderBlockedByTasks}
 							</>
 						)}
 					</div>
@@ -1509,6 +1175,7 @@ const TaskCardParent: React.FC<TaskCardProps> = (props) => {
 						</div>
 					</div>
 
+					{propertiesVisibleInUIsafe.includes(DEFAULT_TASK_CACHE_KEYS.PomodoroProgress) && isTaskNote && <TaskFocusProgress plugin={plugin} path={task.filePath} />}
 				</div>
 			</div>
 		</div>

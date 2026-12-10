@@ -6,10 +6,7 @@ import {
 	parseDateOnlyValue,
 	parseDateTimeValue,
 } from "../utils/DateTimeCalculations.js";
-import {
-	DEFAULT_DATE_FORMAT,
-	DEFAULT_DATE_TIME_FORMAT,
-} from "./Constants.js";
+import { DEFAULT_DATE_FORMAT, DEFAULT_DATE_TIME_FORMAT } from "./Constants.js";
 
 export interface taskLocation {
 	startLine: number; // The line number where the task starts
@@ -78,7 +75,9 @@ export function coerceCustomTaskPropertyValue(
 				if (typeof value !== "string") return undefined;
 				const dateOnlyValue = parseDateOnlyValue(
 					value,
-					preferredDateFormat ?? fallbackDateFormat ?? DEFAULT_DATE_FORMAT,
+					preferredDateFormat ??
+						fallbackDateFormat ??
+						DEFAULT_DATE_FORMAT,
 				);
 				return dateOnlyValue && Number.isFinite(dateOnlyValue.getTime())
 					? dateOnlyValue.getTime()
@@ -118,6 +117,15 @@ export function coerceCustomTaskPropertyValue(
 	}
 }
 
+export interface TaskTimeSession {
+	startTime: string;
+	endTime?: string;
+	pauseTotal?: number;
+}
+
+/** Summary in whole seconds, followed by the task note’s recorded sessions. */
+export type TaskTimeEntries = [{ totalTimeSpent: number }, ...TaskTimeSession[]];
+
 export interface oldTaskItem {
 	// Essential properties
 	[DEFAULT_TASK_CACHE_KEYS.ID]: string; // This is a temporary random generated number only used for rendering purposes. This should not be used as an unique identifier.
@@ -133,14 +141,24 @@ export interface oldTaskItem {
 	[DEFAULT_TASK_CACHE_KEYS.Tags]?: string[];
 	[DEFAULT_TASK_CACHE_KEYS.FrontMatterTags]?: string[]; // Tags extracted from frontmatter
 	[DEFAULT_TASK_CACHE_KEYS.Time]?: string;
+	[DEFAULT_TASK_CACHE_KEYS.TimeEntries]?: TaskTimeEntries;
+	[DEFAULT_TASK_CACHE_KEYS.Duration]?: number;
 	[DEFAULT_TASK_CACHE_KEYS.CreatedDate]?: number;
 	[DEFAULT_TASK_CACHE_KEYS.StartDate]?: number;
+	[DEFAULT_TASK_CACHE_KEYS.EndDate]?: number;
 	[DEFAULT_TASK_CACHE_KEYS.ScheduledDate]?: number;
 	[DEFAULT_TASK_CACHE_KEYS.DueDate]?: number;
 	[DEFAULT_TASK_CACHE_KEYS.CompletedDate]?: number;
 	[DEFAULT_TASK_CACHE_KEYS.CancelledDate]?: number;
+	[DEFAULT_TASK_CACHE_KEYS.SkippedDate]?: number;
 	[DEFAULT_TASK_CACHE_KEYS.Reminder]?: number; // Epoch milliseconds.
-	[DEFAULT_TASK_CACHE_KEYS.Dependencies]?: string[]; // Array of task IDs that this task depends on
+	[DEFAULT_TASK_CACHE_KEYS.BlockedByTasks]?: string[]; // Array of task IDs that this task depends on
+	[DEFAULT_TASK_CACHE_KEYS.Recurrence]?: string;
+	/** Original universal day of an occurrence, even when its displayed date moves. */
+	recurrenceInstance?: string;
+	/** Serialized Google event link from task-note frontmatter. */
+	googleCalendarEvent?: string;
+	recurrenceAnchor?: "scheduled" | "completion";
 	// onCompletion?: number;
 }
 
@@ -151,16 +169,17 @@ export interface oldTaskItem {
  * Date and date-time cache fields use epoch milliseconds.
  */
 export type taskItem = oldTaskItem &
-	Record<string, CustomTaskPropertyValueType | taskLocation | undefined>;
+	Record<string, CustomTaskPropertyValueType | taskLocation | TaskTimeEntries | undefined>;
 
 /**
  * An interface to build a cache for a task object with default
  * properties as well as user's custom properties.
  */
 export type taskItemWithCustomProperties = oldTaskItem &
-	Record<string, CustomTaskPropertyValueType | taskLocation | undefined>;
+	Record<string, CustomTaskPropertyValueType | taskLocation | TaskTimeEntries | undefined>;
 
 export interface customFrontmatterCache extends FrontMatterCache {
+	timeEntries?: unknown;
 	title?: string;
 	status?: string;
 	priority?: string | number;

@@ -221,7 +221,7 @@ export const cleanTaskTitleSelectively = (
 
 	// Remove reminder if it's in the hidden properties list
 	if (
-		hiddenProperties.includes(DEFAULT_TASK_CACHE_KEYS.Dependencies) ||
+		hiddenProperties.includes(DEFAULT_TASK_CACHE_KEYS.BlockedByTasks) ||
 		globalSetting.showTaskWithoutMetadata
 	) {
 		const reminderRegex =
@@ -280,6 +280,7 @@ export const cleanTaskTitleLegacy = (
 
 		for (const property of globalSettings.taskProperties) {
 			if (
+				isTaskPropertyKey(property, DEFAULT_TASK_CACHE_KEYS.Recurrence) ||
 				isTaskPropertyKey(property, DEFAULT_TASK_CACHE_KEYS.Title) ||
 				isTaskPropertyKey(property, DEFAULT_TASK_CACHE_KEYS.Body) ||
 				isTaskPropertyKey(property, DEFAULT_TASK_CACHE_KEYS.Status) ||
@@ -564,6 +565,7 @@ export const getSanitizedTaskContent = (
 
 	for (const property of globalSettings.taskProperties) {
 		if (
+			isTaskPropertyKey(property, DEFAULT_TASK_CACHE_KEYS.Recurrence) ||
 			isTaskPropertyKey(property, DEFAULT_TASK_CACHE_KEYS.Title) ||
 			isTaskPropertyKey(property, DEFAULT_TASK_CACHE_KEYS.Body) ||
 			isTaskPropertyKey(property, DEFAULT_TASK_CACHE_KEYS.Status) ||
@@ -951,6 +953,15 @@ export const sanitizeTime = (
 	// Match all three formats
 
 	// Match both the time formats
+	// A cleared picker should remove the field instead of writing an empty time marker.
+	if (!newTime.trim()) {
+		const withoutLeadingRange = title.replace(
+			/^(\s*[-*+]\s+\[[^\n]\]\s*)\d{2}:\d{2}\s*-\s*\d{2}:\d{2}(?=\s|$)[ \t]*/,
+			"$1",
+		);
+		return removeTimeProperty(withoutLeadingRange, globalSettings.taskProperties).trimEnd();
+	}
+
 	const timeAtStartMatch = title.match(timeAtStartRegex);
 	// const timeFormatMatch = title.match(timeFormatsRegex);
 
@@ -1143,8 +1154,14 @@ function findTaskPropertyMatch(
 	}
 
 	if (property.emoji) {
+		const clock = property.type === PropertyTypeConfig.dateTime
+			? "(?:[ \t]+\\d{1,2}:\\d{2}(?::\\d{2})?(?:[ \t]*[aApP][mM])?)?"
+			: "";
+		const valuePattern = property.key === String(DEFAULT_TASK_CACHE_KEYS.BlockedByTasks)
+			? "[a-zA-Z0-9_-]+(?:[ \t]*,[ \t]*[a-zA-Z0-9_-]+)*"
+			: `[^\\s]+${clock}`;
 		const pattern = new RegExp(
-			`(^|\\s)${escapeTaskPropertyRegex(property.emoji)}\\uFE0F? ?[^\\s]+`,
+			`(^|\\s)${escapeTaskPropertyRegex(property.emoji)}\\uFE0F?[ \t]*${valuePattern}`,
 		);
 		const match = pattern.exec(title);
 		if (match && typeof match.index === "number") {
@@ -1225,20 +1242,24 @@ function formatTaskProperty(
 	property: SupportedPropertiesConfig,
 	value: unknown,
 ): string {
-	const formattedValue = formatTaskPropertyValue(
-		globalSettings,
-		property,
-		value,
-	);
+	const formattedValue = formatTaskPropertyValue(globalSettings, property, value);
+	const namedValue = (delimiter: ")" | "]") =>
+		formattedValue.includes(delimiter) || /^["']|\r|\n/.test(formattedValue)
+			? JSON.stringify(formattedValue).replaceAll(delimiter, delimiter === ")" ? "\\u0029" : "\\u005d")
+			: formattedValue;
+	// Emoji values end at whitespace. Use the named field for custom values
+	// that cannot be read back as a single token.
+	const useNamedField = !property.default && (!property.emoji ||
+		((property.type === PropertyTypeConfig.text || property.type === PropertyTypeConfig.list) && /\s/.test(formattedValue)));
 	switch (globalSettings.taskPropertyFormat) {
 		case taskPropertyFormatOptions.dataviewPlugin:
-			return `[${property.id}:: ${formattedValue}]`;
+			return `[${property.id}:: ${namedValue("]")}]`;
 		case taskPropertyFormatOptions.obsidianNative:
-			return `@${property.id}(${formattedValue})`;
+			return `@${property.id}(${namedValue(")")})`;
 		case taskPropertyFormatOptions.tasksPlugin:
-			return property.emoji ? `${property.emoji} ${formattedValue}` : "";
+			return useNamedField ? `@${property.id}(${namedValue(")")})` : property.emoji ? `${property.emoji} ${formattedValue}` : "";
 		default:
-			return property.emoji ? `${property.emoji}${formattedValue}` : "";
+			return useNamedField ? `@${property.id}(${namedValue(")")})` : property.emoji ? `${property.emoji}${formattedValue}` : "";
 	}
 }
 
@@ -1252,6 +1273,7 @@ export const sanitizeTaskProperty = (
 	newValue: unknown,
 	cursorLocation?: cursorLocationInterface,
 ): string => {
+	if (propertyKey === DEFAULT_TASK_CACHE_KEYS.Recurrence) return taskTitle;
 	const property = globalSettings.taskProperties.find(
 		(candidate) => candidate.key === propertyKey,
 	);
@@ -1511,12 +1533,12 @@ export const sanitizeReminder = (
 };
 
 /**
- * @deprecated Use {@link sanitizeTaskProperty} with the Dependencies property key.
+ * @deprecated Use {@link sanitizeTaskProperty} with the BlockedByTasks property key.
  * @param globalSettings - The global settings data.
  * @param title - The title of the task.
  * @param dependesOnIds - The IDs of the tasks that this task depends on.
- * @param cursorLocation - (Optional) The cursor location to insert the dependsOn at a specific position.
- * @returns The sanitized title string with the updated "dependsOn" section.
+ * @param cursorLocation - (Optional) The cursor location to insert the blockedByTasks at a specific position.
+ * @returns The sanitized title string with the updated "blockedByTasks" section.
  */
 export const sanitizeDependsOn = (
 	globalSettings: globalSettingsData,
@@ -1527,7 +1549,7 @@ export const sanitizeDependsOn = (
 	return sanitizeTaskProperty(
 		globalSettings,
 		title,
-		DEFAULT_TASK_CACHE_KEYS.Dependencies,
+		DEFAULT_TASK_CACHE_KEYS.BlockedByTasks,
 		dependesOnIds,
 		cursorLocation,
 	);

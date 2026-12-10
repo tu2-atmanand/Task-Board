@@ -494,9 +494,9 @@ export class AdvancedFilterer {
 // 				: "";
 // 		case "reminder":
 // 			return task?.[DEFAULT_TASK_CACHE_KEYS.Reminder] || "";
-// 		case "dependsOn":
-// 		case "dependencies":
-// 			return task?.[DEFAULT_TASK_CACHE_KEYS.Dependencies] || [];
+// 		case "blockedByTasks":
+// 		case "blockedByTasks":
+// 			return task?.[DEFAULT_TASK_CACHE_KEYS.BlockedByTasks] || [];
 // 		default:
 // 			// Handle tag properties like "tags.myTag"
 // 			if (property.startsWith("tags.")) {

@@ -1,3 +1,4 @@
+import { describeRule } from "../../../core/managers/Recurrence/Rule.js";
 import { createElement, type ReactNode } from "react";
 import { setIcon } from "obsidian";
 import { t } from "../../../utils/lang/helper.js";
@@ -29,7 +30,7 @@ const NON_FOOTER_PROPERTIES = new Set<string>([
 	DEFAULT_TASK_CACHE_KEYS.SubTasks,
 	DEFAULT_TASK_CACHE_KEYS.Description,
 	DEFAULT_TASK_CACHE_KEYS.Tags,
-	DEFAULT_TASK_CACHE_KEYS.Dependencies,
+	DEFAULT_TASK_CACHE_KEYS.BlockedByTasks,
 	DEFAULT_TASK_CACHE_KEYS.TaskLocation,
 	DEFAULT_TASK_CACHE_KEYS.FrontMatterTags,
 	DEFAULT_TASK_CACHE_KEYS.Checkbox,
@@ -66,6 +67,10 @@ export function getTaskCardFooterProperties(
 			);
 
 			if (valueNtype.propertyValue === undefined) return [];
+			if (property.key === DEFAULT_TASK_CACHE_KEYS.Recurrence && typeof valueNtype.propertyValue === "string") {
+				const suffix = task.recurrenceAnchor === "completion" ? " · After completion" : "";
+				return [{ property, value: describeRule(valueNtype.propertyValue) + suffix }];
+			}
 
 			if (
 				valueNtype.propertyType === PropertyTypeConfig.date ||
@@ -119,6 +124,7 @@ export function renderTaskCardFooter(
 	options: TaskCardFooterComponentOptions,
 	properties: TaskCardFooterPropertyValue[],
 	style: TaskCardFooterStyle,
+	element: "div" | "span" = "div",
 ): ReactNode {
 	const rootClass =
 		style === "emoji"
@@ -134,14 +140,14 @@ export function renderTaskCardFooter(
 		);
 	}
 
-	return createElement("div", {
+	return createElement(element, {
 		className: rootClass,
-		ref: (container: HTMLDivElement | null): void => {
+		ref: (container: HTMLElement | null): void => {
 			if (!container) return;
 			container.empty();
 
 			for (const { property, value } of properties) {
-				const propertyContainer = container.createDiv({
+				const propertyContainer = container.createEl(element, {
 					cls:
 						style === "emoji"
 							? "taskItemFooterPropertyContainer_EmojiStyle"
@@ -152,7 +158,7 @@ export function renderTaskCardFooter(
 				if (style === "icons" && property.color) {
 					propertyContainer.style.borderColor = property.color;
 				}
-				const label = propertyContainer.createDiv({
+				const label = propertyContainer.createEl(element, {
 					cls:
 						style === "emoji"
 							? "taskItemFooterPropertyContainerLabel_EmojiStyle"
@@ -177,7 +183,7 @@ export function renderTaskCardFooter(
 					});
 				}
 
-				propertyContainer.createDiv({
+				propertyContainer.createEl(element, {
 					cls: "taskItemFooterPropertyContainerValue",
 					text: value,
 				});

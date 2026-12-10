@@ -1,6 +1,6 @@
 // /src/utils/ScanningVaults.ts
 
-import { App, Notice, TAbstractFile, TFile, TFolder } from "obsidian";
+import { App, Notice, TAbstractFile, TFile, TFolder, getFrontMatterInfo, parseYaml } from "obsidian";
 import { t } from "i18next";
 import type TaskBoard from "../../../main.js";
 import {
@@ -9,6 +9,7 @@ import {
 } from "../../interfaces/Enums.js";
 import { globalSettingsData } from "../../interfaces/GlobalSettings.js";
 import {
+	type customFrontmatterCache,
 	jsonCacheData,
 	taskItem,
 	taskItemWithCustomProperties,
@@ -154,6 +155,7 @@ export default class VaultScanner {
 	async extractTasksFromFile(
 		file: TFile,
 		scanFilters: VaultScannnerFilters,
+		readCurrentFrontmatter = false,
 	): Promise<string> {
 		try {
 			const userConfiguredDateFormat =
@@ -168,6 +170,14 @@ export default class VaultScanner {
 
 			const lines = fileContent.split("\n");
 
+			// Extract frontmatter from the file
+			let frontmatter = extractFrontmatterFromFile(this.plugin, file);
+			if (readCurrentFrontmatter) {
+				// A plugin edit can finish before Obsidian indexes the new properties.
+				const info = getFrontMatterInfo(fileContent);
+				frontmatter = info.exists ? (parseYaml(info.frontmatter) as customFrontmatterCache | null) ?? undefined : undefined;
+			}
+
 			const oldPendingFileCache =
 				this.tasksCache.Pending[fileNameWithPath];
 			const oldCompletedFileCache =
@@ -175,9 +185,6 @@ export default class VaultScanner {
 
 			this.tasksCache.Pending[fileNameWithPath] = [];
 			this.tasksCache.Completed[fileNameWithPath] = [];
-
-			// Extract frontmatter from the file
-			const frontmatter = extractFrontmatterFromFile(this.plugin, file);
 
 			/**
 			 * @deprecated v1.9.0
@@ -237,8 +244,20 @@ export default class VaultScanner {
 				)
 			) {
 				// Extract properties from frontmatter
+				// The vault modify event can arrive before Obsidian updates its metadata cache.
+				// Use the contents already read above for the tracked sessions.
+				let timeEntries = frontmatter.timeEntries;
+				if (timeEntries !== undefined || fileContent.includes(DEFAULT_TASK_CACHE_KEYS.TimeEntries)) {
+					const info = getFrontMatterInfo(fileContent);
+					try {
+						const current = info.exists ? parseYaml(info.frontmatter) as customFrontmatterCache | null : null;
+						timeEntries = current?.timeEntries;
+					} catch {
+						// Keep the last indexed value while the note's frontmatter is invalid.
+					}
+				}
 				const taskNoteProperties = extractTaskNoteProperties(
-					frontmatter,
+					{ ...frontmatter, timeEntries },
 					this.plugin.settings,
 				);
 				if (
@@ -635,6 +654,7 @@ export default class VaultScanner {
 	async extractTasksFromFiles(
 		files: (TFile | null)[],
 		showNotice: boolean,
+		readCurrentFrontmatter = false,
 	): Promise<boolean> {
 		if (!files || files.length === 0) {
 			return true;
@@ -656,6 +676,7 @@ export default class VaultScanner {
 					isFileScanned = await this.extractTasksFromFile(
 						file,
 						scanFilters,
+						readCurrentFrontmatter,
 					);
 				} else {
 					if (showNotice) {
@@ -908,7 +929,7 @@ export default class VaultScanner {
 				newId = this.generateTaskId();
 				task[DEFAULT_TASK_CACHE_KEYS.LegacyID] = newId;
 			}
-			void updateFrontmatterInMarkdownFile(this.plugin, task, true);
+			if (!await updateFrontmatterInMarkdownFile(this.plugin, task, true)) return undefined;
 
 			return newId;
 		}

@@ -131,19 +131,21 @@ export const taskItemKeyToNameMapping: { [key: string]: string } = {
 	[DEFAULT_TASK_CACHE_KEYS.Reminder]: "Reminder",
 	[DEFAULT_TASK_CACHE_KEYS.CreatedDate]: "Created date",
 	[DEFAULT_TASK_CACHE_KEYS.StartDate]: "Start date",
+	[DEFAULT_TASK_CACHE_KEYS.EndDate]: "End date",
 	[DEFAULT_TASK_CACHE_KEYS.ScheduledDate]: "Scheduled date",
 	[DEFAULT_TASK_CACHE_KEYS.DueDate]: "Due date",
 	[DEFAULT_TASK_CACHE_KEYS.CompletedDate]: "Completed date",
 	[DEFAULT_TASK_CACHE_KEYS.CancelledDate]: "Cancelled date",
-	[DEFAULT_TASK_CACHE_KEYS.Dependencies]: "Depends on",
+	[DEFAULT_TASK_CACHE_KEYS.BlockedByTasks]: "Blocked by tasks",
 	[DEFAULT_TASK_CACHE_KEYS.FilePath]: "Source file",
 	[DEFAULT_TASK_CACHE_KEYS.FrontMatterTags]: "Frontmatter tags",
 	[DEFAULT_TASK_CACHE_KEYS.TaskLocation]: "Task location",
+	[DEFAULT_TASK_CACHE_KEYS.Recurrence]: "Recurrence",
+	[DEFAULT_TASK_CACHE_KEYS.Duration]: "Duration",
 
 	// Below properties are not supported yet but will be implemented soon.
 	[DEFAULT_TASK_CACHE_KEYS.LastModified]: "Last modified",
 	[DEFAULT_TASK_CACHE_KEYS.OnCompletion]: "On completion",
-	[DEFAULT_TASK_CACHE_KEYS.Recurrence]: "Recurrence",
 };
 
 export const columnTypeAndNameMapping: { [key: string]: string } = {

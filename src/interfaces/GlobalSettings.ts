@@ -1,5 +1,5 @@
 import { TASKS_PLUGIN_DEFAULT_SYMBOLS } from "../utils/regular_expressions/TasksPluginRegularExpr.js";
-import { Filter } from "./BoardConfigs.js";
+import { ESSENTIAL_VISIBLE_TASK_PROPERTIES, Filter } from "./BoardConfigs.js";
 import {
 	DEFAULT_DATE_FORMAT,
 	DEFAULT_DATE_TIME_FORMAT,
@@ -97,8 +97,22 @@ export interface CustomPriority {
 	desc?: string;
 }
 
-export interface RecurrenceConfigs {
-	frequency: string; // Daily, Weekly, Monthly, Yearly
+export enum TimeEstimatePropertyTypes {
+	StartAndEndTime = "startAndEndTime",
+	Duration = "duration",
+}
+
+export enum TaskTypes {
+	InlineTask = "inlineTask",
+	NoteTask = "noteTask",
+}
+
+export enum CalendarNewItem {
+	AskEveryTime = "askEveryTime",
+	InlineTask = "inlineTask",
+	NoteTask = "noteTask",
+	SelectExisting = "selectExisting",
+	TimeEntry = "timeEntry",
 }
 
 export interface TaskBoardAction {
@@ -117,6 +131,11 @@ export interface taskBoardFilesRegistryType {
 	};
 }
 
+export interface pomodoroSessionsEntry {
+	taskId: string;
+	filepath: string;
+}
+
 export interface globalSettingsData {
 	// General Tab
 	scanFilters: VaultScannnerFilters;
@@ -130,6 +149,7 @@ export interface globalSettingsData {
 	safeGuardFeature: boolean;
 
 	// All UI Tab
+	taskEditorDefaultTaskType: TaskTypes;
 	taskEditorVisibleProperties: string[];
 	taskCardStyle: taskCardStyleNames;
 	showTaskWithoutMetadata: boolean;
@@ -144,8 +164,11 @@ export interface globalSettingsData {
 
 	// Properties Tab
 	taskProperties: SupportedPropertiesConfig[];
+	ganttStartProperty?: string;
+	ganttEndProperty?: string;
 	customStatuses: CustomStatus[];
 	customPriorities: CustomPriority[];
+	timeEstimateProperty: TimeEstimatePropertyTypes;
 
 	// Views
 	//     Map View
@@ -159,6 +182,32 @@ export interface globalSettingsData {
 		animatedEdges: boolean;
 		showMinimap: boolean;
 	};
+
+	calendarView: {
+		newTaskType: CalendarNewItem;
+		calendarShowRecurringOccurrences: boolean;
+		calendarShowCompletedTasks: boolean;
+		calendarShowAllDayRow: boolean;
+		calendarTimeDisplay: "assigned" | "actual" | "both";
+		googleCalendarVaultId?: string;
+		googleCalendarEventColor?: string;
+		autoConvertEventToNote: boolean;
+		syncEventNoteContent: boolean;
+		newNoteFolder: string;
+	};
+
+	// Pomodoro
+	pomodoroInitialDuration: number;
+	pomodoroAutoSelectNextTask: boolean;
+	pomodoroAutoStopTaskOnEndTime: boolean;
+	pomodoroAutoStopTaskOnDurationComplete: boolean;
+	pomodoroAutoClearTaskOnStop: boolean;
+	pomodoroNotifyOnTaskStart: boolean;
+	pomodoroNotifyOnDurationComplete: boolean;
+	pomodoroTimerStyle: "circle" | "rectangle";
+	pomodoroTaskVisibleProperties: string[];
+	activePomodoroSessions: ActivePomodoroSession[];
+	pomodoroStoreNewEntryForPause: boolean;
 
 	// Inline Tasks Tab
 	taskPropertyFormat: taskPropertyFormatOptions;
@@ -327,11 +376,24 @@ const DEFAULT_TASK_PROPERTIES_PRESENTATION: SupportedPropertiesConfig[] = [
 		name: taskItemKeyToNameMapping[DEFAULT_TASK_CACHE_KEYS.Time],
 		desc: "Add a start and end time seperated by hyphen(-).",
 		type: PropertyTypeConfig.time,
-		emoji: TASKS_PLUGIN_DEFAULT_SYMBOLS.duration,
+		emoji: TASKS_PLUGIN_DEFAULT_SYMBOLS.time,
 		icon: TASK_PROPERTIES_TO_ICON_MAPPING[DEFAULT_TASK_CACHE_KEYS.Time],
 		hidePropertyInNotesForInlineTasks: false,
 		defaultValue: "",
 		rank: 6,
+	},
+	{
+		default: true,
+		key: DEFAULT_TASK_CACHE_KEYS.Duration,
+		id: DEFAULT_TASK_CACHE_KEYS.Duration,
+		name: taskItemKeyToNameMapping[DEFAULT_TASK_CACHE_KEYS.Duration],
+		desc: "While using the start-date-time and duration format to provide time estimate value for the task, use this property to add time estimate for the task in minutes.",
+		type: PropertyTypeConfig.numeric,
+		emoji: TASKS_PLUGIN_DEFAULT_SYMBOLS.duration,
+		icon: TASK_PROPERTIES_TO_ICON_MAPPING[DEFAULT_TASK_CACHE_KEYS.Duration],
+		hidePropertyInNotesForInlineTasks: false,
+		defaultValue: 60, // 1 hour default value
+		rank: 7,
 	},
 	{
 		default: true,
@@ -340,11 +402,11 @@ const DEFAULT_TASK_PROPERTIES_PRESENTATION: SupportedPropertiesConfig[] = [
 		name: taskItemKeyToNameMapping[DEFAULT_TASK_CACHE_KEYS.Reminder],
 		desc: "A date-time value when a reminder notification should be sent.",
 		type: PropertyTypeConfig.dateTime,
-		emoji: "",
+		emoji: TASKS_PLUGIN_DEFAULT_SYMBOLS.reminder,
 		icon: TASK_PROPERTIES_TO_ICON_MAPPING[DEFAULT_TASK_CACHE_KEYS.Reminder],
 		hidePropertyInNotesForInlineTasks: false,
 		defaultValue: "",
-		rank: 7,
+		rank: 8,
 	},
 	{
 		default: true,
@@ -359,7 +421,7 @@ const DEFAULT_TASK_PROPERTIES_PRESENTATION: SupportedPropertiesConfig[] = [
 		],
 		hidePropertyInNotesForInlineTasks: false,
 		defaultValue: "",
-		rank: 8,
+		rank: 9,
 	},
 	{
 		default: true,
@@ -374,7 +436,20 @@ const DEFAULT_TASK_PROPERTIES_PRESENTATION: SupportedPropertiesConfig[] = [
 		],
 		hidePropertyInNotesForInlineTasks: false,
 		defaultValue: "",
-		rank: 9,
+		rank: 10,
+	},
+	{
+		default: true,
+		key: DEFAULT_TASK_CACHE_KEYS.EndDate,
+		id: DEFAULT_TASK_CACHE_KEYS.EndDate,
+		name: taskItemKeyToNameMapping[DEFAULT_TASK_CACHE_KEYS.EndDate],
+		desc: "The last day of the task's planned range.",
+		type: PropertyTypeConfig.date,
+		emoji: "🔚",
+		icon: TASK_PROPERTIES_TO_ICON_MAPPING[DEFAULT_TASK_CACHE_KEYS.EndDate],
+		hidePropertyInNotesForInlineTasks: false,
+		defaultValue: "",
+		rank: 10.5,
 	},
 	{
 		default: true,
@@ -389,7 +464,7 @@ const DEFAULT_TASK_PROPERTIES_PRESENTATION: SupportedPropertiesConfig[] = [
 		],
 		hidePropertyInNotesForInlineTasks: false,
 		defaultValue: "",
-		rank: 10,
+		rank: 11,
 	},
 	{
 		default: true,
@@ -402,7 +477,7 @@ const DEFAULT_TASK_PROPERTIES_PRESENTATION: SupportedPropertiesConfig[] = [
 		icon: TASK_PROPERTIES_TO_ICON_MAPPING[DEFAULT_TASK_CACHE_KEYS.DueDate],
 		hidePropertyInNotesForInlineTasks: false,
 		defaultValue: "",
-		rank: 11,
+		rank: 12,
 	},
 	{
 		default: true,
@@ -417,7 +492,7 @@ const DEFAULT_TASK_PROPERTIES_PRESENTATION: SupportedPropertiesConfig[] = [
 		],
 		hidePropertyInNotesForInlineTasks: false,
 		defaultValue: "",
-		rank: 12,
+		rank: 13,
 	},
 	{
 		default: true,
@@ -432,22 +507,22 @@ const DEFAULT_TASK_PROPERTIES_PRESENTATION: SupportedPropertiesConfig[] = [
 		],
 		hidePropertyInNotesForInlineTasks: false,
 		defaultValue: "",
-		rank: 13,
+		rank: 14,
 	},
 	{
 		default: true,
-		key: DEFAULT_TASK_CACHE_KEYS.Dependencies,
-		id: DEFAULT_TASK_CACHE_KEYS.Dependencies,
-		name: taskItemKeyToNameMapping[DEFAULT_TASK_CACHE_KEYS.Dependencies],
-		desc: "A list of all the task ids on which the current task is dependent on. The current task is blocked-by these child-tasks.",
+		key: DEFAULT_TASK_CACHE_KEYS.BlockedByTasks,
+		id: DEFAULT_TASK_CACHE_KEYS.BlockedByTasks,
+		name: taskItemKeyToNameMapping[DEFAULT_TASK_CACHE_KEYS.BlockedByTasks],
+		desc: "Task IDs that must be completed before this task.",
 		type: PropertyTypeConfig.list,
 		emoji: TASKS_PLUGIN_DEFAULT_SYMBOLS.dependsOnSymbol,
 		icon: TASK_PROPERTIES_TO_ICON_MAPPING[
-			DEFAULT_TASK_CACHE_KEYS.Dependencies
+			DEFAULT_TASK_CACHE_KEYS.BlockedByTasks
 		],
 		hidePropertyInNotesForInlineTasks: false,
 		defaultValue: "",
-		rank: 14,
+		rank: 15,
 	},
 	{
 		default: true,
@@ -460,7 +535,22 @@ const DEFAULT_TASK_PROPERTIES_PRESENTATION: SupportedPropertiesConfig[] = [
 		icon: TASK_PROPERTIES_TO_ICON_MAPPING[DEFAULT_TASK_CACHE_KEYS.FilePath],
 		hidePropertyInNotesForInlineTasks: false,
 		defaultValue: "",
-		rank: 15,
+		rank: 16,
+	},
+	{
+		default: true,
+		key: DEFAULT_TASK_CACHE_KEYS.Recurrence,
+		id: DEFAULT_TASK_CACHE_KEYS.Recurrence,
+		name: taskItemKeyToNameMapping[DEFAULT_TASK_CACHE_KEYS.Recurrence],
+		desc: "A repeat rule for task notes.",
+		type: PropertyTypeConfig.text,
+		emoji: "",
+		icon: TASK_PROPERTIES_TO_ICON_MAPPING[
+			DEFAULT_TASK_CACHE_KEYS.Recurrence
+		],
+		hidePropertyInNotesForInlineTasks: false,
+		defaultValue: "",
+		rank: 17,
 	},
 ];
 
@@ -615,10 +705,30 @@ export function migrateLegacyPropertySettings(
 			existingKeys.add(property.id);
 		}
 	}
-	const configuredProperties = savedProperties.map((property) => ({
-		...property,
-		default: property.default ?? builtInKeys.has(property.key),
-	}));
+	const configuredProperties = savedProperties.map((property) => {
+		// A short-lived version renamed the cache key; retain its configured YAML key.
+		const key =
+			property.key === "blockedByTasks" && property.default !== false
+				? DEFAULT_TASK_CACHE_KEYS.BlockedByTasks
+				: property.key;
+		const oldLabel = [
+			"Depends on",
+			"Child tasks",
+			"Blocked by tasks",
+		].includes(property.name);
+		return {
+			...property,
+			key,
+			...(key === String(DEFAULT_TASK_CACHE_KEYS.BlockedByTasks) &&
+				oldLabel && {
+					name: taskItemKeyToNameMapping[
+						DEFAULT_TASK_CACHE_KEYS.BlockedByTasks
+					],
+					desc: "Task IDs that must be completed before this task.",
+				}),
+			default: property.default ?? builtInKeys.has(key),
+		};
+	});
 	const savedByKey = new Map(
 		configuredProperties.map((property) => [property.key, property]),
 	);
@@ -632,12 +742,19 @@ export function migrateLegacyPropertySettings(
 				(item) => item.taskItemKey === defaultProperty.key,
 			);
 			const configured = savedByKey.get(defaultProperty.key);
+			const legacyName = legacy?.property;
+			const propertyName =
+				defaultProperty.key ===
+					String(DEFAULT_TASK_CACHE_KEYS.BlockedByTasks) &&
+				["Depends on", "Child tasks"].includes(legacyName ?? "")
+					? defaultProperty.name
+					: legacyName;
 			return {
 				...defaultProperty,
 				...(legacy && {
 					id: legacy.key,
 					rank: legacy.index + 1,
-					name: legacy.property || defaultProperty.name,
+					name: propertyName || defaultProperty.name,
 				}),
 				...configured,
 				default: true,
@@ -854,11 +971,23 @@ export const DEFAULT_SETTINGS: PluginDataJson = {
 			renderVisibleNodes: false,
 			edgeType: mapViewEdgeType.bezier,
 		},
+		calendarView: {
+			newTaskType: CalendarNewItem.AskEveryTime,
+			calendarShowRecurringOccurrences: false,
+			calendarShowCompletedTasks: true,
+			calendarShowAllDayRow: true,
+			calendarTimeDisplay: "assigned",
+			autoConvertEventToNote: false,
+			syncEventNoteContent: false,
+			newNoteFolder: "Meta/Task_Board/Task_Notes/Google_Events",
+		},
 		taskBoardFilesRegistry: FRESH_INSTALL_BOARD,
 		enableDragnDropTouch: false,
 		filtersWarehouse: [],
 		ribbonIconAction: RibbonIconActions.allBoardsMenu,
 		taskProperties: DEFAULT_TASK_PROPERTIES_PRESENTATION,
+		ganttStartProperty: DEFAULT_TASK_CACHE_KEYS.StartDate,
+		ganttEndProperty: DEFAULT_TASK_CACHE_KEYS.EndDate,
 		dateHumanReadable: false,
 		scanForAllFormat: false,
 		usePipeToSeparateProperties: false,
@@ -870,8 +999,22 @@ export const DEFAULT_SETTINGS: PluginDataJson = {
 			DEFAULT_TASK_CACHE_KEYS.StartDate,
 			DEFAULT_TASK_CACHE_KEYS.ScheduledDate,
 			DEFAULT_TASK_CACHE_KEYS.DueDate,
+			DEFAULT_TASK_CACHE_KEYS.Recurrence,
 			DEFAULT_TASK_CACHE_KEYS.Tags,
 		],
+		timeEstimateProperty: TimeEstimatePropertyTypes.StartAndEndTime,
+		taskEditorDefaultTaskType: TaskTypes.InlineTask,
+		pomodoroInitialDuration: 60,
+		pomodoroAutoSelectNextTask: true,
+		pomodoroAutoStopTaskOnDurationComplete: false,
+		pomodoroAutoStopTaskOnEndTime: false,
+		pomodoroAutoClearTaskOnStop: false,
+		pomodoroNotifyOnTaskStart: false,
+		pomodoroNotifyOnDurationComplete: false,
+		pomodoroTimerStyle: "circle",
+		pomodoroTaskVisibleProperties: ESSENTIAL_VISIBLE_TASK_PROPERTIES,
+		pomodoroStoreNewEntryForPause: false,
+		activePomodoroSessions: [],
 	},
 };
 
@@ -953,9 +1096,10 @@ const DEFAULT_FRONTMATTER_FORMATTING: FrontmatterFormattingInterface[] = [
 	},
 	{
 		index: 11,
-		property: taskItemKeyToNameMapping.dependsOn,
-		key: DEFAULT_TASK_NOTE_FRONTMATTER_KEYS.dependsOn,
-		taskItemKey: "dependsOn",
+		property:
+			taskItemKeyToNameMapping[DEFAULT_TASK_CACHE_KEYS.BlockedByTasks],
+		key: DEFAULT_TASK_NOTE_FRONTMATTER_KEYS.blockedByTasks,
+		taskItemKey: DEFAULT_TASK_CACHE_KEYS.BlockedByTasks,
 	},
 	{
 		index: 12,
@@ -1006,4 +1150,12 @@ export function getDefaultPropertyFrontmatterFormatting(
 			key: property.id,
 			taskItemKey: property.key,
 		}));
+}
+
+export interface ActivePomodoroSession {
+	taskId: string;
+	filePath: string;
+	sessionKey: string;
+	allowPathFallback?: boolean;
+	startedAt?: number;
 }
