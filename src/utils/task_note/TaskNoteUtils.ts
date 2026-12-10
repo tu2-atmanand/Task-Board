@@ -148,6 +148,13 @@ export function extractTaskNoteProperties(
 						);
 				}
 				break;
+			case DEFAULT_TASK_CACHE_KEYS.Reminder:
+				if (Array.isArray(rawValue)) taskPropertiesByKey[property.key] = rawValue;
+				else {
+					const value = coerceCustomTaskPropertyValue(rawValue, property.type, settings.data.dateTimeFormat, settings.data.dateFormat);
+					if (value !== undefined) taskPropertiesByKey[property.key] = value;
+				}
+				break;
 			case DEFAULT_TASK_CACHE_KEYS.Recurrence:
 				if (typeof rawValue === "string" && rawValue.trim()) {
 					taskItemData[DEFAULT_TASK_CACHE_KEYS.Recurrence] = rawValue.trim();

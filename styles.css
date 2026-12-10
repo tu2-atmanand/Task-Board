@@ -13903,3 +13903,24 @@ button.taskBoardCalendarSlotAction {
 .taskBoardCalendarTypePill[data-task-type="Google event"] {
 	background: color-mix(in srgb, var(--google-event-accent) 23%, var(--background-primary));
 }
+
+/* Task-note reminders */
+.task-board-reminder-modal { width: min(520px, calc(100vw - 32px)); }
+.task-board-reminder-modal h2 { margin: 0 0 4px; }
+.task-board-reminder-modal .tb-reminder-task { overflow-wrap: anywhere; }
+.task-board-reminder-modal .tb-reminder-section { display: flex; flex-direction: column; gap: 8px; margin-top: 16px; }
+.task-board-reminder-modal h3 { margin: 0; color: var(--text-muted); font-size: var(--font-ui-small); font-weight: var(--font-medium); }
+.task-board-reminder-modal .tb-reminder-muted { color: var(--text-muted); font-size: var(--font-ui-small); }
+.task-board-reminder-modal .tb-reminder-row { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 2px 4px; border-radius: var(--radius-s); }
+.task-board-reminder-modal .tb-reminder-row:hover { background: var(--background-modifier-hover); }
+.task-board-reminder-modal .tb-reminder-icon { display: flex; color: var(--text-muted); }
+.task-board-reminder-modal .tb-reminder-icon svg { width: 16px; height: 16px; }
+.task-board-reminder-modal .tb-reminder-info { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.task-board-reminder-modal .tb-reminder-quick, .task-board-reminder-modal .tb-reminder-tabs, .task-board-reminder-modal .tb-reminder-timing { display: flex; flex-wrap: wrap; gap: 4px; }
+.task-board-reminder-modal .tb-reminder-quick button { background: transparent; border: 1px solid var(--background-modifier-border); box-shadow: none; font-size: var(--font-ui-smaller); }
+.task-board-reminder-modal .tb-reminder-tabs { background: var(--background-secondary); border-radius: var(--radius-m); padding: 3px; }
+.task-board-reminder-modal .tb-reminder-tabs button { flex: 1; background: transparent; box-shadow: none; }
+.task-board-reminder-modal .tb-reminder-tabs button.is-active { background: var(--background-primary); box-shadow: var(--shadow-s); }
+.task-board-reminder-modal .tb-reminder-field { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.task-board-reminder-modal .tb-reminder-timing input { width: 70px; }
+.task-board-reminder-modal .tb-reminder-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }

@@ -50,7 +50,25 @@ To inspect the attempt, open **Developer Tools → Console** in Obsidian Desktop
 
 <!-- coderabbit-ai-generated-section:v1:208185efcc1df388202b95aa516f2902c91bd3b50c4a138e5afc5cf1ac8397b4 -->
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:66e60574a3a940f2be8651c042d2e98afdfb846349a888a09ab8bbe648622e32 -->
+
+## Google event reminders
+
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:31f500f81e042f752aa9c6f9102a69452ab7304546bf65c97cc2a650f5137a43 -->
+
+In **New Google event** or **Edit Google event**, click **Reminders** to open Task Board’s Reminder picker. Choose **Notification** or **Email** under **Delivery for new reminders**, or change the delivery of an existing reminder under **Manage all reminders**. Choose **No reminders** to disable reminders for an event, or **Use Google default** to restore the calendar’s defaults. Google accepts up to five custom reminders in whole minutes, from the event start to four weeks before it.
+
+In **Two way sync**, custom Google reminders are copied into a linked task note’s Reminder property and edits sync in both directions. The note’s Reminder picker shows a **Google delivery** field for each reminder. Task Board converts absolute and relative times to minutes before the event starts and reports times Google cannot represent. An empty list in the note means no reminders; removing the property restores Google’s defaults. Calendar defaults are managed in Google and are not copied into the note as custom reminders. If reminders are changed on both sides and the changes differ, Task Board asks you to make them agree before syncing.
+
+<!-- /coderabbit-ai-generated:v1 -->
+
 ## Map Google events to task notes
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 In **Two way sync**, open a single Google event and choose **Create task note**. To save single events as Task Board fetches them, enable **Auto convert an event to task-note** under **Google Calendar → Storage**. Choose the **New event note folder** and include it in Task Board's vault scan. Imported notes can appear in the Calendar from the local task cache before Google responds.
 

@@ -106,3 +106,50 @@ test("waits for 00:10 in IST and skips a new reminder scanned at 00:15", () => {
   assert.deepEqual(f.shown, ["Scheduled"]);
   scheduler.stop();
 });
+
+test("task-note reminders schedule independently, follow their anchor, and keep IDs at the same instant", () => {
+  const start = Date.parse("2030-01-01T10:00:00Z");
+  const note = task("Note", [
+    { id: "first", type: "relative", relatedTo: "due", offset: "-PT15M" },
+    { id: "second", type: "absolute", absoluteTime: "2030-01-01T10:45:00Z" },
+    { id: "third", type: "relative", relatedTo: "customDate", offset: "PT30M" },
+    { id: "invalid", type: "relative", relatedTo: "missing", offset: "PT1H" },
+  ]);
+  note.dueDate = Date.parse("2030-01-01T11:00:00Z");
+  note.customDate = Date.parse("2030-01-01T10:15:00Z");
+  const f = fixture([note], start);
+  f.deps.getDateType = () => "dateTime";
+  const ids = [];
+  f.deps.deliver = (_, time, reminder) => ids.push([time, reminder.id]);
+  const scheduler = new ReminderScheduler(f.deps);
+  scheduler.start();
+  assert.equal(f.timer.delay, 60_000);
+  f.advance(Date.parse("2030-01-01T10:45:00Z"));
+  assert.deepEqual(ids.map(x => x[1]), ["first", "second", "third"]);
+  scheduler.refresh();
+  assert.equal(ids.length, 3);
+  f.setTasks([{ ...note, dueDate: Date.parse("2030-01-01T12:00:00Z") }]);
+  scheduler.refresh();
+  f.advance(Date.parse("2030-01-01T11:45:00Z"));
+  assert.equal(ids.at(-1)[1], "first");
+  scheduler.stop();
+});
+
+test("date-only anchors use local midnight and invalid ISO offsets are ignored", () => {
+  const note = task("Note", [
+    { id: "date", type: "relative", relatedTo: "scheduled", offset: "-P1DT30M" },
+    { id: "bad", type: "relative", relatedTo: "scheduled", offset: "nonsense" },
+  ]);
+  note.scheduledDate = Date.UTC(2030, 0, 4, 12);
+  const now = Date.parse("2030-01-02T20:00:00+05:30");
+  const f = fixture([note], now);
+  f.deps.getDateType = () => "date";
+  const shown = [];
+  f.deps.deliver = (_, timestamp, reminder) => shown.push([timestamp, reminder.id]);
+  const scheduler = new ReminderScheduler(f.deps);
+  scheduler.start();
+  const expected = Date.parse("2030-01-02T23:30:00+05:30");
+  f.advance(expected);
+  assert.deepEqual(shown, [[expected, "date"]]);
+  scheduler.stop();
+});

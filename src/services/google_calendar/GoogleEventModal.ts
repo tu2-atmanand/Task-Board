@@ -1,3 +1,8 @@
+import { DEFAULT_TASK_CACHE_KEYS as Key } from "../../interfaces/Enums.js";
+import { EMPTY_TASK_ITEM } from "../../interfaces/Mapping.js";
+import type { GoogleReminderMethod, Reminder } from "../../interfaces/TaskItem.js";
+import { openReminderPicker } from "../../ui/modals/reminder_picker/ReminderPicker.js";
+import { fromGoogleReminders, googleReminderKey, toGoogleReminders } from "./GoogleReminders.js";
 import { googleDescriptionWithNote, splitGoogleNoteDescription } from "./GoogleNoteDescription.js";
 import { addDays, format } from "date-fns";
 import { Modal, Notice, Setting } from "obsidian";
@@ -81,6 +86,40 @@ export class GoogleEventModal extends Modal {
 		from.addEventListener("input", () => { start = from.value; });
 		to.addEventListener("input", () => { end = to.value; });
 		timeMode.addToggle(toggle => toggle.setValue(allDay).setDisabled(!writable).onChange(value => { allDay = value; dates(); }));
+		let reminders = fromGoogleReminders(event?.reminders);
+		let reminderMethod: GoogleReminderMethod = "popup";
+		let remindersEdited = false;
+		const startBoundary = () => allDay ? { date: start } : { dateTime: new Date(start).toISOString() };
+		const calendarZone = () => service.calendars.find(calendar => calendar.id === calendarId)?.timeZone;
+		const getReminders = (value: Reminder[] | undefined) =>
+			toGoogleReminders({ ...EMPTY_TASK_ITEM, [Key.Reminder]: value }, startBoundary(), [], calendarZone());
+		const reminderLabel = () => reminders === undefined ? "Google default" : !reminders.length ? "No reminders"
+			: `${reminders.length} custom reminder${reminders.length === 1 ? "" : "s"}`;
+		const reminderRow = new Setting(this.contentEl).setName("Reminders");
+		if (writable) {
+			const button = reminderRow.controlEl.createEl("button", { attr: { type: "button", "aria-haspopup": "menu" } });
+			const label = button.createSpan({ text: reminderLabel() });
+			const setReminders = (next: Reminder[] | undefined) => {
+				try {
+					getReminders(next);
+					reminders = next;
+					remindersEdited = true;
+					label.textContent = reminderLabel();
+				} catch (error) { new Notice(googleErrorMessage(error)); }
+			};
+			button.onclick = () => {
+				if (!start || !Number.isFinite(+new Date(start))) { new Notice("Choose an event start first."); return; }
+				const draft = { ...EMPTY_TASK_ITEM, title: summary || "Google event", [Key.Reminder]: reminders };
+				openReminderPicker(this.plugin.app, this.plugin.settings.data, draft, setReminders, button, {
+					googleEvent: true, defaultMethod: reminderMethod, useGoogleDefaults: () => setReminders(undefined),
+				});
+			};
+			new Setting(this.contentEl).setName("Delivery for new reminders")
+				.setDesc("Applies when you add a custom reminder.")
+				.addDropdown(dropdown => dropdown.addOption("popup", "Notification").addOption("email", "Email")
+					.setValue(reminderMethod).onChange(value => { reminderMethod = value === "email" ? "email" : "popup"; }));
+		} else reminderRow.setDesc(reminderLabel());
+
 		if (event?.updated && Number.isFinite(Date.parse(event.updated)))
 			new Setting(this.contentEl).setName("Last modified in Google").setDesc(new Date(event.updated).toLocaleString());
 		if (event?.recurringEventId) new Setting(this.contentEl).setName("Recurring event").setDesc("Changes apply to this occurrence.");
@@ -133,6 +172,10 @@ export class GoogleEventModal extends Modal {
 			}
 			button.setDisabled(true);
 			try {
+				if (remindersEdited) {
+					const next = getReminders(reminders);
+					if (googleReminderKey(next) !== googleReminderKey(event?.reminders)) fields.reminders = next ?? { useDefault: true };
+				}
 				if (entry) { if (Object.keys(fields).length) await service.update(entry, fields); }
 				else await service.create(calendarId, fields);
 				this.close();
