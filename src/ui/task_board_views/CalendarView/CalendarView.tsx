@@ -23,7 +23,7 @@ import {
 	startOfWeek,
 } from "date-fns";
 import { CalendarDays, ChevronLeft, ChevronRight, EllipsisVertical, Plus, X } from "lucide-react";
-import TaskCard, { ACTUAL_CARD_MIN_HEIGHT, PROPERTY_CARD_MIN_HEIGHT, HALF_HOUR_MINUTES, layoutTimedCards, type CalendarTask } from "./TaskCard.js";
+import TaskCard, { ACTUAL_CARD_MIN_HEIGHT, PROPERTY_CARD_MIN_HEIGHT, TIMED_CARD_MIN_HEIGHT, HALF_HOUR_MINUTES, layoutTimedCards, type CalendarTask } from "./TaskCard.js";
 import { handleEditTask } from "../../../utils/UserTaskEvents.js";
 import { Menu, Notice } from "obsidian";
 import type TaskBoard from "../../../../main.js";
@@ -432,8 +432,12 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat, 
 		"data-google-drop-day": day,
 		"data-google-drop-highlight": googleDropDay === day ? "true" : undefined,
 	});
-	const cardType = (entry: CalendarTask): CalendarCardType => entry.googleEventNote || entry.task.googleCalendarEvent ? "Google event"
-		: isTaskNotePresentInTags(settings.taskNoteIdentifierTag, entry.task.tags ?? []) ? "Task note" : "Inline task";
+	const cardTypes = (entry: CalendarTask): CalendarCardType[] => {
+		const isTaskNote = isTaskNotePresentInTags(settings.taskNoteIdentifierTag, entry.task.tags ?? []);
+		const isGoogleEvent = entry.googleEventNote || Boolean(entry.task.googleCalendarEvent);
+		if (isGoogleEvent) return isTaskNote ? ["Task note", "Google event"] : ["Google event"];
+		return [isTaskNote ? "Task note" : "Inline task"];
+	};
 	const startFocusAction = (entry: CalendarTask) => {
 		const sessions = plugin.pomodoroSessions;
 		const { filePath, tags } = entry.task;
@@ -446,7 +450,7 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat, 
 		<GoogleEventCard key={entryKey(entry, index)} plugin={plugin} entry={entry} day={format(visibleDays[dayIndex], "yyyy-MM-dd")} variant="allDay"
 			{...googleMoveHandlers(entry, format(visibleDays[dayIndex], "yyyy-MM-dd"), dayIndex)} />
 	) : (
-		<TaskCard key={`${entry.task.id}-${index}`} entry={entry} type={cardType(entry)} variant="allDay"
+		<TaskCard key={`${entry.task.id}-${index}`} entry={entry} types={cardTypes(entry)} variant="allDay"
 			onOpen={(event) => openTask(entry.task, event)}
 			onStartFocus={startFocusAction(entry)}
 			onContextMenu={event => showTaskContextMenu(plugin, entry.task, event)}
@@ -823,7 +827,7 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat, 
 										{(expandedDays.has(format(day, "yyyy-MM-dd")) ? dayTasks : dayTasks.slice(0, 3)).map((entry, index) => "google" in entry ? (
 											<GoogleEventCard key={entryKey(entry, index)} plugin={plugin} entry={entry} day={dayKey} variant="month" {...googleMoveHandlers(entry, dayKey)} />
 										) : (
-											<TaskCard key={`${entry.task.id}-${index}`} entry={entry} type={cardType(entry)} variant="month" onContextMenu={event => showTaskContextMenu(plugin, entry.task, event)} onOpen={(event) => openTask(entry.task, event)} />
+											<TaskCard key={`${entry.task.id}-${index}`} entry={entry} types={cardTypes(entry)} variant="month" onContextMenu={event => showTaskContextMenu(plugin, entry.task, event)} onOpen={(event) => openTask(entry.task, event)} />
 										))}
 										{dayTasks.length > 3 && (
 											<button type="button" className="taskBoardCalendarMoreTasks"
@@ -963,11 +967,11 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat, 
 													{showAssignedLane && <div className="taskBoardCalendarAssignedLane">
 														{layoutTimedCards(timedTasks, entry => !("google" in entry) && canReschedule(entry) && footerProperties.get(entry.task)?.length
 															? Math.max(HALF_HOUR_MINUTES, PROPERTY_CARD_MIN_HEIGHT / rowHeight * HALF_HOUR_MINUTES)
-															: HALF_HOUR_MINUTES).map(({ entry, lane, lanes }, index) => "google" in entry ? (
+															: Math.max(HALF_HOUR_MINUTES, TIMED_CARD_MIN_HEIGHT / rowHeight * HALF_HOUR_MINUTES)).map(({ entry, lane, lanes }, index) => "google" in entry ? (
 															<GoogleEventCard key={entryKey(entry, index)} plugin={plugin} entry={entry} day={dayKey} variant="timed" rowHeight={rowHeight} lane={lane} lanes={lanes}
 																{...googleMoveHandlers(entry, dayKey, dayIndex)} />
 														) : (
-															<TaskCard key={`${entry.task.id}-${index}`} entry={entry} type={cardType(entry)} variant="timed" rowHeight={rowHeight} lane={lane} lanes={lanes}
+															<TaskCard key={`${entry.task.id}-${index}`} entry={entry} types={cardTypes(entry)} variant="timed" rowHeight={rowHeight} lane={lane} lanes={lanes}
 																onOpen={(event) => openTask(entry.task, event)}
 																properties={propertiesVisibleInUI && canReschedule(entry) && footerProperties.get(entry.task)?.length
 																	? renderTaskCardFooter({ cardLoadingAnimation: false, propertiesVisibleInUI }, footerProperties.get(entry.task) ?? [], "icons", "span")
@@ -1010,8 +1014,8 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat, 
 														/>}
 													</div>}
 													{showActual && <div className="taskBoardCalendarActualLane">
-														{layoutTimedCards(sessionsByDate.get(dayKey) ?? [], ACTUAL_CARD_MIN_HEIGHT / rowHeight * HALF_HOUR_MINUTES).map(({ entry, lane, lanes }) => (
-															<TaskCard key={`${entry.task.id}-${entry.sessionId}`} entry={entry} type={cardType(entry)} variant="timed" rowHeight={rowHeight} lane={lane} lanes={lanes}
+														{layoutTimedCards(sessionsByDate.get(dayKey) ?? [], Math.max(rowHeight, ACTUAL_CARD_MIN_HEIGHT) / rowHeight * HALF_HOUR_MINUTES).map(({ entry, lane, lanes }) => (
+															<TaskCard key={`${entry.task.id}-${entry.sessionId}`} entry={entry} types={cardTypes(entry)} variant="timed" rowHeight={rowHeight} lane={lane} lanes={lanes}
 																onOpen={(event) => openTask(entry.task, event)} />
 														))}
 													</div>}

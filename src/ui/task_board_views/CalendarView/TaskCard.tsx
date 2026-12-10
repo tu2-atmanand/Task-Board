@@ -9,8 +9,9 @@ import { CalendarCardTypePill, useCalendarCardTooltip, type CalendarCardType } f
 import { calendarCardDetails } from "./CardDetails.js";
 
 export const HALF_HOUR_MINUTES = 30;
-export const ACTUAL_CARD_MIN_HEIGHT = 54;
-export const PROPERTY_CARD_MIN_HEIGHT = 68;
+export const TIMED_CARD_MIN_HEIGHT = 54;
+export const ACTUAL_CARD_MIN_HEIGHT = 68;
+export const PROPERTY_CARD_MIN_HEIGHT = 82;
 
 export interface CalendarTask {
 	task: taskItem;
@@ -56,7 +57,7 @@ export function layoutTimedCards<T extends Pick<CalendarTask, "startMinutes" | "
 
 interface Props {
 	entry: CalendarTask;
-	type: CalendarCardType;
+	types: CalendarCardType[];
 	variant: "month" | "allDay" | "timed";
 	rowHeight?: number;
 	lane?: number;
@@ -69,7 +70,7 @@ interface Props {
 	onResize?: (event: PointerEvent, startSlot: number, endSlot: number) => void;
 }
 
-export default function TaskCard({ entry, type, variant, rowHeight = 0, lane = 0, lanes = 1, properties, onOpen, onContextMenu, onStartFocus, onMove, onResize }: Props) {
+export default function TaskCard({ entry, types, variant, rowHeight = 0, lane = 0, lanes = 1, properties, onOpen, onContextMenu, onStartFocus, onMove, onResize }: Props) {
 	const { task, state } = entry;
 	const title = task.title.replace(/^\s*[-*]\s*\[[^\]]\]\s*/, "").trim() || "Untitled task";
 	const timed = variant === "timed";
@@ -78,7 +79,7 @@ export default function TaskCard({ entry, type, variant, rowHeight = 0, lane = 0
 	const start = entry.startMinutes ?? 0;
 	const end = entry.endMinutes ?? start + HALF_HOUR_MINUTES;
 	const status = state === "completed" ? "Completed occurrence" : state === "cancelled" ? "Cancelled occurrence" : state === "skipped" ? "Skipped occurrence" : state === "projection" ? "Projected occurrence" : undefined;
-	const label = [title, type, time, status].filter(Boolean).join(" · ");
+	const label = [title, time, ...types, status].filter(Boolean).join(" · ");
 	const kind = variant === "month" ? "Month" : variant === "timed" ? "Timed" : "AllDay";
 
 	return createElement("div",
@@ -88,7 +89,7 @@ export default function TaskCard({ entry, type, variant, rowHeight = 0, lane = 0
 				left: `calc(${lane / lanes * 100}% + 3px)`,
 				right: `calc(${(lanes - lane - 1) / lanes * 100}% + 3px)`,
 				top: (start / HALF_HOUR_MINUTES) * rowHeight,
-				height: Math.max(entry.sessionId ? ACTUAL_CARD_MIN_HEIGHT : properties ? Math.max(rowHeight, PROPERTY_CARD_MIN_HEIGHT) : rowHeight, ((end - start) / HALF_HOUR_MINUTES) * rowHeight),
+				height: Math.max(rowHeight, entry.sessionId ? ACTUAL_CARD_MIN_HEIGHT : properties ? PROPERTY_CARD_MIN_HEIGHT : TIMED_CARD_MIN_HEIGHT, ((end - start) / HALF_HOUR_MINUTES) * rowHeight),
 			} : undefined,
 			onPointerDown: onMove,
 		},
@@ -104,9 +105,11 @@ export default function TaskCard({ entry, type, variant, rowHeight = 0, lane = 0
 			},
 			<span className="taskBoardCalendarCardHeading">
 				<span className="taskBoardCalendarCardTitle">{title}</span>
-				<CalendarCardTypePill type={type} />
 			</span>,
 			time && <span className="taskBoardCalendarCardTime">{time}</span>,
+			<span className="taskBoardCalendarCardTypes">
+				{types.map(type => <CalendarCardTypePill key={type} type={type} />)}
+			</span>,
 			timed && entry.session && <span className="taskBoardCalendarPause">Paused {Number((pauseSeconds(entry.session.pauseTotal) / 60).toFixed(1))} min</span>,
 			timed && onMove && properties
 		),

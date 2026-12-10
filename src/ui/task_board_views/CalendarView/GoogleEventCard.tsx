@@ -5,7 +5,7 @@ import type { GoogleDayEntry } from "../../../services/google_calendar/CalendarE
 import { GoogleEventModal } from "../../../services/google_calendar/GoogleEventModal.js";
 import { formatClockTime } from "../../../utils/TimeEstimate.js";
 import { CalendarCardTypePill, useCalendarCardTooltip } from "./CalendarCardTooltip.js";
-import { HALF_HOUR_MINUTES } from "./TaskCard.js";
+import { HALF_HOUR_MINUTES, TIMED_CARD_MIN_HEIGHT } from "./TaskCard.js";
 
 export function GoogleEventCard({ plugin, entry, day, variant, rowHeight = 0, lane = 0, lanes = 1, onMove, suppressOpen }: {
 	plugin: TaskBoard; entry: GoogleDayEntry; day: string;
@@ -29,15 +29,15 @@ export function GoogleEventCard({ plugin, entry, day, variant, rowHeight = 0, la
 				left: `calc(${lane / lanes * 100}% + 3px)`,
 				right: `calc(${(lanes - lane - 1) / lanes * 100}% + 3px)`,
 				top: start / HALF_HOUR_MINUTES * rowHeight,
-				height: Math.max(rowHeight, (end - start) / HALF_HOUR_MINUTES * rowHeight),
+				height: Math.max(rowHeight, TIMED_CARD_MIN_HEIGHT, (end - start) / HALF_HOUR_MINUTES * rowHeight),
 			} : undefined}>
 			<button className="taskBoardCalendarCardOpen" type="button" {...tooltip.buttonProps}
 				onClick={event => { if (!suppressOpen(event)) new GoogleEventModal(plugin, day, entry.google).open(); }}>
 				<span className="taskBoardCalendarCardHeading">
 					<span className="taskBoardCalendarCardTitle"><CalendarDays size={12} aria-hidden="true" />{title}</span>
-					<CalendarCardTypePill type="Google event" />
 				</span>
 				{timed && <span className="taskBoardCalendarCardTime">{time}</span>}
+				<span className="taskBoardCalendarCardTypes"><CalendarCardTypePill type="Google event" /></span>
 			</button>
 			{tooltip.render(title, () => [
 				["Time", time], ["Calendar", calendarName],

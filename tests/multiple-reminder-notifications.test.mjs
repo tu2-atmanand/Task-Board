@@ -51,3 +51,26 @@ test("snoozing one task-note reminder keeps the others and uses an absolute ISO 
   assert.equal(session.pending.size, 1);
   assert.ok(session.pending.has(otherKey));
 });
+
+test("upcoming reminders show each pending reminder in the next 24 hours, earliest first", () => {
+  const now = Date.parse("2090-01-01T10:00:00Z");
+  const later = new Date(now + 86_400_000).toISOString();
+  const task = { title: "Task note", filePath: "note.md", legacyId: "note", dueDate: now + 7_200_000, reminder: [
+    { id: "boundary", type: "absolute", absoluteTime: later },
+    { id: "elapsed", type: "absolute", absoluteTime: new Date(now).toISOString() },
+    { id: "relative", type: "relative", relatedTo: "due", offset: "-PT1H", description: "Prepare" },
+    { id: "outside", type: "absolute", absoluteTime: new Date(now + 86_460_000).toISOString() },
+  ] };
+  const inline = { title: "Inline task", filePath: "inline.md", taskLocation: { startLine: 1 }, reminder: now + 1_800_000 };
+  const completed = { ...inline, filePath: "completed.md" };
+  const session = new SessionReminders({
+    settings: { data: { taskProperties: [] } },
+    vaultScanner: { tasksCache: { Pending: { "note.md": [task], "inline.md": [inline] }, Completed: { "completed.md": [completed] } } },
+  });
+  assert.deepEqual(session.getUpcoming(now).map(item => [item.task.title, item.timestamp - now, item.description]), [
+    ["Inline task", 1_800_000, undefined],
+    ["Task note", 3_600_000, "Prepare"],
+    ["Task note", 86_400_000, undefined],
+  ]);
+  assert.equal(session.pending.size, 0);
+});

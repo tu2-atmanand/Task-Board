@@ -54,6 +54,20 @@ export class SessionReminders {
 		return this.entries;
 	}
 
+	getUpcoming(now = Date.now()) {
+		const end = now + 24 * 60 * 60 * 1000;
+		const upcoming = new Map<string, { task: taskItem; timestamp: number; description?: string }>();
+		for (const tasks of Object.values(this.plugin.vaultScanner.tasksCache.Pending ?? {})) {
+			for (const task of tasks) {
+				for (const { timestamp, reminder } of this.resolved(task)) {
+					if (timestamp <= now || timestamp > end) continue;
+					upcoming.set(reminderKey(task, timestamp, reminder?.id), { task, timestamp, description: reminder?.description });
+				}
+			}
+		}
+		return [...upcoming.values()].sort((a, b) => a.timestamp - b.timestamp);
+	}
+
 	subscribe(listener: () => void): () => void {
 		this.listeners.add(listener);
 		return () => {
