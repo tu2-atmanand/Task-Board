@@ -1,3 +1,4 @@
+import { openReminderPicker } from "../../modals/reminder_picker/ReminderPicker.js";
 import { showTaskContextMenu } from "../../menus/TaskContextMenu.js";
 import React, { memo, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -254,6 +255,7 @@ const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndS
 		if (column === "trackedTime" && typeof value === "number") return formatTrackedTime(value);
 		if (column === "status") return settings.customStatuses.find(({ symbol }) => symbol === value)?.name ?? String(value);
 		if (column === "priority") return settings.customPriorities.find(({ rank }) => rank === value)?.name ?? priorityNames[Number(value)] ?? String(value);
+		if (column === Key.Reminder && Array.isArray(task.reminder)) return task.reminder.length ? `${task.reminder.length} reminder${task.reminder.length === 1 ? "" : "s"}` : "";
 		if (column === Key.Recurrence && typeof value === "string") return describeRule(value) + (task.recurrenceAnchor === "completion" ? " · After completion" : "");
 		if (column === "dateModified" && typeof value === "number") return new Date(value).toLocaleString();
 		const type = properties.get(column)?.type;
@@ -443,7 +445,15 @@ const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndS
 			: getDisplayValue(task, column);
 		const commit = (next: string) => void saveCellEdit({ task, column, value: next, original: value });
 		const label = columnLabel(column);
-		if (column === Key.Recurrence) {
+		if (column === Key.Reminder && isTaskNoteFor(task)) {
+			openReminderPicker(plugin.app, settings, task, (reminders) => {
+				if (savingTask) return;
+				setSavingTask(task);
+				void persistTask(task, { ...task, reminder: reminders }, true)
+					.catch((error: unknown) => new Notice(`Could not update reminders: ${String(error)}`))
+					.finally(() => { setSavingTask(null); endCellEdit(); });
+			}, trigger);
+		} else if (column === Key.Recurrence) {
 			const current = task.recurrence ? { rule: task.recurrence, anchor: task.recurrenceAnchor ?? "scheduled" as const } : undefined;
 			const date = [task.scheduledDate, task.dueDate, task.startDate]
 				.find((candidate) => typeof candidate === "number" && Number.isFinite(candidate));

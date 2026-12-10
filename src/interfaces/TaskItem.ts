@@ -15,6 +15,15 @@ export interface taskLocation {
 	endCharIndex: number; // The character position where the task ends
 }
 
+export interface Reminder {
+	id: string;
+	type: "absolute" | "relative";
+	relatedTo?: string;
+	offset?: string;
+	absoluteTime?: string;
+	description?: string;
+}
+
 export type CustomTaskPropertyValueType = string | number | boolean | string[];
 
 /**
@@ -151,7 +160,7 @@ export interface oldTaskItem {
 	[DEFAULT_TASK_CACHE_KEYS.CompletedDate]?: number;
 	[DEFAULT_TASK_CACHE_KEYS.CancelledDate]?: number;
 	[DEFAULT_TASK_CACHE_KEYS.SkippedDate]?: number;
-	[DEFAULT_TASK_CACHE_KEYS.Reminder]?: number; // Epoch milliseconds.
+	[DEFAULT_TASK_CACHE_KEYS.Reminder]?: number | Reminder[]; // Legacy epoch or task-note reminders.
 	[DEFAULT_TASK_CACHE_KEYS.BlockedByTasks]?: string[]; // Array of task IDs that this task depends on
 	[DEFAULT_TASK_CACHE_KEYS.Recurrence]?: string;
 	/** Original universal day of an occurrence, even when its displayed date moves. */
@@ -169,14 +178,14 @@ export interface oldTaskItem {
  * Date and date-time cache fields use epoch milliseconds.
  */
 export type taskItem = oldTaskItem &
-	Record<string, CustomTaskPropertyValueType | taskLocation | TaskTimeEntries | undefined>;
+	Record<string, CustomTaskPropertyValueType | Reminder[] | taskLocation | TaskTimeEntries | undefined>;
 
 /**
  * An interface to build a cache for a task object with default
  * properties as well as user's custom properties.
  */
 export type taskItemWithCustomProperties = oldTaskItem &
-	Record<string, CustomTaskPropertyValueType | taskLocation | TaskTimeEntries | undefined>;
+	Record<string, CustomTaskPropertyValueType | Reminder[] | taskLocation | TaskTimeEntries | undefined>;
 
 export interface customFrontmatterCache extends FrontMatterCache {
 	timeEntries?: unknown;
@@ -190,7 +199,7 @@ export interface customFrontmatterCache extends FrontMatterCache {
 	"due-date"?: string | number | Date;
 	"cancelled-date"?: string | number | Date;
 	"completed-date"?: string | number | Date;
-	reminder?: string | number | Date;
+	reminder?: string | number | Date | Reminder[];
 }
 
 export interface noteItem {

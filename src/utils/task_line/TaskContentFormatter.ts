@@ -596,7 +596,7 @@ export const getSanitizedTaskContent = (
 	updatedTitle = sanitizeReminder(
 		globalSettings,
 		updatedTitle,
-		updatedTask?.[DEFAULT_TASK_CACHE_KEYS.Reminder] || "",
+		typeof updatedTask?.[DEFAULT_TASK_CACHE_KEYS.Reminder] === "number" ? updatedTask[DEFAULT_TASK_CACHE_KEYS.Reminder] : "",
 	);
 
 	// Build the formatted string for the main task

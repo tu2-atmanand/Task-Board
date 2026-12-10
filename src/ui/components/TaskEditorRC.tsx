@@ -1,3 +1,5 @@
+import { openReminderPicker } from "../modals/reminder_picker/ReminderPicker.js";
+import { remindersForEditing } from "../../services/reminders/ReminderValues.js";
 import { canOverrideInstanceProperty, universalDateKey } from "../../core/managers/Recurrence/Instances.js";
 import { TaskEditorFocus } from "./TaskEditorFocus.js";
 import { defaultDuration, getDurationDate, validDuration, withTimeEstimate } from "../../utils/TimeEstimate.js";
@@ -1640,7 +1642,7 @@ export const TaskEditorRC: React.FC<{
 		key: string,
 		label: string,
 		displayValue: string,
-		onOpenPicker: () => void,
+		onOpenPicker: (anchor?: Element) => void,
 		onClear?: () => void,
 	) => (
 		<div className="EditTaskModalHomeField" key={key}>
@@ -1653,11 +1655,11 @@ export const TaskEditorRC: React.FC<{
 						role="button"
 						tabIndex={0}
 						aria-label={`${label} - add`}
-						onClick={onOpenPicker}
+						onClick={(event) => onOpenPicker(event.currentTarget)}
 						onKeyDown={(event) => {
 							if (event.key === "Enter" || event.key === " ") {
 								event.preventDefault();
-								onOpenPicker();
+								onOpenPicker(event.currentTarget);
 							}
 						}}
 					/>
@@ -1685,11 +1687,11 @@ export const TaskEditorRC: React.FC<{
 					role="button"
 					tabIndex={0}
 					title={label}
-					onClick={onOpenPicker}
+					onClick={(event) => onOpenPicker(event.currentTarget)}
 					onKeyDown={(event) => {
 						if (event.key === "Enter" || event.key === " ") {
 							event.preventDefault();
-							onOpenPicker();
+							onOpenPicker(event.currentTarget);
 						}
 					}}
 				>
@@ -1705,6 +1707,16 @@ export const TaskEditorRC: React.FC<{
 			? customPropertyValues[property.id] === "" ? "" :
 				validDuration(customPropertyValues[property.id]) ?? defaultDuration(globalSettings)
 			: customPropertyValues[property.id];
+		if (isTaskNote && property.key === DEFAULT_TASK_CACHE_KEYS.Reminder) {
+			const reminders = remindersForEditing(value as taskItem[DEFAULT_TASK_CACHE_KEYS.Reminder]);
+			const apply = (next: typeof reminders) => {
+				setCustomPropertyValues(previous => ({ ...previous, [property.id]: next }));
+				setIsEdited(true);
+				setIsEditorContentChanged(true);
+			};
+			return renderPickerField(property.id, property.name, reminders.length ? `${reminders.length} reminder${reminders.length === 1 ? "" : "s"}` : "",
+				(anchor) => openReminderPicker(plugin.app, globalSettings, modifiedTask, apply, anchor), () => apply([]));
+		}
 		if (property.key === DEFAULT_TASK_CACHE_KEYS.Recurrence) {
 			const current = typeof value === "string" && value ? { rule: value, anchor: recurrenceAnchor } : undefined;
 			const apply = (choice?: RecurrenceChoice) => {
