@@ -269,9 +269,8 @@ export function getTaskProperty(
 }
 
 /**
- * @todo - Move this function inside VaultScanner manager and avoid
- * calling individual extract functions for the default properties
- * other than the special default properties.
+ * @deprecated Use VaultScanner.extractInlineTasksFromContent for complete
+ * inline-task extraction. This helper remains for existing partial-task callers.
  *
  * Function to build a task from raw content
  * @param rawTaskContent - The raw content of the task ONLY.

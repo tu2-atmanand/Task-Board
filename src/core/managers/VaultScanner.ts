@@ -3,10 +3,7 @@
 import { App, Notice, TAbstractFile, TFile, TFolder, getFrontMatterInfo, parseYaml } from "obsidian";
 import { t } from "i18next";
 import type TaskBoard from "../../../main.js";
-import {
-	PropertyTypeConfig,
-	UniversalDateOptions,
-} from "../../interfaces/Enums.js";
+import { PropertyTypeConfig } from "../../interfaces/Enums.js";
 import { globalSettingsData } from "../../interfaces/GlobalSettings.js";
 import {
 	type customFrontmatterCache,
@@ -141,16 +138,122 @@ export default class VaultScanner {
 	}
 
 	/**
-	 * Scans a single file to extract inline-tasks or if its a task-note.
-	 * The scanned tasks will be stored inside memory of the VaultScanner.
-	 * You will need to call the function {@link saveTasksToJsonCache}
-	 * to save the updated cache to disk.
-	 *
-	 * @param file A single file of type TFile
+	 * Extract supported inline tasks and their bodies from markdown content.
+	 * @param content Markdown content to parse.
+	 * @param filePath Optional source path stored on each extracted task.
+	 * @param frontmatter Optional source frontmatter for configured tag extraction.
+	 * @param scanFilters Optional tag filters used during vault scanning.
+	 */
+	extractInlineTasksFromContent(
+		content: string,
+		filePath = "",
+		frontmatter?: customFrontmatterCache,
+		scanFilters?: VaultScannnerFilters,
+	): taskItemWithCustomProperties[] {
+		const lines = content.split("\n");
+		const tasks: taskItemWithCustomProperties[] = [];
+		const userConfiguredDateFormat = this.plugin.settings.data.dateFormat;
+		const basename =
+			filePath.split("/").pop()?.replace(/\.[^/.]+$/, "") ?? "";
+
+		for (let lineIndex = 0; lineIndex < lines.length; lineIndex++) {
+			const line = lines[lineIndex];
+			if (!isTaskLine(line)) continue;
+
+			const taskStatus = extractCheckboxSymbol(line);
+			const bodyLines = extractBody(
+				lines,
+				lineIndex + 1,
+				this.indentationString,
+			);
+			if (!this.supportedChecklistSymbols.includes(taskStatus)) {
+				lineIndex += bodyLines.length;
+				continue;
+			}
+
+			const tags = extractTags(line);
+			if (scanFilters && !scanFilterForTags(tags, scanFilters)) {
+				continue;
+			}
+
+			const legacyId = extractTaskId(
+				line,
+				this.globalSettings.taskProperties,
+				this.globalSettings.scanForAllFormat
+					? undefined
+					: this.globalSettings.taskPropertyFormat,
+			);
+			const allExtractedProperties: Partial<taskItem> =
+				this.globalSettings.scanForAllFormat
+					? extractTaskPropertiesAllTYpe(line, this.globalSettings)
+					: extractTaskPropertiesOfSingleFormat(
+							line,
+							this.globalSettings,
+						);
+
+			if (
+				this.plugin.settings.data.dailyNotesPluginComp &&
+				this.universalDatePropertyConfig &&
+				!allExtractedProperties[
+					this.universalDatePropertyConfig.key
+				]
+			) {
+				const parsed =
+					this.universalDatePropertyConfig.type ===
+					PropertyTypeConfig.date
+						? parseDateOnlyValue(
+								basename,
+								userConfiguredDateFormat,
+							)
+						: parseDateTimeValue(
+								basename,
+								userConfiguredDateFormat,
+							);
+				if (parsed) {
+					allExtractedProperties[
+						this.universalDatePropertyConfig.key
+					] = parsed.getTime();
+				}
+			}
+
+			const frontmatterTags =
+				this.plugin.settings.data.showFrontmatterTagsOnCards
+					? extractFrontmatterTags(frontmatter)
+					: [];
+			tasks.push({
+				...allExtractedProperties,
+				id: legacyId
+					? (legacyId[1] ?? "")
+					: generateRandomStringId(),
+				legacyId: legacyId ? legacyId[1] : "",
+				status: taskStatus,
+				title: line.trimEnd(),
+				body: bodyLines,
+				tags,
+				frontmatterTags,
+				filePath,
+				taskLocation: {
+					startLine: lineIndex + 1,
+					startCharIndex: 0,
+					endLine: lineIndex + 1 + bodyLines.length,
+					endCharIndex:
+						bodyLines.length > 0
+							? bodyLines[bodyLines.length - 1].length
+							: line.length,
+				},
+			});
+			lineIndex += bodyLines.length;
+		}
+
+		return tasks;
+	}
+
+	/**
+	 * Scans a single file and stores the extracted tasks in the in-memory cache.
+	 * Call {@link saveTasksToJsonCache} to persist the updated cache.
+	 * @param file A single file of type TFile.
 	 * @param scanFilters The scanning filters configured by user.
-	 * @returns A string error or success code :
-	 * - "true" - If the operation was successful.
-	 * - "false" - If the file is empty or there was error encountered during scanning the file.
+	 * @returns "true" on success, or "false" if the file is empty or scanning failed.
 	 */
 	async extractTasksFromFile(
 		file: TFile,
@@ -158,8 +261,6 @@ export default class VaultScanner {
 		readCurrentFrontmatter = false,
 	): Promise<string> {
 		try {
-			const userConfiguredDateFormat =
-				this.plugin.settings.data.dateFormat;
 			const fileNameWithPath = file.path;
 			const fileContent = await readDataOfVaultFile(
 				this.plugin,
@@ -381,170 +482,18 @@ export default class VaultScanner {
 				return "true";
 			} else {
 				// Else, proceed with inline-tasks(checklists) detection inside the file content.
-				for (let lineIndex = 0; lineIndex < lines.length; lineIndex++) {
-					const line = lines[lineIndex];
-					if (isTaskLine(line)) {
-						const taskStatus = extractCheckboxSymbol(line);
-						const bodyLines = extractBody(
-							lines,
-							lineIndex + 1,
-							this.indentationString,
-						);
-
-						// Since v1.10.0 - Read this ticket : https://github.com/tu2-atmanand/Task-Board/issues/737
-						if (
-							!this.supportedChecklistSymbols.includes(taskStatus)
-						) {
-							lineIndex = lineIndex + bodyLines.length;
-							continue; // We will going to skip storing this task inside the cache.
-						}
-
-						const tags = extractTags(line);
-						if (scanFilterForTags(tags, scanFilters)) {
-							this.tasksDetectedOrUpdated = true;
-							const legacyId = extractTaskId(
-								line,
-								this.globalSettings.taskProperties,
-								this.globalSettings.scanForAllFormat
-									? undefined
-									: this.globalSettings.taskPropertyFormat,
-							);
-							const isThisCompletedTask = isTaskCompleted(
-								line,
-								false,
-								this.plugin.settings,
-							);
-							const title = line.trimEnd(); // we will be storing the taskLine as it is inside the title property
-
-							const allExtractedProperties: Partial<taskItem> =
-								this.globalSettings.scanForAllFormat
-									? extractTaskPropertiesAllTYpe(
-											line,
-											this.globalSettings,
-										)
-									: extractTaskPropertiesOfSingleFormat(
-											line,
-											this.globalSettings,
-										);
-
-							if (
-								this.plugin.settings.data
-									.dailyNotesPluginComp &&
-								this.universalDatePropertyConfig &&
-								!allExtractedProperties[
-									this.universalDatePropertyConfig?.key
-								]
-							) {
-								const basename = file.basename;
-
-								// Check if the basename matches the date format
-								// const parsed = parse(
-								// 	basename,
-								// 	universalDateFormat,
-								// 	this.testDate,
-								// );
-
-								const parsed =
-									this.universalDatePropertyConfig.type ===
-									PropertyTypeConfig.date
-										? parseDateOnlyValue(
-												basename,
-												userConfiguredDateFormat,
-											)
-										: parseDateTimeValue(
-												basename,
-												userConfiguredDateFormat,
-											);
-								if (parsed) {
-									allExtractedProperties[
-										this.universalDatePropertyConfig.key
-									] = parsed.getTime();
-
-									// const universalDateConfig =
-									// 	this.plugin.settings.data.universalDate;
-
-									// if (
-									// 	universalDateConfig ===
-									// 		UniversalDateOptions.dueDate &&
-									// 	!allExtractedProperties[
-									// 		DEFAULT_TASK_CACHE_KEYS.DueDate
-									// 	]
-									// ) {
-									// 	allExtractedProperties[
-									// 		DEFAULT_TASK_CACHE_KEYS.DueDate
-									// 	] = parsed.getTime();
-									// } else if (
-									// 	universalDateConfig ===
-									// 		UniversalDateOptions.startDate &&
-									// 	!allExtractedProperties[
-									// 		DEFAULT_TASK_CACHE_KEYS.StartDate
-									// 	]
-									// ) {
-									// 	allExtractedProperties[
-									// 		DEFAULT_TASK_CACHE_KEYS.StartDate
-									// 	] = parsed.getTime();
-									// } else if (
-									// 	universalDateConfig ===
-									// 		UniversalDateOptions.scheduledDate &&
-									// 	!allExtractedProperties[
-									// 		DEFAULT_TASK_CACHE_KEYS
-									// 			.ScheduledDate
-									// 	]
-									// ) {
-									// 	allExtractedProperties[
-									// 		DEFAULT_TASK_CACHE_KEYS.ScheduledDate
-									// 	] = parsed.getTime();
-									// }
-								}
-							}
-
-							let frontmatterTags: string[] = []; // Initialize frontmatterTags
-							if (
-								this.plugin.settings.data
-									.showFrontmatterTagsOnCards
-							) {
-								// Extract frontmatter tags
-								frontmatterTags =
-									extractFrontmatterTags(frontmatter);
-							}
-
-							const task: taskItemWithCustomProperties = {
-								...allExtractedProperties,
-								id: legacyId
-									? (legacyId[1] ?? "")
-									: generateRandomStringId(),
-								legacyId: legacyId ? legacyId[1] : "", // Storing the legacyId for backward compatibility
-								status: taskStatus,
-								title: title,
-								body: bodyLines,
-								tags: tags,
-								frontmatterTags: frontmatterTags,
-								filePath: fileNameWithPath,
-								taskLocation: {
-									startLine: lineIndex + 1,
-									startCharIndex: 0,
-									endLine: lineIndex + 1 + bodyLines.length,
-									endCharIndex:
-										bodyLines.length > 0
-											? bodyLines[bodyLines.length - 1]
-													.length
-											: line.length,
-								},
-							};
-
-							if (isThisCompletedTask) {
-								this.tasksCache.Completed[
-									fileNameWithPath
-								].push(task);
-							} else {
-								this.tasksCache.Pending[fileNameWithPath].push(
-									task,
-								);
-							}
-							lineIndex = lineIndex + bodyLines.length; // Move the lineIndex forward by the number of body lines
-						} else {
-							// console.log("The tasks is not allowed...");
-						}
+				const inlineTasks = this.extractInlineTasksFromContent(
+					fileContent,
+					fileNameWithPath,
+					frontmatter,
+					scanFilters,
+				);
+				for (const task of inlineTasks) {
+					this.tasksDetectedOrUpdated = true;
+					if (isTaskCompleted(task.title, false, this.plugin.settings)) {
+						this.tasksCache.Completed[fileNameWithPath].push(task);
+					} else {
+						this.tasksCache.Pending[fileNameWithPath].push(task);
 					}
 				}
 
