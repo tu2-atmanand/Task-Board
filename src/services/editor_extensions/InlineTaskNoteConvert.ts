@@ -7,20 +7,12 @@ import {
 	ViewUpdate,
 	WidgetType,
 } from "@codemirror/view";
-import { normalizePath, Notice, setIcon, setTooltip, TFile } from "obsidian";
+import { Notice, setIcon, setTooltip, TFile } from "obsidian";
 import type TaskBoard from "../../../main.js";
-import { DEFAULT_TASK_CACHE_KEYS } from "../../interfaces/Enums.js";
 import type { taskItemWithCustomProperties } from "../../interfaces/TaskItem.js";
 import { bugReporterManagerInsatance } from "../../core/managers/BugReporter.js";
-import { createFolderRecursively } from "../FileSystem.js";
-import { getCurrentLocalDateTimeString } from "../../utils/DateTimeCalculations.js";
 import { isTaskLine } from "../../utils/CheckBoxUtils.js";
-import {
-	cleanTaskTitleLegacy,
-	dedentTaskBodyLines,
-} from "../../utils/task_line/TaskContentFormatter.js";
-import { formatTaskNoteContent } from "../../utils/task_note/TaskNoteUtils.js";
-import { createYamlFromObject } from "../../utils/task_note/FrontmatterOperations.js";
+import { createTaskNoteFromInlineTask } from "../InlineTaskNoteConversion.js";
 
 class InlineTaskNoteButton extends WidgetType {
 	constructor(
@@ -136,61 +128,11 @@ class InlineTaskNoteButton extends WidgetType {
 	private async createTaskNote(
 		task: taskItemWithCustomProperties,
 	): Promise<string> {
-		const noteName = getCurrentLocalDateTimeString().replace(
-			/[\\/:*?"<>|]/g,
-			"_",
-		);
-		const folder = this.plugin.settings.data.taskNoteDefaultLocation.trim();
-		const folderPath = folder ? normalizePath(folder) : "";
-		const basePath = folderPath ? `${folderPath}/${noteName}` : noteName;
-		let notePath = normalizePath(`${basePath}.md`);
-		let suffix = 1;
-		while (this.plugin.app.vault.getAbstractFileByPath(notePath)) {
-			notePath = normalizePath(`${basePath}_${suffix++}.md`);
-		}
-
-		if (
-			folderPath &&
-			!(await createFolderRecursively(this.plugin.app, folderPath))
-		) {
-			throw new Error(`Unable to create task note folder: ${folderPath}`);
-		}
-
-		const noteTask: taskItemWithCustomProperties = {
-			...task,
-			title: cleanTaskTitleLegacy(
-				task,
-				this.plugin.settings.data.usePipeToSeparateProperties,
-				this.plugin.settings.data,
-			),
-			filePath: notePath,
-		};
-		const idProperty = this.plugin.settings.data.taskProperties.find(
-			(property) =>
-				property.key === String(DEFAULT_TASK_CACHE_KEYS.ID),
-		);
-		const existingIdFrontmatter =
-			task.legacyId && idProperty?.id
-				? `---\n${createYamlFromObject({ [idProperty.id]: task.legacyId })}---\n`
-				: "";
-		const formatted = formatTaskNoteContent(
+		const created = await createTaskNoteFromInlineTask(
 			this.plugin,
-			noteTask,
-			existingIdFrontmatter,
+			task,
 		);
-		if (!formatted.newContent) {
-			throw new Error("Unable to generate task note frontmatter.");
-		}
-
-		const body = dedentTaskBodyLines(task.body ?? [])
-			.join("\n")
-			.trimEnd();
-		const noteContent = body
-			? `${formatted.newContent.trimEnd()}\n\n${body}\n`
-			: `${formatted.newContent.trimEnd()}\n`;
-
-		await this.plugin.app.vault.create(notePath, noteContent);
-		return notePath;
+		return created.file.path;
 	}
 }
 

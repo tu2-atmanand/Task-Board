@@ -24,6 +24,92 @@
 	height: 14px;
 }
 
+.taskBoardTaskNoteLinkWidget {
+	display: inline-flex;
+	max-width: none;
+	vertical-align: middle;
+	white-space: nowrap;
+}
+
+.taskBoardTaskListItem {
+	align-items: baseline;
+	border-radius: 6px;
+	color: var(--text-normal);
+	cursor: pointer;
+	display: inline-flex;
+	flex-wrap: wrap;
+	gap: 0.45em;
+	line-height: 1.6;
+	max-width: 100%;
+	text-align: left;
+}
+
+.taskBoardTaskListItem--list {
+	align-items: center;
+	background: var(--background-secondary);
+	border: 1px solid var(--background-modifier-border);
+	display: flex;
+	padding: 0.55em 0.75em;
+	width: 100%;
+}
+
+.taskBoardTaskListItem--list:hover,
+.taskBoardTaskListItem--inline:hover {
+	background: var(--background-modifier-hover);
+}
+
+.taskBoardTaskListItem:focus-visible {
+	outline: 2px solid var(--interactive-accent);
+	outline-offset: 2px;
+}
+
+.taskBoardTaskListItem__status {
+	align-items: center;
+	display: inline-flex;
+	flex: 0 0 auto;
+	font-size: 0.9em;
+	font-weight: 600;
+	justify-content: center;
+}
+
+.taskBoardTaskListItem__status svg {
+	height: 1em;
+	width: 1em;
+}
+
+.taskBoardTaskListItem__title {
+	font-weight: 500;
+	min-width: 0;
+}
+
+.taskBoardTaskListItem .taskItemFooterPropertiesContainer_EmojiStyle,
+.taskBoardTaskListItem .taskItemFooterPropertiesContainer_IconStyle,
+.taskBoardTaskListItem .taskItemFooterPropertiesContainer_BasesStyle {
+	align-items: baseline;
+	display: inline-flex;
+	gap: 0.4em;
+	margin: 0;
+}
+
+.taskBoardTaskListItem .taskItemFooterPropertyContainerValue {
+	max-width: 22em;
+}
+
+.taskBoardTaskListItem--inline {
+	background: var(--background-secondary);
+	flex-wrap: nowrap;
+	max-width: none;
+	padding: 0.05em 0.35em;
+	white-space: nowrap;
+	width: max-content;
+}
+
+.taskBoardTaskListItem--inline .taskItemFooterPropertiesContainer_EmojiStyle,
+.taskBoardTaskListItem--inline .taskItemFooterPropertiesContainer_IconStyle,
+.taskBoardTaskListItem--inline .taskItemFooterPropertiesContainer_BasesStyle {
+	flex-wrap: nowrap;
+}
+
 .task-board-property-type-text {
 	color: var(--text-accent);
 }
@@ -2621,6 +2707,7 @@ body.taskboard-touch-dragging {
 	flex-direction: row;
 	align-items: center;
 	gap: 0.5em;
+	margin-inline-start: auto;
 }
 
 .EditTaskModalTabContent {
@@ -11148,6 +11235,10 @@ li[data-task=b]>p>input:checked {
 	gap: 8px;
 	margin: 0 auto;
 	max-width: 1100px;
+}
+
+.taskBoardListTasks > .taskBoardTaskListItem {
+	min-width: 0;
 }
 
 .taskBoardListTasks>.taskItemContainer {

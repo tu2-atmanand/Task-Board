@@ -11,7 +11,7 @@ import { defaultDuration, getDurationDate, validDuration, withTimeEstimate } fro
 import { Component, Keymap, Notice, Platform, TFile, UserEvent, debounce, normalizePath } from "obsidian";
 import { FaTimes, FaTrash } from 'react-icons/fa';
 import React, { useEffect, useRef, useState } from "react";
-import { ChevronDown, ChevronRight, FileInput, Network, PanelRightOpenIcon, Plus, RefreshCw } from "lucide-react";
+import { ChevronDown, ChevronRight, FileInput, FilePlus2, Network, PanelRightOpenIcon, Plus, RefreshCw } from "lucide-react";
 import { ViewUpdate } from "@codemirror/view";
 import TaskBoard from "../../../main.js";
 import { statusTypeNames, UniversalDateOptions, PropertyTypeConfig } from "../../interfaces/Enums.js";
@@ -53,6 +53,7 @@ import { SupportedPropertiesConfig } from "../../interfaces/GlobalSettings.js";
 import { RecurrencePicker, type RecurrenceChoice } from "../../core/managers/Recurrence/Picker.js";
 import { describeRule, type RecurrenceAnchor } from "../../core/managers/Recurrence/Rule.js";
 import { buildTaskFromRawContent } from "../../utils/task_line/PropertiesParsing.js";
+import { convertInlineTaskToTaskNote } from "../../services/InlineTaskNoteConversion.js";
 
 /**
  * These task properites stored inside task cache by default will 
@@ -112,6 +113,9 @@ export const TaskEditorRC: React.FC<{
 }> = ({ plugin, root, isTaskNote, noteContent, task = EMPTY_TASK_ITEM, taskExists, inboxView = false, activeNote, filePath, onSave, onClose, setIsEdited: reportEdited, cacheUpdateNotice = false, onRefreshFromCache }) => {
 	const globalSettings = plugin.settings.data;
 	const instance = task.recurrenceInstance;
+	const convertingInlineTask = useRef(false);
+	const [isConvertingInlineTask, setIsConvertingInlineTask] =
+		useState(false);
 	const taskWithCustomProperties =
 		task as taskItemWithCustomProperties;
 
@@ -839,6 +843,35 @@ export const TaskEditorRC: React.FC<{
 		[DEFAULT_TASK_CACHE_KEYS.CompletedDate]: task[DEFAULT_TASK_CACHE_KEYS.CompletedDate],
 		[DEFAULT_TASK_CACHE_KEYS.CancelledDate]: task[DEFAULT_TASK_CACHE_KEYS.CancelledDate],
 	});
+	const handleConvertInlineTaskToNote = async () => {
+		if (isTaskNote || !taskExists || convertingInlineTask.current) return;
+		convertingInlineTask.current = true;
+		setIsConvertingInlineTask(true);
+
+		try {
+			await pendingOccurrenceWrite.current;
+			const created = await convertInlineTaskToTaskNote(
+				plugin,
+				task,
+				modifiedTask,
+			);
+			reportEdited(false);
+			onClose();
+			const { openEditTaskNoteModal } = await import(
+				"../modals/OpenModals.js"
+			);
+			openEditTaskNoteModal(plugin, created.task);
+		} catch (error) {
+			bugReporterManagerInsatance.addToLogs(
+				149,
+				String(error),
+				"TaskEditorRC/handleConvertInlineTaskToNote",
+			);
+			new Notice(`Unable to convert inline task: ${String(error)}`, 8000);
+			convertingInlineTask.current = false;
+			setIsConvertingInlineTask(false);
+		}
+	};
 	const useDuration = getDurationDate(globalSettings, modifiedTask) !== undefined;
 
 
@@ -1851,13 +1884,20 @@ export const TaskEditorRC: React.FC<{
 									<div onClick={() => handleTabSwitch('liveEditor')} className={`EditTaskModalTabHeaderBtn${activeTab === 'liveEditor' ? '-active' : ''}`}>{t("liveEditor")}</div>
 									<div onClick={() => handleTabSwitch('rawEditor')} className={`EditTaskModalTabHeaderBtn${activeTab === 'rawEditor' ? '-active' : ''}`}>{t("rawEditor")}</div>
 								</div>
-								{/* <div className="EditTaskModalTabHeaderRightBtnSec">
-									{taskExists && (
-										<div className="EditTaskModalTabHeaderOpenMapBtn" onClick={handleOpenTaskInMapView} aria-placeholder={t("open-in-dependency-map-view")}>
-											<Network height={17} />
-										</div>
-									)}
-								</div> */}
+								{!isTaskNote && taskExists && (
+									<div className="EditTaskModalTabHeaderRightBtnSec">
+										<button
+											type="button"
+											className="EditTaskModalTabHeaderOpenMapBtn"
+											onClick={() => void handleConvertInlineTaskToNote()}
+											disabled={isConvertingInlineTask}
+											aria-label="Convert inline task to task note"
+											title="Convert inline task to task note"
+										>
+											<FilePlus2 size={17} />
+										</button>
+									</div>
+								)}
 							</div>
 							<div className="EditTaskModalHomePreviewHeader">
 								<div className="EditTaskModalHomePreviewHeaderFilenameLabel">
