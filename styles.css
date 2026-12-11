@@ -1,5 +1,29 @@
 /* Obsidian Components */
 
+.task-board-inline-task-note-button {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 1.5em;
+	height: 1.5em;
+	margin-inline-start: 0.35em;
+	padding: 0;
+	border: 0;
+	background: transparent;
+	color: var(--text-muted);
+	cursor: pointer;
+	vertical-align: middle;
+}
+
+.task-board-inline-task-note-button:hover {
+	color: var(--text-accent);
+}
+
+.task-board-inline-task-note-button svg {
+	width: 14px;
+	height: 14px;
+}
+
 .task-board-property-type-text {
 	color: var(--text-accent);
 }
