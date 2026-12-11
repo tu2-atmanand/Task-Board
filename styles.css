@@ -13906,6 +13906,29 @@ button.taskBoardCalendarSlotAction {
 	border-inline-start: 3px solid var(--google-event-accent);
 }
 
+.taskBoardCalendarTimedTask.is-completed {
+	--tb-calendar-outcome-color: var(--color-green);
+}
+
+.taskBoardCalendarTimedTask.is-skipped {
+	--tb-calendar-outcome-color: var(--color-base-60);
+}
+
+.taskBoardCalendarTimedTask.is-cancelled {
+	--tb-calendar-outcome-color: var(--color-red);
+}
+
+.taskBoardCalendarCard.taskBoardCalendarTimedTask:is(.is-completed, .is-skipped, .is-cancelled) {
+	background: color-mix(in srgb, var(--tb-calendar-outcome-color) 18%, var(--background-primary));
+	border-color: var(--tb-calendar-outcome-color);
+	color: var(--text-normal);
+	opacity: 0.5;
+}
+
+.taskBoardCalendarDayColumn.is-past .taskBoardCalendarTimedTask {
+	opacity: 0.5;
+}
+
 .taskBoardCalendarGoogleEvent.is-draggable,
 .taskBoardCalendarGoogleEvent.is-draggable .taskBoardCalendarCardOpen {
 	cursor: grab;
@@ -14128,6 +14151,11 @@ button.taskBoardCalendarSlotAction {
 	border-radius: var(--radius-s);
 	background: transparent;
 	box-shadow: none;
+}
+
+.tb-completion-calendar td > button[aria-current="date"] {
+	outline: 1px solid var(--interactive-accent);
+	outline-offset: -1px;
 }
 
 .tb-completion-calendar td > button[data-outcome] {
