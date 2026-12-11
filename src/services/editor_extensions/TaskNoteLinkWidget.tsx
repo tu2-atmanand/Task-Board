@@ -1,3 +1,4 @@
+import { syntaxTree, tokenClassNodeProp } from "@codemirror/language";
 import {
 	RangeSetBuilder,
 	StateEffect,
@@ -12,7 +13,10 @@ import {
 	ViewUpdate,
 	WidgetType,
 } from "@codemirror/view";
-import { editorLivePreviewField, TFile } from "obsidian";
+import {
+	editorInfoField, editorLivePreviewField, MarkdownRenderChild, parseLinktext, TFile,
+	type MarkdownFileInfo,
+} from "obsidian";
 import React from "react";
 import { createRoot, type Root } from "react-dom/client";
 import type TaskBoard from "../../../main.js";
@@ -34,27 +38,47 @@ function isLivePreview(view: EditorView): boolean {
 	) ?? false;
 }
 
-function getTaskNoteForPath(
-	plugin: TaskBoard,
-	filePath: string,
-): taskItem | undefined {
-	const taskNotes = [
-		...Object.values(plugin.vaultScanner.tasksCache.Pending).flat(),
-		...Object.values(plugin.vaultScanner.tasksCache.Completed).flat(),
-	];
-	return taskNotes.find(
-		(task) =>
-			task[DEFAULT_TASK_CACHE_KEYS.FilePath] === filePath &&
-			isTaskNotePresentInTags(
-				plugin.settings.data.taskNoteIdentifierTag,
-				task[DEFAULT_TASK_CACHE_KEYS.Tags] ?? [],
-			),
-	);
+const widgetClass = "taskBoardTaskNoteLinkWidget";
+const widgetRoots = new WeakMap<HTMLElement, Root>();
+const widgetLine = Decoration.line({ class: "taskBoardTaskNoteLinkLine" });
+
+function sourcePath(view: EditorView): string | undefined {
+	return view.state.field(editorInfoField as unknown as StateField<MarkdownFileInfo>, false)?.file?.path;
+}
+
+function resolveTaskNote(plugin: TaskBoard, link: string, source: string): taskItem | undefined {
+	const { path } = parseLinktext(link);
+	if (!path) return;
+	const destination = plugin.app.metadataCache.getFirstLinkpathDest(path, source);
+	if (!(destination instanceof TFile)) return;
+	const { Pending, Completed } = plugin.vaultScanner.tasksCache;
+	const isTaskNote = (task: taskItem) =>
+		task[DEFAULT_TASK_CACHE_KEYS.FilePath] === destination.path &&
+		isTaskNotePresentInTags(plugin.settings.data.taskNoteIdentifierTag, task[DEFAULT_TASK_CACHE_KEYS.Tags] ?? []);
+	return Pending[destination.path]?.find(isTaskNote) ?? Completed[destination.path]?.find(isTaskNote);
+}
+
+function renderTaskLink(container: HTMLElement, plugin: TaskBoard, task: taskItem): void {
+	let root = widgetRoots.get(container);
+	if (!root) {
+		root = createRoot(container);
+		widgetRoots.set(container, root);
+	}
+	root.render(<TaskListItem plugin={plugin} task={task} variant="inline" />);
+}
+
+function unmountTaskLink(container: HTMLElement): void {
+	widgetRoots.get(container)?.unmount();
+	widgetRoots.delete(container);
+}
+
+function makeWidgetContainer(document: Document): HTMLSpanElement {
+	const container = document.createElement("span");
+	container.className = widgetClass;
+	return container;
 }
 
 class TaskNoteLinkWidgetItem extends WidgetType {
-	private readonly roots = new WeakMap<HTMLElement, Root>();
-
 	constructor(
 		private readonly plugin: TaskBoard,
 		private readonly task: taskItem,
@@ -63,19 +87,13 @@ class TaskNoteLinkWidgetItem extends WidgetType {
 		super();
 	}
 
-	toDOM(): HTMLElement {
-		const container = activeWindow.createSpan({
-			cls: "taskBoardTaskNoteLinkWidget",
+	toDOM(view: EditorView): HTMLElement {
+		const container = makeWidgetContainer(view.dom.ownerDocument);
+		// Keep clicks on the rendered task from moving the editor cursor onto the link.
+		container.addEventListener("mousedown", event => {
+			if (event.button === 0) event.preventDefault();
 		});
-		const root = createRoot(container);
-		this.roots.set(container, root);
-		root.render(
-			<TaskListItem
-				plugin={this.plugin}
-				task={this.task}
-				variant="inline"
-			/>,
-		);
+		renderTaskLink(container, this.plugin, this.task);
 		return container;
 	}
 
@@ -88,8 +106,7 @@ class TaskNoteLinkWidgetItem extends WidgetType {
 	}
 
 	destroy(dom: HTMLElement): void {
-		this.roots.get(dom)?.unmount();
-		this.roots.delete(dom);
+		unmountTaskLink(dom);
 	}
 
 	ignoreEvent(): boolean {
@@ -97,131 +114,186 @@ class TaskNoteLinkWidgetItem extends WidgetType {
 	}
 }
 
+function selectionLines(view: EditorView): string {
+	const { doc, selection } = view.state;
+	return selection.ranges.map(range => `${doc.lineAt(range.from).number}:${doc.lineAt(range.to).number}`).join(",");
+}
+
 function buildTaskNoteLinkDecorations(
 	view: EditorView,
 	plugin: TaskBoard,
+	source: string,
+	snapshots: WeakMap<taskItem, string>,
 ): DecorationSet {
-	if (!isLivePreview(view)) {
-		return Decoration.none;
-	}
-
 	const builder = new RangeSetBuilder<Decoration>();
-	const ranges =
-		view.visibleRanges.length > 0
-			? view.visibleRanges
-			: [{ from: 0, to: view.state.doc.length }];
-	const seenLines = new Set<number>();
-	const sourceFile = plugin.app.workspace.getActiveFile();
-	if (!(sourceFile instanceof TFile)) return Decoration.none;
+	const { doc, selection } = view.state;
+	const links = new Map<string, taskItem | undefined>();
+	let lastLine = 0;
 
-	for (const range of ranges) {
-		let line = view.state.doc.lineAt(range.from);
-		while (line.from <= range.to) {
-			if (!seenLines.has(line.number)) {
-				seenLines.add(line.number);
-				const match = line.text.match(taskNoteLinkRegex);
-				const cursorOnLine = view.state.selection.ranges.some(
-					(selection) =>
-						selection.from >= line.from &&
-						selection.from <= line.to,
-				);
-				if (match && !cursorOnLine) {
-					const linkTarget = match[3]
-						.split("|", 1)[0]
-						.split("#", 1)[0]
-						.trim();
-					const destination =
-						plugin.app.metadataCache.getFirstLinkpathDest(
-							linkTarget,
-							sourceFile.path,
-						);
-					if (destination instanceof TFile) {
-						const task = getTaskNoteForPath(
-							plugin,
-							destination.path,
-						);
-						if (task) {
-							const snapshot = JSON.stringify(task);
-							const linkFrom = line.from + match[1].length;
-							builder.add(
-								linkFrom,
-								linkFrom + match[2].length,
-								Decoration.replace({
-									widget: new TaskNoteLinkWidgetItem(
-										plugin,
-										task,
-										snapshot,
-									),
-								}),
-							);
-						}
-					}
-				}
-			}
+	for (const range of view.visibleRanges) {
+		for (let number = Math.max(lastLine + 1, doc.lineAt(range.from).number); number <= doc.lines; number++) {
+			const line = doc.line(number);
+			if (line.from > range.to) break;
+			lastLine = number;
+			const match = taskNoteLinkRegex.exec(line.text);
+			if (!match || selection.ranges.some(({ from, to }) => from <= line.to && to >= line.from)) continue;
 
-			if (line.number >= view.state.doc.lines || line.to >= range.to) {
-				break;
+			const linkFrom = line.from + match[1].length;
+			const node = syntaxTree(view.state).resolveInner(linkFrom, 1);
+			const tokens = node.type.prop(tokenClassNodeProp as Parameters<typeof node.type.prop>[0]);
+			if (typeof tokens === "string" && /(?:^|\s)hmd-(?:codeblock|frontmatter)(?:\s|$)/.test(tokens)) continue;
+
+			const target = match[3].split("|", 1)[0].trim();
+			if (!links.has(target)) links.set(target, resolveTaskNote(plugin, target, source));
+			const task = links.get(target);
+			if (!task) continue;
+			let snapshot = snapshots.get(task);
+			if (snapshot === undefined) {
+				snapshot = JSON.stringify(task);
+				snapshots.set(task, snapshot);
 			}
-			line = view.state.doc.line(line.number + 1);
+			builder.add(line.from, line.from, widgetLine);
+			builder.add(linkFrom, linkFrom + match[2].length, Decoration.replace({
+				widget: new TaskNoteLinkWidgetItem(plugin, task, snapshot),
+			}));
 		}
 	}
-
 	return builder.finish();
 }
 
 export function taskNoteLinkWidgetExtension(plugin: TaskBoard): Extension {
-	return ViewPlugin.fromClass(
-		class {
-			decorations: DecorationSet;
-			private livePreviewEnabled: boolean;
-			private readonly onTaskCacheUpdated = () => {
-				this.view.dispatch({
-					effects: refreshWidgetsEffect.of(null),
-				});
+	return ViewPlugin.fromClass(class {
+		decorations = Decoration.none;
+		private source?: string;
+		private selectedLines = "";
+		private snapshots = new WeakMap<taskItem, string>();
+		private refreshFrame?: number;
+		private readonly onTaskCacheUpdated = () => {
+			if (this.refreshFrame !== undefined || !isLivePreview(this.view)) return;
+			this.refreshFrame = this.window.requestAnimationFrame(() => {
+				this.refreshFrame = undefined;
+				this.view.dispatch({ effects: refreshWidgetsEffect.of(null) });
+			});
+		};
+
+		constructor(private readonly view: EditorView) {
+			this.rebuild();
+			eventEmitter.on("TASKS_CACHE_UPDATED", this.onTaskCacheUpdated);
+		}
+
+		private get window() {
+			return this.view.dom.ownerDocument.defaultView ?? activeWindow;
+		}
+
+		private rebuild() {
+			this.source = isLivePreview(this.view) ? sourcePath(this.view) : undefined;
+			this.selectedLines = this.source ? selectionLines(this.view) : "";
+			this.decorations = this.source
+				? buildTaskNoteLinkDecorations(this.view, plugin, this.source, this.snapshots)
+				: Decoration.none;
+		}
+
+		update(update: ViewUpdate): void {
+			const source = isLivePreview(update.view) ? sourcePath(update.view) : undefined;
+			const refreshed = update.transactions.some(transaction =>
+				transaction.effects.some(effect => effect.is(refreshWidgetsEffect)));
+			if (refreshed) this.snapshots = new WeakMap();
+			if (source !== this.source || (source && (
+				update.docChanged || update.viewportChanged || refreshed ||
+				syntaxTree(update.startState) !== syntaxTree(update.state) ||
+				(update.selectionSet && selectionLines(update.view) !== this.selectedLines)
+			))) this.rebuild();
+		}
+
+		destroy(): void {
+			if (this.refreshFrame !== undefined) this.window.cancelAnimationFrame(this.refreshFrame);
+			eventEmitter.off("TASKS_CACHE_UPDATED", this.onTaskCacheUpdated);
+		}
+	}, { decorations: value => value.decorations });
+}
+
+type RenderedTaskLink = {
+	anchor: HTMLAnchorElement;
+	target: string;
+	widget?: HTMLSpanElement;
+	snapshot?: string;
+};
+
+function getRenderedTaskLinks(element: HTMLElement): RenderedTaskLink[] {
+	const links: RenderedTaskLink[] = [];
+	for (const anchor of Array.from(element.querySelectorAll<HTMLAnchorElement>("li a.internal-link"))) {
+		const parent = anchor.parentElement;
+		const item = parent?.matches("li") ? parent : parent?.matches("p") ? parent.parentElement : null;
+		if (!parent || !item?.matches("ul > li")) continue;
+		const standalone = Array.from(parent.childNodes).every(node =>
+			node === anchor || (node.nodeType === 3 && !node.textContent?.trim()) ||
+			(parent === item && node.nodeType === 1 && (node as Element).matches("ul, ol")));
+		const target = anchor.getAttribute("data-href") ?? anchor.getAttribute("href");
+		if (standalone && target) links.push({ anchor, target });
+	}
+	return links;
+}
+
+export function registerTaskNoteLinkPostProcessor(plugin: TaskBoard): void {
+	const sections = new Set<MarkdownRenderChild>();
+	const processed = new WeakSet<HTMLElement>();
+	plugin.register(() => {
+		for (const section of sections) section.unload();
+	});
+	plugin.registerMarkdownPostProcessor((element, context) => {
+		if (processed.has(element)) return;
+		const links = getRenderedTaskLinks(element);
+		if (!links.length) return;
+		processed.add(element);
+		const child = new class extends MarkdownRenderChild {
+			private refresh = () => {
+				const tasks = new Map<string, taskItem | undefined>();
+				const snapshots = new WeakMap<taskItem, string>();
+				for (const link of links) {
+					if (!element.contains(link.widget ?? link.anchor)) continue;
+					if (!tasks.has(link.target)) tasks.set(link.target, resolveTaskNote(plugin, link.target, context.sourcePath));
+					const task = tasks.get(link.target);
+					if (!task) {
+						this.restore(link);
+						continue;
+					}
+					let snapshot = snapshots.get(task);
+					if (snapshot === undefined) {
+						snapshot = JSON.stringify(task);
+						snapshots.set(task, snapshot);
+					}
+					if (!link.widget) {
+						link.widget = makeWidgetContainer(element.ownerDocument);
+						link.anchor.replaceWith(link.widget);
+					}
+					if (snapshot !== link.snapshot) {
+						renderTaskLink(link.widget, plugin, task);
+						link.snapshot = snapshot;
+					}
+				}
 			};
 
-			constructor(private readonly view: EditorView) {
-				this.livePreviewEnabled = isLivePreview(view);
-				this.decorations = buildTaskNoteLinkDecorations(view, plugin);
-				eventEmitter.on(
-					"TASKS_CACHE_UPDATED",
-					this.onTaskCacheUpdated,
-				);
+			private restore(link: RenderedTaskLink) {
+				if (!link.widget) return;
+				unmountTaskLink(link.widget);
+				link.widget.replaceWith(link.anchor);
+				link.widget = undefined;
+				link.snapshot = undefined;
 			}
 
-			update(update: ViewUpdate): void {
-				const livePreviewEnabled = isLivePreview(update.view);
-				const livePreviewChanged =
-					livePreviewEnabled !== this.livePreviewEnabled;
-				this.livePreviewEnabled = livePreviewEnabled;
-				if (
-					update.docChanged ||
-					update.viewportChanged ||
-					update.geometryChanged ||
-					update.selectionSet ||
-					livePreviewChanged ||
-					update.transactions.some((transaction) =>
-						transaction.effects.some((effect) =>
-							effect.is(refreshWidgetsEffect),
-						),
-					)
-				) {
-					this.decorations = buildTaskNoteLinkDecorations(
-						update.view,
-						plugin,
-					);
-				}
+			onload() {
+				sections.add(this);
+				eventEmitter.on("TASKS_CACHE_UPDATED", this.refresh);
+				this.refresh();
 			}
 
-			destroy(): void {
-				eventEmitter.off(
-					"TASKS_CACHE_UPDATED",
-					this.onTaskCacheUpdated,
-				);
+			onunload() {
+				eventEmitter.off("TASKS_CACHE_UPDATED", this.refresh);
+				for (const link of links) this.restore(link);
+				processed.delete(element);
+				sections.delete(this);
 			}
-		},
-		{
-			decorations: (value) => value.decorations,
-		},
-	);
+		}(element);
+		context.addChild(child);
+	});
 }

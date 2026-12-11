@@ -25,10 +25,16 @@
 }
 
 .taskBoardTaskNoteLinkWidget {
-	display: inline-flex;
-	max-width: none;
+	display: inline-block;
+	max-inline-size: 100%;
+	min-inline-size: 0;
 	vertical-align: middle;
-	white-space: nowrap;
+	white-space: normal;
+}
+
+.taskBoardTaskNoteLinkLine .taskBoardTaskNoteLinkWidget {
+	/* Leave space for the editor's rendered bullet and widget buffers. */
+	max-inline-size: calc(100% - 2ch);
 }
 
 .taskBoardTaskListItem {
@@ -97,17 +103,32 @@
 
 .taskBoardTaskListItem--inline {
 	background: var(--background-secondary);
-	flex-wrap: nowrap;
-	max-width: none;
-	padding: 0.05em 0.35em;
-	white-space: nowrap;
-	width: max-content;
+	box-sizing: border-box;
+	flex-wrap: wrap;
+	padding: 0.15em 0.45em;
+	white-space: normal;
+	overflow-wrap: anywhere;
 }
 
 .taskBoardTaskListItem--inline .taskItemFooterPropertiesContainer_EmojiStyle,
 .taskBoardTaskListItem--inline .taskItemFooterPropertiesContainer_IconStyle,
 .taskBoardTaskListItem--inline .taskItemFooterPropertiesContainer_BasesStyle {
-	flex-wrap: nowrap;
+	flex-wrap: wrap;
+	min-inline-size: 0;
+	max-inline-size: 100%;
+}
+
+.taskBoardTaskListItem--inline :is(.taskItemFooterPropertyContainer_EmojiStyle,
+	.taskItemFooterPropertyContainer_IconStyle, .taskItemFooterPropertyContainer_BasesStyle) {
+	box-sizing: border-box;
+	min-inline-size: 0;
+	max-inline-size: 100%;
+}
+
+.taskBoardTaskListItem--inline .taskItemFooterPropertyContainerValue {
+	min-inline-size: 0;
+	overflow-wrap: anywhere;
+	white-space: normal;
 }
 
 .task-board-property-type-text {
