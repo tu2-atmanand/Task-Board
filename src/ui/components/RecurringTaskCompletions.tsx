@@ -1,16 +1,25 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import i18next, { t } from "i18next";
 import { addDays, addMonths, format, getDaysInMonth, startOfMonth } from "date-fns";
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { Menu, Notice } from "obsidian";
 import type TaskBoard from "../../../main.js";
 import type { taskItem } from "../../interfaces/TaskItem.js";
-import { occurrenceOutcome, readModifiedInstances } from "../../core/managers/Recurrence/Instances.js";
+import { occurrenceOutcome, readModifiedInstances, type ModifiedInstance, type OccurrenceOutcome } from "../../core/managers/Recurrence/Instances.js";
 import { recurringNoteFrontmatter } from "../../utils/task_note/TaskNoteUtils.js";
 
 const weekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
-export function CompletionMonthCalendar({ completedDays, firstDay = 0 }: {
-	completedDays: ReadonlySet<string>;
+const actions = [
+	["completed", "mark-instance-completed", "check"],
+	["skipped", "mark-instance-skipped", "skip-forward"],
+	["cancelled", "mark-instance-cancelled", "x"],
+] as const;
+
+export function CompletionMonthCalendar({ outcomes, onDayClick, busy, firstDay = 0 }: {
+	outcomes: ReadonlyMap<string, OccurrenceOutcome>;
+	onDayClick: (day: string, button: HTMLButtonElement) => void;
+	busy: boolean;
 	firstDay?: number;
 }) {
 	const [month, setMonth] = useState(() => startOfMonth(new Date()));
@@ -43,12 +52,15 @@ export function CompletionMonthCalendar({ completedDays, firstDay = 0 }: {
 							if (day < 0 || day >= days) return <td key={index} />;
 							const date = addDays(month, day);
 							const key = format(date, "yyyy-MM-dd");
-							const completed = completedDays.has(key);
+							const outcome = outcomes.get(key);
 							const dateLabel = dateFormat.format(date);
-							const label = completed ? t("completion-day-label", { date: dateLabel }) : dateLabel;
+							const label = outcome ? t("completion-outcome-day-label", { date: dateLabel, outcome: t(outcome) }) : dateLabel;
 							return (
-								<td key={index} aria-label={label} title={label}>
-									<span className={completed ? "is-completed" : undefined}>{numberFormat.format(day + 1)}</span>
+								<td key={index}>
+									<button type="button" aria-label={label} title={label} aria-haspopup="menu" aria-disabled={busy}
+										data-outcome={outcome} onClick={event => onDayClick(key, event.currentTarget)}>
+										{numberFormat.format(day + 1)}
+									</button>
 								</td>
 							);
 						})}</tr>
@@ -59,16 +71,51 @@ export function CompletionMonthCalendar({ completedDays, firstDay = 0 }: {
 	);
 }
 
-export function RecurringTaskCompletions({ plugin, task }: { plugin: TaskBoard; task: taskItem }) {
+export function RecurringTaskCompletions({ plugin, task, onMark }: {
+	plugin: TaskBoard;
+	task: taskItem;
+	onMark: (day: string, outcome: OccurrenceOutcome) => Promise<Map<string, ModifiedInstance>>;
+}) {
 	const settings = plugin.settings.data;
-	const completed = new Set<string>();
-	for (const [day, row] of readModifiedInstances(recurringNoteFrontmatter(plugin, task))) {
-		if (occurrenceOutcome(settings, row) === "completed") completed.add(day);
+	const [savedHistory, setSavedHistory] = useState<Map<string, ModifiedInstance>>();
+	const [busy, setBusy] = useState(false);
+	const writing = useRef(false);
+	const outcomes = new Map<string, OccurrenceOutcome>();
+	for (const [day, row] of savedHistory ?? readModifiedInstances(recurringNoteFrontmatter(plugin, task))) {
+		const outcome = occurrenceOutcome(settings, row);
+		if (outcome) outcomes.set(day, outcome);
 	}
+
+	const markDay = async (day: string, outcome: OccurrenceOutcome) => {
+		if (writing.current) return;
+		writing.current = true;
+		setBusy(true);
+		try {
+			setSavedHistory(await onMark(day, outcome));
+		} catch (error) {
+			new Notice(error instanceof Error ? error.message : t("recurring-instance-update-failed"));
+		} finally {
+			writing.current = false;
+			setBusy(false);
+		}
+	};
+
+	const openDayMenu = (day: string, button: HTMLButtonElement) => {
+		if (writing.current) return;
+		const menu = new Menu();
+		for (const [outcome, label, icon] of actions) {
+			menu.addItem(item => item.setTitle(t(label)).setIcon(icon).setChecked(outcomes.get(day) === outcome)
+				.onClick(() => void markDay(day, outcome)));
+		}
+		const rect = button.getBoundingClientRect();
+		menu.showAtPosition({ x: rect.left, y: rect.bottom }, button.ownerDocument);
+	};
+
 	return (
 		<details className="tb-editor-disclosure">
 			<summary>{t("task-completions")}</summary>
-			<CompletionMonthCalendar completedDays={completed} firstDay={Math.max(0, weekdays.indexOf(settings.firstDayOfWeek ?? ""))} />
+			<CompletionMonthCalendar outcomes={outcomes} onDayClick={openDayMenu} busy={busy}
+				firstDay={Math.max(0, weekdays.indexOf(settings.firstDayOfWeek ?? ""))} />
 		</details>
 	);
 }

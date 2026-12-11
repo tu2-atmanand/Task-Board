@@ -16,7 +16,7 @@ const result = await build({
     export { sanitizeTaskProperty } from "./src/utils/task_line/TaskContentFormatter.ts";
     export * from "./src/core/managers/Recurrence/TaskNoteRecurrence.ts";
     export { extractTaskPropertiesOfSingleFormat } from "./src/utils/task_line/PropertiesParsing.ts";
-    export { extractTaskNoteProperties, updateFrontmatterInMarkdownFile, saveTaskInstance, changeTaskInstanceOutcome, activeTaskInstance, projectTaskInstance } from "./src/utils/task_note/TaskNoteUtils.ts";
+    export { extractTaskNoteProperties, formatTaskNoteContent, updateFrontmatterInMarkdownFile, saveTaskInstance, changeTaskInstanceOutcome, activeTaskInstance, projectTaskInstance } from "./src/utils/task_note/TaskNoteUtils.ts";
   ` },
   bundle: true, platform: "node", format: "esm", write: false,
   plugins: [{ name: "obsidian-note-stubs", setup(builder) {
@@ -36,7 +36,7 @@ const result = await build({
   } }],
 });
 const { initialOccurrence, completeOccurrence, applyTaskNoteRecurrence, readRecurrenceAnchor, writeRecurrenceAnchor,
-  extractTaskPropertiesOfSingleFormat, extractTaskNoteProperties, updateFrontmatterInMarkdownFile, saveTaskInstance, changeTaskInstanceOutcome, activeTaskInstance, projectTaskInstance, assignedTimeByDay,
+  extractTaskPropertiesOfSingleFormat, extractTaskNoteProperties, formatTaskNoteContent, updateFrontmatterInMarkdownFile, saveTaskInstance, changeTaskInstanceOutcome, activeTaskInstance, projectTaskInstance, assignedTimeByDay,
   calendarDurationFields, withTimeEstimate, sanitizeTaskProperty, DEFAULT_TASK_CACHE_KEYS, DEFAULT_SETTINGS,
   addTaskDependency, removeTaskDependency, TFile, migrateLegacyPropertySettings, resolveGanttDateProperties, resolveGanttTaskRange, projectGanttTask, readGanttDay, writeGanttDay } =
   await import(`data:text/javascript;base64,${Buffer.from(result.outputFiles[0].contents).toString("base64")}`);
@@ -505,6 +505,45 @@ test("occurrence outcomes use configured statuses and revert only the selected o
   { instance: "2026-12-08", skippedDate: "2026-12-09T17:00:00.000Z" },
  ]);
  assert.deepEqual([fm.planned, fm.state, fm.due, fm.time], ["2026-12-10", "Todo", "2026-12-31", "12:00 - 13:00"]);
+});
+
+test("calendar history records the selected day and survives saving an older editor draft", async () => {
+ const settings = structuredClone(DEFAULT_SETTINGS);
+ const field = key => settings.data.taskProperties.find(property => property.key === key).id;
+ const day = "2026-12-01";
+ const at = new Date("2026-12-09T10:09:38.327Z");
+ const recurrence = "DTSTART:20261201;FREQ=DAILY";
+ const fm = {
+  [field("title")]: "Original title",
+  [field("scheduledDate")]: day,
+  [field("recurrence")]: recurrence,
+  modifiedInstances: [{ instance: day, description: "Keep this override" }],
+ };
+ const draft = `---\n${JSON.stringify(fm)}\n---\nDraft body\n`;
+ const file = { path: "repeat.md" };
+ const plugin = {
+  settings,
+  app: {
+   vault: { getFileByPath: () => file },
+   fileManager: { processFrontMatter: async (_file, apply) => apply(fm) },
+  },
+  vaultScanner: { extractTasksFromFiles: async () => true },
+ };
+ const task = { ...extractTaskNoteProperties(fm, settings), filePath: file.path };
+ let occurrenceHistory;
+ for (const [outcome, dateKey] of [["completed", "completedDate"], ["skipped", "skippedDate"], ["cancelled", "cancelledDate"]]) {
+  occurrenceHistory = await changeTaskInstanceOutcome(plugin, task, day, { type: "mark", outcome, at }, { advanceSeries: false });
+  const row = fm.modifiedInstances[0];
+  assert.deepEqual(["completedDate", "skippedDate", "cancelledDate"].filter(key => key in row), [dateKey]);
+  assert.equal(row[dateKey], at.toISOString());
+  assert.equal(row.description, "Keep this override");
+ }
+ assert.equal(fm[field("scheduledDate")], day);
+ assert.equal(fm[field("recurrence")], recurrence);
+
+ const saved = formatTaskNoteContent(plugin, { ...task, title: "Draft title" }, draft, { previousTask: task, occurrenceHistory });
+ assert.deepEqual(JSON.parse(saved.newFrontmatter).modifiedInstances, fm.modifiedInstances);
+ assert.match(saved.newContent, /Draft body/);
 });
 
 test("task-note reminder arrays survive frontmatter extraction and updates", async () => {

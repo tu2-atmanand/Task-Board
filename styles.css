@@ -13958,65 +13958,26 @@ button.taskBoardCalendarSlotAction {
 }
 
 .tb-dependency-map {
+	--task-board-map-zoom: 1;
 	height: 320px;
 	border: 1px solid var(--background-modifier-border);
 	border-radius: var(--radius-m);
 }
 
-.tb-dependency-node {
-	box-sizing: border-box;
-	width: 176px;
-	height: 76px;
-	display: flex;
-	flex-direction: column;
-	justify-content: center;
-	gap: 4px;
-	padding: 8px;
+.tb-dependency-map .react-flow__edge {
+	cursor: pointer;
+}
+
+.tb-dependency-missing {
+	padding: var(--size-4-2);
+	background: var(--background-primary);
 	border: 1px solid var(--background-modifier-border);
 	border-radius: var(--radius-m);
-	background: var(--background-primary);
-	font-size: var(--font-ui-small);
+	overflow-wrap: anywhere;
 }
 
-.tb-dependency-node[data-side="center"] {
-	border-color: var(--interactive-accent);
-	text-align: center;
-}
-
-.tb-dependency-node .react-flow__handle {
-	pointer-events: none;
-}
-
-.tb-dependency-node-title {
-	display: block;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
-
-.tb-dependency-node button {
-	pointer-events: auto;
-}
-
-.tb-dependency-node button,
 .tb-completion-calendar-header button {
 	box-shadow: none;
-}
-
-.tb-dependency-node button.tb-dependency-node-title {
-	display: block;
-	text-align: start;
-}
-
-.tb-dependency-node-actions {
-	display: flex;
-	justify-content: flex-end;
-	gap: 4px;
-}
-
-.tb-dependency-node-actions button {
-	height: 22px;
-	padding-inline: 5px;
 }
 
 .tb-completion-calendar {
@@ -14044,14 +14005,30 @@ button.taskBoardCalendarSlotAction {
 	font-weight: var(--font-medium);
 }
 
-.tb-completion-calendar td > span {
+.tb-completion-calendar td > button {
 	display: block;
+	width: 100%;
+	height: auto;
 	padding: 3px;
 	border-radius: var(--radius-s);
+	background: transparent;
+	box-shadow: none;
 }
 
-.tb-completion-calendar td > span.is-completed {
-	background: var(--interactive-accent);
-	color: var(--text-on-accent);
+.tb-completion-calendar td > button[data-outcome] {
+	background: color-mix(in srgb, var(--tb-outcome-color) 30%, var(--background-primary));
+	color: var(--text-normal);
 	font-weight: var(--font-semibold);
+}
+
+.tb-completion-calendar td > button[data-outcome="completed"] {
+	--tb-outcome-color: var(--color-green);
+}
+
+.tb-completion-calendar td > button[data-outcome="skipped"] {
+	--tb-outcome-color: var(--color-base-60);
+}
+
+.tb-completion-calendar td > button[data-outcome="cancelled"] {
+	--tb-outcome-color: var(--color-red);
 }
