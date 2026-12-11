@@ -13881,9 +13881,17 @@ button.taskBoardCalendarSlotAction {
 	color: var(--text-normal);
 }
 
-.taskBoardCalendarCardHeading > .taskBoardCalendarTypePill {
+.taskBoardCalendarCardOpen > .taskBoardCalendarCardTypes {
+	box-sizing: border-box;
+	display: flex;
 	flex: none;
-	max-width: 51%;
+	gap: 4px;
+	max-width: 100%;
+	padding-inline: 4px;
+}
+
+.taskBoardCalendarCardTypes > .taskBoardCalendarTypePill {
+	min-width: 0;
 	overflow: hidden;
 	white-space: nowrap;
 	text-overflow: ellipsis;
@@ -13901,7 +13909,7 @@ button.taskBoardCalendarSlotAction {
 }
 
 .taskBoardCalendarTypePill[data-task-type="Google event"] {
-	background: color-mix(in srgb, var(--google-event-accent) 23%, var(--background-primary));
+	background: color-mix(in srgb, var(--google-event-accent, var(--task-board-google-event-color, var(--interactive-accent))) 23%, var(--background-primary));
 }
 
 /* Task-note reminders */
@@ -13924,3 +13932,126 @@ button.taskBoardCalendarSlotAction {
 .task-board-reminder-modal .tb-reminder-field { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
 .task-board-reminder-modal .tb-reminder-timing input { width: 70px; }
 .task-board-reminder-modal .tb-reminder-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
+
+.task-board-upcoming-reminders,
+.tb-editor-disclosure {
+	margin-block: var(--size-4-3);
+}
+
+.task-board-upcoming-reminders > summary,
+.tb-editor-disclosure > summary {
+	cursor: pointer;
+	font-weight: var(--font-semibold);
+}
+
+.task-board-upcoming-reminder-time {
+	color: var(--text-muted);
+	font-size: var(--font-ui-small);
+}
+
+.tb-dependency-map-header {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: space-between;
+	gap: var(--size-4-2);
+	margin-block: var(--size-4-2);
+}
+
+.tb-dependency-map {
+	height: 320px;
+	border: 1px solid var(--background-modifier-border);
+	border-radius: var(--radius-m);
+}
+
+.tb-dependency-node {
+	box-sizing: border-box;
+	width: 176px;
+	height: 76px;
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
+	gap: 4px;
+	padding: 8px;
+	border: 1px solid var(--background-modifier-border);
+	border-radius: var(--radius-m);
+	background: var(--background-primary);
+	font-size: var(--font-ui-small);
+}
+
+.tb-dependency-node[data-side="center"] {
+	border-color: var(--interactive-accent);
+	text-align: center;
+}
+
+.tb-dependency-node .react-flow__handle {
+	pointer-events: none;
+}
+
+.tb-dependency-node-title {
+	display: block;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.tb-dependency-node button {
+	pointer-events: auto;
+}
+
+.tb-dependency-node button,
+.tb-completion-calendar-header button {
+	box-shadow: none;
+}
+
+.tb-dependency-node button.tb-dependency-node-title {
+	display: block;
+	text-align: start;
+}
+
+.tb-dependency-node-actions {
+	display: flex;
+	justify-content: flex-end;
+	gap: 4px;
+}
+
+.tb-dependency-node-actions button {
+	height: 22px;
+	padding-inline: 5px;
+}
+
+.tb-completion-calendar {
+	max-width: 22rem;
+	margin-block: var(--size-4-2);
+	font-size: var(--font-ui-small);
+}
+
+.tb-completion-calendar-header {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	gap: var(--size-4-2);
+}
+
+.tb-completion-calendar table {
+	width: 100%;
+	table-layout: fixed;
+	border-spacing: 2px;
+	text-align: center;
+}
+
+.tb-completion-calendar th {
+	color: var(--text-muted);
+	font-weight: var(--font-medium);
+}
+
+.tb-completion-calendar td > span {
+	display: block;
+	padding: 3px;
+	border-radius: var(--radius-s);
+}
+
+.tb-completion-calendar td > span.is-completed {
+	background: var(--interactive-accent);
+	color: var(--text-on-accent);
+	font-weight: var(--font-semibold);
+}

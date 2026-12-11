@@ -1,3 +1,5 @@
+import { TaskDependencyMap } from "../task_board_views/MapView/TaskDependencyMap.js";
+import { RecurringTaskCompletions } from "./RecurringTaskCompletions.js";
 import { openReminderPicker } from "../modals/reminder_picker/ReminderPicker.js";
 import { remindersForEditing } from "../../services/reminders/ReminderValues.js";
 import { canOverrideInstanceProperty, universalDateKey } from "../../core/managers/Recurrence/Instances.js";
@@ -9,10 +11,8 @@ import { defaultDuration, getDurationDate, validDuration, withTimeEstimate } fro
 import { Component, Keymap, Notice, Platform, TFile, UserEvent, debounce, normalizePath } from "obsidian";
 import { FaTimes, FaTrash } from 'react-icons/fa';
 import React, { useEffect, useRef, useState } from "react";
-import Sortable from "sortablejs";
 import { ChevronDown, ChevronRight, FileInput, Network, PanelRightOpenIcon, Plus, RefreshCw } from "lucide-react";
 import { ViewUpdate } from "@codemirror/view";
-import { RxDragHandleHorizontal } from "react-icons/rx";
 import TaskBoard from "../../../main.js";
 import { statusTypeNames, UniversalDateOptions, EditButtonMode, PropertyTypeConfig } from "../../interfaces/Enums.js";
 import { EMPTY_TASK_ITEM } from "../../interfaces/Mapping.js";
@@ -27,10 +27,8 @@ import { allowedFileExtensionsRegEx } from "../../utils/regular_expressions/Misc
 import { CommunityPlugins } from "../../services/CommunityPlugins.js";
 import { eventEmitter } from "../../services/EventEmitter.js";
 import { EmbeddableMarkdownEditor, createEmbeddableMarkdownEditor } from "../../services/MarkdownEditor.js";
-import { markdownButtonHoverPreviewEvent } from "../../services/MarkdownHoverPreview.js";
 import { MarkdownUIRenderer } from "../../services/MarkdownUIRenderer.js";
 import { getTagSuggestions, MultiSuggest, getQuickAddPluginChoices, getFileSuggestions, getPendingTasksSuggestions } from "../../services/MultiSuggest.js";
-import { openEditTaskView } from "../modals/OpenModals.js";
 import { compareTwoTags, verifySubtasksAndBlockedByTasksAreComplete } from "../../core/algorithms/ScanningFilterer.js";
 import { getObsidianIndentationSetting, isTaskLine } from "../../utils/CheckBoxUtils.js";
 import { DropDown } from "../modals/drop_down/DropDown.js";
@@ -50,9 +48,8 @@ import { openTaskSelector } from "../modals/TaskSelectorWithCreateModal.js";
 import { DatePickerModal } from "../modals/date_picker/DatePickerModal.js";
 import { DateTimePickerModal } from "../modals/date_time_picker/DateTimePickerModal.js";
 import { TimePickerModal, formatTimeForDisplay, is12HourTimeFormat } from "../modals/time_picker/index.js";
-import { DEFAULT_TASK_CACHE_KEYS, getAllUIVisibleTaskProperties, viewTypeNames } from "../../interfaces/Enums.js";
+import { DEFAULT_TASK_CACHE_KEYS } from "../../interfaces/Enums.js";
 import { updateTaskInFile } from "../../utils/task_line/TaskLineUtils.js";
-import TaskCardParent from "./task_card/TaskCardParent.js";
 import { SupportedPropertiesConfig } from "../../interfaces/GlobalSettings.js";
 import { RecurrencePicker, type RecurrenceChoice } from "../../core/managers/Recurrence/Picker.js";
 import { describeRule, type RecurrenceAnchor } from "../../core/managers/Recurrence/Rule.js";
@@ -290,6 +287,7 @@ export const TaskEditorRC: React.FC<{
 		);
 	};
 
+	const [showDependencyMap, setShowDependencyMap] = useState(false);
 	const [blockedByTaskItems, setBlockedByTaskItems] = useState<taskItem[]>([]);
 	const [blockingTasks, setBlockingTasks] = useState<taskItem[]>([]);
 	const [blockedByTasksLoading, setBlockedByTasksLoading] = useState(true);
@@ -1201,8 +1199,6 @@ export const TaskEditorRC: React.FC<{
 
 	// ------------------ Blocking and blocked by tasks -----------------
 
-	const blockedByTasksListRef = useRef<HTMLDivElement>(null);
-	const [dependencyCardsParentComponent] = useState(() => new Component());
 
 	/** All cached tasks, both pending and completed. */
 	const getCachedTasks = (): taskItem[] => {
@@ -1497,67 +1493,6 @@ export const TaskEditorRC: React.FC<{
 		};
 	}, [markdownEditor]);
 
-	const handleOpenBlockedByTaskModal = async (event: React.MouseEvent, taskId: string) => {
-		event.stopPropagation();
-		const blockedByTask = blockedByTaskItems.find(t => t[DEFAULT_TASK_CACHE_KEYS.LegacyID] === taskId);
-		if (!blockedByTask) {
-			bugReporterManagerInsatance.showNotice(26, "Blocked by task not found", `The blocked by task with ID ${taskId} was not found in pending tasks.`, "TaskEditorModal.tsx/EditTaskContent/handleOpenBlockedByTaskModal");
-			return;
-		}
-
-		// Will need to open the TaskEditorModal modal for blocked by task in a new window, until i come up with a better solution.
-		// const leaf = plugin.app.workspace.getLeaf('window');
-		// await leaf.setViewState({ type: 'empty', active: true });
-		// // Clear existing children in the leaf
-		// await leaf.open(new TaskEditorModal(plugin, blockedByTask, onSave, onClose, true, activeNote));
-
-		const settingOption = globalSettings.editButtonAction;
-		switch (settingOption) {
-			case EditButtonMode.NoteInSplit:
-			case EditButtonMode.NoteInTab:
-			case EditButtonMode.NoteInWindow:
-				handleEditTask(plugin, task, settingOption);
-				break;
-			case EditButtonMode.NoteInHover:
-				event.ctrlKey = true;
-				markdownButtonHoverPreviewEvent(plugin.app, event, task[DEFAULT_TASK_CACHE_KEYS.FilePath]);
-				event.ctrlKey = false;
-				break;
-			case EditButtonMode.Modal:
-			case EditButtonMode.ViewInWindow:
-			case EditButtonMode.TasksPluginModal:
-			default:
-				{
-					const isTaskNotePresent = isTaskNotePresentInTags(globalSettings.taskNoteIdentifierTag, blockedByTask[DEFAULT_TASK_CACHE_KEYS.Tags] ?? []);
-					void openEditTaskView(plugin, isTaskNotePresent, false, true, blockedByTask, blockedByTask[DEFAULT_TASK_CACHE_KEYS.FilePath], "window");
-					break;
-				}
-		}
-
-		// if (settingOption !== EditButtonMode.NoteInHover && settingOption !== EditButtonMode.Modal) {
-		// 	handleEditTask(plugin, task, settingOption);
-		// } else if (settingOption === EditButtonMode.Modal) {
-		// 	//For now will simply open it in a new modal in a new window.
-		// 	if (isTaskNotePresentInTags(plugin, blockedByTask.tags)) {
-		// 		// plugin.app.workspace.openPopoutLeaf(); // This is temporary solution for now. Later we can open it as a new tab in a new window.
-		// 		// await sleep(50);
-		// 		// openEditTaskNoteModal(plugin, blockedByTask);
-
-		// 		openEditTaskView(plugin, true, false, true, blockedByTask, blockedByTask.filePath, "window");
-		// 	} else {
-		// 		// plugin.app.workspace.openPopoutLeaf();
-		// 		// await sleep(50);
-		// 		// openEditTaskModal(plugin, blockedByTask);
-
-		// 		openEditTaskView(plugin, false, false, true, blockedByTask, blockedByTask.filePath, "window");
-		// 	}
-		// } else {
-		// 	event.ctrlKey = true;
-		// 	markdownButtonHoverPreviewEvent(plugin.app, event, task.filePath);
-		// 	event.ctrlKey = false;
-		// }
-	};
-
 	const handleRemoveBlockedByTask = (taskId: string) => {
 		const blockedByTask = blockedByTaskItems.find((candidate) =>
 			getTaskIdentifier(candidate) === taskId ||
@@ -1584,54 +1519,17 @@ export const TaskEditorRC: React.FC<{
 		setIsEditorContentChanged(true);
 	};
 
-	// Initialize Sortable for blocked by task cards reordering
-	useEffect(() => {
-		if (blockedByTasksLoading || !blockedByTasksListRef.current || blockedByTaskItems.length === 0) return;
-
-		const sortable = Sortable.create(blockedByTasksListRef.current, {
-			animation: 150,
-			handle: ".boardConfigModalColumnRowDragButton",
-			ghostClass: "task-board-sortable-ghost",
-			chosenClass: "task-board-sortable-chosen",
-			dragClass: "task-board-sortable-drag",
-			dragoverBubble: true,
-			forceFallback: true,
-			fallbackClass: "task-board-sortable-fallback",
-			easing: "cubic-bezier(1, 0, 0, 1)",
-			onSort: (evt) => {
-				try {
-					if (evt.oldIndex === undefined || evt.newIndex === undefined) return;
-
-					// Reorder both the cards and the dependency IDs they represent.
-					const updatedBlockedByTasks = [...blockedByTaskItems];
-					const [movedTask] = updatedBlockedByTasks.splice(evt.oldIndex, 1);
-					updatedBlockedByTasks.splice(evt.newIndex, 0, movedTask);
-					setBlockedByTaskItems(updatedBlockedByTasks);
-
-					const updatedDependsOn = [...blockedByTasks];
-					const [movedItem] = updatedDependsOn.splice(evt.oldIndex, 1);
-					updatedDependsOn.splice(evt.newIndex, 0, movedItem);
-
-					setBlockedByTaskIds(updatedDependsOn);
-
-					// Update the title with the new blockedByTasks order if not a task note
-					if (!isTaskNote) {
-						const newTitle = sanitizeDependsOn(plugin.settings.data, title, updatedDependsOn, cursorLocationRef.current ?? undefined);
-						setTitle(newTitle);
-					}
-
-					setIsEdited(true);
-					setIsEditorContentChanged(true);
-				} catch (error) {
-					bugReporterManagerInsatance.showNotice(27, "Error in Sortable onSort for blocked by tasks", error as string, "TaskEditorRC.tsx/blockedByTasksListRef useEffect");
-				}
-			},
-		});
-
-		return () => {
-			sortable.destroy();
-		};
-	}, [blockedByTaskItems, blockedByTasksLoading, blockedByTasks, title, isTaskNote, plugin]);
+	const moveBlockedByTask = (index: number, offset: -1 | 1) => {
+		const next = [...blockedByTasks];
+		const destination = index + offset;
+		[next[index], next[destination]] = [next[destination], next[index]];
+		setBlockedByTaskIds(next);
+		if (!isTaskNote) {
+			setTitle(sanitizeDependsOn(globalSettings, title, next, cursorLocationRef.current ?? undefined));
+		}
+		setIsEdited(true);
+		setIsEditorContentChanged(true);
+	};
 
 	/**
 	 * Date/date-time properties are shown as a clickable value instead of an
@@ -1890,51 +1788,9 @@ export const TaskEditorRC: React.FC<{
 		return property ? renderGenericPropertyField(property) : null;
 	};
 
-	const dependencyCardProperties = getAllUIVisibleTaskProperties(globalSettings.taskProperties);
-
-	const renderDependencyCard = (
-		relationTask: taskItem,
-		section: "parent" | "child",
-		index: number,
-	): React.ReactNode => {
-		const relationTaskId = getTaskIdentifier(relationTask) || String(index);
-		return (
-			<div
-				className="EditTaskModalDependencyCard"
-				key={`${section}-${relationTaskId}`}
-			>
-				<div className="EditTaskModalDependencyCardActions">
-					{section === "child" && (
-						<RxDragHandleHorizontal
-							className="boardConfigModalColumnRowDragButton"
-							size={14}
-							enableBackground={0}
-						/>
-					)}
-					<button
-						type="button"
-						className="EditTaskModalDependencyRemoveBtn"
-						onClick={() => section === "parent"
-							? void handleRemoveBlockingTask(relationTaskId)
-							: handleRemoveBlockedByTask(relationTaskId)}
-						aria-label={section === "parent" ? t("remove-blocking-task") : t("remove-blocked-by-task")}
-					>
-						<FaTrash size={12} />
-					</button>
-				</div>
-				<TaskCardParent
-					dataAttributeIndex={index}
-					plugin={plugin}
-					parentComponent={dependencyCardsParentComponent}
-					task={relationTask}
-					activeBoardID=""
-					activeViewIndex={0}
-					activeViewType={viewTypeNames.list}
-					propertiesVisibleInUI={dependencyCardProperties}
-				/>
-			</div>
-		);
-	};
+	const dependencyTitle = (item: taskItem) => cleanTaskTitleLegacy(item, true, globalSettings).trim() || t("untitled-task");
+	const openDependency = (item: taskItem) => handleEditTask(plugin, item,
+		globalSettings.editButtonAction === EditButtonMode.NoteInHover ? EditButtonMode.NoteInTab : globalSettings.editButtonAction);
 
 	// ------------------ Rendering the component ------------------
 
@@ -2075,63 +1931,38 @@ export const TaskEditorRC: React.FC<{
 								/>
 							</div>
 
-							{/* Blocking and blocked by task relations */}
-							<div className="EditTaskModalDependencySections">
-								<section className="EditTaskModalDependencyPanel">
-									<div className="EditTaskModalDependencyHeader">
-										<label className="EditTaskModalHomeFieldTitle">{t("blocking-tasks")}</label>
-										<button
-											type="button"
-											className="EditTaskModalDependencyAddBtn"
-											onClick={() => { void handleOpenBlockingTaskSelector(); }}
-											aria-label={t("blocking-tasks-section-description")}
-										>
-											<Plus size={12} />
-											<span>{t("add-blocking-task")}</span>
-										</button>
-									</div>
-									{blockingTasksLoading ? (
-										<div className="EditTaskModalDependencyLoading">
-											<span className="EditTaskModalDependencyLoadingSpinner" aria-hidden="true" />
-											<span>{t("loading-tasks")}</span>
-										</div>
-									) : blockingTasks.length === 0 ? (
-										<div className="EditTaskModalDependencyEmpty">{t("no-tasks-available")}</div>
-									) : (
-										<div className="EditTaskModalDependencyCards">
-											{blockingTasks.map((blockingTask, index) => renderDependencyCard(blockingTask, "parent", index))}
-										</div>
-									)}
-								</section>
-
-								<section className="EditTaskModalDependencyPanel">
-									<div className="EditTaskModalDependencyHeader">
-										<label className="EditTaskModalHomeFieldTitle">{t("blocked-by-tasks")}</label>
-										<button
-											type="button"
-											className="EditTaskModalDependencyAddBtn"
-											onClick={() => { void handleOpenBlockedByTaskSelector(); }}
-											aria-label={t("blocked-by-tasks-section-description")}
-										>
-											<Plus size={12} />
-											<span>{t("add-blocked-by-task")}</span>
-										</button>
-									</div>
-									{blockedByTasksLoading ? (
-										<div className="EditTaskModalDependencyLoading">
-											<span className="EditTaskModalDependencyLoadingSpinner" aria-hidden="true" />
-											<span>{t("loading-tasks")}</span>
-										</div>
-									) : blockedByTaskItems.length === 0 ? (
-										<div className="EditTaskModalDependencyEmpty">{t("no-tasks-available")}</div>
-									) : (
-										<div className="EditTaskModalDependencyCards" ref={blockedByTasksListRef}>
-											{blockedByTaskItems.map((blockedByTask, index) => renderDependencyCard(blockedByTask, "child", index))}
-										</div>
-									)}
-								</section>
-							</div>
-
+							<details className="tb-editor-disclosure" onToggle={event => setShowDependencyMap(event.currentTarget.open)}>
+								<summary>{t("task-dependency-map")}</summary>
+								<div className="tb-dependency-map-header">
+									<button type="button" onClick={() => void handleOpenBlockedByTaskSelector()}>{t("add-blocked-by-tasks")}</button>
+									<button type="button" onClick={() => void handleOpenBlockingTaskSelector()}>{t("add-blocking-tasks")}</button>
+								</div>
+								{showDependencyMap && (blockedByTasksLoading || blockingTasksLoading
+									? <p role="status">{t("loading-tasks")}</p>
+									: <TaskDependencyMap currentTitle={dependencyTitle(modifiedTask)}
+										edgeType={globalSettings.mapView.edgeType}
+										blockedBy={blockedByTasks.map((reference, index) => {
+											const item = blockedByTaskItems.find(candidate => getTaskIdentifier(candidate) === reference ||
+												String(candidate[DEFAULT_TASK_CACHE_KEYS.ID] ?? "") === reference);
+											return {
+												id: String(index),
+												title: item ? dependencyTitle(item) : t("dependency-task-not-found"),
+												reference,
+												open: item ? () => openDependency(item) : undefined,
+												remove: () => handleRemoveBlockedByTask(reference),
+												moveUp: index > 0 ? () => moveBlockedByTask(index, -1) : undefined,
+												moveDown: index < blockedByTasks.length - 1 ? () => moveBlockedByTask(index, 1) : undefined,
+											};
+										})}
+										blocking={blockingTasks.map(item => {
+											const id = getTaskIdentifier(item);
+											return { id, title: dependencyTitle(item), open: () => openDependency(item), remove: () => void handleRemoveBlockingTask(id) };
+										})}
+									/>)}
+							</details>
+							{isTaskNote && modifiedTask[DEFAULT_TASK_CACHE_KEYS.Recurrence] && (
+								<RecurringTaskCompletions plugin={plugin} task={modifiedTask} />
+							)}
 
 							{/* Activity & Comments */}
 							<label className="EditTaskModalHomeFieldTitle">{t("activity-and-comments")}</label>
