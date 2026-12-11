@@ -1,5 +1,115 @@
 /* Obsidian Components */
 
+.task-board-inline-task-note-button {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 1.5em;
+	height: 1.5em;
+	margin-inline-start: 0.35em;
+	padding: 0;
+	border: 0;
+	background: transparent;
+	color: var(--text-muted);
+	cursor: pointer;
+	vertical-align: middle;
+}
+
+.task-board-inline-task-note-button:hover {
+	color: var(--text-accent);
+}
+
+.task-board-inline-task-note-button svg {
+	width: 14px;
+	height: 14px;
+}
+
+.taskBoardTaskNoteLinkWidget {
+	display: inline-flex;
+	max-width: none;
+	vertical-align: middle;
+	white-space: nowrap;
+}
+
+.taskBoardTaskListItem {
+	align-items: baseline;
+	border-radius: 6px;
+	color: var(--text-normal);
+	cursor: pointer;
+	display: inline-flex;
+	flex-wrap: wrap;
+	gap: 0.45em;
+	line-height: 1.6;
+	max-width: 100%;
+	text-align: left;
+}
+
+.taskBoardTaskListItem--list {
+	align-items: center;
+	background: var(--background-secondary);
+	border: 1px solid var(--background-modifier-border);
+	display: flex;
+	padding: 0.55em 0.75em;
+	width: 100%;
+}
+
+.taskBoardTaskListItem--list:hover,
+.taskBoardTaskListItem--inline:hover {
+	background: var(--background-modifier-hover);
+}
+
+.taskBoardTaskListItem:focus-visible {
+	outline: 2px solid var(--interactive-accent);
+	outline-offset: 2px;
+}
+
+.taskBoardTaskListItem__status {
+	align-items: center;
+	display: inline-flex;
+	flex: 0 0 auto;
+	font-size: 0.9em;
+	font-weight: 600;
+	justify-content: center;
+}
+
+.taskBoardTaskListItem__status svg {
+	height: 1em;
+	width: 1em;
+}
+
+.taskBoardTaskListItem__title {
+	font-weight: 500;
+	min-width: 0;
+}
+
+.taskBoardTaskListItem .taskItemFooterPropertiesContainer_EmojiStyle,
+.taskBoardTaskListItem .taskItemFooterPropertiesContainer_IconStyle,
+.taskBoardTaskListItem .taskItemFooterPropertiesContainer_BasesStyle {
+	align-items: baseline;
+	display: inline-flex;
+	gap: 0.4em;
+	margin: 0;
+}
+
+.taskBoardTaskListItem .taskItemFooterPropertyContainerValue {
+	max-width: 22em;
+}
+
+.taskBoardTaskListItem--inline {
+	background: var(--background-secondary);
+	flex-wrap: nowrap;
+	max-width: none;
+	padding: 0.05em 0.35em;
+	white-space: nowrap;
+	width: max-content;
+}
+
+.taskBoardTaskListItem--inline .taskItemFooterPropertiesContainer_EmojiStyle,
+.taskBoardTaskListItem--inline .taskItemFooterPropertiesContainer_IconStyle,
+.taskBoardTaskListItem--inline .taskItemFooterPropertiesContainer_BasesStyle {
+	flex-wrap: nowrap;
+}
+
 .task-board-property-type-text {
 	color: var(--text-accent);
 }
@@ -2597,6 +2707,7 @@ body.taskboard-touch-dragging {
 	flex-direction: row;
 	align-items: center;
 	gap: 0.5em;
+	margin-inline-start: auto;
 }
 
 .EditTaskModalTabContent {
@@ -11126,6 +11237,10 @@ li[data-task=b]>p>input:checked {
 	max-width: 1100px;
 }
 
+.taskBoardListTasks > .taskBoardTaskListItem {
+	min-width: 0;
+}
+
 .taskBoardListTasks>.taskItemContainer {
 	margin: 0;
 	min-width: 0;
@@ -13958,65 +14073,26 @@ button.taskBoardCalendarSlotAction {
 }
 
 .tb-dependency-map {
+	--task-board-map-zoom: 1;
 	height: 320px;
 	border: 1px solid var(--background-modifier-border);
 	border-radius: var(--radius-m);
 }
 
-.tb-dependency-node {
-	box-sizing: border-box;
-	width: 176px;
-	height: 76px;
-	display: flex;
-	flex-direction: column;
-	justify-content: center;
-	gap: 4px;
-	padding: 8px;
+.tb-dependency-map .react-flow__edge {
+	cursor: pointer;
+}
+
+.tb-dependency-missing {
+	padding: var(--size-4-2);
+	background: var(--background-primary);
 	border: 1px solid var(--background-modifier-border);
 	border-radius: var(--radius-m);
-	background: var(--background-primary);
-	font-size: var(--font-ui-small);
+	overflow-wrap: anywhere;
 }
 
-.tb-dependency-node[data-side="center"] {
-	border-color: var(--interactive-accent);
-	text-align: center;
-}
-
-.tb-dependency-node .react-flow__handle {
-	pointer-events: none;
-}
-
-.tb-dependency-node-title {
-	display: block;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
-
-.tb-dependency-node button {
-	pointer-events: auto;
-}
-
-.tb-dependency-node button,
 .tb-completion-calendar-header button {
 	box-shadow: none;
-}
-
-.tb-dependency-node button.tb-dependency-node-title {
-	display: block;
-	text-align: start;
-}
-
-.tb-dependency-node-actions {
-	display: flex;
-	justify-content: flex-end;
-	gap: 4px;
-}
-
-.tb-dependency-node-actions button {
-	height: 22px;
-	padding-inline: 5px;
 }
 
 .tb-completion-calendar {
@@ -14044,14 +14120,30 @@ button.taskBoardCalendarSlotAction {
 	font-weight: var(--font-medium);
 }
 
-.tb-completion-calendar td > span {
+.tb-completion-calendar td > button {
 	display: block;
+	width: 100%;
+	height: auto;
 	padding: 3px;
 	border-radius: var(--radius-s);
+	background: transparent;
+	box-shadow: none;
 }
 
-.tb-completion-calendar td > span.is-completed {
-	background: var(--interactive-accent);
-	color: var(--text-on-accent);
+.tb-completion-calendar td > button[data-outcome] {
+	background: color-mix(in srgb, var(--tb-outcome-color) 30%, var(--background-primary));
+	color: var(--text-normal);
 	font-weight: var(--font-semibold);
+}
+
+.tb-completion-calendar td > button[data-outcome="completed"] {
+	--tb-outcome-color: var(--color-green);
+}
+
+.tb-completion-calendar td > button[data-outcome="skipped"] {
+	--tb-outcome-color: var(--color-base-60);
+}
+
+.tb-completion-calendar td > button[data-outcome="cancelled"] {
+	--tb-outcome-color: var(--color-red);
 }

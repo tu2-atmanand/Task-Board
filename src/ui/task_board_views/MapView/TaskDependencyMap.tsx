@@ -1,72 +1,95 @@
-import React from "react";
-import { Controls, Handle, MarkerType, Position, ReactFlow, type Edge, type Node, type NodeProps } from "@xyflow/react";
-import { ArrowDown, ArrowUp, Trash2 } from "lucide-react";
+import React, { useEffect, useMemo, useState } from "react";
+import { Controls, MarkerType, ReactFlow, type Edge, type Node, type OnNodesChange, type XYPosition } from "@xyflow/react";
+import { Component } from "obsidian";
 import { t } from "i18next";
+import type TaskBoard from "../../../../main.js";
+import type { taskItem } from "../../../interfaces/TaskItem.js";
+import { getAllUIVisibleTaskProperties, viewTypeNames } from "../../../interfaces/Enums.js";
+import TaskCardParent from "../../components/task_card/TaskCardParent.js";
+import { showDependencyEdgeMenu } from "./DependencyEdgeMenu.js";
+import { taskMapNodeTypes } from "./ResizableNodeSelected.js";
 
-export type DependencyCard = {
+type DependencyTask = {
 	id: string;
-	title: string;
-	reference?: string;
-	open?: () => void;
-	remove?: () => void;
-	moveUp?: () => void;
-	moveDown?: () => void;
+	task?: taskItem;
+	remove: () => void | Promise<void>;
 };
 
-type DependencyNode = Node<DependencyCard & { side: "left" | "center" | "right" }, "dependency">;
-
-function DependencyNodeCard({ data }: NodeProps<DependencyNode>) {
-	return (
-		<div className="tb-dependency-node" data-side={data.side}>
-			{data.side !== "left" && <Handle type="target" position={Position.Left} />}
-			{data.open
-				? <button type="button" className="tb-dependency-node-title nodrag nopan" onClick={data.open} title={data.title}>{data.title}</button>
-				: <strong className="tb-dependency-node-title" title={data.reference || data.title}>{data.title}</strong>}
-			{data.remove && (
-				<div className="tb-dependency-node-actions nodrag nopan">
-					{data.moveUp && <button type="button" aria-label={t("move-task-up")} onClick={data.moveUp}><ArrowUp size={14} /></button>}
-					{data.moveDown && <button type="button" aria-label={t("move-task-down")} onClick={data.moveDown}><ArrowDown size={14} /></button>}
-					<button type="button" aria-label={t(data.side === "left" ? "remove-blocked-by-task" : "remove-blocking-task")} onClick={data.remove}><Trash2 size={14} /></button>
-				</div>
-			)}
-			{data.side !== "right" && <Handle type="source" position={Position.Right} />}
-		</div>
-	);
-}
-
-const nodeTypes = { dependency: DependencyNodeCard };
 const centerId = "current";
+const cardWidth = 250;
+const columnSpacing = cardWidth + 60;
+const rowSpacing = 200;
 
-export function TaskDependencyMap({ currentTitle, blockedBy, blocking, edgeType }: {
-	currentTitle: string;
-	blockedBy: DependencyCard[];
-	blocking: DependencyCard[];
-	edgeType: string;
+export function TaskDependencyMap({ plugin, currentTask, blockedBy, blocking }: {
+	plugin: TaskBoard;
+	currentTask: taskItem;
+	blockedBy: DependencyTask[];
+	blocking: DependencyTask[];
 }) {
-	const column = (cards: DependencyCard[], side: "left" | "right"): DependencyNode[] =>
-		cards.map((card, index) => ({
-			id: `${side}:${card.id}`,
-			type: "dependency",
-			data: { ...card, side },
-			position: { x: side === "left" ? -236 : 236, y: (index - (cards.length - 1) / 2) * 92 },
-		}));
-	const left = column(blockedBy, "left");
-	const right = column(blocking, "right");
-	const nodes: DependencyNode[] = [
-		...left,
-		{ id: centerId, type: "dependency", data: { id: centerId, title: currentTitle, side: "center" }, position: { x: 0, y: 0 } },
-		...right,
-	];
-	const edge = (source: string, target: string): Edge => ({
-		id: JSON.stringify([source, target]), source, target, type: edgeType,
-		markerEnd: { type: MarkerType.ArrowClosed },
+	const [positions, setPositions] = useState<ReadonlyMap<string, XYPosition>>(() => new Map());
+	const [parentComponent] = useState(() => new Component());
+	useEffect(() => {
+		parentComponent.load();
+		return () => parentComponent.unload();
+	}, [parentComponent]);
+
+	const { taskProperties } = plugin.settings.data;
+	const propertiesVisibleInUI = useMemo(() => getAllUIVisibleTaskProperties(taskProperties), [taskProperties]);
+	const node = (id: string, task: taskItem | undefined, position: XYPosition, reference?: string): Node => ({
+		id,
+		type: "ResizableNodeSelected",
+		width: cardWidth,
+		position: positions.get(id) ?? position,
+		data: {
+			plugin,
+			horizontal: true,
+			label: task
+				? <TaskCardParent plugin={plugin} task={task} parentComponent={parentComponent}
+					dataAttributeIndex={0} activeViewType={viewTypeNames.map} activeViewIndex={0}
+					activeBoardID="" propertiesVisibleInUI={propertiesVisibleInUI} />
+				: <div className="tb-dependency-missing" title={reference}>{t("dependency-task-not-found")}: {reference}</div>,
+		},
 	});
-	const edges = [...left.map(node => edge(node.id, centerId)), ...right.map(node => edge(centerId, node.id))];
+	const nodes = [node(centerId, currentTask, { x: 0, y: 0 })];
+	const edges: Edge<{ remove: DependencyTask["remove"] }>[] = [];
+	const addColumn = (tasks: DependencyTask[], isBlockedBy: boolean) => {
+		tasks.forEach(({ id, task, remove }, index) => {
+			const nodeId = `${isBlockedBy ? "blocked-by" : "blocking"}:${id}`;
+			nodes.push(node(nodeId, task, {
+				x: isBlockedBy ? -columnSpacing : columnSpacing,
+				y: (index - (tasks.length - 1) / 2) * rowSpacing,
+			}, id));
+			edges.push({
+				id: nodeId,
+				source: isBlockedBy ? nodeId : centerId,
+				target: isBlockedBy ? centerId : nodeId,
+				type: plugin.settings.data.mapView.edgeType,
+				markerEnd: { type: MarkerType.ArrowClosed },
+				data: { remove },
+			});
+		});
+	};
+	addColumn(blockedBy, true);
+	addColumn(blocking, false);
+
+	const onNodesChange: OnNodesChange = (changes) => {
+		if (!changes.some(change => change.type === "position" && change.position)) return;
+		setPositions(previous => {
+			const moved = new Map(previous);
+			for (const change of changes) {
+				if (change.type === "position" && change.position) moved.set(change.id, change.position);
+			}
+			return moved;
+		});
+	};
 
 	return (
 		<div className="tb-dependency-map">
-			<ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} fitView fitViewOptions={{ maxZoom: 1 }}
-				minZoom={0.35} nodesDraggable={false} nodesConnectable={false} elementsSelectable={false}
+			<ReactFlow nodes={nodes} edges={edges} nodeTypes={taskMapNodeTypes} fitView fitViewOptions={{ maxZoom: 1 }}
+				onNodesChange={onNodesChange} onEdgeClick={(event, edge) => {
+					if (edge.data) showDependencyEdgeMenu(event, edge.data.remove);
+				}}
+				minZoom={0.15} nodesConnectable={false} deleteKeyCode={null}
 				zoomOnScroll={false} preventScrolling={false} proOptions={{ hideAttribution: true }}>
 				<Controls showInteractive={false} />
 			</ReactFlow>

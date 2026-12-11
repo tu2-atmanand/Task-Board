@@ -1,23 +1,20 @@
-import { memo, FC, ReactElement } from 'react';
-import { Handle, Position, NodeResizer, NodeProps } from '@xyflow/react';
+import { memo, FC, ReactNode } from 'react';
+import { Handle, Position, NodeResizer, type NodeProps, type Node } from '@xyflow/react';
 import { t } from 'i18next';
 import { CircleArrowRightIcon, CircleArrowDownIcon } from 'lucide-react';
 import TaskBoard from '../../../../main.js';
 import { mapViewNodeMapOrientation } from '../../../interfaces/Enums.js';
 // import { nodeSize } from './MapView';
 
-interface dataProps extends ReactElement<unknown, string> {
-	props: { plugin: TaskBoard };
-}
+type TaskMapNode = Node<{
+	label: ReactNode;
+	plugin: TaskBoard;
+	horizontal?: boolean;
+}, "ResizableNodeSelected">;
 
-interface ResizableNodeSelectedProps {
-	data: { label: dataProps };
-	selected: boolean;
-}
-
-const ResizableNodeSelected: FC<NodeProps & ResizableNodeSelectedProps> = ({ id, data, selected, width, height }) => {
-	const mapViewSettings = data.label?.props?.plugin.settings.data.mapView;
-	const orientationHorizontal = mapViewSettings.mapOrientation === mapViewNodeMapOrientation.horizontal;
+const ResizableNodeSelected: FC<NodeProps<TaskMapNode>> = ({ data, selected }) => {
+	const orientationHorizontal = data.horizontal ??
+		(data.plugin.settings.data.mapView.mapOrientation === mapViewNodeMapOrientation.horizontal);
 	// console.log('Rendering ResizableNodeSelected for node:', id, { data, selected, width, height });
 
 	return (
@@ -77,4 +74,4 @@ const ResizableNodeSelected: FC<NodeProps & ResizableNodeSelectedProps> = ({ id,
 	);
 };
 
-export default memo(ResizableNodeSelected);
+export const taskMapNodeTypes = { ResizableNodeSelected: memo(ResizableNodeSelected) };

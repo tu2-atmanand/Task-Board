@@ -79,10 +79,10 @@ export type OccurrenceAction =
  | { type: "mark"; outcome: OccurrenceOutcome; at: Date }
  | { type: "revert"; outcome: OccurrenceOutcome };
 
-/** Change occurrence history independently of the series; only marking the active occurrence can advance it. */
+/** Record an occurrence outcome. History edits can opt out of advancing the active series date. */
 export function applyOccurrenceAction(
  settings: globalSettingsData, frontmatter: customFrontmatterCache, base: taskItem,
- instance: string, action: OccurrenceAction,
+ instance: string, action: OccurrenceAction, advanceSeries = true,
 ): taskItem {
  if (!base.recurrence || !instanceDay(instance)) throw new Error("This recurring instance could not be found.");
  const instances = readModifiedInstances(frontmatter);
@@ -118,7 +118,7 @@ export function applyOccurrenceAction(
  instances.set(instance, row);
 
  let updated = base;
- if (instance === occurrenceDay(settings, base)) {
+ if (advanceSeries && instance === occurrenceDay(settings, base)) {
   const excluded = [...instances.values()].filter(entry => occurrenceOutcome(settings, entry)).map(entry => entry.instance);
   const anchor = base.recurrenceAnchor ?? readRecurrenceAnchor(frontmatter) ?? "scheduled";
   const result = completeOccurrence(base.recurrence, anchor, { scheduled: instance }, format(action.at, "yyyy-MM-dd"), [], excluded);

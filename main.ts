@@ -45,6 +45,8 @@ import {
 	taskPropertyHidingExtension,
 	getTaskPropertyRegexPatterns,
 } from "./src/services/editor_extensions/PropertiesHiding.js";
+import { inlineTaskNoteConvertExtension } from "./src/services/editor_extensions/InlineTaskNoteConvert.js";
+import { taskNoteLinkWidgetExtension } from "./src/services/editor_extensions/TaskNoteLinkWidget.js";
 import {
 	VIEW_TYPE_TASKBOARD,
 	TASKBOARD_FILE_EXTENSION,
@@ -629,6 +631,11 @@ export default class TaskBoard extends Plugin {
 	}
 
 	registerEditorExtensions() {
+		this.registerEditorExtension(
+			inlineTaskNoteConvertExtension(this),
+		);
+		this.registerEditorExtension(taskNoteLinkWidgetExtension(this));
+
 		// TODO : The below editor extension will not going to be released in the upcoming version, will plan it for the next version.
 		// Register task gutter extension
 		// this.registerEditorExtension(taskGutterExtension(this.app, this));

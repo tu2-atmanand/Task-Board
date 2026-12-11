@@ -239,15 +239,17 @@ export function activeTaskInstance(plugin: TaskBoard, task: taskItem): taskItem 
 	return row ? projectTaskInstance(plugin, task, instance, row) : task;
 }
 
-export async function changeTaskInstanceOutcome(plugin: TaskBoard, task: taskItem, instance: string, action: OccurrenceAction) {
+export async function changeTaskInstanceOutcome(plugin: TaskBoard, task: taskItem, instance: string, action: OccurrenceAction, { advanceSeries = true } = {}) {
 	const file = plugin.app.vault.getFileByPath(task.filePath);
 	if (!file) throw new Error("The recurring task note could not be found.");
 	const settings = plugin.settings.data;
+	let instances = new Map<string, ModifiedInstance>();
 	await plugin.app.fileManager.processFrontMatter(file, (fm: customFrontmatterCache) => {
 		const values = extractTaskNoteProperties(fm, plugin.settings);
 		const key = universalDateKey(settings);
 		const base: taskItem = { ...task, ...values, recurrence: values.recurrence, recurrenceInstance: undefined, [key]: values[key] };
-		const update = applyOccurrenceAction(settings, fm, base, instance, action);
+		const update = applyOccurrenceAction(settings, fm, base, instance, action, advanceSeries);
+		instances = readModifiedInstances(fm);
 		if (update[key] !== base[key]) {
 			const property = settings.taskProperties.find(field => field.key === key);
 			if (property) fm[property.id] = getTaskPropertyMarkdownValue(plugin, property, update[key]);
@@ -256,6 +258,7 @@ export async function changeTaskInstanceOutcome(plugin: TaskBoard, task: taskIte
 		if (update.recurrence !== base.recurrence) fm[getCustomFrontmatterKey(Key.Recurrence, settings.taskProperties)] = update.recurrence;
 	});
 	await plugin.vaultScanner.extractTasksFromFiles([file], false);
+	return instances;
 }
 
 /** Persist only edited occurrence properties; never replace the note body or the series defaults. */
@@ -349,7 +352,7 @@ export function formatTaskNoteContent(
 	plugin: TaskBoard,
 	updatedTask: taskItem,
 	oldNoteContent: string,
-	save?: { previousTask?: taskItem },
+	save?: { previousTask?: taskItem; occurrenceHistory?: Map<string, ModifiedInstance> },
 ): {
 	task: taskItem;
 	newContent: string;
@@ -358,6 +361,7 @@ export function formatTaskNoteContent(
 } {
 	try {
 		const existingFrontmatter = extractFrontmatterFromContent(plugin, oldNoteContent) ?? {};
+		if (save?.occurrenceHistory) writeModifiedInstances(existingFrontmatter, save.occurrenceHistory);
 		const original = { ...existingFrontmatter };
 		if (save) {
 			const adjusted = applyTaskNoteRecurrence(

@@ -1,20 +1,15 @@
 import React, { useMemo, useState } from "react";
 import { ArrowDownUp, ListTodo } from "lucide-react";
-import { Component, View } from "obsidian";
 import TaskBoard from "../../../../main.js";
-import type { Board, TaskBoardViewType } from "../../../interfaces/BoardConfigs.js";
-import { viewTypeNames } from "../../../interfaces/Enums.js";
+import type { TaskBoardViewType } from "../../../interfaces/BoardConfigs.js";
 import type { taskItem, taskJsonMerged } from "../../../interfaces/TaskItem.js";
-import TaskCardParent from "../../components/task_card/TaskCardParent.js";
+import TaskListItem from "../../components/task_list_item/TaskListItem.js";
 import { DEFAULT_TASK_CACHE_KEYS } from "../../../interfaces/Enums.js";
 
 
 interface ListViewProps {
 	plugin: TaskBoard;
-	parentComponent: Component | View;
-	currentBoardData: Board;
 	currentView: TaskBoardViewType;
-	currentViewIndex: number;
 	tasks: taskJsonMerged;
 }
 
@@ -26,16 +21,12 @@ const TASKS_PER_BATCH = 25;
 
 const ListView: React.FC<ListViewProps> = ({
 	plugin,
-	parentComponent,
-	currentBoardData,
 	currentView,
-	currentViewIndex,
 	tasks,
 }) => {
 	const [taskFilter, setTaskFilter] = useState<TaskFilter>("all");
 	const [taskSort, setTaskSort] = useState<TaskSort>("default");
 	const [visibleTaskCount, setVisibleTaskCount] = useState(INITIAL_TASK_COUNT);
-	const taskCardComponent = TaskCardParent;
 	const sortedTasks = useMemo(() => {
 		const tasksToShow = taskFilter === "open"
 			? tasks.Pending
@@ -84,17 +75,14 @@ const ListView: React.FC<ListViewProps> = ({
 		setVisibleTaskCount(INITIAL_TASK_COUNT);
 	};
 
-	const renderTask = (task: taskItem, index: number) => React.createElement(taskCardComponent, {
-		key: task[DEFAULT_TASK_CACHE_KEYS.ID],
-		dataAttributeIndex: index,
-		plugin,
-		task,
-		parentComponent,
-		activeBoardID: currentBoardData.id,
-		activeViewIndex: currentViewIndex,
-		activeViewType: viewTypeNames.list,
-		propertiesVisibleInUI: currentView.propertiesVisibleInUI,
-	});
+	const renderTask = (task: taskItem) => (
+		<TaskListItem
+			key={task[DEFAULT_TASK_CACHE_KEYS.ID]}
+			plugin={plugin}
+			task={task}
+			variant="list"
+		/>
+	);
 
 	return (
 		<div className="taskBoardListView">

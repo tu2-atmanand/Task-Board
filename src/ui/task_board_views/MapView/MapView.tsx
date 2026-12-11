@@ -1,6 +1,6 @@
 // /src/components/MapView/MapView.tsx
 
-import React, { useState, useEffect, useRef, memo, useMemo, useCallback, MouseEvent as ReactMouseEvent } from 'react';
+import React, { useState, useEffect, useRef, memo, useMemo, useCallback } from 'react';
 import {
 	ReactFlow,
 	ReactFlowProvider,
@@ -20,7 +20,8 @@ import { Component, debounce, Menu, Notice, Platform, View, WorkspaceLeaf } from
 import { PanelLeftOpenIcon } from 'lucide-react';
 import { t } from 'i18next';
 import { MapViewMinimap } from './MapViewMinimap.js';
-import ResizableNodeSelected from './ResizableNodeSelected.js';
+import { taskMapNodeTypes } from './ResizableNodeSelected.js';
+import { showDependencyEdgeMenu } from './DependencyEdgeMenu.js';
 import { TasksImporterPanel } from './TasksImporterPanel.js';
 import TaskBoard from '../../../../main.js';
 import { Board, TaskBoardViewType, nodeDataType, viewPortType, nodePositionData } from '../../../interfaces/BoardConfigs.js';
@@ -45,12 +46,6 @@ type MapViewProps = {
 	focusOnTaskId?: string;
 	searchReset?: number;
 };
-
-const nodeTypes = {
-	// CustomNodeResizer,
-	ResizableNodeSelected,
-};
-
 
 const MapView: React.FC<MapViewProps> = ({
 	plugin, parentComponent, activeBoardData, currentView, currentViewIndex, filteredTasks, focusOnTaskId, searchReset
@@ -379,6 +374,7 @@ const MapView: React.FC<MapViewProps> = ({
 					id,
 					type: 'ResizableNodeSelected',
 					data: {
+						plugin,
 						label: <TaskCardParent
 							dataAttributeIndex={0}
 							plugin={plugin}
@@ -806,7 +802,7 @@ const MapView: React.FC<MapViewProps> = ({
 	// 	node.selected = false;
 	// }
 
-	const deleteEdge = async (event: ReactMouseEvent, edge: Edge) => {
+	const deleteEdge = async (edge: Edge) => {
 		// Edge id format: `${targetId}->${sourceId}`
 		const [targetId, sourceId] = edge.id.split('->');
 		const allTasks = allTasksFlattened;
@@ -826,38 +822,6 @@ const MapView: React.FC<MapViewProps> = ({
 	const toggleTasksImporterPanel = useCallback(() => {
 		setIsImporterPanelVisible(prev => !prev);
 	}, []);
-
-	const handleEdgeClick = useCallback((event: ReactMouseEvent, edge: Edge) => {
-		// Show Obsidian menu for the selected edge
-		const menu = new Menu();
-		menu.addItem((item) => {
-			item.setTitle(t("delete-dependency"));
-			item.setIcon("trash");
-			item.onClick(() => {
-				void deleteEdge(event, edge);
-			});
-		});
-
-		menu.addItem((item) => {
-			item.setTitle(t("toggle-animation"));
-			item.setIcon("sparkles");
-			item.onClick(() => {
-				// console.log("Will be implemented in future...");
-			});
-			item.setDisabled(true);
-		});
-
-		menu.addItem((item) => {
-			item.setTitle(t("change-color"));
-			item.setIcon("palette");
-			item.onClick(() => {
-				// console.log("Will be implemented in future...");
-			});
-			item.setDisabled(true);
-		});
-
-		menu.showAtMouseEvent(event instanceof MouseEvent ? event : event.nativeEvent);
-	}, [allTasksFlattened, taskNoteIdentifierTag, plugin]);
 
 
 	// -------------------------------------------------------------
@@ -946,9 +910,8 @@ const MapView: React.FC<MapViewProps> = ({
 							proOptions={{ hideAttribution: true }}
 							nodes={nodes}
 							edges={edges}
-							nodeTypes={nodeTypes}
-							onEdgeClick={handleEdgeClick}
-							onEdgeContextMenu={() => void deleteEdge}
+							nodeTypes={taskMapNodeTypes}
+							onEdgeClick={(event, edge) => showDependencyEdgeMenu(event, () => deleteEdge(edge))}
 							onNodesChange={onNodesChange}
 							onNodeDragStop={(event, node, nodes) => {
 								handlenodePositionChange(nodes);

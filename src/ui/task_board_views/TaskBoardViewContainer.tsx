@@ -1573,10 +1573,7 @@ const TaskBoardViewContainer: React.FC<{ plugin: TaskBoard, currentBoardData: Bo
 								<ListView
 									key={searchReset}
 									plugin={plugin}
-									parentComponent={currentLeaf ? currentLeaf.view : new Component()}
-									currentBoardData={boardData}
 									currentView={currentView}
-									currentViewIndex={currentViewIndex}
 									tasks={filteredAndSearchedTasks}
 								/>
 							) : (

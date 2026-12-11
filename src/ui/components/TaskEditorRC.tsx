@@ -2,7 +2,7 @@ import { TaskDependencyMap } from "../task_board_views/MapView/TaskDependencyMap
 import { RecurringTaskCompletions } from "./RecurringTaskCompletions.js";
 import { openReminderPicker } from "../modals/reminder_picker/ReminderPicker.js";
 import { remindersForEditing } from "../../services/reminders/ReminderValues.js";
-import { canOverrideInstanceProperty, universalDateKey } from "../../core/managers/Recurrence/Instances.js";
+import { canOverrideInstanceProperty, universalDateKey, type ModifiedInstance, type OccurrenceOutcome } from "../../core/managers/Recurrence/Instances.js";
 import { TaskEditorFocus } from "./TaskEditorFocus.js";
 import { defaultDuration, getDurationDate, validDuration, withTimeEstimate } from "../../utils/TimeEstimate.js";
 // /src/components/TaskEditorRC.tsx
@@ -11,10 +11,10 @@ import { defaultDuration, getDurationDate, validDuration, withTimeEstimate } fro
 import { Component, Keymap, Notice, Platform, TFile, UserEvent, debounce, normalizePath } from "obsidian";
 import { FaTimes, FaTrash } from 'react-icons/fa';
 import React, { useEffect, useRef, useState } from "react";
-import { ChevronDown, ChevronRight, FileInput, Network, PanelRightOpenIcon, Plus, RefreshCw } from "lucide-react";
+import { ChevronDown, ChevronRight, FileInput, FilePlus2, Network, PanelRightOpenIcon, Plus, RefreshCw } from "lucide-react";
 import { ViewUpdate } from "@codemirror/view";
 import TaskBoard from "../../../main.js";
-import { statusTypeNames, UniversalDateOptions, EditButtonMode, PropertyTypeConfig } from "../../interfaces/Enums.js";
+import { statusTypeNames, UniversalDateOptions, PropertyTypeConfig } from "../../interfaces/Enums.js";
 import { EMPTY_TASK_ITEM } from "../../interfaces/Mapping.js";
 import {
 	coerceCustomTaskPropertyValue,
@@ -40,9 +40,8 @@ import {
 	getCurrentLocalDateString,
 	robustDateParser,
 } from "../../utils/DateTimeCalculations.js";
-import { formatTaskNoteContent, isTaskNotePresentInTags, updateFrontmatterInMarkdownFile } from "../../utils/task_note/TaskNoteUtils.js";
+import { changeTaskInstanceOutcome, formatTaskNoteContent, isTaskNotePresentInTags, updateFrontmatterInMarkdownFile } from "../../utils/task_note/TaskNoteUtils.js";
 import { updateRGBAOpacity } from "../../utils/UIHelpers.js";
-import { handleEditTask } from "../../utils/UserTaskEvents.js";
 import { t } from "../../utils/lang/helper.js";
 import { openTaskSelector } from "../modals/TaskSelectorWithCreateModal.js";
 import { DatePickerModal } from "../modals/date_picker/DatePickerModal.js";
@@ -54,6 +53,7 @@ import { SupportedPropertiesConfig } from "../../interfaces/GlobalSettings.js";
 import { RecurrencePicker, type RecurrenceChoice } from "../../core/managers/Recurrence/Picker.js";
 import { describeRule, type RecurrenceAnchor } from "../../core/managers/Recurrence/Rule.js";
 import { buildTaskFromRawContent } from "../../utils/task_line/PropertiesParsing.js";
+import { convertInlineTaskToTaskNote } from "../../services/InlineTaskNoteConversion.js";
 
 /**
  * These task properites stored inside task cache by default will 
@@ -113,6 +113,9 @@ export const TaskEditorRC: React.FC<{
 }> = ({ plugin, root, isTaskNote, noteContent, task = EMPTY_TASK_ITEM, taskExists, inboxView = false, activeNote, filePath, onSave, onClose, setIsEdited: reportEdited, cacheUpdateNotice = false, onRefreshFromCache }) => {
 	const globalSettings = plugin.settings.data;
 	const instance = task.recurrenceInstance;
+	const convertingInlineTask = useRef(false);
+	const [isConvertingInlineTask, setIsConvertingInlineTask] =
+		useState(false);
 	const taskWithCustomProperties =
 		task as taskItemWithCustomProperties;
 
@@ -297,6 +300,20 @@ export const TaskEditorRC: React.FC<{
 	const setIsEdited = (value: boolean) => {
 		setHasUnsavedChanges(value);
 		reportEdited(value);
+	};
+
+	const occurrenceHistory = useRef<Map<string, ModifiedInstance>>();
+	const pendingOccurrenceWrite = useRef<Promise<Map<string, ModifiedInstance>>>();
+	const markOccurrence = async (day: string, outcome: OccurrenceOutcome) => {
+		const write = changeTaskInstanceOutcome(plugin, task, day, { type: "mark", outcome, at: new Date() }, { advanceSeries: false });
+		pendingOccurrenceWrite.current = write;
+		try {
+			const history = await write;
+			occurrenceHistory.current = history;
+			return history;
+		} finally {
+			pendingOccurrenceWrite.current = undefined;
+		}
 	};
 
 	const [formattedTaskContent, setFormattedTaskContent] = useState<string>(isTaskNote ? noteContent : getFormattedTaskContentSync(task));
@@ -772,6 +789,8 @@ export const TaskEditorRC: React.FC<{
 
 	// Function to handle saving as task note
 	const handleSaveAsTaskNote = async () => {
+		// Wait for a calendar action before saving the editor’s draft frontmatter.
+		await pendingOccurrenceWrite.current;
 		// Determine file path for task note
 		let taskNoteFilePath = allowedFileExtensionsRegEx.test(newFilePath) ? newFilePath : `${newFilePath}.md`;
 		taskNoteFilePath = normalizePath(taskNoteFilePath);
@@ -798,6 +817,7 @@ export const TaskEditorRC: React.FC<{
 
 		const newFormattedNoteContent = formatTaskNoteContent(plugin, taskNoteItem, formattedTaskContent, {
 			previousTask: taskExists ? task : undefined,
+			occurrenceHistory: occurrenceHistory.current,
 		});
 
 		// Call onSave with the task note item
@@ -823,6 +843,35 @@ export const TaskEditorRC: React.FC<{
 		[DEFAULT_TASK_CACHE_KEYS.CompletedDate]: task[DEFAULT_TASK_CACHE_KEYS.CompletedDate],
 		[DEFAULT_TASK_CACHE_KEYS.CancelledDate]: task[DEFAULT_TASK_CACHE_KEYS.CancelledDate],
 	});
+	const handleConvertInlineTaskToNote = async () => {
+		if (isTaskNote || !taskExists || convertingInlineTask.current) return;
+		convertingInlineTask.current = true;
+		setIsConvertingInlineTask(true);
+
+		try {
+			await pendingOccurrenceWrite.current;
+			const created = await convertInlineTaskToTaskNote(
+				plugin,
+				task,
+				modifiedTask,
+			);
+			reportEdited(false);
+			onClose();
+			const { openEditTaskNoteModal } = await import(
+				"../modals/OpenModals.js"
+			);
+			openEditTaskNoteModal(plugin, created.task);
+		} catch (error) {
+			bugReporterManagerInsatance.addToLogs(
+				149,
+				String(error),
+				"TaskEditorRC/handleConvertInlineTaskToNote",
+			);
+			new Notice(`Unable to convert inline task: ${String(error)}`, 8000);
+			convertingInlineTask.current = false;
+			setIsConvertingInlineTask(false);
+		}
+	};
 	const useDuration = getDurationDate(globalSettings, modifiedTask) !== undefined;
 
 
@@ -1519,17 +1568,6 @@ export const TaskEditorRC: React.FC<{
 		setIsEditorContentChanged(true);
 	};
 
-	const moveBlockedByTask = (index: number, offset: -1 | 1) => {
-		const next = [...blockedByTasks];
-		const destination = index + offset;
-		[next[index], next[destination]] = [next[destination], next[index]];
-		setBlockedByTaskIds(next);
-		if (!isTaskNote) {
-			setTitle(sanitizeDependsOn(globalSettings, title, next, cursorLocationRef.current ?? undefined));
-		}
-		setIsEdited(true);
-		setIsEditorContentChanged(true);
-	};
 
 	/**
 	 * Date/date-time properties are shown as a clickable value instead of an
@@ -1788,10 +1826,6 @@ export const TaskEditorRC: React.FC<{
 		return property ? renderGenericPropertyField(property) : null;
 	};
 
-	const dependencyTitle = (item: taskItem) => cleanTaskTitleLegacy(item, true, globalSettings).trim() || t("untitled-task");
-	const openDependency = (item: taskItem) => handleEditTask(plugin, item,
-		globalSettings.editButtonAction === EditButtonMode.NoteInHover ? EditButtonMode.NoteInTab : globalSettings.editButtonAction);
-
 	// ------------------ Rendering the component ------------------
 
 	return (
@@ -1850,13 +1884,20 @@ export const TaskEditorRC: React.FC<{
 									<div onClick={() => handleTabSwitch('liveEditor')} className={`EditTaskModalTabHeaderBtn${activeTab === 'liveEditor' ? '-active' : ''}`}>{t("liveEditor")}</div>
 									<div onClick={() => handleTabSwitch('rawEditor')} className={`EditTaskModalTabHeaderBtn${activeTab === 'rawEditor' ? '-active' : ''}`}>{t("rawEditor")}</div>
 								</div>
-								{/* <div className="EditTaskModalTabHeaderRightBtnSec">
-									{taskExists && (
-										<div className="EditTaskModalTabHeaderOpenMapBtn" onClick={handleOpenTaskInMapView} aria-placeholder={t("open-in-dependency-map-view")}>
-											<Network height={17} />
-										</div>
-									)}
-								</div> */}
+								{!isTaskNote && taskExists && (
+									<div className="EditTaskModalTabHeaderRightBtnSec">
+										<button
+											type="button"
+											className="EditTaskModalTabHeaderOpenMapBtn"
+											onClick={() => void handleConvertInlineTaskToNote()}
+											disabled={isConvertingInlineTask}
+											aria-label="Convert inline task to task note"
+											title="Convert inline task to task note"
+										>
+											<FilePlus2 size={17} />
+										</button>
+									</div>
+								)}
 							</div>
 							<div className="EditTaskModalHomePreviewHeader">
 								<div className="EditTaskModalHomePreviewHeaderFilenameLabel">
@@ -1939,29 +1980,21 @@ export const TaskEditorRC: React.FC<{
 								</div>
 								{showDependencyMap && (blockedByTasksLoading || blockingTasksLoading
 									? <p role="status">{t("loading-tasks")}</p>
-									: <TaskDependencyMap currentTitle={dependencyTitle(modifiedTask)}
-										edgeType={globalSettings.mapView.edgeType}
-										blockedBy={blockedByTasks.map((reference, index) => {
-											const item = blockedByTaskItems.find(candidate => getTaskIdentifier(candidate) === reference ||
-												String(candidate[DEFAULT_TASK_CACHE_KEYS.ID] ?? "") === reference);
-											return {
-												id: String(index),
-												title: item ? dependencyTitle(item) : t("dependency-task-not-found"),
-												reference,
-												open: item ? () => openDependency(item) : undefined,
-												remove: () => handleRemoveBlockedByTask(reference),
-												moveUp: index > 0 ? () => moveBlockedByTask(index, -1) : undefined,
-												moveDown: index < blockedByTasks.length - 1 ? () => moveBlockedByTask(index, 1) : undefined,
-											};
-										})}
+									: <TaskDependencyMap plugin={plugin} currentTask={modifiedTask}
+										blockedBy={[...new Set(blockedByTasks)].map(reference => ({
+											id: reference,
+											task: blockedByTaskItems.find(candidate => getTaskIdentifier(candidate) === reference ||
+												String(candidate[DEFAULT_TASK_CACHE_KEYS.ID] ?? "") === reference),
+											remove: () => handleRemoveBlockedByTask(reference),
+										}))}
 										blocking={blockingTasks.map(item => {
 											const id = getTaskIdentifier(item);
-											return { id, title: dependencyTitle(item), open: () => openDependency(item), remove: () => void handleRemoveBlockingTask(id) };
+											return { id, task: item, remove: () => handleRemoveBlockingTask(id) };
 										})}
 									/>)}
 							</details>
-							{isTaskNote && modifiedTask[DEFAULT_TASK_CACHE_KEYS.Recurrence] && (
-								<RecurringTaskCompletions plugin={plugin} task={modifiedTask} />
+							{isTaskNote && taskExists && task[DEFAULT_TASK_CACHE_KEYS.Recurrence] && (
+								<RecurringTaskCompletions plugin={plugin} task={task} onMark={markOccurrence} />
 							)}
 
 							{/* Activity & Comments */}
