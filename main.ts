@@ -46,7 +46,8 @@ import {
 	getTaskPropertyRegexPatterns,
 } from "./src/services/editor_extensions/PropertiesHiding.js";
 import { inlineTaskNoteConvertExtension } from "./src/services/editor_extensions/InlineTaskNoteConvert.js";
-import { taskNoteLinkWidgetExtension } from "./src/services/editor_extensions/TaskNoteLinkWidget.js";
+import { isTaskBoardUIMarkdown } from "./src/services/MarkdownUIRenderer.js";
+import { registerTaskNoteLinkPostProcessor, taskNoteLinkWidgetExtension } from "./src/services/editor_extensions/TaskNoteLinkWidget.js";
 import {
 	VIEW_TYPE_TASKBOARD,
 	TASKBOARD_FILE_EXTENSION,
@@ -650,6 +651,7 @@ export default class TaskBoard extends Plugin {
 	}
 
 	registerReadingModePostProcessor() {
+		registerTaskNoteLinkPostProcessor(this);
 		const hiddenPropertyConfigs = getHiddenPropertyConfigs(
 			this.settings.data.taskProperties,
 		);
@@ -662,7 +664,8 @@ export default class TaskBoard extends Plugin {
 		}
 		const tasksPlugin = new TasksPluginApi(this);
 		if (!tasksPlugin.isTasksPluginEnabled()) {
-			this.registerMarkdownPostProcessor((element, context) => {
+			this.registerMarkdownPostProcessor((element) => {
+				if (isTaskBoardUIMarkdown(element)) return;
 				// Only process if we have properties to hide
 				// Find all list items that could be tasks
 				const listItems = element.querySelectorAll("li");
@@ -699,6 +702,7 @@ export default class TaskBoard extends Plugin {
 			);
 			if (customProperties.length > 0) {
 				this.registerMarkdownPostProcessor((element) => {
+					if (isTaskBoardUIMarkdown(element)) return;
 					element.querySelectorAll("li").forEach((listItem) => {
 						if (
 							listItem.querySelector(".task-list-item") ||

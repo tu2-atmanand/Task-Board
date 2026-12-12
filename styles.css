@@ -25,10 +25,22 @@
 }
 
 .taskBoardTaskNoteLinkWidget {
-	display: inline-flex;
-	max-width: none;
+	display: inline-block;
+	max-inline-size: 100%;
+	min-inline-size: 0;
 	vertical-align: middle;
-	white-space: nowrap;
+	white-space: normal;
+}
+
+.cm-line.taskBoardTaskNoteLinkLine {
+	/* Obsidian sets a hanging indent inline for the bullet this widget replaces. */
+	padding-inline-start: 0 !important;
+	text-indent: 0 !important;
+}
+
+.taskBoardTaskNoteLinkLine .taskBoardTaskNoteLinkWidget {
+	/* Leave space for CodeMirror’s widget buffers. */
+	max-inline-size: calc(100% - 2ch);
 }
 
 .taskBoardTaskListItem {
@@ -97,17 +109,32 @@
 
 .taskBoardTaskListItem--inline {
 	background: var(--background-secondary);
-	flex-wrap: nowrap;
-	max-width: none;
-	padding: 0.05em 0.35em;
-	white-space: nowrap;
-	width: max-content;
+	box-sizing: border-box;
+	flex-wrap: wrap;
+	padding: 0.15em 0.45em;
+	white-space: normal;
+	overflow-wrap: anywhere;
 }
 
 .taskBoardTaskListItem--inline .taskItemFooterPropertiesContainer_EmojiStyle,
 .taskBoardTaskListItem--inline .taskItemFooterPropertiesContainer_IconStyle,
 .taskBoardTaskListItem--inline .taskItemFooterPropertiesContainer_BasesStyle {
-	flex-wrap: nowrap;
+	flex-wrap: wrap;
+	min-inline-size: 0;
+	max-inline-size: 100%;
+}
+
+.taskBoardTaskListItem--inline :is(.taskItemFooterPropertyContainer_EmojiStyle,
+	.taskItemFooterPropertyContainer_IconStyle, .taskItemFooterPropertyContainer_BasesStyle) {
+	box-sizing: border-box;
+	min-inline-size: 0;
+	max-inline-size: 100%;
+}
+
+.taskBoardTaskListItem--inline .taskItemFooterPropertyContainerValue {
+	min-inline-size: 0;
+	overflow-wrap: anywhere;
+	white-space: normal;
 }
 
 .task-board-property-type-text {
@@ -13906,6 +13933,29 @@ button.taskBoardCalendarSlotAction {
 	border-inline-start: 3px solid var(--google-event-accent);
 }
 
+.taskBoardCalendarTimedTask.is-completed {
+	--tb-calendar-outcome-color: var(--color-green);
+}
+
+.taskBoardCalendarTimedTask.is-skipped {
+	--tb-calendar-outcome-color: var(--color-base-60);
+}
+
+.taskBoardCalendarTimedTask.is-cancelled {
+	--tb-calendar-outcome-color: var(--color-red);
+}
+
+.taskBoardCalendarCard.taskBoardCalendarTimedTask:is(.is-completed, .is-skipped, .is-cancelled) {
+	background: color-mix(in srgb, var(--tb-calendar-outcome-color) 18%, var(--background-primary));
+	border-color: var(--tb-calendar-outcome-color);
+	color: var(--text-normal);
+	opacity: 0.5;
+}
+
+.taskBoardCalendarDayColumn.is-past .taskBoardCalendarTimedTask {
+	opacity: 0.5;
+}
+
 .taskBoardCalendarGoogleEvent.is-draggable,
 .taskBoardCalendarGoogleEvent.is-draggable .taskBoardCalendarCardOpen {
 	cursor: grab;
@@ -14128,6 +14178,11 @@ button.taskBoardCalendarSlotAction {
 	border-radius: var(--radius-s);
 	background: transparent;
 	box-shadow: none;
+}
+
+.tb-completion-calendar td > button[aria-current="date"] {
+	outline: 1px solid var(--interactive-accent);
+	outline-offset: -1px;
 }
 
 .tb-completion-calendar td > button[data-outcome] {

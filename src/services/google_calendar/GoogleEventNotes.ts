@@ -87,6 +87,10 @@ export class GoogleEventNotes {
 			isNote: isTaskNotePresentInTags(this.data.taskNoteIdentifierTag, values.tags ?? []), recurrence: values.recurrence };
 	}
 
+	private reminderKey(task: taskItem, start: EventSnapshot["start"]) {
+		return noteReminderKey(task, start, this.data.taskProperties);
+	}
+
 	/** Keep information Google cannot store, such as a label or custom anchor, for matching rules. */
 	private importedReminders(task: taskItem, event: EventSnapshot, reminders?: GoogleReminders) {
 		const imported = fromGoogleReminders(reminders);
@@ -264,7 +268,7 @@ export class GoogleEventNotes {
 		this.writeField(fm, Key.Reminder, this.importedReminders(this.readTask(fm, { basename }).task, event, event.reminders));
 		const link = this.link(context, entry.calendar.id, entry.event.id, event, fm, { basename });
 		link.nativeReminders = true;
-		link.localReminders = noteReminderKey(this.readTask(fm, { basename }).task, event.start);
+		link.localReminders = this.reminderKey(this.readTask(fm, { basename }).task, event.start);
 		const body = shared?.body ?? "";
 		if (shared) link.noteContent = {
 			local: await this.contentHash({ frontmatter: fm, body }), remote: await this.contentHash(shared), version: 2,
@@ -339,7 +343,7 @@ export class GoogleEventNotes {
 		const link = this.link(context, target.id, event.id, snapshot, fm, file);
 		if (created) {
 			link.nativeReminders = true;
-			link.localReminders = noteReminderKey(local.task, snapshot.start);
+			link.localReminders = this.reminderKey(local.task, snapshot.start);
 		}
 		if (this.data.calendarView.syncEventNoteContent) {
 			const shared = this.fromDescription(event.description).note;
@@ -408,9 +412,12 @@ export class GoogleEventNotes {
 		if (!link || link.archived || link.accountId !== context.accountId) return;
 		const local = this.readTask(raw, file);
 		const localKey = localNoteScheduleKey(local.schedule);
-		const currentReminderKey = noteReminderKey(local.task, mappedNoteSchedule(link, local.schedule).start);
+		const currentReminderKey = this.reminderKey(local.task, mappedNoteSchedule(link, local.schedule).start);
 		const savedReminderKey = link.localReminders ?? "";
-		const reminderEdited = currentReminderKey !== savedReminderKey &&
+		// An older key can describe the same local rules, before timed Start Date anchoring.
+		const anchorUpgraded = link.nativeReminders && currentReminderKey !== savedReminderKey &&
+			noteReminderKey(local.task, mappedNoteSchedule(link, local.schedule).start) === savedReminderKey;
+		const reminderEdited = currentReminderKey !== savedReminderKey && !anchorUpgraded &&
 			(link.nativeReminders || currentReminderKey !== "[]" || savedReminderKey !== "");
 		const share = this.data.calendarView.syncEventNoteContent === true;
 		const savedReminderContent = link.noteContent?.reminders;
@@ -418,7 +425,7 @@ export class GoogleEventNotes {
 		const legacyHash = !!link.noteContent && link.noteContent.version !== 2;
 		const localHash = share ? await this.contentHash(document, legacyHash) : "";
 		if (onlyEdited && local.title === link.localTitle && localKey === link.localSchedule &&
-			!reminderEdited && (!share || (localHash === link.noteContent?.local &&
+			!reminderEdited && !anchorUpgraded && (!share || (localHash === link.noteContent?.local &&
 				(!savedReminderContent || localReminderContent === savedReminderContent.local)))) return;
 		const calendar = context.calendars.find(c => c.id === link.calendarId);
 		if (!calendar || !local.isNote || local.recurrence) return;
@@ -433,7 +440,7 @@ export class GoogleEventNotes {
 				if (JSON.stringify(readEventNoteLink(fm[GOOGLE_EVENT_NOTE_KEY])) !== JSON.stringify(link) ||
 					current.id !== local.id || current.title !== local.title || current.recurrence !== local.recurrence ||
 					current.isNote !== local.isNote || localNoteScheduleKey(current.schedule) !== localKey ||
-					noteReminderKey(current.task, mappedNoteSchedule(link, current.schedule).start) !== currentReminderKey) throw stale();
+					this.reminderKey(current.task, mappedNoteSchedule(link, current.schedule).start) !== currentReminderKey) throw stale();
 				update(fm);
 			});
 			await this.rescan(file);
@@ -516,23 +523,23 @@ export class GoogleEventNotes {
 					importedReminders = candidate[Key.Reminder];
 					this.writeField(projected, Key.Reminder, importedReminders);
 					projectedTask = candidate;
-					syncedReminderKey = noteReminderKey(projectedTask, finalSchedule.start);
+					syncedReminderKey = this.reminderKey(projectedTask, finalSchedule.start);
 				}
 			}
 			publishReminderContent = reminderContentAction === "push";
 		}
 		if (reminderProperty) {
-			if (reminderEdited) {
+			if (reminderEdited || (anchorUpgraded && !remoteReminderEdited)) {
 				const desiredReminders = toGoogleReminders(projectedTask, finalSchedule.start, this.data.taskProperties, calendar.timeZone);
 				if (googleReminderKey(desiredReminders) === remoteReminderKey) {
-					syncedReminderKey = noteReminderKey(projectedTask, finalSchedule.start);
+					syncedReminderKey = this.reminderKey(projectedTask, finalSchedule.start);
 				} else {
 					if (remoteReminderEdited)
 						throw new GoogleCalendarError("Reminders changed in the task note and in Google Calendar. Make them agree, then refresh.", 409);
 					if (writable) {
 						if (!event.etag) throw new GoogleCalendarError("Google did not provide a revision for the reminders. Refresh and try again.", 409);
 						fields.reminders = desiredReminders ?? { useDefault: true };
-						syncedReminderKey = noteReminderKey(projectedTask, finalSchedule.start);
+						syncedReminderKey = this.reminderKey(projectedTask, finalSchedule.start);
 					}
 				}
 			} else if (remoteReminderEdited || !link.nativeReminders || schedule === "pull") {
@@ -546,7 +553,7 @@ export class GoogleEventNotes {
 					importedReminders = this.importedReminders(projectedTask, finalSchedule, event.reminders);
 					this.writeField(projected, Key.Reminder, importedReminders);
 				}
-				syncedReminderKey = noteReminderKey(this.readTask(projected, file).task, finalSchedule.start);
+				syncedReminderKey = this.reminderKey(this.readTask(projected, file).task, finalSchedule.start);
 			}
 		}
 		const projectReminders = (frontmatter: Frontmatter) => {

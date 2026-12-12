@@ -30,6 +30,7 @@ export function CompletionMonthCalendar({ outcomes, onDayClick, busy, firstDay =
 	const numberFormat = new Intl.NumberFormat(locale);
 	const offset = (month.getDay() - firstDay + 7) % 7;
 	const days = getDaysInMonth(month);
+	const today = format(new Date(), "yyyy-MM-dd");
 	const weeks = Math.ceil((offset + days) / 7);
 
 	return (
@@ -58,7 +59,7 @@ export function CompletionMonthCalendar({ outcomes, onDayClick, busy, firstDay =
 							return (
 								<td key={index}>
 									<button type="button" aria-label={label} title={label} aria-haspopup="menu" aria-disabled={busy}
-										data-outcome={outcome} onClick={event => onDayClick(key, event.currentTarget)}>
+										aria-current={key === today ? "date" : undefined} data-outcome={outcome} onClick={event => onDayClick(key, event.currentTarget)}>
 										{numberFormat.format(day + 1)}
 									</button>
 								</td>
