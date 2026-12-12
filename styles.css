@@ -33,7 +33,7 @@
 }
 
 .taskBoardTaskNoteLinkLine .taskBoardTaskNoteLinkWidget {
-	/* Leave space for the editor's rendered bullet and widget buffers. */
+	/* Leave space for CodeMirror’s widget buffers. */
 	max-inline-size: calc(100% - 2ch);
 }
 

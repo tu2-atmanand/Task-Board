@@ -24,10 +24,11 @@ import { DEFAULT_TASK_CACHE_KEYS } from "../../interfaces/Enums.js";
 import type { taskItem } from "../../interfaces/TaskItem.js";
 import { isTaskNotePresentInTags } from "../../utils/task_note/TaskNoteUtils.js";
 import TaskListItem from "../../ui/components/task_list_item/TaskListItem.js";
+import { isTaskBoardUIMarkdown } from "../MarkdownUIRenderer.js";
 import { eventEmitter } from "../EventEmitter.js";
 
 const refreshWidgetsEffect = StateEffect.define<null>();
-const taskNoteLinkRegex = /^(\s*[-*+]\s+)(\[\[([^\]]+)\]\])\s*$/;
+const taskNoteLinkRegex = /^(\s*[-*+]\s+)\[\[([^\]]+)\]\]\s*$/;
 
 function isLivePreview(view: EditorView): boolean {
 	// Obsidian exposes this field from a separately resolved CodeMirror
@@ -143,7 +144,7 @@ function buildTaskNoteLinkDecorations(
 			const tokens = node.type.prop(tokenClassNodeProp as Parameters<typeof node.type.prop>[0]);
 			if (typeof tokens === "string" && /(?:^|\s)hmd-(?:codeblock|frontmatter)(?:\s|$)/.test(tokens)) continue;
 
-			const target = match[3].split("|", 1)[0].trim();
+			const target = match[2].split("|", 1)[0].trim();
 			if (!links.has(target)) links.set(target, resolveTaskNote(plugin, target, source));
 			const task = links.get(target);
 			if (!task) continue;
@@ -153,7 +154,7 @@ function buildTaskNoteLinkDecorations(
 				snapshots.set(task, snapshot);
 			}
 			builder.add(line.from, line.from, widgetLine);
-			builder.add(linkFrom, linkFrom + match[2].length, Decoration.replace({
+			builder.add(line.from, line.to, Decoration.replace({
 				widget: new TaskNoteLinkWidgetItem(plugin, task, snapshot),
 			}));
 		}
@@ -219,17 +220,52 @@ type RenderedTaskLink = {
 	snapshot?: string;
 };
 
+function isStandaloneBulletLink(anchor: HTMLAnchorElement): boolean {
+	const parent = anchor.parentElement;
+	const item = parent?.matches("p") ? parent.parentElement : parent;
+	if (!parent || !item?.matches("ul > li")) return false;
+
+	let foundLink = false;
+	for (const node of Array.from(parent.childNodes)) {
+		if (node === anchor) {
+			foundLink = true;
+		} else if (node.nodeType === Node.TEXT_NODE) {
+			const text = node.textContent ?? "";
+			if (foundLink && /[\r\n]/.test(text)) {
+				// Obsidian can render a lazy list continuation as a soft break.
+				return !text.split(/[\r\n]/, 1)[0].trim();
+			}
+			if (text.trim()) return false;
+		} else if (node.nodeType === Node.ELEMENT_NODE) {
+			const child = node as Element;
+			if (!foundLink && parent === item && child.matches("span.list-bullet")) continue;
+			if (foundLink && child.matches("br")) return true;
+			if (foundLink && parent === item && child.matches("ul, ol")) continue;
+			return false;
+		}
+	}
+	return foundLink;
+}
+
+function getRenderedTaskTarget(anchor: HTMLAnchorElement): string | null {
+	const href = anchor.getAttribute("href")?.trim();
+	if (href?.startsWith("app://")) {
+		try {
+			return decodeURIComponent(new URL(href).pathname).replace(/^\/+/, "");
+		} catch {
+			// Fall back to Obsidian's raw target for malformed URLs.
+			return anchor.getAttribute("data-href");
+		}
+	}
+	return href || anchor.getAttribute("data-href");
+}
+
 function getRenderedTaskLinks(element: HTMLElement): RenderedTaskLink[] {
 	const links: RenderedTaskLink[] = [];
 	for (const anchor of Array.from(element.querySelectorAll<HTMLAnchorElement>("li a.internal-link"))) {
-		const parent = anchor.parentElement;
-		const item = parent?.matches("li") ? parent : parent?.matches("p") ? parent.parentElement : null;
-		if (!parent || !item?.matches("ul > li")) continue;
-		const standalone = Array.from(parent.childNodes).every(node =>
-			node === anchor || (node.nodeType === 3 && !node.textContent?.trim()) ||
-			(parent === item && node.nodeType === 1 && (node as Element).matches("ul, ol")));
-		const target = anchor.getAttribute("data-href") ?? anchor.getAttribute("href");
-		if (standalone && target) links.push({ anchor, target });
+		if (!isStandaloneBulletLink(anchor)) continue;
+		const target = getRenderedTaskTarget(anchor);
+		if (target) links.push({ anchor, target });
 	}
 	return links;
 }
@@ -241,7 +277,7 @@ export function registerTaskNoteLinkPostProcessor(plugin: TaskBoard): void {
 		for (const section of sections) section.unload();
 	});
 	plugin.registerMarkdownPostProcessor((element, context) => {
-		if (processed.has(element)) return;
+		if (isTaskBoardUIMarkdown(element) || processed.has(element)) return;
 		const links = getRenderedTaskLinks(element);
 		if (!links.length) return;
 		processed.add(element);
