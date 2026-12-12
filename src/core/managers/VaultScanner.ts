@@ -1,3 +1,4 @@
+import { noteParts, splitTaskNoteActivity } from "../../utils/task_note/TaskNoteActivity.js";
 // /src/utils/ScanningVaults.ts
 
 import { App, Notice, TAbstractFile, TFile, TFolder, getFrontMatterInfo, parseYaml } from "obsidian";
@@ -371,10 +372,7 @@ export default class VaultScanner {
 					this.tasksDetectedOrUpdated = true;
 
 					// Extract sub-tasks from the note content (excluding frontmatter)
-					const contentWithoutFrontmatter = fileContent.replace(
-						/^---[\s\S]*?---\n?/,
-						"",
-					);
+					const contentWithoutFrontmatter = noteParts(splitTaskNoteActivity(fileContent).editable).body;
 					const contentLines = contentWithoutFrontmatter.split("\n");
 					const subTasks: string[] = [];
 

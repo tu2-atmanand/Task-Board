@@ -1,3 +1,5 @@
+import { splitTaskNoteActivity } from "../../utils/task_note/TaskNoteActivity.js";
+import { auditTaskNoteWrite, processTaskNoteFrontmatter } from "../../utils/task_note/TaskNoteActivityWrites.js";
 import { format } from "date-fns";
 import { getFrontMatterInfo, normalizePath, parseYaml, stringifyYaml, type TFile } from "obsidian";
 import type TaskBoard from "../../../main.js";
@@ -30,10 +32,12 @@ type Frontmatter = Record<string, unknown>;
 type NoteDocument = { content: string; frontmatter: Frontmatter; body: string };
 
 function parseNote(content: string): NoteDocument {
-	const info = getFrontMatterInfo(content);
+	const { editable, activity } = splitTaskNoteActivity(content);
+	const info = getFrontMatterInfo(editable);
 	const parsed: unknown = info.exists ? parseYaml(info.frontmatter) : {};
 	if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw stale();
-	return { content, frontmatter: parsed as Frontmatter, body: info.exists ? content.slice(info.contentStart) : content };
+	const body = info.exists ? editable.slice(info.contentStart) : editable;
+	return { content, frontmatter: parsed as Frontmatter, body: activity ? body.replace(/\r?\n\r?\n$/, "\n") : body };
 }
 
 function renderNote(frontmatter: Frontmatter, body: string) {
@@ -352,7 +356,7 @@ export class GoogleEventNotes {
 				local: localHash, remote: localHash, version: 2, reminders: await this.reminderContentBaseline(fm, shared.frontmatter),
 			};
 		}
-		await this.plugin.app.fileManager.processFrontMatter(file, (current: Frontmatter) => {
+		await processTaskNoteFrontmatter(this.plugin, file, (current: Frontmatter) => {
 			context.assertCurrent();
 			const now = this.readTask(current, file);
 			if (!now.isNote || now.id !== id || current[GOOGLE_EVENT_NOTE_KEY] !== undefined) throw stale();
@@ -382,7 +386,7 @@ export class GoogleEventNotes {
 		}
 		context.assertCurrent();
 		afterDelete();
-		await this.plugin.app.fileManager.processFrontMatter(file, (current: Frontmatter) => {
+		await processTaskNoteFrontmatter(this.plugin, file, (current: Frontmatter) => {
 			context.assertCurrent();
 			const live = readEventNoteLink(current[GOOGLE_EVENT_NOTE_KEY]);
 			if (live?.accountId !== link.accountId || live.calendarId !== link.calendarId || live.eventId !== link.eventId) throw stale();
@@ -434,7 +438,7 @@ export class GoogleEventNotes {
 		catch (error) { if (!gone(error)) throw error; }
 		context.assertCurrent();
 		const mutate = async (update: (fm: Frontmatter) => void) => {
-			await this.plugin.app.fileManager.processFrontMatter(file, (fm: Frontmatter) => {
+			await processTaskNoteFrontmatter(this.plugin, file, (fm: Frontmatter) => {
 				context.assertCurrent();
 				const current = this.readTask(fm, file);
 				if (JSON.stringify(readEventNoteLink(fm[GOOGLE_EVENT_NOTE_KEY])) !== JSON.stringify(link) ||
@@ -613,7 +617,7 @@ export class GoogleEventNotes {
 			await this.plugin.app.vault.process(file, current => {
 				context.assertCurrent();
 				if (current !== document.content || this.data.calendarView.syncEventNoteContent !== true) throw stale();
-				return renderNote(fm, body);
+				return auditTaskNoteWrite(this.plugin, current, renderNote(fm, body));
 			});
 			await this.rescan(file);
 		} else if (title === "pull" || schedule === "pull" ||

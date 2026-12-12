@@ -1,3 +1,4 @@
+import { processTaskNoteFrontmatter } from "../../../utils/task_note/TaskNoteActivityWrites.js";
 import { scheduledTasks } from "./Schedule.js";
 import type { PomodoroNotify } from "./Notifications.js";
 import { entryRecord, entryTimestamp, withTimeSpentSummary } from "./TimeEntries.js";
@@ -113,7 +114,7 @@ export class PomodoroManager {
  private async entry(path: string, start: string, end?: string, pauseToAdd?: number) {
   const file = this.plugin.app.vault.getAbstractFileByPath(path);
   if (!(file instanceof TFile)) throw new Error("Task note not found. Restore it before continuing.");
-  await this.plugin.app.fileManager.processFrontMatter(file, (fm: customFrontmatterCache) => {
+  await processTaskNoteFrontmatter(this.plugin, file, (fm: customFrontmatterCache) => {
    if (!end && pauseToAdd === undefined) {
     const tagKey = this.plugin.settings.data.taskProperties.find(p => p.key === String(Key.Tags))?.id;
     if (!isTaskNotePresentInFrontmatter(this.plugin.settings.data.taskNoteIdentifierTag, fm, tagKey)) throw new Error("Only task notes can be tracked.");

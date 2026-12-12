@@ -31,7 +31,7 @@ export class TaskEditorView extends ItemView {
 	isEdited: boolean;
 	isTaskNote: boolean;
 	activeNote: boolean;
-	saveTask: (oldTask: taskItem, updatedTask: taskItem, quickAddPluginChoice: string, updatedNoteContent?: string) => Promise<void>;
+	saveTask: (oldTask: taskItem, updatedTask: taskItem, quickAddPluginChoice: string, updatedNoteContent?: string, expectedEditable?: string) => Promise<void>;
 
 	private noteContent = "";
 	private editorRenderVersion = 0;
@@ -43,7 +43,7 @@ export class TaskEditorView extends ItemView {
 		plugin: TaskBoard,
 		leaf: WorkspaceLeaf,
 		viewTypeId: string,
-		saveTask: (oldTask: taskItem, updatedTask: taskItem, quickAddPluginChoice: string, updatedNoteContent?: string) => Promise<void>,
+		saveTask: (oldTask: taskItem, updatedTask: taskItem, quickAddPluginChoice: string, updatedNoteContent?: string, expectedEditable?: string) => Promise<void>,
 		isTaskNote: boolean,
 		activeNote: boolean,
 		taskExists: boolean,
@@ -155,16 +155,16 @@ export class TaskEditorView extends ItemView {
 					onRefreshFromCache={this.freshTaskFromCache
 						? () => { void this.refreshTaskFromCache(); }
 						: undefined}
-					onSave={async (updatedTask: taskItem, quickAddPluginChoice: string, updatedNoteContent?: string) => {
+					onSave={async (updatedTask: taskItem, quickAddPluginChoice: string, updatedNoteContent?: string, expectedEditable?: string) => {
+						await this.saveTask(this.task, updatedTask, quickAddPluginChoice, updatedNoteContent, expectedEditable);
 						this.isEdited = false;
 						this.unregisterTasksCacheUpdatedListener();
-						await this.saveTask(this.task, updatedTask, quickAddPluginChoice, updatedNoteContent);
 						// Close the view leaf
 						this.app.workspace.detachLeavesOfType(this.viewTypeId);
 					}}
 					onClose={() => {
-						// Close the view leaf
-						// this.app.workspace.detachLeavesOfType(this.viewTypeId);
+						this.isEdited = false;
+						this.app.workspace.detachLeavesOfType(this.viewTypeId);
 					}}
 					setIsEdited={(value: boolean) => { this.isEdited = value; }}
 				/>

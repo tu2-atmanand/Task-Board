@@ -32,7 +32,7 @@ export class TaskEditorModal extends Modal {
 	isEdited: boolean;
 	isTaskNote: boolean;
 	activeNote: boolean;
-	saveTask: (oldTask: taskItem, updatedTask: taskItem, quickAddPluginChoice: string, updatedNoteContent?: string) => Promise<void>;
+	saveTask: (oldTask: taskItem, updatedTask: taskItem, quickAddPluginChoice: string, updatedNoteContent?: string, expectedEditable?: string) => Promise<void>;
 
 	public waitForClose: Promise<string>;
 	private resolvePromise: (input: string) => void = (input: string) => { };
@@ -45,7 +45,7 @@ export class TaskEditorModal extends Modal {
 	private freshTaskFromCache: taskItem | null = null;
 	private cacheUpdatedListener: ((payload?: jsonCacheData) => void) | null = null;
 
-	constructor(plugin: TaskBoard, saveTask: (oldTask: taskItem, updatedTask: taskItem, quickAddPluginChoice: string, updatedNoteContent?: string) => Promise<void>, isTaskNote: boolean, activeNote: boolean, taskExists: boolean, task?: taskItem, filePath?: string) {
+	constructor(plugin: TaskBoard, saveTask: (oldTask: taskItem, updatedTask: taskItem, quickAddPluginChoice: string, updatedNoteContent?: string, expectedEditable?: string) => Promise<void>, isTaskNote: boolean, activeNote: boolean, taskExists: boolean, task?: taskItem, filePath?: string) {
 		super(plugin.app);
 		this.plugin = plugin;
 		this.filePath = filePath ? filePath : "";
@@ -146,12 +146,12 @@ export class TaskEditorModal extends Modal {
 			onRefreshFromCache={this.freshTaskFromCache
 				? () => { void this.refreshTaskFromCache(); }
 				: undefined}
-			onSave={async (updatedTask: taskItem, quickAddPluginChoice: string, updatedNoteContent?: string) => {
+			onSave={async (updatedTask: taskItem, quickAddPluginChoice: string, updatedNoteContent?: string, expectedEditable?: string) => {
+				const formattedContent = await getFormattedTaskContent(updatedTask);
+				await this.saveTask(this.task, updatedTask, quickAddPluginChoice, updatedNoteContent, expectedEditable);
 				this.isEdited = false;
 				this.unregisterTasksCacheUpdatedListener();
-				const formattedContent = await getFormattedTaskContent(updatedTask);
 				this.resolvePromise(formattedContent);
-				void this.saveTask(this.task, updatedTask, quickAddPluginChoice, updatedNoteContent);
 				this.close();
 			}}
 			onClose={() => this.close()}

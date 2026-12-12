@@ -1,3 +1,4 @@
+import { processTaskNoteFrontmatter } from "../../utils/task_note/TaskNoteActivityWrites.js";
 import type TaskBoard from "../../../main.js";
 import { DEFAULT_TASK_CACHE_KEYS as Key } from "../../interfaces/Enums.js";
 import type { customFrontmatterCache, taskItem } from "../../interfaces/TaskItem.js";
@@ -45,7 +46,7 @@ export async function ensureTaskId(plugin: TaskBoard, task: taskItem, assertCurr
 		const property = settings.taskProperties.find(p => p.key === Key.ID);
 		if (!file || !property?.id) return stale();
 		id = plugin.vaultScanner.generateTaskId();
-		await plugin.app.fileManager.processFrontMatter(file, (frontmatter: customFrontmatterCache) => {
+		await processTaskNoteFrontmatter(plugin, file, (frontmatter: customFrontmatterCache) => {
 			assertCurrent();
 			const current = extractTaskNoteProperties(frontmatter, plugin.settings);
 			if (current[Key.ID] || !isNote(plugin, { ...task, tags: current.tags }) ||
@@ -73,7 +74,7 @@ export async function applyGoogleSchedule(
 	if (isNote(plugin, task)) {
 		const file = plugin.app.vault.getFileByPath(task.filePath);
 		if (!file) return stale();
-		await plugin.app.fileManager.processFrontMatter(file, (frontmatter: customFrontmatterCache) => {
+		await processTaskNoteFrontmatter(plugin, file, (frontmatter: customFrontmatterCache) => {
 			assertCurrent();
 			const current = extractTaskNoteProperties(frontmatter, plugin.settings);
 			const currentSchedule = getTaskSchedule(settings, {

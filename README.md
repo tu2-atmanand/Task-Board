@@ -112,10 +112,23 @@ Apply advanced filters to boards as well as columns to have double level of filt
 This advanced and dynamic filters will help you to use boards as separate projects to manage them effectively.
 
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:7f28c330234f56541559643ed5048ebd4106b166c3a12401c6ccba9b9d0dfea6 -->
+
+## Task note activity and comments
+
+Open an existing task in the Task Editor and select **Enable activity**. Inline tasks are converted to task notes and replaced with a link in the source note. Existing task notes stay in place.
+
+After activity is enabled, Task Board records changes to the note's properties and description, including the old value, new value, and time. Direct edits in Obsidian or another app are outside this history. Set an optional username, icon, and icon color under **Settings → General → Activity and Comments**.
+
+Select **Add comment** to write Markdown. Use the comment menu to edit, hide, show, or delete a comment. Hidden comments remain in the Markdown file. The Task Editor keeps the generated `# Activity` section separate from the editable note content.
+
 ## Upcoming Features
 
 - **Drag N Drop for Tasks :** User will be able to drag and drop tasks from one column to another for easy editing fields.
-- **Comments and Activity :** Using the Add or Edit task modal, you can add comments to the task, which will help you to document everything you were doing while working on this task, similar to GitHub Projects Planning Issus feature.
+
+<!-- /coderabbit-ai-generated:v1 -->
 - **Separate tabs for different boars :** View your boards in different tabs to see them at the same time.
 - **New Board Type :** A new type of Board called `Static Board` will be added, which will work with a single markdown file, similar to the Kanban Plugin.
 

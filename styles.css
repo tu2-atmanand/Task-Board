@@ -2680,7 +2680,66 @@ body.taskboard-touch-dragging {
 }
 
 .EditTaskModalActivityContainer {
-	opacity: 0.4;
+	display: grid;
+	gap: var(--size-4-2);
+}
+
+.tb-task-activity {
+	margin-block: var(--size-4-4);
+}
+
+button.tb-activity-link {
+	background: transparent;
+	box-shadow: none;
+	color: var(--link-color);
+	padding-inline: 0;
+	text-decoration: underline;
+}
+
+.tb-activity-action,
+.tb-activity-comment > header,
+.tb-activity-author,
+.tb-activity-comment-controls {
+	display: flex;
+	align-items: center;
+	gap: var(--size-4-2);
+}
+
+.tb-activity-action {
+	flex-wrap: wrap;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
+.tb-activity-author svg {
+	width: 1em;
+	height: 1em;
+}
+
+.tb-activity-action time,
+.tb-activity-comment time,
+.tb-activity-hidden {
+	color: var(--text-muted);
+	font-size: var(--font-ui-small);
+}
+
+.tb-activity-comment {
+	border: 1px solid var(--background-modifier-border);
+	border-radius: var(--radius-m);
+	padding: var(--size-4-2) var(--size-4-3);
+}
+
+.tb-activity-comment > header button {
+	margin-inline-start: auto;
+}
+
+.tb-activity-comment-editor {
+	min-height: 5em;
+	margin-block: var(--size-4-2);
+}
+
+.tb-activity-comment-controls {
+	justify-content: flex-end;
 }
 
 .EditTaskModalsubTaskItem {
@@ -2992,11 +3051,10 @@ body.taskboard-touch-dragging {
 
 .EditTaskModalHomeSaveBtn {
 	bottom: 0;
-	/* border: 2px solid #54f72275 !important;
-	color: #60ff2fbd !important; */
 	font-weight: 600;
-	width: 100%;
-	border: none;
+	width: auto;
+	margin-inline-start: auto;
+	border: 1px solid var(--color-green);
 	cursor: pointer;
 }
 
@@ -3090,14 +3148,6 @@ body.taskboard-touch-dragging {
 		padding: 10px;
 	}
 
-	.EditTaskModalHomeSaveBtn {
-		color: white !important;
-		font-weight: 600;
-		/* width: 100%; */
-		border: none;
-		cursor: pointer;
-		width: 75%;
-	}
 
 	.EditTaskModalHomeToggleBtn {
 		border: none;
@@ -11929,26 +11979,6 @@ li[data-task=b]>p>input:checked {
 
 .taskBoardInboxView .EditTaskModalHomeLeftSec {
 	position: relative;
-}
-
-.EditTaskModalInboxSaveBtn {
-	align-items: center;
-	background: var(--interactive-accent);
-	border: 0;
-	border-radius: 4px;
-	color: var(--text-on-accent);
-	cursor: pointer;
-	display: inline-flex;
-	justify-content: center;
-	padding: 6px;
-	position: absolute;
-	right: 8px;
-	top: 8px;
-	z-index: 2;
-}
-
-.EditTaskModalInboxSaveBtn:hover {
-	background: var(--interactive-accent-hover);
 }
 
 @media (max-width: 700px) {

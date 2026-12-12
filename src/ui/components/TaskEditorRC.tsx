@@ -1,3 +1,6 @@
+import { TaskNoteActivityPanel, type CommentDraft } from "./TaskNoteActivityPanel.js";
+import { activityMetadata, enableActivity, splitTaskNoteActivity } from "../../utils/task_note/TaskNoteActivity.js";
+import { updateTaskNoteActivity } from "../../utils/task_note/TaskNoteActivityWrites.js";
 import { TaskDependencyMap } from "../task_board_views/MapView/TaskDependencyMap.js";
 import { RecurringTaskCompletions } from "./RecurringTaskCompletions.js";
 import { openReminderPicker } from "../modals/reminder_picker/ReminderPicker.js";
@@ -10,8 +13,8 @@ import { defaultDuration, getDurationDate, validDuration, withTimeEstimate } fro
 
 import { Component, Keymap, Notice, Platform, TFile, UserEvent, debounce, normalizePath } from "obsidian";
 import { FaTimes, FaTrash } from 'react-icons/fa';
-import React, { useEffect, useRef, useState } from "react";
-import { ChevronDown, ChevronRight, FileInput, FilePlus2, Network, PanelRightOpenIcon, Plus, RefreshCw } from "lucide-react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { ChevronDown, ChevronRight, FileInput, Network, PanelRightOpenIcon, Plus, RefreshCw } from "lucide-react";
 import { ViewUpdate } from "@codemirror/view";
 import TaskBoard from "../../../main.js";
 import { statusTypeNames, UniversalDateOptions, PropertyTypeConfig } from "../../interfaces/Enums.js";
@@ -102,17 +105,21 @@ export const TaskEditorRC: React.FC<{
 	noteContent: string;
 	task?: taskItem,
 	taskExists?: boolean,
-	inboxView?: boolean,
-	onSave: (updatedTask: taskItem, quickAddPluginChoice: string, updatedNoteContent?: string) => Promise<void>;
+	onSave: (updatedTask: taskItem, quickAddPluginChoice: string, updatedNoteContent?: string, expectedEditable?: string) => Promise<void>;
 	onClose: () => void;
 	setIsEdited: (value: boolean) => void;
 	/** True when the task this editor is showing changed in the plugin cache. */
 	cacheUpdateNotice?: boolean;
 	/** Called by the refresh button; omit when no fresh cache copy was found. */
 	onRefreshFromCache?: () => void;
-}> = ({ plugin, root, isTaskNote, noteContent, task = EMPTY_TASK_ITEM, taskExists, inboxView = false, activeNote, filePath, onSave, onClose, setIsEdited: reportEdited, cacheUpdateNotice = false, onRefreshFromCache }) => {
+}> = ({ plugin, root, isTaskNote, noteContent, task = EMPTY_TASK_ITEM, taskExists, activeNote, filePath, onSave, onClose, setIsEdited: reportEdited, cacheUpdateNotice = false, onRefreshFromCache }) => {
 	const globalSettings = plugin.settings.data;
 	const instance = task.recurrenceInstance;
+	const initialNote = useMemo(() => splitTaskNoteActivity(isTaskNote ? noteContent : ""), [isTaskNote, noteContent]);
+	const [activity, setActivity] = useState(initialNote.activity);
+	const [commentDraft, setCommentDraft] = useState<CommentDraft | null>(null);
+	const savingTask = useRef(false);
+	const latestSave = useRef<() => Promise<void>>();
 	const convertingInlineTask = useRef(false);
 	const [isConvertingInlineTask, setIsConvertingInlineTask] =
 		useState(false);
@@ -226,7 +233,7 @@ export const TaskEditorRC: React.FC<{
 			? task[DEFAULT_TASK_CACHE_KEYS.Title]
 			: isTaskNote ? "" : "- [ ] "
 	);
-	const [bodyContent, setBodyContent] = useState(isTaskNote ? noteContent : task[DEFAULT_TASK_CACHE_KEYS.Body]?.join('\n') || '');
+	const [bodyContent, setBodyContent] = useState(isTaskNote ? initialNote.editable : task[DEFAULT_TASK_CACHE_KEYS.Body]?.join('\n') || '');
 	const [priority, setPriority] = useState(task[DEFAULT_TASK_CACHE_KEYS.Priority] || 0);
 	const [status, setStatus] = useState(task[DEFAULT_TASK_CACHE_KEYS.Status] || ' ');
 	const [blockedByTasks, setBlockedByTaskIds] = useState<string[]>(task?.[DEFAULT_TASK_CACHE_KEYS.BlockedByTasks] || []);
@@ -299,7 +306,7 @@ export const TaskEditorRC: React.FC<{
 
 	const setIsEdited = (value: boolean) => {
 		setHasUnsavedChanges(value);
-		reportEdited(value);
+		reportEdited(value || !!commentDraft);
 	};
 
 	const occurrenceHistory = useRef<Map<string, ModifiedInstance>>();
@@ -316,7 +323,7 @@ export const TaskEditorRC: React.FC<{
 		}
 	};
 
-	const [formattedTaskContent, setFormattedTaskContent] = useState<string>(isTaskNote ? noteContent : getFormattedTaskContentSync(task));
+	const [formattedTaskContent, setFormattedTaskContent] = useState<string>(isTaskNote ? initialNote.editable : getFormattedTaskContentSync(task));
 	const frontmatterContentRef = useRef<string>('');
 	const [newFilePath, setNewFilePath] = useState<string>(filePath);
 	const [quickAddPluginChoice, setQuickAddPluginChoice] = useState<string>(globalSettings.quickAddPluginDefaultChoice || '');
@@ -642,6 +649,8 @@ export const TaskEditorRC: React.FC<{
 
 	// Function to handle saving the updated task
 	const handleSave = async () => {
+		if (!hasUnsavedChanges || commentDraft || savingTask.current || convertingInlineTask.current) return;
+		savingTask.current = true;
 		try {
 			if (isTaskNote) {
 				await handleSaveAsTaskNote();
@@ -650,8 +659,11 @@ export const TaskEditorRC: React.FC<{
 			}
 		} catch (error) {
 			new Notice(`Unable to save task: ${String(error)}`);
+		} finally {
+			savingTask.current = false;
 		}
 	};
+	latestSave.current = handleSave;
 
 	const handleCustomPropertyChange = (id: string, value: unknown, type: PropertyTypeConfig) => {
 		const property = globalSettings.taskProperties.find(
@@ -800,7 +812,8 @@ export const TaskEditorRC: React.FC<{
 			// ...getAutoAddedDateValues(),
 			[DEFAULT_TASK_CACHE_KEYS.Title]: title === "" ? taskNoteFilePath.split('/').pop() ?? "No title" : title,
 			[DEFAULT_TASK_CACHE_KEYS.Body]: formattedTaskContent ? formattedTaskContent.split('\n').filter(line => isTaskLine(line)) : [],
-			[DEFAULT_TASK_CACHE_KEYS.Tags]: [...tags, '#taskNote'], // Add taskNote tag
+			[DEFAULT_TASK_CACHE_KEYS.Tags]: isTaskNotePresentInTags(globalSettings.taskNoteIdentifierTag, tags)
+				? tags : [...tags, globalSettings.taskNoteIdentifierTag],
 			[DEFAULT_TASK_CACHE_KEYS.Time]: newTime,
 			[DEFAULT_TASK_CACHE_KEYS.Priority]: modifiedTask[DEFAULT_TASK_CACHE_KEYS.Priority],
 			[DEFAULT_TASK_CACHE_KEYS.FilePath]: taskNoteFilePath,
@@ -821,7 +834,9 @@ export const TaskEditorRC: React.FC<{
 		});
 
 		// Call onSave with the task note item
-		await onSave(newFormattedNoteContent.task, quickAddPluginChoice, newFormattedNoteContent.newContent ? newFormattedNoteContent.newContent : undefined);
+		await onSave(newFormattedNoteContent.task, quickAddPluginChoice,
+			newFormattedNoteContent.newContent || undefined,
+			activity && !occurrenceHistory.current ? initialNote.editable : undefined);
 		setIsEdited(false);
 	};
 
@@ -843,17 +858,24 @@ export const TaskEditorRC: React.FC<{
 		[DEFAULT_TASK_CACHE_KEYS.CompletedDate]: task[DEFAULT_TASK_CACHE_KEYS.CompletedDate],
 		[DEFAULT_TASK_CACHE_KEYS.CancelledDate]: task[DEFAULT_TASK_CACHE_KEYS.CancelledDate],
 	});
-	const handleConvertInlineTaskToNote = async () => {
-		if (isTaskNote || !taskExists || convertingInlineTask.current) return;
+	const handleEnableActivity = async () => {
+		if (!taskExists || convertingInlineTask.current || savingTask.current) return;
 		convertingInlineTask.current = true;
 		setIsConvertingInlineTask(true);
 
 		try {
 			await pendingOccurrenceWrite.current;
+			if (isTaskNote) {
+				setActivity(await updateTaskNoteActivity(plugin, task.filePath, (current, content) =>
+					current || enableActivity(content, { ...activityMetadata(globalSettings), action: "Activity was enabled." }),
+				));
+				return;
+			}
 			const created = await convertInlineTaskToTaskNote(
 				plugin,
 				task,
 				modifiedTask,
+				true,
 			);
 			reportEdited(false);
 			onClose();
@@ -865,9 +887,10 @@ export const TaskEditorRC: React.FC<{
 			bugReporterManagerInsatance.addToLogs(
 				149,
 				String(error),
-				"TaskEditorRC/handleConvertInlineTaskToNote",
+				"TaskEditorRC/handleEnableActivity",
 			);
-			new Notice(`Unable to convert inline task: ${String(error)}`, 8000);
+			new Notice(`${t("task-activity-save-error")} ${String(error)}`, 8000);
+		} finally {
 			convertingInlineTask.current = false;
 			setIsConvertingInlineTask(false);
 		}
@@ -1076,7 +1099,7 @@ export const TaskEditorRC: React.FC<{
 						// },
 
 						onSubmit: (editor: EmbeddableMarkdownEditor) => {
-							handleSave();
+							void latestSave.current?.();
 						},
 
 						onChange: (update: ViewUpdate) => {
@@ -1120,7 +1143,7 @@ export const TaskEditorRC: React.FC<{
 							return true;
 						} else {
 							// this.handleSubmit();
-							handleSave();
+							void latestSave.current?.();
 						}
 						return true;
 					}
@@ -1833,16 +1856,6 @@ export const TaskEditorRC: React.FC<{
 			<div className="EditTaskModalHome">
 				<div className="EditTaskModalHomeBody">
 					<div className="EditTaskModalHomeLeftSec">
-						{inboxView && hasUnsavedChanges && (
-							<button
-								type="button"
-								className="EditTaskModalInboxSaveBtn"
-								onClick={() => void handleSave()}
-								aria-label={t("save")}
-							>
-								{t("save")}
-							</button>
-						)}
 						<div className="EditTaskModalHomeLeftSecScrollable">
 							{cacheUpdateNotice && (
 								<div className="TaskEditorCacheUpdateNotice" role="status">
@@ -1884,20 +1897,6 @@ export const TaskEditorRC: React.FC<{
 									<div onClick={() => handleTabSwitch('liveEditor')} className={`EditTaskModalTabHeaderBtn${activeTab === 'liveEditor' ? '-active' : ''}`}>{t("liveEditor")}</div>
 									<div onClick={() => handleTabSwitch('rawEditor')} className={`EditTaskModalTabHeaderBtn${activeTab === 'rawEditor' ? '-active' : ''}`}>{t("rawEditor")}</div>
 								</div>
-								{!isTaskNote && taskExists && (
-									<div className="EditTaskModalTabHeaderRightBtnSec">
-										<button
-											type="button"
-											className="EditTaskModalTabHeaderOpenMapBtn"
-											onClick={() => void handleConvertInlineTaskToNote()}
-											disabled={isConvertingInlineTask}
-											aria-label="Convert inline task to task note"
-											title="Convert inline task to task note"
-										>
-											<FilePlus2 size={17} />
-										</button>
-									</div>
-								)}
 							</div>
 							<div className="EditTaskModalHomePreviewHeader">
 								<div className="EditTaskModalHomePreviewHeaderFilenameLabel">
@@ -1997,17 +1996,31 @@ export const TaskEditorRC: React.FC<{
 								<RecurringTaskCompletions plugin={plugin} task={task} onMark={markOccurrence} />
 							)}
 
-							{/* Activity & Comments */}
-							<label className="EditTaskModalHomeFieldTitle">{t("activity-and-comments")}</label>
-							<div className="EditTaskModalActivityContainer">
-								{t("coming-soon")}
-							</div>
 							</>}
+							{taskExists && (
+								<section className="tb-task-activity">
+									<h3>{t("activity-and-comments")}</h3>
+									{activity ? <TaskNoteActivityPanel plugin={plugin} path={task.filePath} activity={activity}
+										onUpdate={setActivity} draft={commentDraft} setDraft={draft => {
+											setCommentDraft(draft);
+											reportEdited(hasUnsavedChanges || !!draft);
+										}} /> : <button type="button" className="tb-activity-link"
+											disabled={isConvertingInlineTask} onClick={() => void handleEnableActivity()}>
+											{t("enable-task-activity")}
+										</button>}
+								</section>
+							)}
 						</div>
 
 						<div className="EditTaskModalHomeFooterBtnSec">
-							{!inboxView && (
-								<button className="EditTaskModalHomeSaveBtn" onClick={() => void handleSave()}>{t("save")}</button>
+							{activity && <button type="button" disabled={!!commentDraft}
+								onClick={() => {
+									setCommentDraft({ kind: "new" });
+									reportEdited(true);
+								}}>{t("add-task-comment")}</button>}
+							{hasUnsavedChanges && (
+								<button type="button" className="EditTaskModalHomeSaveBtn" disabled={!!commentDraft || isConvertingInlineTask}
+									onClick={() => void handleSave()}>{t("save")}</button>
 							)}
 							<button className="EditTaskModalHomeToggleBtn" onClick={toggleRightSec} aria-label="Toggle Details">
 								<PanelRightOpenIcon size={25} alignmentBaseline="middle" />

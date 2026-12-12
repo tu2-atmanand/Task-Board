@@ -4,7 +4,7 @@ import { build } from "esbuild";
 
 const result = await build({ stdin: { resolveDir: process.cwd(), contents: 'export { SessionReminders } from "./src/services/reminders/SessionReminders.ts"; export { reminderKey } from "./src/services/reminders/ReminderScheduler.ts";' }, bundle: true, platform: "node", format: "esm", write: false, plugins: [{ name: "mock", setup(b) {
   const stubs = {
-    obsidian: 'export const setIcon = () => {}; export class Notice {}',
+    obsidian: 'export const setIcon = () => {}; export class Notice {} export const parseYaml = JSON.parse; export const stringifyYaml = JSON.stringify;',
     i18next: 'export const t = key => key;',
     'DateTimePickerModal.js': 'export class DateTimePickerModal { open() { globalThis.picker = this; } close() { this.onClosed?.(); } }',
     'DateTimeCalculations.js': 'export const formatDateTimeAsPerSettings = () => "unsupported format"; export const getReminderEpoch = v => typeof v === "string" ? Date.parse(v) : undefined;',
@@ -30,7 +30,7 @@ test("snoozing one task-note reminder keeps the others and uses an absolute ISO 
   const task = { title: "Task", filePath: "task.md", legacyId: "", taskLocation: { startLine: 1 }, tags: ["taskNote"], dueDate: Date.parse("2090-01-01T11:00:00Z"), reminder: reminders };
   const fm = { reminder: structuredClone(reminders), untouched: "yes" };
   const file = { path: task.filePath };
-  const plugin = { settings: { data: { taskProperties: [], taskNoteIdentifierTag: "taskNote", dateTimeFormat: "date only" } }, vaultScanner: { tasksCache: { Pending: { [task.filePath]: [task] } } }, app: { vault: { getFileByPath: () => file }, fileManager: { processFrontMatter: async (_, fn) => fn(fm) } }, realTimeScanner: { processAllUpdatedFiles: async () => {} } };
+  const plugin = { settings: { data: { taskProperties: [], taskNoteIdentifierTag: "taskNote", dateTimeFormat: "date only" } }, vaultScanner: { tasksCache: { Pending: { [task.filePath]: [task] } } }, app: { vault: { read: async () => "", getFileByPath: () => file }, fileManager: { processFrontMatter: async (_, fn) => fn(fm) } }, realTimeScanner: { processAllUpdatedFiles: async () => {} } };
   const session = new SessionReminders(plugin);
   const key = reminderKey(task, Date.parse("2090-01-01T10:00:00Z"), "a");
   session.show(task, key, false);

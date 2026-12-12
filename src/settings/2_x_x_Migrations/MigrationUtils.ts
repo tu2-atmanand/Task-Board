@@ -789,6 +789,9 @@ export async function migrateVersion1_to_Version2(
 			version: oldPluginSettings.version,
 			data: {
 				...oldPluginSettings.data.globalSettings,
+				activityUsername: DEFAULT_SETTINGS.data.activityUsername,
+				activityUserIcon: DEFAULT_SETTINGS.data.activityUserIcon,
+				activityUserColor: DEFAULT_SETTINGS.data.activityUserColor,
 				reminderDelivery: DEFAULT_SETTINGS.data.reminderDelivery,
 				showSystemNotification: DEFAULT_SETTINGS.data.showSystemNotification,
 				keepSystemNotificationOnScreen: DEFAULT_SETTINGS.data.keepSystemNotificationOnScreen,

@@ -1,3 +1,5 @@
+import { auditTaskNoteWrite } from "./TaskNoteActivityWrites.js";
+import { splitTaskNoteActivity } from "./TaskNoteActivity.js";
 // /src/utils/TaskNoteEventHandlers.ts
 
 import { Notice } from "obsidian";
@@ -201,7 +203,8 @@ export const handleTaskNoteBodyChange = async (
 				`Task note not found: ${updatedTask[DEFAULT_TASK_CACHE_KEYS.FilePath]}`,
 			);
 
-		await plugin.app.vault.process(file, (fileContent) => {
+		await plugin.app.vault.process(file, (current) => {
+			const fileContent = splitTaskNoteActivity(current).editable;
 			const oldBodyLines = Array.isArray(
 				oldTask[DEFAULT_TASK_CACHE_KEYS.Body],
 			)
@@ -248,7 +251,7 @@ export const handleTaskNoteBodyChange = async (
 				if (!matchedIndices.has(index)) updatedLines.push(line);
 			});
 
-			return `${frontmatter}${updatedLines.join(lineEnding)}`;
+			return auditTaskNoteWrite(plugin, current, `${frontmatter}${updatedLines.join(lineEnding)}`);
 		});
 
 		await plugin.realTimeScanner
