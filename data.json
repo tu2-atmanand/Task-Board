@@ -98,7 +98,9 @@
         "nextStatusSymbol": "x",
         "availableAsCommand": true,
         "type": "IN_PROGRESS",
-        "lucideIcon": ""
+        "lucideIcon": "footprints",
+        "color": "rgb(63, 118, 237)",
+        "desc": ""
       },
       {
         "symbol": "x",
