@@ -1,3 +1,4 @@
+import { processTaskNoteFrontmatter } from "./TaskNoteActivityWrites.js";
 import { GOOGLE_EVENT_NOTE_KEY, readEventNoteLink } from "../../services/google_calendar/GoogleEventNoteData.js";
 import { canOverrideInstanceProperty, occurrenceDateFields, occurrenceOutcome, occurrenceOutcomeDates, occurrenceDay, occurrenceDateValue, readModifiedInstances, universalDateKey, writeModifiedInstances, type ModifiedInstance } from "../../core/managers/Recurrence/Instances.js";
 import { readTimeEntries } from "../../core/managers/Pomodoro/TimeEntries.js";
@@ -244,7 +245,7 @@ export async function changeTaskInstanceOutcome(plugin: TaskBoard, task: taskIte
 	if (!file) throw new Error("The recurring task note could not be found.");
 	const settings = plugin.settings.data;
 	let instances = new Map<string, ModifiedInstance>();
-	await plugin.app.fileManager.processFrontMatter(file, (fm: customFrontmatterCache) => {
+	await processTaskNoteFrontmatter(plugin, file, (fm: customFrontmatterCache) => {
 		const values = extractTaskNoteProperties(fm, plugin.settings);
 		const key = universalDateKey(settings);
 		const base: taskItem = { ...task, ...values, recurrence: values.recurrence, recurrenceInstance: undefined, [key]: values[key] };
@@ -267,7 +268,7 @@ export async function saveTaskInstance(plugin: TaskBoard, original: taskItem, ch
 	const file = plugin.app.vault.getFileByPath(original.filePath);
 	if (!file || !instance) throw new Error("The recurring task instance could not be found.");
 	const settings = plugin.settings.data;
-	await plugin.app.fileManager.processFrontMatter(file, (fm: customFrontmatterCache) => {
+	await processTaskNoteFrontmatter(plugin, file, (fm: customFrontmatterCache) => {
 		const properties = extractTaskNoteProperties(fm, plugin.settings);
 		const base: taskItem = { ...original, ...properties, recurrenceInstance: undefined };
 		for (const { key } of settings.taskProperties) if (!Object.hasOwn(properties, key)) base[key] = undefined;
@@ -444,7 +445,8 @@ export async function updateFrontmatterInMarkdownFile(
 		}
 
 		// Method 1 - Using Obsidian's filemanager API.
-		await plugin.app.fileManager.processFrontMatter(
+		await processTaskNoteFrontmatter(
+			plugin,
 			file,
 			(existing: customFrontmatterCache) => {
 				const settings = plugin.settings.data;

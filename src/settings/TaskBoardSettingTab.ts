@@ -1,3 +1,4 @@
+import { validActivityUsername } from "../utils/task_note/TaskNoteActivity.js";
 import { googleCalendarSettings } from "../services/google_calendar/GoogleCalendarSettings.js";
 import {
 	pomodoroAutomationSettings,
@@ -522,6 +523,57 @@ export class TaskBoardSettingTab extends PluginSettingTab {
 				type: "page",
 				name: t("general"),
 				items: [
+					{
+						type: "group",
+						heading: t("activity-and-comments"),
+						items: [
+							{
+								name: t("task-activity-username"),
+								desc: t("task-activity-username-description"),
+								render: setting => {
+									setting.addText(input => input
+										.setValue(this.globalSettings.activityUsername)
+										.onChange(value => {
+											const valid = validActivityUsername(value);
+											input.inputEl.setCustomValidity(valid ? "" : t("task-activity-username-invalid"));
+											input.inputEl.reportValidity();
+											if (!valid) return;
+											this.globalSettings.activityUsername = value;
+											void this.saveSettings();
+										}));
+								},
+							},
+							{
+								name: t("task-activity-icon"),
+								render: setting => {
+									setting.addButton(button => {
+										const update = (icon: string) => {
+											this.globalSettings.activityUserIcon = icon;
+											button.setIcon(icon || "user");
+											void this.saveSettings();
+										};
+										button.setIcon(this.globalSettings.activityUserIcon || "user")
+											.setTooltip(t("task-activity-icon"))
+											.onClick(() => {
+												const options = {
+													value: this.globalSettings.activityUserIcon,
+													title: t("task-activity-icon"),
+													onSelect: update,
+													onClear: () => update("user"),
+												};
+												if (Platform.isMobile) openIconPickerModal(this.app, options);
+												else showIconPicker(button.buttonEl, options);
+											});
+									}).addColorPicker(color => color
+										.setValue(this.globalSettings.activityUserColor)
+										.onChange(value => {
+											this.globalSettings.activityUserColor = value;
+											void this.saveSettings();
+										}));
+								},
+							},
+						],
+					},
 					{
 						type: "group",
 						heading: t("filters-for-scanning"),

@@ -5,7 +5,7 @@ process.env.TZ = "America/New_York";
 const result = await build({ stdin: { resolveDir: process.cwd(), contents: `export * from "./src/core/managers/Pomodoro/PomodoroManager.ts"; export * from "./src/core/managers/Pomodoro/Sessions.ts"; export * from "./src/core/managers/Pomodoro/StatusCountdown.ts"; export * from "./src/ui/task_board_views/CalendarView/ActualTime.ts"; export * from "./src/ui/task_board_views/CalendarView/CardDetails.ts"; export * from "./src/core/managers/Pomodoro/TimeEntries.ts"; export * from "./src/ui/task_board_views/CalendarView/RangeTimeEntry.ts"; export * from "./src/core/managers/Pomodoro/Selection.ts"; export { DEFAULT_SETTINGS } from "./src/interfaces/GlobalSettings.ts"; export { TFile, notices } from "obsidian";` }, bundle: true, platform: "node", format: "esm", write: false,
  plugins: [{ name: "stubs", setup(builder) {
   builder.onResolve({ filter: /^(obsidian|.*TaskNoteUtils\.js|.*BugReporter\.js)$/ }, ({ path }) => ({ path, namespace: "stub" }));
-  builder.onLoad({ filter: /.*/, namespace: "stub" }, ({ path }) => ({ contents: path === "obsidian" ? `export class TFile { constructor(path) { this.path = path; } } export const notices = []; export class Notice { constructor(message) { notices.push(message); } } export const moment = {}; export const Platform = {};` : path.includes("TaskNoteUtils") ? `export const projectTaskInstance = (_p, task) => task; export const recurringNoteFrontmatter = () => undefined; export function isTaskNotePresentInFrontmatter(tag, fm, key = "tags") { return (fm?.[key] || []).includes(tag); } export function isTaskNotePresentInTags(tag, tags) { return tags.includes(tag); }` : `export const bugReporterManagerInsatance = { addToLogs() {} };` }));
+  builder.onLoad({ filter: /.*/, namespace: "stub" }, ({ path }) => ({ contents: path === "obsidian" ? `export class TFile { constructor(path) { this.path = path; } } export const notices = []; export class Notice { constructor(message) { notices.push(message); } } export const moment = {}; export const Platform = {}; export const parseYaml = JSON.parse; export const stringifyYaml = JSON.stringify;` : path.includes("TaskNoteUtils") ? `export const projectTaskInstance = (_p, task) => task; export const recurringNoteFrontmatter = () => undefined; export function isTaskNotePresentInFrontmatter(tag, fm, key = "tags") { return (fm?.[key] || []).includes(tag); } export function isTaskNotePresentInTags(tag, tags) { return tags.includes(tag); }` : `export const bugReporterManagerInsatance = { addToLogs() {} };` }));
  } }] });
 const { DEFAULT_SETTINGS, PomodoroManager, PomodoroSessions, statusCountdown, actualTimeByDay, addCalendarTimeEntry, calendarCardDetails, readTimeEntries, focusMinutes, taskNotes, TFile, notices } = await import(`data:text/javascript;base64,${Buffer.from(result.outputFiles[0].contents).toString("base64")}`);
 globalThis.window = { setTimeout: () => 1, clearTimeout: () => {} };
@@ -13,7 +13,7 @@ function fixture() {
  const file = new TFile("note.md"); const fm = { tags: ["taskNote"] }; const saved = new Map();
  const task = { title: "Note", filePath: "note.md", tags: ["taskNote"] };
  const plugin = { settings: { data: { taskNoteIdentifierTag: "taskNote", pomodoroInitialDuration: 25, pomodoroStoreNewEntryForPause: true, timeEstimateProperty: "startAndEndTime", taskProperties: [{ key: "tags", id: "tags" }] } }, vaultScanner: { extractTasksFromFiles: async () => { task.timeEntries = readTimeEntries(fm.timeEntries); return true; }, tasksCache: { Pending: { "note.md": [task] }, Completed: {} } },
-  app: { metadataCache: { getFileCache: () => ({ frontmatter: fm }) }, loadLocalStorage: key => structuredClone(saved.get(key) ?? null), saveLocalStorage: (key, value) => { saved.set(key, structuredClone(value)); }, vault: { getAbstractFileByPath: path => path === file.path ? file : null, getFileByPath: path => path === file.path ? file : null }, fileManager: { processFrontMatter: async (_file, cb) => cb(fm) } } };
+  app: { metadataCache: { getFileCache: () => ({ frontmatter: fm }) }, loadLocalStorage: key => structuredClone(saved.get(key) ?? null), saveLocalStorage: (key, value) => { saved.set(key, structuredClone(value)); }, vault: { read: async () => "", getAbstractFileByPath: path => path === file.path ? file : null, getFileByPath: path => path === file.path ? file : null }, fileManager: { processFrontMatter: async (_file, cb) => cb(fm) } } };
  return { plugin, fm, file, task };
 }
 
@@ -193,7 +193,7 @@ test("selection and duration cannot change while a start is being written", asyn
  f.task.duration = 45; const manager = new PomodoroManager(f.plugin); manager.initialize(); manager.selectTask("note.md");
  const starting = manager.start("note.md"); assert.equal(manager.isBusy, true);
  manager.selectTask(); manager.setDuration(50); assert.equal(manager.state.selectedTaskPath, "note.md"); assert.equal(manager.state.duration, 45 * 60);
- release(); await starting; assert.equal(manager.state.taskPath, "note.md"); assert.equal(manager.isBusy, false);
+ await Promise.resolve(); release(); await starting; assert.equal(manager.state.taskPath, "note.md"); assert.equal(manager.isBusy, false);
 });
 
 test("legacy timestamps backfill the requested totals without counting an open session", () => {

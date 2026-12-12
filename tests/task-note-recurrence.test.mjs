@@ -11,6 +11,8 @@ const result = await build({
     export * from "./src/utils/GanttDates.ts";
     export * from "./src/utils/TaskDependencies.ts";
     export { TFile } from "obsidian";
+    export { convertInlineTaskToTaskNote } from "./src/services/InlineTaskNoteConversion.ts";
+    export { readActivity, splitTaskNoteActivity } from "./src/utils/task_note/TaskNoteActivity.ts";
     export { DEFAULT_TASK_CACHE_KEYS } from "./src/interfaces/Enums.ts";
     export { DEFAULT_SETTINGS, migrateLegacyPropertySettings } from "./src/interfaces/GlobalSettings.ts";
     export { sanitizeTaskProperty } from "./src/utils/task_line/TaskContentFormatter.ts";
@@ -29,13 +31,13 @@ const result = await build({
       export const TFile = class {};
       export const Platform = {};
       export const parseYaml = JSON.parse;
-      export const stringifyYaml = JSON.stringify;
+      export const stringifyYaml = value => JSON.stringify(value) + "\\n";
       export const normalizePath = (path) => path;
       export const bugReporterManagerInsatance = { addToLogs() {}, showNotice() {} };
     ` }));
   } }],
 });
-const { initialOccurrence, completeOccurrence, applyTaskNoteRecurrence, readRecurrenceAnchor, writeRecurrenceAnchor,
+const { convertInlineTaskToTaskNote, readActivity, splitTaskNoteActivity, initialOccurrence, completeOccurrence, applyTaskNoteRecurrence, readRecurrenceAnchor, writeRecurrenceAnchor,
   extractTaskPropertiesOfSingleFormat, extractTaskNoteProperties, formatTaskNoteContent, updateFrontmatterInMarkdownFile, saveTaskInstance, changeTaskInstanceOutcome, activeTaskInstance, projectTaskInstance, assignedTimeByDay,
   calendarDurationFields, withTimeEstimate, sanitizeTaskProperty, DEFAULT_TASK_CACHE_KEYS, DEFAULT_SETTINGS,
   addTaskDependency, removeTaskDependency, TFile, migrateLegacyPropertySettings, resolveGanttDateProperties, resolveGanttTaskRange, projectGanttTask, readGanttDay, writeGanttDay } =
@@ -144,7 +146,7 @@ test("completion updates mapped note frontmatter while preserving unrelated fiel
         setting("recurrence", "repeats", "text"), setting("tags", "labels", "list"), setting("timeEntries", "timeEntries", "list")],
       customStatuses: [{ name: "Todo", symbol: " ", type: "TODO" }, { name: "Done", symbol: "x", type: "DONE" }],
     } },
-    app: { vault: { getFileByPath: () => ({}) }, fileManager: {
+    app: { vault: { read: async () => "", getFileByPath: () => ({}) }, fileManager: {
       processFrontMatter: async (_file, update) => update(frontmatter),
     } },
   };
@@ -243,7 +245,7 @@ test("Gantt dates round-trip for migrated boards, custom fields, and task-note f
   const plugin = {
     settings: { data },
     app: {
-      vault: { getFileByPath: () => ({}) },
+      vault: { read: async () => "", getFileByPath: () => ({}) },
       fileManager: { processFrontMatter: async (_file, update) => update(frontmatter) },
     },
   };
@@ -323,7 +325,7 @@ test("blocked by task IDs retain their existing keys in inline tasks and task no
   assert.equal(migratedNew.length, 1);
   assert.equal(migratedNew[0].id, "blockedByTasks");
   const frontmatter = { blockedByTasks: ids, unrelated: "keep" };
-  const plugin = { settings: { data: settings }, app: { vault: { getFileByPath: () => ({}) }, fileManager: {
+  const plugin = { settings: { data: settings }, app: { vault: { read: async () => "", getFileByPath: () => ({}) }, fileManager: {
     processFrontMatter: async (_file, update) => update(frontmatter),
   } } };
   const task = extractTaskNoteProperties(frontmatter, plugin.settings);
@@ -346,6 +348,7 @@ test("shared dependency writes preserve IDs on inline tasks and task notes", asy
     settings: { data: settings },
     app: {
       vault: {
+        read: async () => "",
         getAbstractFileByPath: () => file, getFileByPath: () => file,
         process: async (_file, update) => { line = update(line); },
       },
@@ -411,7 +414,7 @@ test("recurring task notes keep occurrence identity when moved and advance only 
     prop("description", "description")],
    customStatuses: [{ name: "Todo", symbol: " ", type: "TODO" }, { name: "Done", symbol: "x", type: "DONE" }],
   }},
-  app: { vault: { getFileByPath: () => file }, metadataCache: { getFileCache: () => ({ frontmatter: fm }) },
+  app: { vault: { read: async () => "", getFileByPath: () => file }, metadataCache: { getFileCache: () => ({ frontmatter: fm }) },
    fileManager: { processFrontMatter: async (_file, cb) => cb(fm) } },
   vaultScanner: { extractTasksFromFiles: async () => true },
  };
@@ -469,7 +472,7 @@ test("occurrence outcomes use configured statuses and revert only the selected o
     { symbol: "c", name: "Cancelled", type: "CANCELLED" }],
   }},
   app: {
-   vault: { getFileByPath: () => file }, metadataCache: { getFileCache: () => ({ frontmatter: fm }) },
+   vault: { read: async () => "", getFileByPath: () => file }, metadataCache: { getFileCache: () => ({ frontmatter: fm }) },
    fileManager: { processFrontMatter: async (_file, write) => write(fm) },
   },
   vaultScanner: { extractTasksFromFiles: async () => true },
@@ -524,7 +527,7 @@ test("calendar history records the selected day and survives saving an older edi
  const plugin = {
   settings,
   app: {
-   vault: { getFileByPath: () => file },
+   vault: { read: async () => "", getFileByPath: () => file },
    fileManager: { processFrontMatter: async (_file, apply) => apply(fm) },
   },
   vaultScanner: { extractTasksFromFiles: async () => true },
@@ -558,8 +561,44 @@ test("task-note reminder arrays survive frontmatter extraction and updates", asy
   const extracted = extractTaskNoteProperties(frontmatter, settings);
   assert.deepEqual(extracted.reminder, reminders);
   const file = { path: "reminders.md" };
-  const plugin = { settings, vaultScanner: { generateTaskId: () => "1" }, app: { vault: { getFileByPath: () => file }, fileManager: { processFrontMatter: async (_, fn) => fn(frontmatter) } } };
+  const plugin = { settings, vaultScanner: { generateTaskId: () => "1" }, app: { vault: { read: async () => "", getFileByPath: () => file }, fileManager: { processFrontMatter: async (_, fn) => fn(frontmatter) } } };
   await updateFrontmatterInMarkdownFile(plugin, { ...extracted, filePath: file.path, title: "Reminder", status: " ", tags: [], taskLocation: { startLine: 1 } });
   assert.deepEqual(frontmatter[reminder.id], reminders);
   assert.equal(frontmatter.unrelated, "keep");
+});
+
+test("converting with activity preserves the source location and replaces the original task with a link", async () => {
+  const data = structuredClone(DEFAULT_SETTINGS.data);
+  data.taskNoteDefaultLocation = "";
+  data.activityUsername = "alex";
+  const file = Object.assign(new TFile(), { path: "Daily_Notes/source.md" });
+  const original = {
+    id: "cache-id", legacyId: "2239", filePath: file.path, title: "- [ ] Original task", status: " ",
+    tags: ["wip"], body: ["\t- [ ] subtask", "\tDescription"],
+    taskLocation: { startLine: 2, endLine: 4, startCharIndex: 0, endCharIndex: 12 },
+  };
+  let source = ["# Daily", original.title, ...original.body, "Keep this line"].join("\n");
+  let created;
+  const plugin = {
+    settings: { data },
+    app: { vault: {
+      getAbstractFileByPath: path => path === file.path ? file : null,
+      create: async (path, content) => { created = { path, content }; return created; },
+      process: async (_file, update) => { source = update(source); },
+    } },
+    vaultScanner: { extractInlineTasksFromContent: () => [original] },
+    realTimeScanner: { onFileModified: () => {} },
+  };
+  await convertInlineTaskToTaskNote(plugin, original, original, true);
+  assert.match(created.path, /^\d{4}-\d{2}-\d{2}T\d{2}_\d{2}_\d{2}\.md$/);
+  assert.equal(source, `# Daily\n- [[${created.path.slice(0, -3)}]]\nKeep this line`);
+  const { editable, activity } = splitTaskNoteActivity(created.content);
+  const fm = JSON.parse(editable.split("\n")[1]);
+  assert.equal(String(fm.id), "2239");
+  assert.equal(fm["source-file"], file.path);
+  assert.deepEqual(fm["task-location"], { line: 2 });
+  assert.match(editable, /## Description\n\n- \[ \] subtask\nDescription/);
+  assert.equal(readActivity(activity)[0].value.action, "Inline task was converted to task-note.");
+  assert.equal(readActivity(activity)[0].value.author, "alex");
+  assert.equal(original.taskLocation.endLine, 4);
 });

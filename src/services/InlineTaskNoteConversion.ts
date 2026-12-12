@@ -1,9 +1,10 @@
+import { activityMetadata, enableActivity } from "../utils/task_note/TaskNoteActivity.js";
 import { normalizePath, TFile } from "obsidian";
 import type TaskBoard from "../../main.js";
 import { DEFAULT_TASK_CACHE_KEYS } from "../interfaces/Enums.js";
 import type { taskItem, taskItemWithCustomProperties } from "../interfaces/TaskItem.js";
 import { createFolderRecursively } from "./FileSystem.js";
-import { getCurrentLocalDateTimeString } from "../utils/DateTimeCalculations.js";
+import { getCurrentLocalDateTimeString, getDateOnlyEpochFromLocalDate } from "../utils/DateTimeCalculations.js";
 import {
 	cleanTaskTitleLegacy,
 	dedentTaskBodyLines,
@@ -20,8 +21,11 @@ export interface CreatedInlineTaskNote {
 export async function createTaskNoteFromInlineTask(
 	plugin: TaskBoard,
 	task: taskItem,
+	activitySource?: taskItem,
 ): Promise<CreatedInlineTaskNote> {
-	const noteName = getCurrentLocalDateTimeString().replace(
+	const noteName = getCurrentLocalDateTimeString(
+		activitySource ? "yyyy-MM-dd'T'HH:mm:ss" : undefined,
+	).replace(
 		/[\\/:*?"<>|]/g,
 		"_",
 	);
@@ -51,6 +55,8 @@ export async function createTaskNoteFromInlineTask(
 	}
 	const noteTask: taskItemWithCustomProperties = {
 		...task,
+		...(activitySource && !task.createdDate && plugin.settings.data.autoAddCreatedDate
+			? { createdDate: getDateOnlyEpochFromLocalDate(new Date()) } : {}),
 		title: cleanTaskTitleLegacy(
 			task,
 			plugin.settings.data.usePipeToSeparateProperties,
@@ -63,14 +69,19 @@ export async function createTaskNoteFromInlineTask(
 		(property) =>
 			property.key === String(DEFAULT_TASK_CACHE_KEYS.ID),
 	);
-	const existingIdFrontmatter =
-		task.legacyId && idProperty?.id
-			? `---\n${createYamlFromObject({ [idProperty.id]: task.legacyId })}---\n`
-			: "";
+	const initialProperties = {
+		...(task.legacyId && idProperty?.id ? { [idProperty.id]: task.legacyId } : {}),
+		...(activitySource ? {
+			"source-file": activitySource.filePath,
+			"task-location": { line: activitySource.taskLocation.startLine },
+		} : {}),
+	};
+	const initialFrontmatter = Object.keys(initialProperties).length
+		? `---\n${createYamlFromObject(initialProperties)}---\n` : "";
 	const formatted = formatTaskNoteContent(
 		plugin,
 		noteTask,
-		existingIdFrontmatter,
+		initialFrontmatter,
 	);
 	if (!formatted.newContent) {
 		throw new Error("Unable to generate task note frontmatter.");
@@ -80,11 +91,13 @@ export async function createTaskNoteFromInlineTask(
 		.join("\n")
 		.trimEnd();
 	const noteContent = body
-		? `${formatted.newContent.trimEnd()}\n\n${body}\n`
+		? `${formatted.newContent.trimEnd()}\n\n${activitySource ? "## Description\n\n" : ""}${body}\n`
 		: `${formatted.newContent.trimEnd()}\n`;
-	const file = await plugin.app.vault.create(notePath, noteContent);
+	const file = await plugin.app.vault.create(notePath, activitySource ? enableActivity(noteContent, {
+		...activityMetadata(plugin.settings.data), action: "Inline task was converted to task-note.",
+	}) : noteContent);
 	noteTask.body = body ? body.split("\n") : [];
-	noteTask.taskLocation.endLine = noteTask.body.length + 1;
+	noteTask.taskLocation = { ...noteTask.taskLocation, endLine: noteTask.body.length + 1 };
 
 	return { file, task: noteTask };
 }
@@ -170,10 +183,12 @@ export async function convertInlineTaskToTaskNote(
 	plugin: TaskBoard,
 	sourceTask: taskItem,
 	taskToConvert: taskItem,
+	withActivity = false,
 ): Promise<CreatedInlineTaskNote> {
 	const created = await createTaskNoteFromInlineTask(
 		plugin,
 		taskToConvert,
+		withActivity ? sourceTask : undefined,
 	);
 	try {
 		await replaceInlineTaskWithTaskNoteLink(

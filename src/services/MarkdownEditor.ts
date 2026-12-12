@@ -89,6 +89,7 @@ interface MarkdownEditorProps {
 	value?: string;
 	cls?: string;
 	placeholder?: string;
+	preserveFrontmatterText?: boolean;
 	enableFrontmatterUI?: boolean; // Enable enhanced frontmatter UI
 	file?: TFile; // Optional file for context in property rendering
 	singleLine?: boolean;
@@ -503,6 +504,10 @@ export class EmbeddableMarkdownEditor {
 
 	// Set content in the editor
 	set(content: string, focus: boolean = false): void {
+		if (this.options.preserveFrontmatterText) {
+			this.editor.set(content, focus);
+			return;
+		}
 		const frontmatterContent =
 			this.frontmatterRenderer.extractFrontmatterContent(content);
 		const contentWithoutFrontmatter =

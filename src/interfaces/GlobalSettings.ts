@@ -220,6 +220,9 @@ export interface globalSettingsData {
 
 	// Task Notes Tab
 	taskNoteIdentifierTag: string;
+	activityUsername: string;
+	activityUserIcon: string;
+	activityUserColor: string;
 	taskNoteDefaultLocation: string;
 	archivedTBNotesFolderPath: string;
 	/** @deprecated Migrate to taskProperties. */
@@ -933,6 +936,9 @@ export const DEFAULT_SETTINGS: PluginDataJson = {
 			quickAddPlugin: false,
 		},
 		taskNoteIdentifierTag: "taskNote",
+		activityUsername: "",
+		activityUserIcon: "user",
+		activityUserColor: "#777777",
 		preDefinedNote: "Meta/Task_Board/New_Tasks.md",
 		archivedTasksFilePath: "",
 		taskNoteDefaultLocation: "Meta/Task_Board/Task_Notes",

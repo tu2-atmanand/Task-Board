@@ -11,7 +11,7 @@ import { taskItem, UpdateTaskEventData } from "../../interfaces/TaskItem.js";
 import { bugReporterManagerInsatance } from "../../core/managers/BugReporter.js";
 import { TaskEditorView } from "../obsidian_views/TaskEditorView.js";
 import { getCurrentLocalDateTimeString } from "../../utils/DateTimeCalculations.js";
-import { writeDataToVaultFile } from "../../utils/MarkdownFileOperations.js";
+import { writeTaskNoteContent } from "../../utils/task_note/TaskNoteActivityWrites.js";
 import {
 	getFormattedTaskContent,
 	addIdToTaskContent,
@@ -411,6 +411,7 @@ function openTaskNoteEditor(plugin: TaskBoard, existingTask: taskItem) {
 			updatedTask: taskItem,
 			quickAddPluginChoice: string,
 			newTaskContent: string | undefined,
+			expectedEditable?: string,
 		) => {
 			let eventData: UpdateTaskEventData = {
 				taskID: existingTask[DEFAULT_TASK_CACHE_KEYS.ID],
@@ -448,10 +449,11 @@ function openTaskNoteEditor(plugin: TaskBoard, existingTask: taskItem) {
 						}, 1000);
 					});
 				} else {
-					await writeDataToVaultFile(
+					await writeTaskNoteContent(
 						plugin,
 						updatedTask[DEFAULT_TASK_CACHE_KEYS.FilePath],
 						newTaskContent,
+						expectedEditable,
 					).then(() => {
 						window.setTimeout(() => {
 							// TODO : Is 1 sec really required ?
@@ -486,6 +488,7 @@ function openTaskNoteEditor(plugin: TaskBoard, existingTask: taskItem) {
 					error as string,
 					"TaskNoteEventHandlers.ts/handleTaskNoteEdit",
 				);
+				throw error;
 			}
 		},
 		true,
@@ -809,6 +812,7 @@ export const openEditTaskView = async (
 							updatedTask,
 							quickAddPluginChoice,
 							updatedNoteContent,
+							expectedEditable,
 						) => {
 							if (!isTaskNote) {
 								// Update the task in the file and JSON
@@ -858,12 +862,13 @@ export const openEditTaskView = async (
 										}, 1000);
 									});
 								} else {
-									await writeDataToVaultFile(
+									await writeTaskNoteContent(
 										plugin,
 										updatedTask[
 											DEFAULT_TASK_CACHE_KEYS.FilePath
 										],
 										updatedNoteContent,
+										expectedEditable,
 									).then(() => {
 										window.setTimeout(() => {
 											// TODO : Is 1 sec really required ?
@@ -904,6 +909,7 @@ export const openEditTaskView = async (
 						updatedTask,
 						quickAddPluginChoice,
 						updatedNoteContent,
+						expectedEditable,
 					) => {
 						if (!isTaskNote) {
 							// Update the task in the file and JSON
@@ -952,12 +958,13 @@ export const openEditTaskView = async (
 									}, 1000);
 								});
 							} else {
-								void writeDataToVaultFile(
+								await writeTaskNoteContent(
 									plugin,
 									updatedTask[
 										DEFAULT_TASK_CACHE_KEYS.FilePath
 									],
 									updatedNoteContent,
+									expectedEditable,
 								).then(() => {
 									window.setTimeout(() => {
 										// This delay is required to rescan the updated file and refresh the board.
