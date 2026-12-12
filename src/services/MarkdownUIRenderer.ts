@@ -38,6 +38,18 @@ export function createAndAppendElement<K extends keyof HTMLElementTagNameMap>(
 	return el;
 }
 
+const uiMarkdownAttribute = "data-task-board-ui-markdown";
+
+export function isTaskBoardUIMarkdown(element: HTMLElement): boolean {
+	return element.closest(`[${uiMarkdownAttribute}]`) !== null;
+}
+
+function renderUIMarkdown(app: App, text: string, element: HTMLElement, path: string, component: Component) {
+	// Mark the container before Obsidian invokes its Markdown post processors.
+	element.setAttribute(uiMarkdownAttribute, "");
+	return MarkdownRenderer.render(app, text, element, path, component);
+}
+
 export class MarkdownUIRenderer {
 	private readonly obsidianComponent: Component | null;
 	private readonly parentUlElement: HTMLElement;
@@ -55,7 +67,7 @@ export class MarkdownUIRenderer {
 			return;
 		}
 
-		await MarkdownRenderer.render(
+		await renderUIMarkdown(
 			app,
 			text,
 			element,
@@ -100,7 +112,7 @@ export class MarkdownUIRenderer {
 
 		element.replaceChildren();
 
-		await MarkdownRenderer.render(
+		await renderUIMarkdown(
 			app,
 			taskDescText,
 			element,
@@ -126,7 +138,7 @@ export class MarkdownUIRenderer {
 			el.replaceChildren();
 
 			// Call Obsidian's MarkdownRenderer to render the subtaskText as markdown
-			await MarkdownRenderer.render(
+			await renderUIMarkdown(
 				app,
 				markdownText,
 				el,

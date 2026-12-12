@@ -62,7 +62,15 @@ To inspect the attempt, open **Developer Tools → Console** in Obsidian Desktop
 
 In **New Google event** or **Edit Google event**, click **Reminders** to open Task Board’s Reminder picker. Choose **Notification** or **Email** under **Delivery for new reminders**, or change the delivery of an existing reminder under **Manage all reminders**. Choose **No reminders** to disable reminders for an event, or **Use Google default** to restore the calendar’s defaults. Google accepts up to five custom reminders in whole minutes, from the event start to four weeks before it.
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:e7718b4afc06acc6f1efa9af7ebb80d459ca60350cb1425714993cb9187913d3 -->
+
 In **Two way sync**, custom Google reminders are copied into a linked task note’s Reminder property and edits sync in both directions. The note’s Reminder picker shows a **Google delivery** field for each reminder. Task Board converts absolute and relative times to minutes before the event starts and reports times Google cannot represent. An empty list in the note means no reminders; removing the property restores Google’s defaults. Calendar defaults are managed in Google and are not copied into the note as custom reminders. If reminders are changed on both sides and the changes differ, Task Board asks you to make them agree before syncing.
+
+When a timed event falls on the task note’s date-only Start Date, a reminder relative to Start Date uses the event’s start time. For example, a reminder set to 15 minutes before Start Date on a task scheduled at 20:30 fires at 20:15 in Google Calendar.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 <!-- /coderabbit-ai-generated:v1 -->
 

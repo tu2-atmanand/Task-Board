@@ -961,7 +961,7 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat, 
 											(calendarTask) => calendarTask.startMinutes !== null,
 										);
 										return (
-											<div className={`taskBoardCalendarDayColumn${mode === "week" && isSameDay(day, now) ? " is-current-week-day" : ""}`} key={dayKey} {...googleDropTarget(dayKey)}>
+											<div className={`taskBoardCalendarDayColumn${dayKey < today ? " is-past" : ""}${mode === "week" && isSameDay(day, now) ? " is-current-week-day" : ""}`} key={dayKey} {...googleDropTarget(dayKey)}>
 												<div className="taskBoardCalendarHourLines"
 													style={{ height: rowHeight * TIME_SLOTS, backgroundSize: `100% ${rowHeight}px` }}>
 													{showAssignedLane && <div className="taskBoardCalendarAssignedLane">

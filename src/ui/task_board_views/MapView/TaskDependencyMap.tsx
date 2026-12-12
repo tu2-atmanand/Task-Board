@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { Controls, MarkerType, ReactFlow, type Edge, type Node, type OnNodesChange, type XYPosition } from "@xyflow/react";
+import { Controls, MarkerType, ReactFlow, type Edge, type Node, type OnNodesChange } from "@xyflow/react";
 import { Component } from "obsidian";
 import { t } from "i18next";
 import type TaskBoard from "../../../../main.js";
@@ -15,6 +15,8 @@ type DependencyTask = {
 	remove: () => void | Promise<void>;
 };
 
+type NodeInteraction = Partial<Pick<Node, "position" | "measured" | "selected" | "dragging" | "resizing" | "width" | "height">>;
+
 const centerId = "current";
 const cardWidth = 250;
 const columnSpacing = cardWidth + 60;
@@ -26,7 +28,7 @@ export function TaskDependencyMap({ plugin, currentTask, blockedBy, blocking }: 
 	blockedBy: DependencyTask[];
 	blocking: DependencyTask[];
 }) {
-	const [positions, setPositions] = useState<ReadonlyMap<string, XYPosition>>(() => new Map());
+	const [interactions, setInteractions] = useState<ReadonlyMap<string, NodeInteraction>>(() => new Map());
 	const [parentComponent] = useState(() => new Component());
 	useEffect(() => {
 		parentComponent.load();
@@ -35,11 +37,12 @@ export function TaskDependencyMap({ plugin, currentTask, blockedBy, blocking }: 
 
 	const { taskProperties } = plugin.settings.data;
 	const propertiesVisibleInUI = useMemo(() => getAllUIVisibleTaskProperties(taskProperties), [taskProperties]);
-	const node = (id: string, task: taskItem | undefined, position: XYPosition, reference?: string): Node => ({
+	const node = (id: string, task: taskItem | undefined, position: Node["position"], reference?: string): Node => ({
 		id,
 		type: "ResizableNodeSelected",
 		width: cardWidth,
-		position: positions.get(id) ?? position,
+		position,
+		...interactions.get(id),
 		data: {
 			plugin,
 			horizontal: true,
@@ -73,13 +76,28 @@ export function TaskDependencyMap({ plugin, currentTask, blockedBy, blocking }: 
 	addColumn(blocking, false);
 
 	const onNodesChange: OnNodesChange = (changes) => {
-		if (!changes.some(change => change.type === "position" && change.position)) return;
-		setPositions(previous => {
-			const moved = new Map(previous);
+		setInteractions(previous => {
+			const next = new Map(previous);
 			for (const change of changes) {
-				if (change.type === "position" && change.position) moved.set(change.id, change.position);
+				if (change.type !== "position" && change.type !== "dimensions" && change.type !== "select") continue;
+				const state = { ...next.get(change.id) };
+				if (change.type === "dimensions") {
+					// Controlled nodes must retain measured dimensions when React Flow adopts them again.
+					if (change.dimensions) {
+						state.measured = change.dimensions;
+						if (change.setAttributes === true || change.setAttributes === "width") state.width = change.dimensions.width;
+						if (change.setAttributes === true || change.setAttributes === "height") state.height = change.dimensions.height;
+					}
+					if (change.resizing !== undefined) state.resizing = change.resizing;
+				} else if (change.type === "position") {
+					if (change.position) state.position = change.position;
+					if (change.dragging !== undefined) state.dragging = change.dragging;
+				} else {
+					state.selected = change.selected;
+				}
+				next.set(change.id, state);
 			}
-			return moved;
+			return next;
 		});
 	};
 
