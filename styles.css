@@ -32,6 +32,12 @@
 	white-space: normal;
 }
 
+.cm-line.taskBoardTaskNoteLinkLine {
+	/* Obsidian sets a hanging indent inline for the bullet this widget replaces. */
+	padding-inline-start: 0 !important;
+	text-indent: 0 !important;
+}
+
 .taskBoardTaskNoteLinkLine .taskBoardTaskNoteLinkWidget {
 	/* Leave space for CodeMirror’s widget buffers. */
 	max-inline-size: calc(100% - 2ch);
