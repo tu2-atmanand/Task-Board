@@ -8,7 +8,6 @@ import {
 	activityMetadata, addActivityComment, changeActivityComment, readActivity,
 	type ActivityComment,
 } from "../../utils/task_note/TaskNoteActivity.js";
-import { updateTaskNoteActivity } from "../../utils/task_note/TaskNoteActivityWrites.js";
 import { t } from "../../utils/lang/helper.js";
 
 export type CommentDraft = { kind: "new" } | { kind: "edit"; comment: ActivityComment };
@@ -48,8 +47,8 @@ function CommentMarkdown({ plugin, path, body }: { plugin: TaskBoard; path: stri
 	return <div className="tb-activity-markdown" ref={container} />;
 }
 
-function CommentEditor({ plugin, body, saving, onSave, onCancel }: {
-	plugin: TaskBoard; body: string; saving: boolean;
+function CommentEditor({ plugin, body, onSave, onCancel }: {
+	plugin: TaskBoard; body: string;
 	onSave: (value: string) => void; onCancel: () => void;
 }) {
 	const host = useRef<HTMLDivElement>(null);
@@ -73,8 +72,8 @@ function CommentEditor({ plugin, body, saving, onSave, onCancel }: {
 	return <>
 		<div className="tb-activity-comment-editor" ref={host} aria-label={t("write-task-comment")} />
 		<div className="tb-activity-comment-controls">
-			<button type="button" disabled={saving} onClick={onCancel}>{t("cancel")}</button>
-			<button type="button" className="mod-cta" disabled={saving || !value.trim() || value === body}
+			<button type="button" onClick={onCancel}>{t("cancel")}</button>
+			<button type="button" className="mod-cta" disabled={!value.trim() || value === body}
 				onClick={() => onSave(editor.current?.value ?? value)}>{t("save-task-comment")}</button>
 		</div>
 	</>;
@@ -83,38 +82,26 @@ function CommentEditor({ plugin, body, saving, onSave, onCancel }: {
 const displayValue = (value: unknown) => value == null ? "—"
 	: typeof value === "string" ? value : JSON.stringify(value);
 
-export function TaskNoteActivityPanel({ plugin, path, activity, onUpdate, draft, setDraft }: {
+export function TaskNoteActivityPanel({ plugin, path, activity, onUpdate, saving, draft, setDraft }: {
 	plugin: TaskBoard; path: string; activity: string; onUpdate: (activity: string) => void;
-	draft: CommentDraft | null; setDraft: (draft: CommentDraft | null) => void;
+	saving: boolean; draft: CommentDraft | null; setDraft: (draft: CommentDraft | null) => void;
 }) {
-	const busy = useRef(false);
-	const [saving, setSaving] = useState(false);
-	const persist = async (update: (current: string) => string, closeDraft = false) => {
-		if (busy.current) return;
-		busy.current = true;
-		setSaving(true);
+	const stage = (update: (current: string) => string, closeDraft = false) => {
 		try {
-			const latest = await updateTaskNoteActivity(plugin, path, current => {
-				if (!current) throw new Error("Activity is no longer enabled for this note.");
-				return update(current);
-			});
-			onUpdate(latest);
+			onUpdate(update(activity));
 			if (closeDraft) setDraft(null);
 		} catch (error) {
 			new Notice(`${t("task-activity-save-error")} ${String(error)}`);
-		} finally {
-			busy.current = false;
-			setSaving(false);
 		}
 	};
 
 	function saveComment(body: string) {
 		if (!draft || !body.trim()) return;
 		if (draft.kind === "new") {
-			void persist(current => addActivityComment(current, body, activityMetadata(plugin.settings.data)), true);
+			stage(current => addActivityComment(current, body, activityMetadata(plugin.settings.data)), true);
 		} else if (body !== draft.comment.body) {
 			const original = draft.comment;
-			void persist(current => changeActivityComment(current, original.id, comment => {
+			stage(current => changeActivityComment(current, original.id, comment => {
 				if (comment.body !== original.body) throw new Error("This comment was edited elsewhere.");
 				return { ...comment, body };
 			}), true);
@@ -147,18 +134,18 @@ export function TaskNoteActivityPanel({ plugin, path, activity, onUpdate, draft,
 							menu.addItem(item => item.setTitle(t("edit-task-comment")).setIcon("pencil").onClick(() => setDraft({ kind: "edit", comment })));
 							menu.addItem(item => item.setTitle(t(comment.visible ? "hide-task-comment" : "show-task-comment"))
 								.setIcon(comment.visible ? "eye-off" : "eye")
-								.onClick(() => persist(current => changeActivityComment(current, comment.id, latest => ({ ...latest, visible: !comment.visible })))));
+								.onClick(() => stage(current => changeActivityComment(current, comment.id, latest => ({ ...latest, visible: !comment.visible })))));
 							menu.addItem(item => item.setTitle(t("delete-task-comment")).setIcon("trash")
-								.onClick(() => persist(current => changeActivityComment(current, comment.id, () => undefined))));
+								.onClick(() => stage(current => changeActivityComment(current, comment.id, () => undefined))));
 							menu.showAtPosition({ x: anchor.right, y: anchor.bottom });
 						}}><MoreHorizontal size={16} /></button>
 				</header>
-				{editing ? <CommentEditor plugin={plugin} body={comment.body} saving={saving} onSave={saveComment} onCancel={() => setDraft(null)} />
+				{editing ? <CommentEditor plugin={plugin} body={comment.body} onSave={saveComment} onCancel={() => setDraft(null)} />
 					: comment.visible && <CommentMarkdown plugin={plugin} path={path} body={comment.body} />}
 			</article>;
 		})}
 		{draft?.kind === "new" && <div className="tb-activity-comment" key="new">
-			<CommentEditor plugin={plugin} body="" saving={saving} onSave={saveComment} onCancel={() => setDraft(null)} />
+			<CommentEditor plugin={plugin} body="" onSave={saveComment} onCancel={() => setDraft(null)} />
 		</div>}
 	</div>;
 }

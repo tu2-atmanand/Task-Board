@@ -1,7 +1,9 @@
 import { parseYaml, stringifyYaml, type TFile } from "obsidian";
 import type TaskBoard from "../../../main.js";
+import { DEFAULT_TASK_CACHE_KEYS as Key } from "../../interfaces/Enums.js";
+import { isTaskNotePresentInFrontmatter } from "./TaskNoteDetection.js";
 import {
-	activityChanges, activityMetadata, appendActivityActions, attachActivity,
+	activityChanges, activityMetadata, appendActivityActions, attachActivity, emptyActivity,
 	noteParts, splitTaskNoteActivity,
 } from "./TaskNoteActivity.js";
 
@@ -13,62 +15,68 @@ function properties(yaml: string | undefined): Record<string, unknown> {
 	return value as Record<string, unknown>;
 }
 
-/** Compare persisted properties and description, and keep the latest saved Activity. */
-export function auditTaskNoteWrite(plugin: TaskBoard, current: string, draft: string) {
-	const { editable, activity } = splitTaskNoteActivity(current);
-	if (!activity) return draft;
-	const before = noteParts(editable);
-	const next = splitTaskNoteActivity(draft).editable;
-	const after = noteParts(next);
-	const actions = activityChanges(properties(before.yaml), properties(after.yaml), before.body, after.body, activityMetadata(plugin.settings.data));
-	return attachActivity(next, appendActivityActions(activity, actions));
+export function recordDraftChanges(plugin: TaskBoard, activity: string, before: string, after: string) {
+	if (!activity || before === after) return activity;
+	const from = noteParts(before);
+	const to = noteParts(after);
+	return appendActivityActions(activity, activityChanges(
+		properties(from.yaml), properties(to.yaml), from.body, to.body, activityMetadata(plugin.settings.data),
+	));
 }
 
-export async function writeTaskNoteContent(plugin: TaskBoard, path: string, draft: string, expectedEditable?: string) {
+function isTaskNote(plugin: TaskBoard, content: string) {
+	const settings = plugin.settings.data;
+	const field = settings.taskProperties.find(property => property.key === Key.Tags)?.id;
+	return !!settings.taskNoteIdentifierTag &&
+		isTaskNotePresentInFrontmatter(settings.taskNoteIdentifierTag, properties(noteParts(content).yaml), field);
+}
+
+/** Audit a direct Task Board write using the values persisted in the same transaction. */
+export function auditTaskNoteWrite(plugin: TaskBoard, current: string, draft: string) {
+	const { editable, activity } = splitTaskNoteActivity(current);
+	if (!activity && (!plugin.settings.data.autoAddActivity || !isTaskNote(plugin, current))) return draft;
+	const next = splitTaskNoteActivity(draft).editable;
+	const initial = activity || emptyActivity;
+	const updated = recordDraftChanges(plugin, initial, editable, next);
+	if (!activity && updated === initial) return draft;
+	return attachActivity(next, updated);
+}
+
+/** A complete editor draft uses optimistic concurrency for both the note and its history. */
+export async function writeTaskNoteContent(plugin: TaskBoard, path: string, draft: string, expectedNote?: string) {
 	const file = plugin.app.vault.getFileByPath(path);
 	if (!file) throw new Error(`Task note not found: ${path}`);
 	await plugin.app.vault.process(file, current => {
-		const { editable, activity } = splitTaskNoteActivity(current);
-		if (activity && expectedEditable !== undefined && editable.trimEnd() !== expectedEditable.trimEnd()) {
-			throw new Error("The task note changed while this editor was open. Reload it before saving.");
-		}
-		if (!activity && expectedEditable !== undefined) {
-			throw new Error("Activity was removed while this editor was open. Reload the task note before saving.");
-		}
-		return auditTaskNoteWrite(plugin, current, draft);
+		if (expectedNote === undefined) return auditTaskNoteWrite(plugin, current, draft);
+		if (current !== expectedNote) throw new Error("The task note or its activity changed while this editor was open. Reload it before saving.");
+		return draft;
 	});
 }
 
-/** Preserve Obsidian's usual frontmatter API for notes without activity. */
-export async function processTaskNoteFrontmatter<T extends object>(plugin: TaskBoard, file: TFile, update: (frontmatter: T) => void) {
+export interface FrontmatterActivityDraft {
+	expectedNote: string;
+	activity: string;
+}
+
+/** Preserve Obsidian's native frontmatter API when activity is not needed. */
+export async function processTaskNoteFrontmatter<T extends object>(plugin: TaskBoard, file: TFile, update: (frontmatter: T) => void, draft?: FrontmatterActivityDraft) {
 	const current = await plugin.app.vault.read(file);
-	if (!splitTaskNoteActivity(current).activity) {
+	if (!draft && !splitTaskNoteActivity(current).activity && (!plugin.settings.data.autoAddActivity || !isTaskNote(plugin, current))) {
 		await plugin.app.fileManager.processFrontMatter(file, update);
 		return;
 	}
 	await plugin.app.vault.process(file, content => {
+		if (draft && content !== draft.expectedNote) {
+			throw new Error("The task note or its activity changed while this editor was open. Reload it before saving.");
+		}
 		const { editable } = splitTaskNoteActivity(content);
 		const { yaml, body } = noteParts(editable);
 		const data = properties(yaml);
+		const before = stringifyYaml(data);
 		update(data as T);
 		const serialized = stringifyYaml(data);
-		return auditTaskNoteWrite(plugin, content, `---\n${serialized.trimEnd()}\n---\n${body}`);
+		if (before === serialized) return draft ? attachActivity(editable, draft.activity) : content;
+		const baseline = draft ? attachActivity(editable, draft.activity) : content;
+		return auditTaskNoteWrite(plugin, baseline, `---\n${serialized.trimEnd()}\n---\n${body}`);
 	});
-}
-
-export async function updateTaskNoteActivity(plugin: TaskBoard, path: string, update: (activity: string, content: string) => string) {
-	const file = plugin.app.vault.getFileByPath(path);
-	if (!file) throw new Error(`Task note not found: ${path}`);
-	let result = "";
-	await plugin.app.vault.process(file, content => {
-		const { editable, activity } = splitTaskNoteActivity(content);
-		const updated = update(activity, content);
-		if (activity) {
-			result = updated;
-			return updated === activity ? content : attachActivity(editable, updated);
-		}
-		result = splitTaskNoteActivity(updated).activity;
-		return updated;
-	});
-	return result;
 }

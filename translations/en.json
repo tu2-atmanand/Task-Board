@@ -1,8 +1,10 @@
 {
+	"task-note-auto-add-activity": "Auto add activity",
+	"task-note-auto-add-activity-description": "Start recording activity the next time Task Board creates or changes a task note.",
 	"enable-task-activity": "Enable activity",
 	"add-task-comment": "Add comment",
 	"write-task-comment": "Write a comment",
-	"save-task-comment": "Save comment",
+	"save-task-comment": "Keep in draft",
 	"task-comment-hidden": "Hidden",
 	"task-comment-options": "Comment options",
 	"edit-task-comment": "Edit comment",

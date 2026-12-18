@@ -220,6 +220,7 @@ export interface globalSettingsData {
 
 	// Task Notes Tab
 	taskNoteIdentifierTag: string;
+	autoAddActivity: boolean;
 	activityUsername: string;
 	activityUserIcon: string;
 	activityUserColor: string;
@@ -936,6 +937,7 @@ export const DEFAULT_SETTINGS: PluginDataJson = {
 			quickAddPlugin: false,
 		},
 		taskNoteIdentifierTag: "taskNote",
+		autoAddActivity: false,
 		activityUsername: "",
 		activityUserIcon: "user",
 		activityUserColor: "#777777",

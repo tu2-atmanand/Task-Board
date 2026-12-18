@@ -1,4 +1,4 @@
-import { activityMetadata, enableActivity } from "../utils/task_note/TaskNoteActivity.js";
+import { activityMetadata, attachActivity, enableActivity } from "../utils/task_note/TaskNoteActivity.js";
 import { normalizePath, TFile } from "obsidian";
 import type TaskBoard from "../../main.js";
 import { DEFAULT_TASK_CACHE_KEYS } from "../interfaces/Enums.js";
@@ -22,6 +22,7 @@ export async function createTaskNoteFromInlineTask(
 	plugin: TaskBoard,
 	task: taskItem,
 	activitySource?: taskItem,
+	activityDraft?: string,
 ): Promise<CreatedInlineTaskNote> {
 	const noteName = getCurrentLocalDateTimeString(
 		activitySource ? "yyyy-MM-dd'T'HH:mm:ss" : undefined,
@@ -93,9 +94,10 @@ export async function createTaskNoteFromInlineTask(
 	const noteContent = body
 		? `${formatted.newContent.trimEnd()}\n\n${activitySource ? "## Description\n\n" : ""}${body}\n`
 		: `${formatted.newContent.trimEnd()}\n`;
-	const file = await plugin.app.vault.create(notePath, activitySource ? enableActivity(noteContent, {
-		...activityMetadata(plugin.settings.data), action: "Inline task was converted to task-note.",
-	}) : noteContent);
+	const file = await plugin.app.vault.create(notePath, activityDraft ? attachActivity(noteContent, activityDraft)
+		: activitySource ? enableActivity(noteContent, {
+			...activityMetadata(plugin.settings.data), action: "Inline task was converted to task-note.",
+		}) : plugin.settings.data.autoAddActivity ? enableActivity(noteContent) : noteContent);
 	noteTask.body = body ? body.split("\n") : [];
 	noteTask.taskLocation = { ...noteTask.taskLocation, endLine: noteTask.body.length + 1 };
 
@@ -184,11 +186,13 @@ export async function convertInlineTaskToTaskNote(
 	sourceTask: taskItem,
 	taskToConvert: taskItem,
 	withActivity = false,
+	activityDraft?: string,
 ): Promise<CreatedInlineTaskNote> {
 	const created = await createTaskNoteFromInlineTask(
 		plugin,
 		taskToConvert,
 		withActivity ? sourceTask : undefined,
+		activityDraft,
 	);
 	try {
 		await replaceInlineTaskWithTaskNoteLink(

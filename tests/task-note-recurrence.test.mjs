@@ -12,7 +12,7 @@ const result = await build({
     export * from "./src/utils/TaskDependencies.ts";
     export { TFile } from "obsidian";
     export { convertInlineTaskToTaskNote } from "./src/services/InlineTaskNoteConversion.ts";
-    export { readActivity, splitTaskNoteActivity } from "./src/utils/task_note/TaskNoteActivity.ts";
+    export { activityMetadata, addActivityComment, emptyActivity, readActivity, splitTaskNoteActivity } from "./src/utils/task_note/TaskNoteActivity.ts";
     export { DEFAULT_TASK_CACHE_KEYS } from "./src/interfaces/Enums.ts";
     export { DEFAULT_SETTINGS, migrateLegacyPropertySettings } from "./src/interfaces/GlobalSettings.ts";
     export { sanitizeTaskProperty } from "./src/utils/task_line/TaskContentFormatter.ts";
@@ -37,7 +37,7 @@ const result = await build({
     ` }));
   } }],
 });
-const { convertInlineTaskToTaskNote, readActivity, splitTaskNoteActivity, initialOccurrence, completeOccurrence, applyTaskNoteRecurrence, readRecurrenceAnchor, writeRecurrenceAnchor,
+const { convertInlineTaskToTaskNote, activityMetadata, addActivityComment, emptyActivity, readActivity, splitTaskNoteActivity, initialOccurrence, completeOccurrence, applyTaskNoteRecurrence, readRecurrenceAnchor, writeRecurrenceAnchor,
   extractTaskPropertiesOfSingleFormat, extractTaskNoteProperties, formatTaskNoteContent, updateFrontmatterInMarkdownFile, saveTaskInstance, changeTaskInstanceOutcome, activeTaskInstance, projectTaskInstance, assignedTimeByDay,
   calendarDurationFields, withTimeEstimate, sanitizeTaskProperty, DEFAULT_TASK_CACHE_KEYS, DEFAULT_SETTINGS,
   addTaskDependency, removeTaskDependency, TFile, migrateLegacyPropertySettings, resolveGanttDateProperties, resolveGanttTaskRange, projectGanttTask, readGanttDay, writeGanttDay } =
@@ -601,4 +601,12 @@ test("converting with activity preserves the source location and replaces the or
   assert.equal(readActivity(activity)[0].value.action, "Inline task was converted to task-note.");
   assert.equal(readActivity(activity)[0].value.author, "alex");
   assert.equal(original.taskLocation.endLine, 4);
+
+  source = ["# Daily", original.title, ...original.body, "Keep this line"].join("\n");
+  created = undefined;
+  const staged = addActivityComment(emptyActivity, "A draft comment", activityMetadata(data));
+  assert.equal(created, undefined);
+  assert.match(source, /Original task/);
+  await convertInlineTaskToTaskNote(plugin, original, original, true, staged);
+  assert.equal(readActivity(splitTaskNoteActivity(created.content).activity)[0].value.body, "A draft comment");
 });

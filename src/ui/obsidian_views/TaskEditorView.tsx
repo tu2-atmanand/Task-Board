@@ -31,7 +31,7 @@ export class TaskEditorView extends ItemView {
 	isEdited: boolean;
 	isTaskNote: boolean;
 	activeNote: boolean;
-	saveTask: (oldTask: taskItem, updatedTask: taskItem, quickAddPluginChoice: string, updatedNoteContent?: string, expectedEditable?: string) => Promise<void>;
+	saveTask: (oldTask: taskItem, updatedTask: taskItem, quickAddPluginChoice: string, updatedNoteContent?: string, expectedNote?: string) => Promise<void>;
 
 	private noteContent = "";
 	private editorRenderVersion = 0;
@@ -43,7 +43,7 @@ export class TaskEditorView extends ItemView {
 		plugin: TaskBoard,
 		leaf: WorkspaceLeaf,
 		viewTypeId: string,
-		saveTask: (oldTask: taskItem, updatedTask: taskItem, quickAddPluginChoice: string, updatedNoteContent?: string, expectedEditable?: string) => Promise<void>,
+		saveTask: (oldTask: taskItem, updatedTask: taskItem, quickAddPluginChoice: string, updatedNoteContent?: string, expectedNote?: string) => Promise<void>,
 		isTaskNote: boolean,
 		activeNote: boolean,
 		taskExists: boolean,
@@ -155,8 +155,8 @@ export class TaskEditorView extends ItemView {
 					onRefreshFromCache={this.freshTaskFromCache
 						? () => { void this.refreshTaskFromCache(); }
 						: undefined}
-					onSave={async (updatedTask: taskItem, quickAddPluginChoice: string, updatedNoteContent?: string, expectedEditable?: string) => {
-						await this.saveTask(this.task, updatedTask, quickAddPluginChoice, updatedNoteContent, expectedEditable);
+					onSave={async (updatedTask: taskItem, quickAddPluginChoice: string, updatedNoteContent?: string, expectedNote?: string) => {
+						await this.saveTask(this.task, updatedTask, quickAddPluginChoice, updatedNoteContent, expectedNote);
 						this.isEdited = false;
 						this.unregisterTasksCacheUpdatedListener();
 						// Close the view leaf

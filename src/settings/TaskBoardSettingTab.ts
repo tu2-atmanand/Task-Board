@@ -2749,6 +2749,17 @@ export class TaskBoardSettingTab extends PluginSettingTab {
 						type: "group",
 						items: [
 							{
+								name: t("task-note-auto-add-activity"),
+								desc: t("task-note-auto-add-activity-description"),
+								render: setting => {
+									setting.addToggle(toggle => toggle.setValue(this.globalSettings.autoAddActivity)
+										.onChange(value => {
+											this.globalSettings.autoAddActivity = value;
+											void this.saveSettings();
+										}));
+								},
+							},
+							{
 								name: t("task-note-identifier-tag"),
 								desc: t("task-note-identifier-tag-description"),
 								render: (setting) => {

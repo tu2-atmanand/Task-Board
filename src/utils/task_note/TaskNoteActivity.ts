@@ -156,9 +156,11 @@ export function attachActivity(editable: string, activity: string) {
 	return content;
 }
 
-export function enableActivity(content: string, action: ActivityAction) {
+export const emptyActivity = `${heading}\n${warning}\n`;
+
+export function enableActivity(content: string, action?: ActivityAction) {
 	return splitTaskNoteActivity(content).activity ? content
-		: attachActivity(content, appendEntry(`${heading}\n${warning}`, `## Action\n${serializeFields(action)}\n`));
+		: attachActivity(content, appendActivityActions(emptyActivity, action ? [action] : []));
 }
 
 export function appendActivityActions(activity: string, actions: ActivityAction[]) {

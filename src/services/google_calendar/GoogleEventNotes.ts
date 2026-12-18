@@ -1,4 +1,4 @@
-import { splitTaskNoteActivity } from "../../utils/task_note/TaskNoteActivity.js";
+import { enableActivity, splitTaskNoteActivity } from "../../utils/task_note/TaskNoteActivity.js";
 import { auditTaskNoteWrite, processTaskNoteFrontmatter } from "../../utils/task_note/TaskNoteActivityWrites.js";
 import { format } from "date-fns";
 import { getFrontMatterInfo, normalizePath, parseYaml, stringifyYaml, type TFile } from "obsidian";
@@ -280,7 +280,8 @@ export class GoogleEventNotes {
 		};
 		fm[GOOGLE_EVENT_NOTE_KEY] = link;
 		context.assertCurrent();
-		const file = await this.plugin.app.vault.create(path, renderNote(fm, body));
+		const content = renderNote(fm, body);
+		const file = await this.plugin.app.vault.create(path, this.data.autoAddActivity ? enableActivity(content) : content);
 		this.remember(link, file);
 		index.set(key, file);
 		await this.rescan(file);

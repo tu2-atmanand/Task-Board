@@ -116,13 +116,19 @@ This advanced and dynamic filters will help you to use boards as separate projec
 
 <!-- coderabbit-ai-generated-section:v1:7f28c330234f56541559643ed5048ebd4106b166c3a12401c6ccba9b9d0dfea6 -->
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:acb2d2aa220bb3b3569e4696934157b3c01fc807e646797dcbec2ede02748fb6 -->
+
 ## Task note activity and comments
 
-Open an existing task in the Task Editor and select **Enable activity**. Inline tasks are converted to task notes and replaced with a link in the source note. Existing task notes stay in place.
+Open an existing task in the Task Editor and select **Enable activity**. On **Save**, an inline task becomes a task note and a link replaces it in the source note. Existing task notes stay in place.
 
-After activity is enabled, Task Board records changes to the note's properties and description, including the old value, new value, and time. Direct edits in Obsidian or another app are outside this history. Set an optional username, icon, and icon color under **Settings → General → Activity and Comments**.
+Once activity is enabled, Task Board records property and description changes with the old value, new value, and time. Edits from the context menu, table, and board also appear in the history. Turn on **Auto add activity** in the **Task note** settings to start activity automatically when Task Board creates or updates a task note. Direct edits in Obsidian or another app are outside this history. Set an optional username, icon, and color under **Settings → General → Activity & comments**.
 
-Select **Add comment** to write Markdown. Use the comment menu to edit, hide, show, or delete a comment. Hidden comments remain in the Markdown file. The Task Editor keeps the generated `# Activity` section separate from the editable note content.
+Select **Add comment** to write Markdown, then select **Keep in draft**. Use the comment menu to edit, hide, show, or delete comments. The Task Editor keeps these changes and the activity history in a draft until you select **Save**. Discarding the draft leaves the note unchanged.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 ## Upcoming Features
 

@@ -1,3 +1,4 @@
+import { splitTaskNoteActivity } from "../../../utils/task_note/TaskNoteActivity.js";
 import { writeTaskNoteContent } from "../../../utils/task_note/TaskNoteActivityWrites.js";
 import { Component, Notice, View } from "obsidian";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -16,7 +17,7 @@ import { ClosePopupConfrimationModal } from "../../modals/ClosePopupConfrimation
 import { eventEmitter } from "../../../services/EventEmitter.js";
 import { TaskEditorRC } from "../../components/TaskEditorRC.js";
 import LazyColumn from "../KanbanView/LazyColumn.js";
-import { isTaskNotePresentInTags, updateFrontmatterInMarkdownFile } from "../../../utils/task_note/TaskNoteUtils.js";
+import { isTaskNotePresentInTags, saveTaskInstance, updateFrontmatterInMarkdownFile } from "../../../utils/task_note/TaskNoteUtils.js";
 import { readDataOfVaultFile } from "../../../utils/MarkdownFileOperations.js";
 import { updateTaskInFile } from "../../../utils/task_line/TaskLineUtils.js";
 import { columnSortingAlgorithm } from "../../../core/algorithms/ColumnSortingAlgorithm.js";
@@ -236,13 +237,16 @@ const InboxView: React.FC<InboxViewProps> = ({
 		updatedTask: taskItem,
 		_quickAddPluginChoice: string,
 		updatedNoteContent?: string,
-		expectedEditable?: string,
+		expectedNote?: string,
 	) => {
 		if (!editorTask) return;
 		const taskToSave = { ...updatedTask, filePath: editorTask.task[DEFAULT_TASK_CACHE_KEYS.FilePath] };
 		if (isTaskNote) {
-			if (updatedNoteContent !== undefined) {
-				await writeTaskNoteContent(plugin, taskToSave.filePath, updatedNoteContent, expectedEditable);
+			if (editorTask.task.recurrenceInstance) {
+				await saveTaskInstance(plugin, editorTask.task, taskToSave, expectedNote !== undefined && updatedNoteContent
+					? { expectedNote, activity: splitTaskNoteActivity(updatedNoteContent).activity } : undefined);
+			} else if (updatedNoteContent !== undefined) {
+				await writeTaskNoteContent(plugin, taskToSave.filePath, updatedNoteContent, expectedNote);
 			} else {
 				await updateFrontmatterInMarkdownFile(plugin, taskToSave);
 			}

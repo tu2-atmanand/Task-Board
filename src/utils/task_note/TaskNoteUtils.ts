@@ -1,4 +1,6 @@
-import { processTaskNoteFrontmatter } from "./TaskNoteActivityWrites.js";
+import { isTaskNotePresentInFrontmatter, isTaskNotePresentInTags } from "./TaskNoteDetection.js";
+export { isTaskNotePresentInFrontmatter, isTaskNotePresentInTags } from "./TaskNoteDetection.js";
+import { processTaskNoteFrontmatter, type FrontmatterActivityDraft } from "./TaskNoteActivityWrites.js";
 import { GOOGLE_EVENT_NOTE_KEY, readEventNoteLink } from "../../services/google_calendar/GoogleEventNoteData.js";
 import { canOverrideInstanceProperty, occurrenceDateFields, occurrenceOutcome, occurrenceOutcomeDates, occurrenceDay, occurrenceDateValue, readModifiedInstances, universalDateKey, writeModifiedInstances, type ModifiedInstance } from "../../core/managers/Recurrence/Instances.js";
 import { readTimeEntries } from "../../core/managers/Pomodoro/TimeEntries.js";
@@ -44,49 +46,6 @@ import {
 	getPriorityNameUsingPriorityNumber,
 	getStatusSymbolFromStatusName,
 } from "../TaskItemUtils.js";
-
-/**
- * Check if a note is a Task Note by looking for TASK_NOTE_IDENTIFIER_TAG tag in frontmatter
- * @param frontmatter - The frontmatter object from a file
- * @returns boolean - True if the note contains TASK_NOTE_IDENTIFIER_TAG tag
- */
-export function isTaskNotePresentInFrontmatter(
-	taskNoteIdentifierTag: string,
-	frontmatter: Partial<customFrontmatterCache> | undefined,
-	tagsPropertyKey: string = DEFAULT_TASK_CACHE_KEYS.Tags,
-): boolean {
-	const tagValue = frontmatter?.[tagsPropertyKey];
-	if (!tagValue) {
-		return false;
-	}
-
-	let tags: string[] = [];
-
-	if (Array.isArray(tagValue)) {
-		tags = tagValue.map((tag: unknown) => String(tag).trim());
-	} else if (typeof tagValue === "string") {
-		tags = tagValue.split(",").map((tag: string) => tag.trim());
-	}
-
-	// Check for TASK_NOTE_IDENTIFIER_TAG tag (with or without #)
-	return isTaskNotePresentInTags(taskNoteIdentifierTag, tags);
-}
-
-/**
- * Check if a note is a Task Note by looking for #TASK_NOTE_IDENTIFIER_TAG tag in tags
- * @param tags - The tags array from a file
- * @returns boolean - True if the note contains #TASK_NOTE_IDENTIFIER_TAG tag
- */
-export function isTaskNotePresentInTags(
-	taskNoteIdentifierTag: string,
-	tags: string[],
-): boolean {
-	return tags
-		? tags.some((tag) =>
-				tag.toLowerCase().includes(taskNoteIdentifierTag.toLowerCase()),
-			)
-		: false;
-}
 
 export function validateFrontmatterValue(
 	frontmatter: Partial<customFrontmatterCache>,
@@ -240,30 +199,35 @@ export function activeTaskInstance(plugin: TaskBoard, task: taskItem): taskItem 
 	return row ? projectTaskInstance(plugin, task, instance, row) : task;
 }
 
+export function applyTaskInstanceOutcome(plugin: TaskBoard, fm: customFrontmatterCache, task: taskItem, instance: string, action: OccurrenceAction, advanceSeries: boolean) {
+	const settings = plugin.settings.data;
+	const values = extractTaskNoteProperties(fm, plugin.settings);
+	const key = universalDateKey(settings);
+	const base: taskItem = { ...task, ...values, recurrence: values.recurrence, recurrenceInstance: undefined, [key]: values[key] };
+	const update = applyOccurrenceAction(settings, fm, base, instance, action, advanceSeries);
+	const instances = readModifiedInstances(fm);
+	if (update[key] !== base[key]) {
+		const property = settings.taskProperties.find(field => field.key === key);
+		if (property) fm[property.id] = getTaskPropertyMarkdownValue(plugin, property, update[key]);
+		else fm[key] = occurrenceDay(settings, update);
+	}
+	if (update.recurrence !== base.recurrence) fm[getCustomFrontmatterKey(Key.Recurrence, settings.taskProperties)] = update.recurrence;
+	return instances;
+}
+
 export async function changeTaskInstanceOutcome(plugin: TaskBoard, task: taskItem, instance: string, action: OccurrenceAction, { advanceSeries = true } = {}) {
 	const file = plugin.app.vault.getFileByPath(task.filePath);
 	if (!file) throw new Error("The recurring task note could not be found.");
-	const settings = plugin.settings.data;
 	let instances = new Map<string, ModifiedInstance>();
 	await processTaskNoteFrontmatter(plugin, file, (fm: customFrontmatterCache) => {
-		const values = extractTaskNoteProperties(fm, plugin.settings);
-		const key = universalDateKey(settings);
-		const base: taskItem = { ...task, ...values, recurrence: values.recurrence, recurrenceInstance: undefined, [key]: values[key] };
-		const update = applyOccurrenceAction(settings, fm, base, instance, action, advanceSeries);
-		instances = readModifiedInstances(fm);
-		if (update[key] !== base[key]) {
-			const property = settings.taskProperties.find(field => field.key === key);
-			if (property) fm[property.id] = getTaskPropertyMarkdownValue(plugin, property, update[key]);
-			else fm[key] = occurrenceDay(settings, update);
-		}
-		if (update.recurrence !== base.recurrence) fm[getCustomFrontmatterKey(Key.Recurrence, settings.taskProperties)] = update.recurrence;
+		instances = applyTaskInstanceOutcome(plugin, fm, task, instance, action, advanceSeries);
 	});
 	await plugin.vaultScanner.extractTasksFromFiles([file], false);
 	return instances;
 }
 
 /** Persist only edited occurrence properties; never replace the note body or the series defaults. */
-export async function saveTaskInstance(plugin: TaskBoard, original: taskItem, changes: Partial<taskItem>) {
+export async function saveTaskInstance(plugin: TaskBoard, original: taskItem, changes: Partial<taskItem>, draft?: FrontmatterActivityDraft) {
 	const instance = original.recurrenceInstance;
 	const file = plugin.app.vault.getFileByPath(original.filePath);
 	if (!file || !instance) throw new Error("The recurring task instance could not be found.");
@@ -319,7 +283,7 @@ export async function saveTaskInstance(plugin: TaskBoard, original: taskItem, ch
 		if (Object.keys(row).length > 1) instances.set(instance, row);
 		else instances.delete(instance);
 		writeModifiedInstances(fm, instances);
-	});
+	}, draft);
 	await plugin.vaultScanner.extractTasksFromFiles([file], false);
 }
 
