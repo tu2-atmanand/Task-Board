@@ -620,131 +620,6 @@ export class TaskBoardSettingTab extends PluginSettingTab {
 					},
 					{
 						type: "group",
-						heading: t("filters-for-scanning"),
-						cls: "task-board-settings-tab-filters-for-scanning-container",
-						items: [
-							{
-								name: "",
-								desc: createFragmentWithHTML(
-									t(
-										"name-of-the-file-folder-tag-for-filter-info",
-									) +
-										"<br/>" +
-										"<b>" +
-										t("note") +
-										" :</b> " +
-										t(
-											"name-of-the-file-folder-tag-for-filter-info-2",
-										),
-								),
-								render: (setting) =>
-									this.renderFiltersForScanningContainer(
-										setting.settingEl,
-									),
-							},
-						],
-					},
-					{
-						type: "group",
-						heading: t("scanning"),
-						items: [
-							{
-								name: t("scanning-mode"),
-								desc: scanningModeDescription(),
-								render: (setting) => {
-									setting
-										.setName(t("scanning-mode"))
-										.setDesc(scanningModeDescription())
-										.addDropdown((dropdown) =>
-											dropdown
-												.addOptions({
-													[scanModeOptions.AUTOMATIC]:
-														t("balanced"),
-													[scanModeOptions.REAL_TIME]:
-														t("real-time"),
-													[scanModeOptions.MANUAL]:
-														t("manual"),
-												})
-												.setValue(
-													this.globalSettings
-														.scanMode,
-												)
-												.onChange(async (value) => {
-													this.globalSettings.scanMode =
-														value as scanModeOptions;
-													await this.saveSettings();
-
-													this.openReloadNoticeIfNeeded();
-												}),
-										);
-								},
-							},
-							{
-								name: t(
-									"show-modified-files-message-on-startup",
-								),
-								desc: t(
-									"show-modified-files-message-on-startup-info",
-								),
-								render: (setting) => {
-									setting
-										.setName(
-											t(
-												"show-modified-files-message-on-startup",
-											),
-										)
-										.setDesc(
-											t(
-												"show-modified-files-message-on-startup-info",
-											),
-										)
-										.addToggle((toggle) =>
-											toggle
-												.setValue(
-													this.globalSettings
-														.showModifiedFilesNotice,
-												)
-												.onChange((value) => {
-													this.globalSettings.showModifiedFilesNotice =
-														value;
-													void this.saveSettings();
-												}),
-										);
-								},
-							},
-							{
-								name: t("ribbon-icon-action"),
-								desc: t("ribbon-icon-action-info"),
-								render: (setting) => {
-									setting
-										.setName(t("ribbon-icon-action"))
-										.setDesc(t("ribbon-icon-action-info"))
-										.addDropdown((dropdown) =>
-											dropdown
-												.addOptions({
-													[RibbonIconActions.lastBoard]:
-														t("last-viewed-board"),
-													[RibbonIconActions.allBoardsMenu]:
-														t("all-boards-menu"),
-													[RibbonIconActions.boardsExplorer]:
-														t("boards-explorer"),
-												})
-												.setValue(
-													this.globalSettings
-														.ribbonIconAction,
-												)
-												.onChange((value) => {
-													this.globalSettings.ribbonIconAction =
-														value as RibbonIconActions;
-													void this.saveSettings();
-												}),
-										);
-								},
-							},
-						],
-					},
-					{
-						type: "group",
 						heading: t("interface-language"),
 						items: [
 							{
@@ -1021,6 +896,117 @@ export class TaskBoardSettingTab extends PluginSettingTab {
 												.setButtonText(t("export"))
 												.onClick(() => {
 													void bugReporterManagerInsatance.exportLogFile();
+												}),
+										);
+								},
+							},
+						],
+					},
+				],
+			},
+			// Filters and scanning
+			{
+				type: "page",
+				name: t("filters-and-scanning"),
+				items: [
+					{
+						type: "group",
+						heading: t("vault-filter"),
+						cls: "task-board-settings-tab-vault-filter-container",
+						items: [
+							{
+								name: "",
+								desc: createFragmentWithHTML(
+									t(
+										"name-of-the-file-folder-tag-for-filter-info",
+									) +
+										"<br/>" +
+										"<br/>" +
+										"In addition to the below properties, if your inline tasks are not getting scanned, then it might be due to the status is not configured in " +
+										`<span className="taskBoardSettingTabSettingDescLink" onClick={() => openAndHighlightSpecificSetting(this.plugin, "statuses")}> custom statuses setting.</span>` +
+										"<br/>" +
+										"<br/>" +
+										"And, also for task-note to be get scanned, it must have the tag identifier." +
+										"<br/>" +
+										"<br/>" +
+										"<b>" +
+										t("note") +
+										" :</b> " +
+										t(
+											"name-of-the-file-folder-tag-for-filter-info-2",
+										),
+								),
+								render: (setting) =>
+									this.renderFiltersForScanningContainer(
+										setting.settingEl,
+									),
+							},
+						],
+					},
+					{
+						type: "group",
+						heading: t("scanning"),
+						items: [
+							{
+								name: t("scanning-mode"),
+								desc: scanningModeDescription(),
+								render: (setting) => {
+									setting
+										.setName(t("scanning-mode"))
+										.setDesc(scanningModeDescription())
+										.addDropdown((dropdown) =>
+											dropdown
+												.addOptions({
+													[scanModeOptions.AUTOMATIC]:
+														t("balanced"),
+													[scanModeOptions.REAL_TIME]:
+														t("real-time"),
+													[scanModeOptions.MANUAL]:
+														t("manual"),
+												})
+												.setValue(
+													this.globalSettings
+														.scanMode,
+												)
+												.onChange(async (value) => {
+													this.globalSettings.scanMode =
+														value as scanModeOptions;
+													await this.saveSettings();
+
+													this.openReloadNoticeIfNeeded();
+												}),
+										);
+								},
+							},
+							{
+								name: t(
+									"show-modified-files-message-on-startup",
+								),
+								desc: t(
+									"show-modified-files-message-on-startup-info",
+								),
+								render: (setting) => {
+									setting
+										.setName(
+											t(
+												"show-modified-files-message-on-startup",
+											),
+										)
+										.setDesc(
+											t(
+												"show-modified-files-message-on-startup-info",
+											),
+										)
+										.addToggle((toggle) =>
+											toggle
+												.setValue(
+													this.globalSettings
+														.showModifiedFilesNotice,
+												)
+												.onChange((value) => {
+													this.globalSettings.showModifiedFilesNotice =
+														value;
+													void this.saveSettings();
 												}),
 										);
 								},
@@ -1340,14 +1326,17 @@ export class TaskBoardSettingTab extends PluginSettingTab {
 																.setValue(
 																	this
 																		.globalSettings
-																		.taskListPropertiesOnNewLine ?? true,
+																		.taskListPropertiesOnNewLine ??
+																		true,
 																)
 																.onChange(
 																	(value) => {
 																		this.globalSettings.taskListPropertiesOnNewLine =
 																			value;
 																		void this.saveSettings();
-																		eventEmitter.emit("SOFT_REFRESH");
+																		eventEmitter.emit(
+																			"SOFT_REFRESH",
+																		);
 																	},
 																),
 														);
@@ -1388,6 +1377,41 @@ export class TaskBoardSettingTab extends PluginSettingTab {
 												.onChange((value) => {
 													this.globalSettings.taskCardStyle =
 														value as taskCardStyleNames;
+													void this.saveSettings();
+												}),
+										);
+								},
+							},
+						],
+					},
+					{
+						type: "group",
+						heading: t("interactions"),
+						items: [
+							{
+								name: t("ribbon-icon-action"),
+								desc: t("ribbon-icon-action-info"),
+								render: (setting) => {
+									setting
+										.setName(t("ribbon-icon-action"))
+										.setDesc(t("ribbon-icon-action-info"))
+										.addDropdown((dropdown) =>
+											dropdown
+												.addOptions({
+													[RibbonIconActions.lastBoard]:
+														t("last-viewed-board"),
+													[RibbonIconActions.allBoardsMenu]:
+														t("all-boards-menu"),
+													[RibbonIconActions.boardsExplorer]:
+														t("boards-explorer"),
+												})
+												.setValue(
+													this.globalSettings
+														.ribbonIconAction,
+												)
+												.onChange((value) => {
+													this.globalSettings.ribbonIconAction =
+														value as RibbonIconActions;
 													void this.saveSettings();
 												}),
 										);
@@ -3928,7 +3952,7 @@ export class TaskBoardSettingTab extends PluginSettingTab {
 	}
 
 	// ================================================
-	//          Filters for Scanning Container
+	//          Vault filter Container
 	// ================================================
 
 	private renderFiltersForScanningContainer(container: HTMLElement) {
