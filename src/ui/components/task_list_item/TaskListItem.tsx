@@ -30,11 +30,20 @@ import { handleSubTasksChange } from "../../../utils/task_line/TaskLineEventHand
 import { handleTaskNoteBodyChange } from "../../../utils/task_note/TaskNoteEventHandlers.js";
 import { t } from "../../../utils/lang/helper.js";
 
+import { renderTaskTagPills } from "../TaskTagPills.js";
+
+interface DisclosureOverride { defaultOpen: boolean; open: boolean }
+export interface TaskListDisclosure {
+	subtasks?: DisclosureOverride;
+	blockers?: DisclosureOverride;
+}
+
 interface TaskListItemProps {
 	plugin: TaskBoard;
 	task: taskItem;
 	variant?: "list" | "inline";
 	propertiesVisibleInUI?: string[];
+	disclosure?: TaskListDisclosure;
 }
 
 function getTaskListItemProperties(
@@ -71,26 +80,6 @@ function getTaskListItemProperties(
 				: [];
 		}
 
-		if (property.key === DEFAULT_TASK_CACHE_KEYS.Tags) {
-			const tags = [
-				...(task[DEFAULT_TASK_CACHE_KEYS.Tags] ?? []),
-				...(task[DEFAULT_TASK_CACHE_KEYS.FrontMatterTags] ?? []),
-			];
-			const uniqueTags = [...new Set(tags)];
-			return uniqueTags.length > 0
-				? [
-						{
-							property,
-							value: uniqueTags
-								.map((tag) =>
-									tag.startsWith("#") ? tag : `#${tag}`,
-								)
-								.join(" "),
-						},
-					]
-				: [];
-		}
-
 		const footerValue = byKey.get(property.key);
 		return footerValue ? [footerValue] : [];
 	});
@@ -101,6 +90,7 @@ const TaskListItem: React.FC<TaskListItemProps> = ({
 	task,
 	variant = "list",
 	propertiesVisibleInUI,
+	disclosure,
 }) => {
 	const settings = plugin.settings.data;
 	const style = settings.taskCardStyle;
@@ -118,6 +108,17 @@ const TaskListItem: React.FC<TaskListItemProps> = ({
 	const status = settings.customStatuses.find((candidate) => candidate.symbol === task.status);
 	const statusIcon = normalizeTaskIconValue(status?.lucideIcon);
 	const isTaskNote = isTaskNotePresentInTags(settings.taskNoteIdentifierTag, task.tags ?? []);
+	const showTags = properties.some((property) => property.key === keys.Tags);
+	const distinctTags = new Set<string>();
+	const uniqueTags = (tags: string[] = []) => tags.flatMap((tag) => {
+		const value = tag.startsWith("#") ? tag : `#${tag}`;
+		const key = value.toLowerCase();
+		if (!tag || distinctTags.has(key)) return [];
+		distinctTags.add(key);
+		return [value];
+	});
+	const lineTags = showTags ? uniqueTags(task.tags) : [];
+	const frontmatterTags = showTags ? uniqueTags(task.frontmatterTags) : [];
 	const displayProperties = getTaskListItemProperties(task, settings, properties);
 	const footer = displayProperties.length ? renderTaskCardFooter(
 		{ cardLoadingAnimation: false, propertiesVisibleInUI: [...visibleKeys] },
@@ -136,8 +137,8 @@ const TaskListItem: React.FC<TaskListItemProps> = ({
 	const blockersId = useId();
 	const expandSubtasks = showSubtasks && visibleKeys.has(keys.SubTasks);
 	const expandBlockers = showBlockers && visibleKeys.has(keys.BlockedByTasks);
-	const [subtaskOverride, setSubtaskOverride] = useState<{ defaultOpen: boolean; open: boolean }>();
-	const [blockerOverride, setBlockerOverride] = useState<{ defaultOpen: boolean; open: boolean }>();
+	const [subtaskOverride, setSubtaskOverride] = useState<DisclosureOverride | undefined>(disclosure?.subtasks);
+	const [blockerOverride, setBlockerOverride] = useState<DisclosureOverride | undefined>(disclosure?.blockers);
 	const subtasksOpen = subtaskOverride?.defaultOpen === expandSubtasks ? subtaskOverride.open : expandSubtasks;
 	const blockersOpen = blockerOverride?.defaultOpen === expandBlockers ? blockerOverride.open : expandBlockers;
 	const completedSubtasks = subtasks.filter(({ line }) => isTaskCompleted(line, false, plugin.settings)).length;
@@ -249,15 +250,28 @@ const TaskListItem: React.FC<TaskListItemProps> = ({
 					</span>
 					<span className={`taskBoardTaskListItem__properties${settings.taskListPropertiesOnNewLine === false ? "" : " is-on-new-line"}`}>
 						{footer}
+						{(lineTags.length > 0 || frontmatterTags.length > 0) && (
+							<span className="taskBoardTaskListItem__tags" ref={(element) => {
+								if (element) renderTaskTagPills(element, lineTags, frontmatterTags, settings, style);
+							}} />
+						)}
 						{subtasks.length > 0 && (
 							<TaskProgress label={t("sub-tasks")} completed={completedSubtasks} total={subtasks.length}
 								expanded={subtasksOpen} controls={subtasksId}
-								onToggle={() => setSubtaskOverride({ defaultOpen: expandSubtasks, open: !subtasksOpen })} />
+								onToggle={() => {
+									const override = { defaultOpen: expandSubtasks, open: !subtasksOpen };
+									if (disclosure) disclosure.subtasks = override;
+									setSubtaskOverride(override);
+								}} />
 						)}
 						{!!blockerIds?.length && (
 							<TaskProgress label={t("blocked-by-tasks")} completed={completedBlockers} total={blockerIds.length}
 								expanded={blockersOpen} controls={blockersId}
-								onToggle={() => setBlockerOverride({ defaultOpen: expandBlockers, open: !blockersOpen })} />
+								onToggle={() => {
+									const override = { defaultOpen: expandBlockers, open: !blockersOpen };
+									if (disclosure) disclosure.blockers = override;
+									setBlockerOverride(override);
+								}} />
 						)}
 					</span>
 				</span>

@@ -6,7 +6,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { debounce, Platform, Menu, WorkspaceLeaf, Notice, Component } from "obsidian";
 import { t } from 'i18next';
 import TaskBoard from '../../../main.js';
-import { AdvancedFilter, Board, TableView as TableViewConfig, TaskBoardViewType } from '../../interfaces/BoardConfigs.js';
+import { AdvancedFilter, Board, ListViewConfig, TableView as TableViewConfig, TaskBoardViewType } from '../../interfaces/BoardConfigs.js';
 import { DEFAULT_DATE_FORMAT } from '../../interfaces/Constants.js';
 import { DEFAULT_TASK_CACHE_KEYS, getAllUIVisibleTaskProperties, viewTypeNames, viewsPanelPropertiesToShow } from '../../interfaces/Enums.js';
 import { funnelIcon, ScanVaultIcon, TASK_PROPERTIES_TO_ICON_MAPPING } from '../../interfaces/Icons.js';
@@ -861,6 +861,19 @@ const TaskBoardViewContainer: React.FC<{ plugin: TaskBoard, currentBoardData: Bo
 		});
 	}, [boardData, currentView?.viewId, plugin]);
 
+	const handleListConfigChange = useCallback((listView: ListViewConfig) => {
+		const viewId = currentView?.viewId;
+		if (!boardData?.views.some((view) => view.viewId === viewId)) return;
+		const updatedBoard = {
+			...boardData,
+			views: boardData.views.map((view) => view.viewId === viewId ? { ...view, listView } : view),
+		};
+		setCurrentBoardData(updatedBoard);
+		void plugin.taskBoardFileManager.forceSaveBoard(updatedBoard).then((saved) => {
+			if (!saved) new Notice("Could not save list settings.");
+		});
+	}, [boardData, currentView?.viewId, plugin]);
+
 	function toggleBoardSidebar() {
 		if (boardDrawerVisible) {
 			closeBoardSidebar();
@@ -1422,7 +1435,7 @@ const TaskBoardViewContainer: React.FC<{ plugin: TaskBoard, currentBoardData: Bo
 									{showSearchInput ? <SearchX size={20} aria-label={t("clear-search-query")} /> : <Search size={20} aria-label={t("search-tasks")} />}
 								</button>
 
-								{currentView?.viewType === viewTypeNames.table && <div ref={setTableToolbarHost} />}
+								{(currentView?.viewType === viewTypeNames.table || currentView?.viewType === viewTypeNames.list) && <div ref={setTableToolbarHost} />}
 
 								<button className="AddNewTaskBtn" aria-label={t("add-new-task")} onClick={() => {
 									openAddNewTaskModal(plugin);
@@ -1593,10 +1606,12 @@ const TaskBoardViewContainer: React.FC<{ plugin: TaskBoard, currentBoardData: Bo
 								)
 							) : currentView.viewType === viewTypeNames.list ? (
 								<ListView
-									key={searchReset}
+									key={`${boardData.id}:${currentView.viewId}:${searchReset}`}
 									plugin={plugin}
 									currentView={currentView}
 									tasks={filteredAndSearchedTasks}
+									toolbarHost={tableToolbarHost}
+									onConfigChange={handleListConfigChange}
 								/>
 							) : (
 								<div className="emptyBoardMessage">

@@ -157,6 +157,11 @@ export interface MapView {
 }
 
 export type TableSortRule = { column: string; direction: "asc" | "desc" };
+export interface ListViewConfig {
+	groupBy?: string[];
+	sortRules?: TableSortRule[];
+}
+
 export type TableSummary = "count" | "sum" | "average" | "min" | "max";
 
 export type TablePriorityDisplay = "icon" | "emoji" | "icon-name" | "emoji-name" | "name";
@@ -224,6 +229,7 @@ export interface TaskBoardViewType {
 	 * All configurations specific to the table view
 	 */
 	tableView?: TableView;
+	listView?: ListViewConfig;
 
 	/**
 	 * All configurations specific to the map view

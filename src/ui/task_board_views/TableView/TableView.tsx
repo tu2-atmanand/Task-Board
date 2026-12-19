@@ -43,7 +43,7 @@ import { getTableColumns, getVisibleTableColumns, setTableColumnVisible } from "
 import { buildTableHeaderMenu } from "./TableHeaderMenu.js";
 import { RecurrencePicker } from "../../../core/managers/Recurrence/Picker.js";
 import { describeRule } from "../../../core/managers/Recurrence/Rule.js";
-import { renderTaskTagPills } from "../../components/task_card/TaskCardHeader.js";
+import { renderTaskTagPills } from "../../components/TaskTagPills.js";
 import { compareTwoTags } from "../../../core/algorithms/ScanningFilterer.js";
 import { isTaskCompleted, isTaskLine } from "../../../utils/CheckBoxUtils.js";
 import { TableProgress, type TableProgressValue } from "./TableProgress.js";
