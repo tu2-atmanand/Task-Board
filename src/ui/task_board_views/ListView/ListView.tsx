@@ -81,6 +81,7 @@ const ListView: React.FC<ListViewProps> = ({
 			plugin={plugin}
 			task={task}
 			variant="list"
+			propertiesVisibleInUI={currentView.propertiesVisibleInUI}
 		/>
 	);
 

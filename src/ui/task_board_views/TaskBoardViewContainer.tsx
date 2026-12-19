@@ -555,6 +555,12 @@ const TaskBoardViewContainer: React.FC<{ plugin: TaskBoard, currentBoardData: Bo
 		} else if (propertyName === DEFAULT_TASK_CACHE_KEYS.SubTasksMinimized) {
 			const index = nextProperties.indexOf(DEFAULT_TASK_CACHE_KEYS.SubTasks);
 			if (index !== -1) nextProperties.splice(index, 1);
+		} else if (propertyName === DEFAULT_TASK_CACHE_KEYS.BlockedByTasks) {
+			const index = nextProperties.indexOf(DEFAULT_TASK_CACHE_KEYS.BlockedByTasksMinized);
+			if (index !== -1) nextProperties.splice(index, 1);
+		} else if (propertyName === DEFAULT_TASK_CACHE_KEYS.BlockedByTasksMinized) {
+			const index = nextProperties.indexOf(DEFAULT_TASK_CACHE_KEYS.BlockedByTasks);
+			if (index !== -1) nextProperties.splice(index, 1);
 		} else if (propertyName === DEFAULT_TASK_CACHE_KEYS.Description) {
 			const index = nextProperties.indexOf(DEFAULT_TASK_CACHE_KEYS.DescriptionMinimized);
 			if (index !== -1) nextProperties.splice(index, 1);

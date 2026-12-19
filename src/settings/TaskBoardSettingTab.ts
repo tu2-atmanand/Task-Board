@@ -1340,13 +1340,14 @@ export class TaskBoardSettingTab extends PluginSettingTab {
 																.setValue(
 																	this
 																		.globalSettings
-																		.taskListPropertiesOnNewLine,
+																		.taskListPropertiesOnNewLine ?? true,
 																)
 																.onChange(
 																	(value) => {
 																		this.globalSettings.taskListPropertiesOnNewLine =
 																			value;
 																		void this.saveSettings();
+																		eventEmitter.emit("SOFT_REFRESH");
 																	},
 																),
 														);

@@ -899,6 +899,7 @@ export const DEFAULT_SETTINGS: PluginDataJson = {
 		showModifiedFilesNotice: false,
 		scanMode: scanModeOptions.AUTOMATIC,
 		columnWidth: "300px",
+		taskListPropertiesOnNewLine: true,
 		taskCardStyle: taskCardStyleNames.EMOJI,
 		showVerticalScroll: true,
 		dragAutoScrollEdgePercent: 20,

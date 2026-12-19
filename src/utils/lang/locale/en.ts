@@ -208,6 +208,8 @@ const en: Lang = {
 	"background-of-the-card": "Card background",
 	"liveEditor": "Live Editor",
 	"rawEditor": "Source mode",
+	"show-properties-on-new-line": "Show properties on a new line",
+	"show-properties-on-new-line-desc": "Place list item properties below the title. Turn this off to place them after the title.",
 	"blocked-by-tasks": "Blocked by tasks",
 	"blocked-by-tasks-section-description": "Tasks that must be completed before this task.",
 	"blocking-tasks": "Blocking tasks",
