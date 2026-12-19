@@ -179,6 +179,10 @@
       "quickAddPlugin": false
     },
     "taskNoteIdentifierTag": "taskNote",
+    "autoAddActivity": false,
+    "activityUsername": "tu2-atmanand",
+    "activityUserIcon": "discord",
+    "activityUserColor": "#4133ff",
     "preDefinedNote": "Meta/Task_Board/New_Tasks.md",
     "archivedTasksFilePath": "",
     "taskNoteDefaultLocation": "Meta/Task_Board/Task_Notes",
@@ -225,7 +229,7 @@
       "calendarShowAllDayRow": false,
       "calendarTimeDisplay": "assigned",
       "autoConvertEventToNote": false,
-      "syncEventNoteContent": true,
+      "syncEventNoteContent": false,
       "newNoteFolder": "Meta/Task_Board/Task_Notes/Google_Events",
       "googleCalendarEventColor": "#D97706",
       "googleCalendarVaultId": "3cd19dcd8cda40f1b6b0d695481a1e0c"
@@ -237,16 +241,10 @@
         "boardName": "Testing Project Board",
         "boardDescription": "This is my personal project. This is a default board created by Task Board for you to kick start your journey with Task Board. Feel free to edit or create new boards."
       },
-      "board_1039059216": {
-        "boardId": "board_1039059216",
-        "filePath": "TaskBoard/A Test Board (copy).taskboard",
-        "boardName": "A Test Board (copy)",
-        "boardDescription": "This is my personal project. This is a default board created by Task Board for you to kick start your journey with Task Board. Feel free to edit or create new boards."
-      },
-      "board_3907751366": {
-        "boardId": "board_3907751366",
-        "filePath": "TaskBoard/A Test Board.taskboard",
-        "boardName": "A Test Board",
+      "board_762849833": {
+        "boardId": "board_762849833",
+        "filePath": "Meta/Task_Board/Backup Boards/TaskBoard-Template-1778856605183.taskboard",
+        "boardName": "My Project",
         "boardDescription": "This is my personal project. This is a default board created by Task Board for you to kick start your journey with Task Board. Feel free to edit or create new boards."
       },
       "board_2553700948": {
@@ -255,10 +253,16 @@
         "boardName": "My Project",
         "boardDescription": "This is my personal project. This is a default board created by Task Board for you to kick start your journey with Task Board. Feel free to edit or create new boards."
       },
-      "board_762849833": {
-        "boardId": "board_762849833",
-        "filePath": "Meta/Task_Board/Backup Boards/TaskBoard-Template-1778856605183.taskboard",
-        "boardName": "My Project",
+      "board_3907751366": {
+        "boardId": "board_3907751366",
+        "filePath": "TaskBoard/A Test Board.taskboard",
+        "boardName": "A Test Board",
+        "boardDescription": "This is my personal project. This is a default board created by Task Board for you to kick start your journey with Task Board. Feel free to edit or create new boards."
+      },
+      "board_1039059216": {
+        "boardId": "board_1039059216",
+        "filePath": "TaskBoard/A Test Board (copy).taskboard",
+        "boardName": "A Test Board (copy)",
         "boardDescription": "This is my personal project. This is a default board created by Task Board for you to kick start your journey with Task Board. Feel free to edit or create new boards."
       }
     },
