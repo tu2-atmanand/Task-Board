@@ -151,6 +151,7 @@ export interface globalSettingsData {
 	// All UI Tab
 	taskEditorDefaultTaskType: TaskTypes;
 	taskEditorVisibleProperties: string[];
+	taskListPropertiesOnNewLine: boolean;
 	taskCardStyle: taskCardStyleNames;
 	showTaskWithoutMetadata: boolean;
 	usePipeToSeparateProperties: boolean;

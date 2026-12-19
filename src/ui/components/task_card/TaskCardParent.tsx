@@ -1110,6 +1110,7 @@ const TaskCardParent: React.FC<TaskCardProps> = (props) => {
 									{renderColoredCustomStatusIcon()}
 								</div>
 							)}
+
 							<div className="taskItemBodyContent">
 								<div className="taskItemTitle" ref={taskTitleRendererRef} />
 
@@ -1121,6 +1122,12 @@ const TaskCardParent: React.FC<TaskCardProps> = (props) => {
 								)}
 							</div>
 						</div>
+
+						{propertiesVisibleInUIsafe.includes(DEFAULT_TASK_CACHE_KEYS.BlockedByTasks) && (
+							<>
+								{memoizedRenderBlockedByTasks}
+							</>
+						)}
 
 						{showDescriptionSection && (
 							<div className='taskItemMainBodyDescriptionSectionVisible'>
@@ -1157,11 +1164,6 @@ const TaskCardParent: React.FC<TaskCardProps> = (props) => {
 							</div>
 						)}
 
-						{propertiesVisibleInUIsafe.includes(DEFAULT_TASK_CACHE_KEYS.BlockedByTasks) && (
-							<>
-								{memoizedRenderBlockedByTasks}
-							</>
-						)}
 					</div>
 
 					{renderFooter()}

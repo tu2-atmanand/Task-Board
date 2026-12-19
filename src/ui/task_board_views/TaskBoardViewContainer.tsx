@@ -666,6 +666,39 @@ const TaskBoardViewContainer: React.FC<{ plugin: TaskBoard, currentBoardData: Bo
 		});
 
 		propertyMenu.addItem((item) => {
+			item.setTitle(t("blocked-by-tasks"));
+			const subTasksMenu = item.setSubmenu()
+
+			subTasksMenu.addItem((item) => {
+				item.setTitle(t("visible"))
+				item.onClick(() => {
+					togglePropertyNameInSettings(DEFAULT_TASK_CACHE_KEYS.BlockedByTasks);
+
+				})
+				item.setChecked(getVisibleProperties().includes(DEFAULT_TASK_CACHE_KEYS.BlockedByTasks));
+			});
+
+			subTasksMenu.addItem((item) => {
+				item.setTitle(t("minimized"))
+				item.onClick(() => {
+					togglePropertyNameInSettings(DEFAULT_TASK_CACHE_KEYS.BlockedByTasksMinized);
+
+				})
+				item.setChecked(getVisibleProperties().includes(DEFAULT_TASK_CACHE_KEYS.BlockedByTasksMinized));
+			});
+
+			subTasksMenu.addItem((item) => {
+				item.setTitle(t("hidden"))
+				item.onClick(() => {
+					setVisibleProperties(getVisibleProperties().filter((property) =>
+						property !== DEFAULT_TASK_CACHE_KEYS.BlockedByTasks &&
+						property !== DEFAULT_TASK_CACHE_KEYS.BlockedByTasksMinized));
+				})
+				item.setChecked(!getVisibleProperties().includes(DEFAULT_TASK_CACHE_KEYS.BlockedByTasks) && !getVisibleProperties().includes(DEFAULT_TASK_CACHE_KEYS.BlockedByTasksMinized));
+			});
+		});
+
+		propertyMenu.addItem((item) => {
 			item.setTitle(t("description"));
 			const descriptionMenu = item.setSubmenu()
 
@@ -700,6 +733,25 @@ const TaskBoardViewContainer: React.FC<{ plugin: TaskBoard, currentBoardData: Bo
 			});
 		});
 
+		propertyMenu.addItem((item) => {
+			item.setIcon('panel-top');
+			item.setTitle(t("file-name-in-header"));
+			item.onClick(() => {
+				togglePropertyNameInSettings(DEFAULT_TASK_CACHE_KEYS.FilePathInHeader);
+
+			})
+			item.setChecked(getVisibleProperties().includes(DEFAULT_TASK_CACHE_KEYS.FilePathInHeader))
+		});
+		propertyMenu.addItem((item) => {
+			item.setIcon('panel-bottom');
+			item.setTitle(t("pomodoro-progress"));
+			item.onClick(() => {
+				togglePropertyNameInSettings(DEFAULT_TASK_CACHE_KEYS.PomodoroProgress);
+
+			})
+			item.setChecked(getVisibleProperties().includes(DEFAULT_TASK_CACHE_KEYS.PomodoroProgress))
+		});
+
 		propertyMenu.addSeparator();
 		propertyMenu.addItem((item) => {
 			item.setTitle(t("properties"));
@@ -716,6 +768,7 @@ const TaskBoardViewContainer: React.FC<{ plugin: TaskBoard, currentBoardData: Bo
 			DEFAULT_TASK_CACHE_KEYS.FilePathInHeader,
 			DEFAULT_TASK_CACHE_KEYS.ParentFolder,
 			DEFAULT_TASK_CACHE_KEYS.FullPath,
+			DEFAULT_TASK_CACHE_KEYS.BlockedByTasks,
 		]);
 		plugin.settings.data.taskProperties
 			.filter((property) => !menuExcludedProperties.has(property.key))
@@ -738,35 +791,7 @@ const TaskBoardViewContainer: React.FC<{ plugin: TaskBoard, currentBoardData: Bo
 				});
 			});
 
-		// Few extra properties specific to Calendar view
-		if (currentView?.viewType === viewTypeNames.calendar) {
-			propertyMenu.addItem((item) => {
-				item.setTitle(t("sub-task-progress"));
-				item.setIcon('progress');
-				item.onClick(() => {
-					togglePropertyNameInSettings(DEFAULT_TASK_CACHE_KEYS.SubTasksProgress);
-
-				})
-				item.setChecked(getVisibleProperties().includes(DEFAULT_TASK_CACHE_KEYS.SubTasksProgress))
-			});
-		}
-
-
-		propertyMenu.addSeparator();
-		propertyMenu.addItem((item) => {
-			item.setTitle(t("extras"));
-			item.setIsLabel(true);
-		});
-
-		propertyMenu.addItem((item) => {
-			item.setTitle(t("file-name-in-header"));
-			item.setIcon('panel-top');
-			item.onClick(() => {
-				togglePropertyNameInSettings(DEFAULT_TASK_CACHE_KEYS.FilePathInHeader);
-
-			})
-			item.setChecked(getVisibleProperties().includes(DEFAULT_TASK_CACHE_KEYS.FilePathInHeader))
-		});
+		// Add any extra properties related to the task which user cannot configure and which may not be stored directly in cache.
 		propertyMenu.addItem((item) => {
 			item.setIcon(TASK_PROPERTIES_TO_ICON_MAPPING.ParentFolder);
 			item.setTitle(t("parent-folder"));
@@ -784,15 +809,6 @@ const TaskBoardViewContainer: React.FC<{ plugin: TaskBoard, currentBoardData: Bo
 
 			})
 			item.setChecked(getVisibleProperties().includes(DEFAULT_TASK_CACHE_KEYS.FullPath))
-		});
-		propertyMenu.addItem((item) => {
-			item.setIcon('panel-bottom');
-			item.setTitle(t("pomodoro-progress"));
-			item.onClick(() => {
-				togglePropertyNameInSettings(DEFAULT_TASK_CACHE_KEYS.PomodoroProgress);
-
-			})
-			item.setChecked(getVisibleProperties().includes(DEFAULT_TASK_CACHE_KEYS.PomodoroProgress))
 		});
 
 

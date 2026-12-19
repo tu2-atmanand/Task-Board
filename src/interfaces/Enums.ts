@@ -81,6 +81,7 @@ export enum DEFAULT_TASK_CACHE_KEYS {
 	Checkbox = "checkbox",
 	CheckboxIcon = "checkboxIcon",
 	SubTasksMinimized = "subTasksMinimized",
+	BlockedByTasksMinized = "blockedByTasksMinimized",
 	DescriptionMinimized = "descriptionMinimized",
 	FilePathInHeader = "filePathInHeader",
 	ParentFolder = "parentFolder",

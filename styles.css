@@ -58,8 +58,6 @@
 
 .taskBoardTaskListItem--list {
 	align-items: center;
-	background: var(--background-secondary);
-	border: 1px solid var(--background-modifier-border);
 	display: flex;
 	padding: 0.55em 0.75em;
 	width: 100%;
@@ -11303,13 +11301,11 @@ li[data-task=b]>p>input:checked {
 	flex: 1;
 	min-height: 0;
 	overflow: auto;
-	padding: 14px clamp(12px, 3vw, 28px) 24px;
 }
 
 .taskBoardListTasks {
 	display: flex;
 	flex-direction: column;
-	gap: 8px;
 	margin: 0 auto;
 	max-width: 1100px;
 }

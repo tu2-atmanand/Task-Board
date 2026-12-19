@@ -530,46 +530,90 @@ export class TaskBoardSettingTab extends PluginSettingTab {
 							{
 								name: t("task-activity-username"),
 								desc: t("task-activity-username-description"),
-								render: setting => {
-									setting.addText(input => input
-										.setValue(this.globalSettings.activityUsername)
-										.onChange(value => {
-											const valid = validActivityUsername(value);
-											input.inputEl.setCustomValidity(valid ? "" : t("task-activity-username-invalid"));
-											input.inputEl.reportValidity();
-											if (!valid) return;
-											this.globalSettings.activityUsername = value;
-											void this.saveSettings();
-										}));
+								render: (setting) => {
+									setting.addText((input) =>
+										input
+											.setValue(
+												this.globalSettings
+													.activityUsername,
+											)
+											.onChange((value) => {
+												const valid =
+													validActivityUsername(
+														value,
+													);
+												input.inputEl.setCustomValidity(
+													valid
+														? ""
+														: t(
+																"task-activity-username-invalid",
+															),
+												);
+												input.inputEl.reportValidity();
+												if (!valid) return;
+												this.globalSettings.activityUsername =
+													value;
+												void this.saveSettings();
+											}),
+									);
 								},
 							},
 							{
 								name: t("task-activity-icon"),
-								render: setting => {
-									setting.addButton(button => {
-										const update = (icon: string) => {
-											this.globalSettings.activityUserIcon = icon;
-											button.setIcon(icon || "user");
-											void this.saveSettings();
-										};
-										button.setIcon(this.globalSettings.activityUserIcon || "user")
-											.setTooltip(t("task-activity-icon"))
-											.onClick(() => {
-												const options = {
-													value: this.globalSettings.activityUserIcon,
-													title: t("task-activity-icon"),
-													onSelect: update,
-													onClear: () => update("user"),
-												};
-												if (Platform.isMobile) openIconPickerModal(this.app, options);
-												else showIconPicker(button.buttonEl, options);
-											});
-									}).addColorPicker(color => color
-										.setValue(this.globalSettings.activityUserColor)
-										.onChange(value => {
-											this.globalSettings.activityUserColor = value;
-											void this.saveSettings();
-										}));
+								render: (setting) => {
+									setting
+										.addButton((button) => {
+											const update = (icon: string) => {
+												this.globalSettings.activityUserIcon =
+													icon;
+												button.setIcon(icon || "user");
+												void this.saveSettings();
+											};
+											button
+												.setIcon(
+													this.globalSettings
+														.activityUserIcon ||
+														"user",
+												)
+												.setTooltip(
+													t("task-activity-icon"),
+												)
+												.onClick(() => {
+													const options = {
+														value: this
+															.globalSettings
+															.activityUserIcon,
+														title: t(
+															"task-activity-icon",
+														),
+														onSelect: update,
+														onClear: () =>
+															update("user"),
+													};
+													if (Platform.isMobile)
+														openIconPickerModal(
+															this.app,
+															options,
+														);
+													else
+														showIconPicker(
+															button.buttonEl,
+															options,
+														);
+												});
+										})
+										.addColorPicker((color) =>
+											color
+												.setValue(
+													this.globalSettings
+														.activityUserColor,
+												)
+												.onChange((value) => {
+													this.globalSettings.activityUserColor =
+														value;
+													void this.saveSettings();
+												}),
+										);
 								},
 							},
 						],
@@ -1059,15 +1103,272 @@ export class TaskBoardSettingTab extends PluginSettingTab {
 					},
 					{
 						type: "group",
+						items: [
+							{
+								type: "page",
+								name: t("task-card"),
+								items: [
+									{
+										type: "group",
+										heading: t("interactions"),
+										items: [
+											{
+												name: t("edit-button-mode"),
+												desc: t(
+													"edit-button-mode-info",
+												),
+												render: (setting) => {
+													setting
+														.setName(
+															t(
+																"edit-button-mode",
+															),
+														)
+														.setDesc(
+															t(
+																"edit-button-mode-info",
+															),
+														)
+														.addDropdown(
+															(dropdown) =>
+																dropdown
+																	.addOptions(
+																		{
+																			[EditButtonMode.Modal]:
+																				t(
+																					"use-edit-task-modal-feature",
+																				),
+																			[EditButtonMode.ViewInSplitTab]:
+																				t(
+																					"task-editor-tab",
+																				),
+																			[EditButtonMode.TasksPluginModal]:
+																				t(
+																					"tasks-plugin-modal",
+																				),
+																			[EditButtonMode.NoteInTab]:
+																				t(
+																					"open-note-in-new-tab",
+																				),
+																			[EditButtonMode.NoteInSplit]:
+																				t(
+																					"open-note-in-right-split",
+																				),
+																			[EditButtonMode.NoteInWindow]:
+																				t(
+																					"open-note-in-new-window",
+																				),
+																			[EditButtonMode.NoteInHover]:
+																				t(
+																					"open-note-in-hover-preview",
+																				),
+																		},
+																	)
+																	.setValue(
+																		this
+																			.globalSettings
+																			.editButtonAction,
+																	)
+																	.onChange(
+																		(
+																			value,
+																		) => {
+																			this.globalSettings.editButtonAction =
+																				value as EditButtonMode;
+																			void this.saveSettings();
+																		},
+																	),
+														);
+												},
+											},
+											{
+												name: t(
+													"double-click-card-action",
+												),
+												desc: t(
+													"double-click-card-action-info",
+												),
+												render: (setting) => {
+													setting
+														.setName(
+															t(
+																"double-click-card-action",
+															),
+														)
+														.setDesc(
+															t(
+																"double-click-card-action-info",
+															),
+														)
+														.addDropdown(
+															(dropdown) =>
+																dropdown
+																	.addOptions(
+																		{
+																			[EditButtonMode.None]:
+																				t(
+																					"none",
+																				),
+																			[EditButtonMode.Modal]:
+																				t(
+																					"use-edit-task-window-feature",
+																				),
+																			[EditButtonMode.NoteInTab]:
+																				t(
+																					"open-note-in-new-tab",
+																				),
+																			[EditButtonMode.NoteInSplit]:
+																				t(
+																					"open-note-in-right-split",
+																				),
+																			[EditButtonMode.NoteInWindow]:
+																				t(
+																					"open-note-in-new-window",
+																				),
+																			[EditButtonMode.NoteInHover]:
+																				t(
+																					"open-note-in-hover-preview",
+																				),
+																		},
+																	)
+																	.setValue(
+																		this
+																			.globalSettings
+																			.cardDoubleClickAction,
+																	)
+																	.onChange(
+																		(
+																			value,
+																		) => {
+																			this.globalSettings.cardDoubleClickAction =
+																				value as EditButtonMode;
+																			void this.saveSettings();
+																		},
+																	),
+														);
+												},
+											},
+											{
+												name: t("drag-and-drop"),
+												visible: Platform.isMobile,
+												render: (setting) => {
+													setting
+														.setName(
+															t("drag-and-drop"),
+														)
+														.setDesc(
+															createFragmentWithHTML(
+																t(
+																	"drag-and-drop-info",
+																) +
+																	"<ul>" +
+																	"<li><b>" +
+																	t(
+																		"disable",
+																	) +
+																	":</b> " +
+																	t(
+																		"drag-and-drop-disable",
+																	) +
+																	"</li>" +
+																	"<li><b>" +
+																	t(
+																		"enable",
+																	) +
+																	":</b> " +
+																	t(
+																		"drag-and-drop-enable",
+																	) +
+																	"</li>" +
+																	"</ul>",
+															),
+														)
+														.addToggle((toggle) =>
+															toggle
+																.setValue(
+																	this
+																		.globalSettings
+																		.enableDragnDropTouch,
+																)
+																.onChange(
+																	(value) => {
+																		this.globalSettings.enableDragnDropTouch =
+																			value;
+																		void this.saveSettings();
+
+																		this.openReloadNoticeIfNeeded();
+																	},
+																),
+														);
+												},
+											},
+										],
+									},
+								],
+							},
+						],
+					},
+					{
+						type: "group",
+						items: [
+							{
+								type: "page",
+								name: t("task-list-item"),
+								items: [
+									{
+										type: "group",
+										items: [
+											{
+												name: t(
+													"show-properties-on-new-line",
+												),
+												desc: "show-properties-on-new-line-desc",
+												render: (setting) => {
+													setting
+														.setName(
+															t(
+																"show-properties-on-new-line",
+															),
+														)
+														.setDesc(
+															t(
+																"show-properties-on-new-line-desc",
+															),
+														)
+														.addToggle((toggle) =>
+															toggle
+																.setValue(
+																	this
+																		.globalSettings
+																		.taskListPropertiesOnNewLine,
+																)
+																.onChange(
+																	(value) => {
+																		this.globalSettings.taskListPropertiesOnNewLine =
+																			value;
+																		void this.saveSettings();
+																	},
+																),
+														);
+												},
+											},
+										],
+									},
+								],
+							},
+						],
+					},
+					{
+						type: "group",
 						heading: t("appearance"),
 						items: [
 							{
-								name: t("task-card-style"),
-								desc: t("task-card-style-info"),
+								name: t("properties-display-style"),
+								desc: t("properties-display-style-info"),
 								render: (setting) => {
 									setting
-										.setName(t("task-card-style"))
-										.setDesc(t("task-card-style-info"))
+										.setName(t("properties-display-style"))
+										.setDesc(t("properties-display-style"))
 										.addDropdown((dropdown) =>
 											dropdown
 												.addOptions({
@@ -1087,198 +1388,6 @@ export class TaskBoardSettingTab extends PluginSettingTab {
 													this.globalSettings.taskCardStyle =
 														value as taskCardStyleNames;
 													void this.saveSettings();
-												}),
-										);
-								},
-							},
-							{
-								name: t("width-of-task-card"),
-								desc: t(
-									"enter-the-value-of-width-for-task-card",
-								),
-								render: (setting) => {
-									setting
-										.setName(t("width-of-task-card"))
-										.setDesc(
-											t(
-												"enter-the-value-of-width-for-task-card",
-											),
-										)
-										.addText((text) =>
-											text
-												.setValue(
-													this.globalSettings
-														.columnWidth,
-												)
-												.onChange((value) => {
-													this.globalSettings.columnWidth =
-														value;
-													void this.saveSettings();
-												})
-												.setPlaceholder("300"),
-										);
-								},
-							},
-							{
-								name: t("show-column-scroll-bar"),
-								desc: t(
-									"enable-to-see-a-scrollbar-for-each-column",
-								),
-								render: (setting) => {
-									setting
-										.setName(t("show-column-scroll-bar"))
-										.setDesc(
-											t(
-												"enable-to-see-a-scrollbar-for-each-column",
-											),
-										)
-										.addToggle((toggle) =>
-											toggle
-												.setValue(
-													this.globalSettings
-														.showVerticalScroll,
-												)
-												.onChange((value) => {
-													this.globalSettings.showVerticalScroll =
-														value;
-													void this.saveSettings();
-												}),
-										);
-								},
-							},
-						],
-					},
-					{
-						type: "group",
-						heading: t("interactions"),
-						items: [
-							{
-								name: t("edit-button-mode"),
-								desc: t("edit-button-mode-info"),
-								render: (setting) => {
-									setting
-										.setName(t("edit-button-mode"))
-										.setDesc(t("edit-button-mode-info"))
-										.addDropdown((dropdown) =>
-											dropdown
-												.addOptions({
-													[EditButtonMode.Modal]: t(
-														"use-edit-task-modal-feature",
-													),
-													[EditButtonMode.ViewInSplitTab]:
-														t("task-editor-tab"),
-													[EditButtonMode.TasksPluginModal]:
-														t("tasks-plugin-modal"),
-													[EditButtonMode.NoteInTab]:
-														t(
-															"open-note-in-new-tab",
-														),
-													[EditButtonMode.NoteInSplit]:
-														t(
-															"open-note-in-right-split",
-														),
-													[EditButtonMode.NoteInWindow]:
-														t(
-															"open-note-in-new-window",
-														),
-													[EditButtonMode.NoteInHover]:
-														t(
-															"open-note-in-hover-preview",
-														),
-												})
-												.setValue(
-													this.globalSettings
-														.editButtonAction,
-												)
-												.onChange((value) => {
-													this.globalSettings.editButtonAction =
-														value as EditButtonMode;
-													void this.saveSettings();
-												}),
-										);
-								},
-							},
-							{
-								name: t("double-click-card-action"),
-								desc: t("double-click-card-action-info"),
-								render: (setting) => {
-									setting
-										.setName(t("double-click-card-action"))
-										.setDesc(
-											t("double-click-card-action-info"),
-										)
-										.addDropdown((dropdown) =>
-											dropdown
-												.addOptions({
-													[EditButtonMode.None]:
-														t("none"),
-													[EditButtonMode.Modal]: t(
-														"use-edit-task-window-feature",
-													),
-													[EditButtonMode.NoteInTab]:
-														t(
-															"open-note-in-new-tab",
-														),
-													[EditButtonMode.NoteInSplit]:
-														t(
-															"open-note-in-right-split",
-														),
-													[EditButtonMode.NoteInWindow]:
-														t(
-															"open-note-in-new-window",
-														),
-													[EditButtonMode.NoteInHover]:
-														t(
-															"open-note-in-hover-preview",
-														),
-												})
-												.setValue(
-													this.globalSettings
-														.cardDoubleClickAction,
-												)
-												.onChange((value) => {
-													this.globalSettings.cardDoubleClickAction =
-														value as EditButtonMode;
-													void this.saveSettings();
-												}),
-										);
-								},
-							},
-							{
-								name: t("drag-and-drop"),
-								visible: Platform.isMobile,
-								render: (setting) => {
-									setting
-										.setName(t("drag-and-drop"))
-										.setDesc(
-											createFragmentWithHTML(
-												t("drag-and-drop-info") +
-													"<ul>" +
-													"<li><b>" +
-													t("disable") +
-													":</b> " +
-													t("drag-and-drop-disable") +
-													"</li>" +
-													"<li><b>" +
-													t("enable") +
-													":</b> " +
-													t("drag-and-drop-enable") +
-													"</li>" +
-													"</ul>",
-											),
-										)
-										.addToggle((toggle) =>
-											toggle
-												.setValue(
-													this.globalSettings
-														.enableDragnDropTouch,
-												)
-												.onChange((value) => {
-													this.globalSettings.enableDragnDropTouch =
-														value;
-													void this.saveSettings();
-
-													this.openReloadNoticeIfNeeded();
 												}),
 										);
 								},
@@ -1357,6 +1466,71 @@ export class TaskBoardSettingTab extends PluginSettingTab {
 						type: "group",
 						heading: t("Board views"),
 						items: [
+							// Kanban
+							{
+								type: "page",
+								name: t("kanban"),
+								items: [
+									{
+										name: t("width-of-kanban-column"),
+										desc: t("width-of-kanban-column-desc"),
+										render: (setting) => {
+											setting
+												.setName(
+													t("width-of-kanban-column"),
+												)
+												.setDesc(
+													t(
+														"width-of-kanban-column-desc",
+													),
+												)
+												.addText((text) =>
+													text
+														.setValue(
+															this.globalSettings
+																.columnWidth,
+														)
+														.onChange((value) => {
+															this.globalSettings.columnWidth =
+																value;
+															void this.saveSettings();
+														})
+														.setPlaceholder("300"),
+												);
+										},
+									},
+									{
+										name: t("show-column-scroll-bar"),
+										desc: t(
+											"enable-to-see-a-scrollbar-for-each-column",
+										),
+										render: (setting) => {
+											setting
+												.setName(
+													t("show-column-scroll-bar"),
+												)
+												.setDesc(
+													t(
+														"enable-to-see-a-scrollbar-for-each-column",
+													),
+												)
+												.addToggle((toggle) =>
+													toggle
+														.setValue(
+															this.globalSettings
+																.showVerticalScroll,
+														)
+														.onChange((value) => {
+															this.globalSettings.showVerticalScroll =
+																value;
+															void this.saveSettings();
+														}),
+												);
+										},
+									},
+								],
+							},
+							// Dependency map
 							{
 								type: "page",
 								name: t("dependency-map"),
@@ -1827,13 +2001,19 @@ export class TaskBoardSettingTab extends PluginSettingTab {
 									},
 								],
 							},
+							// Calendar
 							{
 								type: "page",
 								name: t("calendar"),
 								items: [
 									{
 										type: "group",
-										items: [googleCalendarSettings(this.plugin, () => this.update())],
+										items: [
+											googleCalendarSettings(
+												this.plugin,
+												() => this.update(),
+											),
+										],
 									},
 									{
 										type: "group",
@@ -1889,7 +2069,12 @@ export class TaskBoardSettingTab extends PluginSettingTab {
 																		"add-time-entry",
 																	),
 																);
-																dropdown.setValue(this.globalSettings.calendarView.newTaskType);
+																dropdown.setValue(
+																	this
+																		.globalSettings
+																		.calendarView
+																		.newTaskType,
+																);
 																dropdown.onChange(
 																	(value) => {
 																		this.globalSettings.calendarView.newTaskType =
@@ -1905,6 +2090,7 @@ export class TaskBoardSettingTab extends PluginSettingTab {
 									},
 								],
 							},
+							// Gantt chart
 							{
 								type: "page",
 								name: t("gantt-chart"),
@@ -2750,13 +2936,22 @@ export class TaskBoardSettingTab extends PluginSettingTab {
 						items: [
 							{
 								name: t("task-note-auto-add-activity"),
-								desc: t("task-note-auto-add-activity-description"),
-								render: setting => {
-									setting.addToggle(toggle => toggle.setValue(this.globalSettings.autoAddActivity)
-										.onChange(value => {
-											this.globalSettings.autoAddActivity = value;
-											void this.saveSettings();
-										}));
+								desc: t(
+									"task-note-auto-add-activity-description",
+								),
+								render: (setting) => {
+									setting.addToggle((toggle) =>
+										toggle
+											.setValue(
+												this.globalSettings
+													.autoAddActivity,
+											)
+											.onChange((value) => {
+												this.globalSettings.autoAddActivity =
+													value;
+												void this.saveSettings();
+											}),
+									);
 								},
 							},
 							{
