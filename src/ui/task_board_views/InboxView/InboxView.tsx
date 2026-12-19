@@ -1,3 +1,5 @@
+import { splitTaskNoteActivity } from "../../../utils/task_note/TaskNoteActivity.js";
+import { writeTaskNoteContent } from "../../../utils/task_note/TaskNoteActivityWrites.js";
 import { Component, Notice, View } from "obsidian";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowUpDown } from "lucide-react";
@@ -15,8 +17,8 @@ import { ClosePopupConfrimationModal } from "../../modals/ClosePopupConfrimation
 import { eventEmitter } from "../../../services/EventEmitter.js";
 import { TaskEditorRC } from "../../components/TaskEditorRC.js";
 import LazyColumn from "../KanbanView/LazyColumn.js";
-import { isTaskNotePresentInTags, updateFrontmatterInMarkdownFile } from "../../../utils/task_note/TaskNoteUtils.js";
-import { readDataOfVaultFile, writeDataToVaultFile } from "../../../utils/MarkdownFileOperations.js";
+import { isTaskNotePresentInTags, saveTaskInstance, updateFrontmatterInMarkdownFile } from "../../../utils/task_note/TaskNoteUtils.js";
+import { readDataOfVaultFile } from "../../../utils/MarkdownFileOperations.js";
 import { updateTaskInFile } from "../../../utils/task_line/TaskLineUtils.js";
 import { columnSortingAlgorithm } from "../../../core/algorithms/ColumnSortingAlgorithm.js";
 import { DEFAULT_TASK_CACHE_KEYS } from "../../../interfaces/Enums.js";
@@ -235,12 +237,16 @@ const InboxView: React.FC<InboxViewProps> = ({
 		updatedTask: taskItem,
 		_quickAddPluginChoice: string,
 		updatedNoteContent?: string,
+		expectedNote?: string,
 	) => {
 		if (!editorTask) return;
 		const taskToSave = { ...updatedTask, filePath: editorTask.task[DEFAULT_TASK_CACHE_KEYS.FilePath] };
 		if (isTaskNote) {
-			if (updatedNoteContent !== undefined) {
-				await writeDataToVaultFile(plugin, taskToSave.filePath, updatedNoteContent);
+			if (editorTask.task.recurrenceInstance) {
+				await saveTaskInstance(plugin, editorTask.task, taskToSave, expectedNote !== undefined && updatedNoteContent
+					? { expectedNote, activity: splitTaskNoteActivity(updatedNoteContent).activity } : undefined);
+			} else if (updatedNoteContent !== undefined) {
+				await writeTaskNoteContent(plugin, taskToSave.filePath, updatedNoteContent, expectedNote);
 			} else {
 				await updateFrontmatterInMarkdownFile(plugin, taskToSave);
 			}
@@ -250,7 +256,7 @@ const InboxView: React.FC<InboxViewProps> = ({
 		await plugin.realTimeScanner.processAllUpdatedFiles(taskToSave.filePath);
 		setEditorTask({
 			task: taskToSave,
-			noteContent: updatedNoteContent ?? editorTask.noteContent,
+			noteContent: isTaskNote ? await readDataOfVaultFile(plugin, taskToSave.filePath, true) ?? editorTask.noteContent : editorTask.noteContent,
 		});
 		setIsEditorEdited(false);
 		setEditorVersion((version) => version + 1);
@@ -318,7 +324,6 @@ const InboxView: React.FC<InboxViewProps> = ({
 						activeNote={false}
 						filePath={editorTask.task[DEFAULT_TASK_CACHE_KEYS.FilePath]}
 						isTaskNote={isTaskNote}
-						inboxView
 						noteContent={editorTask.noteContent}
 						task={editorTask.task}
 						taskExists

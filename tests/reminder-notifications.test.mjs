@@ -7,7 +7,7 @@ const result = await build({
   bundle: true, platform: "node", format: "esm", write: false,
   plugins: [{ name: "obsidian-stub", setup(build) {
     const stubs = {
-      obsidian: 'export const Platform = globalThis.testPlatform; export const setIcon = () => {}; export class Notice { constructor(body) { globalThis.testNotices.push(body); } }',
+      obsidian: 'export const Platform = globalThis.testPlatform; export const setIcon = () => {}; export const parseYaml = JSON.parse; export const stringifyYaml = JSON.stringify; export class Notice { constructor(body) { globalThis.testNotices.push(body); } }',
       i18next: 'export const t = key => key;',
       'DateTimePickerModal.js': 'export class DateTimePickerModal { open() { globalThis.picker = this; } close() { this.onClosed?.(); } }',
       'DateTimeCalculations.js': 'export const formatDateTimeAsPerSettings = date => date.toISOString(); export const getReminderEpoch = value => new Date(value).getTime();',

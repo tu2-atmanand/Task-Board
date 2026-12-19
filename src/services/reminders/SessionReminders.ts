@@ -1,3 +1,4 @@
+import { processTaskNoteFrontmatter } from "../../utils/task_note/TaskNoteActivityWrites.js";
 import { t } from "i18next";
 import { Notice, setIcon } from "obsidian";
 import type TaskBoard from "../../../main.js";
@@ -335,7 +336,8 @@ export class SessionReminders {
 				Key.Reminder,
 				data.taskProperties,
 			);
-			await app.fileManager.processFrontMatter(
+			await processTaskNoteFrontmatter(
+				this.plugin,
 				file,
 				(frontmatter: Record<string, unknown>) => {
 					const old = frontmatter[field];

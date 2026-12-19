@@ -1,3 +1,4 @@
+import { processTaskNoteFrontmatter } from "../../../utils/task_note/TaskNoteActivityWrites.js";
 import { Notice } from "obsidian";
 import type TaskBoard from "../../../../main.js";
 import type { customFrontmatterCache, taskItem } from "../../../interfaces/TaskItem.js";
@@ -14,7 +15,7 @@ export async function addCalendarTimeEntry(plugin: TaskBoard, task: taskItem, { 
  if (!file) throw new Error("The selected task note could not be found.");
  const settings = plugin.settings.data;
  const tagKey = settings.taskProperties.find(property => property.key === DEFAULT_TASK_CACHE_KEYS.Tags)?.id;
- await plugin.app.fileManager.processFrontMatter(file, (fm: customFrontmatterCache) => {
+ await processTaskNoteFrontmatter(plugin, file, (fm: customFrontmatterCache) => {
   if (!isTaskNotePresentInFrontmatter(settings.taskNoteIdentifierTag, fm, tagKey)) throw new Error("Only task notes can record time entries.");
   if (fm.timeEntries != null && !Array.isArray(fm.timeEntries)) throw new Error("The task's timeEntries property is not a list.");
   fm.timeEntries = withTimeSpentSummary([
