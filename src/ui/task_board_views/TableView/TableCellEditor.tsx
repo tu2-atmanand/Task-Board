@@ -87,7 +87,7 @@ export function TableCellEditor({ anchor, label, column, type, value, options, s
 		{choices ? <div className="taskBoardTableEditorOptions" role="listbox" aria-label={label} onKeyDown={moveOption}>
 			{choices.map((choice, index) => <React.Fragment key={choice.value}>
 				{choice.group && choice.group !== choices[index - 1]?.group && <div className="tbDropDownGroup">{choice.group}</div>}
-				<button type="button" role="option" className="tbDropDownOption" value={choice.value} title={choice.title}
+				<button type="button" role="option" className="tbDropDownOption" value={choice.value} 
 					aria-selected={choice.value === value} disabled={saving || choice.disabled}
 					tabIndex={choice.value === value ? 0 : -1} onClick={() => onChange(choice.value)}>{choice.label}</button>
 			</React.Fragment>)}

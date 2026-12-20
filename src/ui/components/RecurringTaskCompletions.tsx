@@ -58,7 +58,7 @@ export function CompletionMonthCalendar({ outcomes, onDayClick, busy, firstDay =
 							const label = outcome ? t("completion-outcome-day-label", { date: dateLabel, outcome: t(outcome) }) : dateLabel;
 							return (
 								<td key={index}>
-									<button type="button" aria-label={label} title={label} aria-haspopup="menu" aria-disabled={busy}
+									<button type="button" aria-haspopup="menu" aria-disabled={busy}
 										aria-current={key === today ? "date" : undefined} data-outcome={outcome} onClick={event => onDayClick(key, event.currentTarget)}>
 										{numberFormat.format(day + 1)}
 									</button>

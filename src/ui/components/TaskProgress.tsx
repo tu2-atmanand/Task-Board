@@ -46,7 +46,6 @@ export function TaskProgress({
 			aria-expanded={expanded}
 			aria-controls={controls}
 			aria-label={`${label}: ${completed}/${total}`}
-			title={label}
 			onClick={(event) => {
 				event.stopPropagation();
 				onToggle();

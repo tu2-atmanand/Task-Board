@@ -50,7 +50,7 @@ export function TaskDependencyMap({ plugin, currentTask, blockedBy, blocking }: 
 				? <TaskCardParent plugin={plugin} task={task} parentComponent={parentComponent}
 					dataAttributeIndex={0} activeViewType={viewTypeNames.map} activeViewIndex={0}
 					activeBoardID="" propertiesVisibleInUI={propertiesVisibleInUI} />
-				: <div className="tb-dependency-missing" title={reference}>{t("dependency-task-not-found")}: {reference}</div>,
+				: <div className="tb-dependency-missing" aria-label={reference}>{t("dependency-task-not-found")}: {reference}</div>,
 		},
 	});
 	const nodes = [node(centerId, currentTask, { x: 0, y: 0 })];

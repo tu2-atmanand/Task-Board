@@ -1665,7 +1665,6 @@ export const TaskEditorRC: React.FC<{
 					className="EditTaskModalHomePickerValue"
 					role="button"
 					tabIndex={0}
-					title={label}
 					onClick={(event) => onOpenPicker(event.currentTarget)}
 					onKeyDown={(event) => {
 						if (event.key === "Enter" || event.key === " ") {

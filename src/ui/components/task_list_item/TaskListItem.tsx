@@ -193,7 +193,6 @@ const TaskListItem: React.FC<TaskListItemProps> = ({
 		) && (
 			<span
 				className="taskBoardTaskListItem__status"
-				title={statusLabel}
 				style={{ color: status?.color }}
 				ref={(element) => {
 					if (!element || style !== taskCardStyleNames.ICONS) return;
@@ -210,13 +209,11 @@ const TaskListItem: React.FC<TaskListItemProps> = ({
 		<>
 			{visibleKeys.has(keys.Checkbox) && (
 				<input type="checkbox" className="taskBoardTaskListItem__status taskItemCheckbox"
-					aria-label={`${t("toggle-task-status")}: ${title}`} title={statusLabel}
 					checked={statusSymbol !== " "} data-task={statusSymbol}
 					onClick={(event) => event.stopPropagation()} onChange={() => toggleStatus(task)} />
 			)}
 			{visibleKeys.has(keys.CheckboxIcon) && (
 				<button type="button" className="taskBoardTaskListItem__status taskItemCheckboxIcon"
-					aria-label={`${t("toggle-task-status")}: ${title}`} title={statusLabel}
 					onClick={(event) => { event.stopPropagation(); toggleStatus(task); }}>
 					<span className="taskItemCustomStatusIcon" style={{ color: status?.color }}
 						ref={(element) => { if (element) setIcon(element, statusIcon || "circle"); }} />
@@ -238,8 +235,7 @@ const TaskListItem: React.FC<TaskListItemProps> = ({
 			}}>
 				{statusControl}
 				<span className="taskBoardTaskListItem__content">
-					<span className="taskBoardTaskListItem__title" role="button" tabIndex={0}
-						aria-label={`${statusLabel}: ${title}`} onKeyDown={(event) => {
+					<span className="taskBoardTaskListItem__title" role="button" tabIndex={0} onKeyDown={(event) => {
 							if (event.key === "Enter" || event.key === " ") {
 								event.preventDefault();
 								event.stopPropagation();

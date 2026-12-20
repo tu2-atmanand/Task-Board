@@ -164,13 +164,13 @@ const ListView: React.FC<ListViewProps> = ({ plugin, currentView, tasks, toolbar
 				rules={rules} groups={groups} onConfig={updateConfig} />, toolbarHost)}
 			<div className="taskBoardListContent" ref={rootRef} onScroll={(event) => measureViewport(event.currentTarget)}>
 				{entries.length ? (
-					<section className="taskBoardListTasks" aria-label="Tasks" ref={rowsRef}
+					<section className="taskBoardListTasks" ref={rowsRef}
 						style={{ paddingBlockStart: offsets[start], paddingBlockEnd: offsets[entries.length] - offsets[end] }}>
 						{entries.slice(start, end).map(({ entry, key }) => {
 							if (entry.kind === "group") {
 								const closed = collapsed.has(entry.key);
 								return <div key={key} data-list-row-key={key} className="taskBoardListGroup"
-									style={{ paddingInlineStart: entry.depth * 16 }}>
+									style={{ paddingInlineStart: (entry.depth - 1) * 16 }}>
 									<button type="button" aria-expanded={!closed} onClick={() => setCollapsed((previous) => {
 										const next = new Set(previous);
 										if (next.has(entry.key)) next.delete(entry.key);
@@ -187,7 +187,7 @@ const ListView: React.FC<ListViewProps> = ({ plugin, currentView, tasks, toolbar
 								state = {};
 								disclosure.current.set(key, state);
 							}
-							return <div key={key} data-list-row-key={key} style={{ paddingInlineStart: groups.length * 16 }}>
+							return <div key={key} data-list-row-key={key} style={{ paddingInlineStart: (groups.length -1) * 16 }}>
 								<TaskListItem plugin={plugin} task={entry.row} propertiesVisibleInUI={currentView.propertiesVisibleInUI} disclosure={state} />
 							</div>;
 						})}
