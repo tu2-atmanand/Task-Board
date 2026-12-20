@@ -14162,47 +14162,79 @@ button.taskBoardCalendarSlotAction {
 	inset-inline-end: auto;
 	overflow-y: auto;
 	z-index: var(--layer-popover, 1000);
+	font-size: var(--font-ui-small, 12px);
+	line-height: 1.25;
+	gap: 3px;
+	padding: 7px;
+}
+
+.taskBoardPropertiesPopover h3 {
+	color: var(--text-faint);
+	font-size: var(--font-ui-smaller, 11px);
+	margin: 4px 3px 1px;
 }
 
 .taskBoardPropertiesPopover input[type="search"] {
 	width: 100%;
-	margin-block-end: 4px;
+	height: 24px;
+	min-height: 0;
+	font-size: inherit;
+	padding-block: 2px;
 }
 
-.taskBoardPropertiesPopover label.taskBoardPropertiesComponent {
-	display: flex;
-	justify-content: space-between;
-	gap: 8px;
-}
-
+.taskBoardPropertiesComponent,
 .taskBoardPropertiesRow,
-.taskBoardPropertiesPopover .taskBoardPropertiesRow label,
-.taskBoardPropertiesMoves {
+.taskBoardPropertiesRow > label {
 	display: flex;
 	align-items: center;
-	gap: 5px;
+	gap: 4px;
+	min-height: 22px;
+}
+
+.taskBoardPropertiesComponent,
+.taskBoardPropertiesRow {
+	padding-inline: 3px;
 }
 
 .taskBoardPropertiesPopover .taskBoardPropertiesRow label {
 	flex: 1;
 	min-width: 0;
 	margin: 0;
+	gap: 5px;
 	cursor: pointer;
 }
 
-.taskBoardPropertiesRow label > input {
+.taskBoardPropertiesPopover :is(.taskBoardPropertiesRow label, .taskBoardPropertiesComponent) > input[type="checkbox"],
+.taskBoardPropertiesPopover .taskBoardPropertiesValue {
 	margin-inline-start: auto;
 }
 
 .taskBoardPropertiesIcon,
-.taskBoardPropertiesGrip {
+.taskBoardPropertiesPopover button:is(.taskBoardPropertiesGrip, .taskBoardPropertiesValue) {
 	display: inline-flex;
+	align-items: center;
 	flex: none;
 }
 
-.taskBoardPropertiesGrip { cursor: grab; }
-.taskBoardPropertiesRow[data-drop-target="true"] { background: var(--background-modifier-hover); }
-.taskBoardPropertiesMoves button { padding: 2px; box-shadow: none; }
+.taskBoardPropertiesPopover button:is(.taskBoardPropertiesGrip, .taskBoardPropertiesValue) {
+	gap: 3px;
+	height: 20px;
+	min-height: 0;
+	padding: 1px 4px;
+	font-size: inherit;
+	box-shadow: none;
+}
+
+.taskBoardPropertiesPopover button.taskBoardPropertiesGrip { cursor: grab; padding-inline: 1px; background: transparent; }
+.taskBoardPropertiesRow:not(.is-sortable) { padding-inline-start: 23px; }
+.taskBoardPropertiesRow:hover { background: var(--background-modifier-hover); }
+.taskBoardPropertiesGhost { opacity: 0.35; }
+.taskBoardPropertiesDrag {
+	background: var(--background-primary);
+	border: 1px solid var(--background-modifier-border);
+	border-radius: 4px;
+	font-size: var(--font-ui-small, 12px);
+}
 
 .taskBoardTaskListItem .tb-pomodoro-circle.is-rectangle.tb-task-focus {
 	display: inline-grid;

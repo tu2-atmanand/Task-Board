@@ -1,7 +1,8 @@
 import React, { useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ArrowDown, ArrowUp, GripVertical } from "lucide-react";
-import { setIcon } from "obsidian";
+import { ChevronDown, GripVertical } from "lucide-react";
+import Sortable from "sortablejs";
+import { Menu, setIcon } from "obsidian";
 import { t } from "../../utils/lang/helper.js";
 
 export interface BoardPropertyOption {
@@ -28,10 +29,10 @@ export function BoardPropertiesPopover({ anchor, properties, components, visible
 }) {
 	const panel = useRef<HTMLElement>(null);
 	const input = useRef<HTMLInputElement>(null);
-	const dragged = useRef<string>();
+	const propertyList = useRef<HTMLDivElement>(null);
+	const componentMenu = useRef<Menu>();
 	const [query, setQuery] = useState("");
 	const [position, setPosition] = useState<React.CSSProperties>({});
-	const [target, setTarget] = useState<string>();
 	const { ownerDocument: doc } = anchor;
 	useLayoutEffect(() => {
 		const win = doc.defaultView;
@@ -39,7 +40,7 @@ export function BoardPropertiesPopover({ anchor, properties, components, visible
 		const place = (event?: Event) => {
 			if (event?.type === "scroll" && panel.current?.contains(event.target as Node)) return;
 			const rect = anchor.getBoundingClientRect();
-			const width = Math.min(350, win.innerWidth - 16);
+			const width = Math.min(275, win.innerWidth - 16);
 			const below = win.innerHeight - rect.bottom - 8;
 			const above = rect.top - 8;
 			const up = below < 260 && above > below;
@@ -51,10 +52,10 @@ export function BoardPropertiesPopover({ anchor, properties, components, visible
 		};
 		const outside = (event: PointerEvent) => {
 			const target = event.target as Node;
-			if (!panel.current?.contains(target) && !anchor.contains(target)) onClose();
+			if (!componentMenu.current && !panel.current?.contains(target) && !anchor.contains(target)) onClose();
 		};
 		const escape = (event: KeyboardEvent) => {
-			if (event.key !== "Escape") return;
+			if (event.key !== "Escape" || componentMenu.current) return;
 			event.stopPropagation();
 			onClose();
 			anchor.focus();
@@ -66,6 +67,7 @@ export function BoardPropertiesPopover({ anchor, properties, components, visible
 		win.addEventListener("resize", place);
 		win.addEventListener("scroll", place, true);
 		return () => {
+			componentMenu.current?.hide();
 			doc.removeEventListener("pointerdown", outside);
 			doc.removeEventListener("keydown", escape, true);
 			win.removeEventListener("resize", place);
@@ -80,77 +82,117 @@ export function BoardPropertiesPopover({ anchor, properties, components, visible
 	}), ...properties.filter(({ key }) => !checked.has(key))];
 	const term = query.trim().toLowerCase();
 	const shown = ordered.filter(({ key, label }) => `${label} ${key}`.toLowerCase().includes(term));
-	const canMove = (from?: string, to?: string) => !!from && !!to && from !== to &&
-		checked.has(from) && checked.has(to) && pinned.has(from) === pinned.has(to);
-	const move = (from: string, to: string) => {
-		if (!canMove(from, to)) return;
-		const next = visible.filter((key) => key !== from);
-		next.splice(visible.indexOf(to), 0, from);
-		onChange(next);
-	};
-	const selected = ordered.filter(({ key }) => checked.has(key) && shown.some((item) => item.key === key));
+	// Keep filtered-out properties and component keys in their original slots.
+	const sortingInputs = useRef({ visible, pinned, onChange });
+	useLayoutEffect(() => { sortingInputs.current = { visible, pinned, onChange }; }, [visible, pinned, onChange]);
+	useLayoutEffect(() => {
+		const list = propertyList.current;
+		if (!list) return;
+		let original: string[] = [];
+		let nextSibling: ChildNode | null = null;
+		const sortable = Sortable.create(list, {
+			animation: 150,
+			draggable: ".taskBoardPropertiesRow.is-sortable",
+			handle: ".taskBoardPropertiesGrip",
+			dataIdAttr: "data-property-key",
+			forceFallback: true,
+			fallbackOnBody: true,
+			ghostClass: "taskBoardPropertiesGhost",
+			fallbackClass: "taskBoardPropertiesDrag",
+			onStart: ({ oldIndex }) => {
+				original = sortable.toArray();
+				nextSibling = oldIndex === undefined ? null : list.children.item(oldIndex + 1);
+			},
+			onMove: ({ dragged, related }) => {
+				const from = dragged.dataset.propertyKey;
+				const to = related.dataset.propertyKey;
+				const { pinned } = sortingInputs.current;
+				return !!from && !!to && related.classList.contains("is-sortable") && pinned.has(from) === pinned.has(to);
+			},
+			onEnd: ({ item }) => {
+				const order = sortable.toArray();
+				// Restore React's DOM order before committing the new order to state.
+				list.insertBefore(item, nextSibling?.parentNode === list ? nextSibling : null);
+				if (order.length !== original.length || order.every((key, index) => key === original[index])) return;
+				const { visible, onChange } = sortingInputs.current;
+				const reordered = new Set(order);
+				if (order.some((key) => !visible.includes(key))) return;
+				let index = 0;
+				onChange(visible.map((key) => reordered.has(key) ? order[index++] : key));
+			},
+		});
+		return () => sortable.destroy();
+	}, []);
+
+	function openComponentMenu(trigger: HTMLButtonElement, choices: BoardComponentOption["choices"], current: string) {
+		componentMenu.current?.hide();
+		const menu = new Menu();
+		componentMenu.current = menu;
+		menu.onHide(() => {
+			if (componentMenu.current === menu) componentMenu.current = undefined;
+		});
+		for (const option of [{ key: "", label: t("hidden") }, ...choices]) {
+			menu.addItem((item) => item.setTitle(option.label).setChecked(option.key === current).onClick(() => {
+				if (option.key === current) return;
+				const next = visible.filter((key) => !choices.some((choice) => choice.key === key));
+				if (option.key) next.push(option.key);
+				onChange(next);
+			}));
+		}
+		const rect = trigger.getBoundingClientRect();
+		menu.showAtPosition({ x: rect.left, y: rect.bottom }, trigger.ownerDocument);
+	}
+
+	const selected = shown.filter(({ key }) => checked.has(key));
 	return createPortal(
 		<section ref={panel} className="taskBoardTablePanel taskBoardPropertiesPopover" style={position}
 			role="dialog" aria-label={t("show-hide-properties")}>
 			{components.length > 0 && <>
 				<h3>{t("components")}</h3>
 				{components.map(({ label, choices }) => {
-					const current = choices.find(({ key }) => checked.has(key))?.key ?? "";
-					return <label className="taskBoardPropertiesComponent" key={label}>
-						<span>{label}</span>
-						{choices.length === 1
-							? <input type="checkbox" checked={!!current} onChange={(event) => onChange(event.target.checked
+					const current = choices.find(({ key }) => checked.has(key));
+					return choices.length === 1 ? (
+						<label className="taskBoardPropertiesComponent" key={label}>
+							<span>{label}</span>
+							<input type="checkbox" checked={!!current} onChange={(event) => onChange(event.target.checked
 								? [...visible, choices[0].key] : visible.filter((key) => key !== choices[0].key))} />
-							: <select value={current} onChange={(event) => {
-								const next = visible.filter((key) => !choices.some((choice) => choice.key === key));
-								if (event.target.value) next.push(event.target.value);
-								onChange(next);
-							}}><option value="">{t("hidden")}</option>
-								{choices.map(({ key, label }) => <option key={key} value={key}>{label}</option>)}</select>}
-					</label>;
+						</label>
+					) : (
+						<div className="taskBoardPropertiesComponent" key={label}>
+							<span>{label}</span>
+							<button type="button" className="taskBoardPropertiesValue" aria-label={`${label}: ${current?.label ?? t("hidden")}`}
+								aria-haspopup="menu" onClick={(event) => openComponentMenu(event.currentTarget, choices, current?.key ?? "")}>
+								<span>{current?.label ?? t("hidden")}</span><ChevronDown size={12} aria-hidden="true" />
+							</button>
+						</div>
+					);
 				})}
 			</>}
 			<h3>{t("properties")}</h3>
 			<input ref={input} type="search" aria-label="Search properties" placeholder="Search properties…" value={query}
 				onChange={(event) => setQuery(event.target.value)} />
 			{!shown.length && <p>No matching properties</p>}
-			{shown.map(({ key, label, icon, color }) => {
-				const active = checked.has(key);
-				const index = selected.findIndex((property) => property.key === key);
-				const above = selected[index - 1]?.key;
-				const below = selected[index + 1]?.key;
-				return <div key={key} className="taskBoardPropertiesRow" data-drop-target={target === key}
-					onDragOver={(event) => {
-						if (!canMove(dragged.current, key)) return;
-						event.preventDefault();
-						event.dataTransfer.dropEffect = "move";
-						setTarget(key);
-					}}
-					onDragLeave={(event) => {
-						if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setTarget(undefined);
-					}}
-					onDrop={(event) => {
-						event.preventDefault();
-						if (dragged.current) move(dragged.current, key);
-						dragged.current = undefined;
-						setTarget(undefined);
-					}}>
-					{active && <span className="taskBoardPropertiesGrip" draggable onDragStart={(event) => {
-						dragged.current = key;
-						event.dataTransfer.effectAllowed = "move";
-						event.dataTransfer.setData("text/plain", key);
-					}} onDragEnd={() => { dragged.current = undefined; setTarget(undefined); }}><GripVertical size={14} /></span>}
-					<label>
-						<span className="taskBoardPropertiesIcon" style={{ color }} ref={(el) => { if (el) setIcon(el, icon || "list"); }} />
-						<span>{label}</span>
-						<input type="checkbox" checked={active} disabled={requireOne && active && visible.length === 1}
-							onChange={(event) => onChange(event.target.checked ? [...visible, key] : visible.filter((item) => item !== key))} />
-					</label>
-					{active && <div className="taskBoardPropertiesMoves">
-						<button type="button" aria-label={`Move ${label} up`} disabled={!canMove(key, above)} onClick={() => above && move(key, above)}><ArrowUp size={13} /></button>
-						<button type="button" aria-label={`Move ${label} down`} disabled={!canMove(key, below)} onClick={() => below && move(key, below)}><ArrowDown size={13} /></button>
-					</div>}
-				</div>;
-			})}
+			<div ref={propertyList} className="taskBoardPropertiesList">
+				{shown.map(({ key, label, icon, color }) => {
+					const active = checked.has(key);
+					return <div key={key} data-property-key={key} className={`taskBoardPropertiesRow${active ? " is-sortable" : ""}`}>
+						{active && <button type="button" className="taskBoardPropertiesGrip"
+							aria-label={`Reorder ${label}`} aria-keyshortcuts="ArrowUp ArrowDown" onKeyDown={(event) => {
+								const step = event.key === "ArrowUp" ? -1 : event.key === "ArrowDown" ? 1 : 0;
+								if (!step) return;
+								const other = selected[selected.findIndex((item) => item.key === key) + step]?.key;
+								if (!other || pinned.has(key) !== pinned.has(other)) return;
+								event.preventDefault();
+								onChange(visible.map((item) => item === key ? other : item === other ? key : item));
+							}}><GripVertical size={14} aria-hidden="true" /></button>}
+						<label>
+							<span className="taskBoardPropertiesIcon" style={{ color }} ref={(el) => { if (el) setIcon(el, icon || "list"); }} />
+							<span>{label}</span>
+							<input type="checkbox" checked={active} disabled={requireOne && active && visible.length === 1}
+								onChange={(event) => onChange(event.target.checked ? [...visible, key] : visible.filter((item) => item !== key))} />
+						</label>
+					</div>;
+				})}
+			</div>
 		</section>, doc.body);
 }
