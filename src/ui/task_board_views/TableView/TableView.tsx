@@ -273,12 +273,12 @@ const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndS
 		return preferred && column ? [{ ...column, label: tableViewData.columnStyles?.[key]?.label || column.label, preferred }] : [];
 	}), [visibleColumns, tableViewData.summaries, tableViewData.columnStyles, catalog]);
 	const hasSummaries = tableViewData.showTotals !== false && summaryColumns.length > 0;
-	const entries = useMemo(() => buildTableEntries(sortedTasks, groups, getCellValue, getDisplayValue, collapsed), [sortedTasks, groups, getCellValue, getDisplayValue, collapsed]);
+	const entries = useMemo(() => buildTableEntries(sortedTasks, groups, getCellValue, getDisplayValue, collapsed, tableViewData.groupDirections), [sortedTasks, groups, getCellValue, getDisplayValue, collapsed, tableViewData.groupDirections]);
 	// Include summaries for hidden rows and collapsed groups, regardless of the loaded row count.
 	const summaryEntries = useMemo(() => {
 		if (!hasSummaries || !groups.length) return [];
-		return collapsed.size ? buildTableEntries(sortedTasks, groups, getCellValue, getDisplayValue, new Set()) : entries;
-	}, [hasSummaries, groups, collapsed, entries, sortedTasks, getCellValue, getDisplayValue]);
+		return collapsed.size ? buildTableEntries(sortedTasks, groups, getCellValue, getDisplayValue, new Set(), tableViewData.groupDirections) : entries;
+	}, [hasSummaries, groups, collapsed, entries, sortedTasks, getCellValue, getDisplayValue, tableViewData.groupDirections]);
 	const visibleEntries = useMemo(() => entries.slice(0, rowLimit), [entries, rowLimit]);
 	const showGantt = tableViewData.showGantt ?? tableViewData.showTimeline ?? false;
 	const ganttWidth = ganttWidthDraft ?? clampGanttWidth(tableViewData.ganttWidthPercent);
@@ -693,7 +693,7 @@ const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndS
 	const exportTable = async (format: "csv" | "markdown") => {
 		const owner = tableContainerRef.current?.ownerDocument;
 		if (!owner?.defaultView) return;
-		const exportTasks = groups.length ? buildTableEntries(sortedTasks, groups, getCellValue, getDisplayValue, new Set())
+		const exportTasks = groups.length ? buildTableEntries(sortedTasks, groups, getCellValue, getDisplayValue, new Set(), tableViewData.groupDirections)
 			.flatMap((entry) => entry.kind === "task" ? [entry.row] : []) : sortedTasks;
 		const rows = [visibleColumns.map(columnLabel), ...exportTasks.map((task) => visibleColumns.map((key) => getDisplayValue(task, key)))];
 		const content = formatTableExport(rows, format);

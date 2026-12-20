@@ -46,71 +46,62 @@ export function getTaskCardFooterProperties(
 	globalSetting: globalSettingsData,
 	propertiesVisibleInUI: string[],
 ): TaskCardFooterPropertyValue[] {
-	return (globalSetting.taskProperties ?? [])
-		.map((property, index) => ({ property, index }))
-		.filter(
-			({ property }) =>
-				!NON_FOOTER_PROPERTIES.has(property.key) &&
-				propertiesVisibleInUI.includes(property.key),
-		)
-		.sort(
-			(first, second) =>
-				first.property.rank - second.property.rank ||
-				first.index - second.index,
-		)
-		.flatMap(({ property }) => {
-			const valueNtype = getTaskPropertyValue(
-				task,
-				property.key,
-				globalSetting,
-				true,
-			);
+	const configured = new Map((globalSetting.taskProperties ?? []).map((property) => [property.key, property]));
+	return [...new Set(propertiesVisibleInUI)].flatMap((key) => {
+		const property = configured.get(key);
+		if (!property || NON_FOOTER_PROPERTIES.has(key)) return [];
+		const valueNtype = getTaskPropertyValue(
+			task,
+			property.key,
+			globalSetting,
+			true,
+		);
 
-			if (valueNtype.propertyValue === undefined) return [];
-			if (property.key === DEFAULT_TASK_CACHE_KEYS.Recurrence && typeof valueNtype.propertyValue === "string") {
-				const suffix = task.recurrenceAnchor === "completion" ? " · After completion" : "";
-				return [{ property, value: describeRule(valueNtype.propertyValue) + suffix }];
-			}
+		if (valueNtype.propertyValue === undefined) return [];
+		if (property.key === DEFAULT_TASK_CACHE_KEYS.Recurrence && typeof valueNtype.propertyValue === "string") {
+			const suffix = task.recurrenceAnchor === "completion" ? " · After completion" : "";
+			return [{ property, value: describeRule(valueNtype.propertyValue) + suffix }];
+		}
 
-			if (
-				valueNtype.propertyType === PropertyTypeConfig.date ||
-				valueNtype.propertyType === PropertyTypeConfig.dateTime
-			) {
-				const dateValue = valueNtype.propertyValue;
-				if (typeof dateValue !== "number") return [];
-				if (globalSetting.dateHumanReadable) {
-					return [
-						{
-							property,
-							value: getHumanReadableDateString(
-								new Date(dateValue),
-							),
-						},
-					];
-				}
+		if (
+			valueNtype.propertyType === PropertyTypeConfig.date ||
+			valueNtype.propertyType === PropertyTypeConfig.dateTime
+		) {
+			const dateValue = valueNtype.propertyValue;
+			if (typeof dateValue !== "number") return [];
+			if (globalSetting.dateHumanReadable) {
 				return [
 					{
 						property,
-						value:
-							valueNtype.propertyType === PropertyTypeConfig.date
-								? formatDateStringAsPerSettings(
-										dateValue,
-										globalSetting.dateFormat,
-									)
-								: formatDateTimeAsPerSettings(
-										dateValue,
-										globalSetting.dateTimeFormat,
-									),
+						value: getHumanReadableDateString(
+							new Date(dateValue),
+						),
 					},
 				];
 			}
 			return [
 				{
 					property,
-					value: String(valueNtype.propertyValue),
+					value:
+						valueNtype.propertyType === PropertyTypeConfig.date
+							? formatDateStringAsPerSettings(
+									dateValue,
+									globalSetting.dateFormat,
+								)
+							: formatDateTimeAsPerSettings(
+									dateValue,
+									globalSetting.dateTimeFormat,
+								),
 				},
 			];
-		});
+		}
+		return [
+			{
+				property,
+				value: String(valueNtype.propertyValue),
+			},
+		];
+	});
 }
 
 function getPropertyLabel(

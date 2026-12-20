@@ -89,9 +89,9 @@ const ListView: React.FC<ListViewProps> = ({ plugin, currentView, tasks, toolbar
 	}, [readValue, settings, propertyTypes]);
 
 	const sorted = useMemo(() => sortTableRows([...tasks.Pending, ...tasks.Completed], rules, readValue), [tasks, rules, readValue]);
-	const entries = useMemo(() => buildTableEntries(sorted, groups, readValue, displayValue, collapsed)
+	const entries = useMemo(() => buildTableEntries(sorted, groups, readValue, displayValue, collapsed, config.groupDirections)
 		.map((entry) => ({ entry, key: entry.kind === "task" ? `task:${entry.row.id}` : `group:${entry.key}` })),
-	[sorted, groups, readValue, displayValue, collapsed]);
+	[sorted, groups, readValue, displayValue, collapsed, config.groupDirections]);
 
 	const offsets = useMemo(() => {
 		const positions = [0];

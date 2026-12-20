@@ -48,6 +48,7 @@ export function buildTableEntries<T>(
 	read: (row: T, column: string) => TableValue,
 	format: (row: T, column: string) => string,
 	collapsed: ReadonlySet<string>,
+	directions?: TableView["groupDirections"],
 ): TableEntry<T>[] {
 	const entries: TableEntry<T>[] = [];
 	function visit(items: readonly T[], path: [string, TableValue][]) {
@@ -63,7 +64,7 @@ export function buildTableEntries<T>(
 			if (bucket) bucket.push(row);
 			else buckets.set(key, [row]);
 		}
-		const ordered = [...buckets].sort(([a], [b]) => compareTableValues(a, b, false));
+		const ordered = [...buckets].sort(([a], [b]) => compareTableValues(a, b, directions?.[column] === "desc"));
 		for (const [value, bucket] of ordered) {
 			const nextPath: [string, TableValue][] = [...path, [column, value]];
 			const key = JSON.stringify(nextPath);

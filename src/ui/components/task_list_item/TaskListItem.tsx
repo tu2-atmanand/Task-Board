@@ -1,3 +1,4 @@
+import { TaskFocusProgress } from "../TaskFocusProgress.js";
 import React, { useId, useState } from "react";
 import { Notice, setIcon } from "obsidian";
 import type TaskBoard from "../../../../main.js";
@@ -97,11 +98,14 @@ const TaskListItem: React.FC<TaskListItemProps> = ({
 	const keys = DEFAULT_TASK_CACHE_KEYS;
 	const inline = variant === "inline";
 	const visibleKeys = new Set(propertiesVisibleInUI ?? getAllUIVisibleTaskProperties(settings.taskProperties));
-	const properties = settings.taskProperties
-		.filter((property) => inline
-			? !property.hidePropertyInNotesForInlineTasks && property.key !== keys.Status
-			: visibleKeys.has(property.key))
-		.sort((first, second) => first.rank - second.rank);
+	const configured = new Map(settings.taskProperties.map((property) => [property.key, property]));
+	const properties = inline
+		? settings.taskProperties.filter((property) => !property.hidePropertyInNotesForInlineTasks && property.key !== keys.Status)
+			.sort((first, second) => first.rank - second.rank)
+		: [...visibleKeys].flatMap((key) => {
+			const property = configured.get(key);
+			return property ? [property] : [];
+		});
 	const title = !inline || properties.some((property) => property.key === keys.Title)
 		? cleanTaskTitleLegacy(task, settings.usePipeToSeparateProperties, settings)
 		: "";
@@ -120,10 +124,16 @@ const TaskListItem: React.FC<TaskListItemProps> = ({
 	const lineTags = showTags ? uniqueTags(task.tags) : [];
 	const frontmatterTags = showTags ? uniqueTags(task.frontmatterTags) : [];
 	const displayProperties = getTaskListItemProperties(task, settings, properties);
-	const footer = displayProperties.length ? renderTaskCardFooter(
-		{ cardLoadingAnimation: false, propertiesVisibleInUI: [...visibleKeys] },
-		displayProperties, style, "span",
+	const footerOptions = { cardLoadingAnimation: false, propertiesVisibleInUI: [...visibleKeys] };
+	const tags = (lineTags.length > 0 || frontmatterTags.length > 0) ? (
+		<span className="taskBoardTaskListItem__tags" ref={(element) => {
+			if (element) renderTaskTagPills(element, lineTags, frontmatterTags, settings, style);
+		}} />
 	) : null;
+	const tagsIndex = properties.findIndex(({ key }) => key === keys.Tags);
+	const beforeTags = new Set(properties.slice(0, tagsIndex < 0 ? properties.length : tagsIndex).map(({ key }) => key));
+	const leading = displayProperties.filter(({ property }) => beforeTags.has(property.key));
+	const trailing = displayProperties.filter(({ property }) => !beforeTags.has(property.key));
 
 	const showSubtasks = !inline && (visibleKeys.has(keys.SubTasks) || visibleKeys.has(keys.SubTasksMinimized));
 	const showBlockers = !inline && (visibleKeys.has(keys.BlockedByTasks) || visibleKeys.has(keys.BlockedByTasksMinized));
@@ -245,12 +255,10 @@ const TaskListItem: React.FC<TaskListItemProps> = ({
 						{title}
 					</span>
 					<span className={`taskBoardTaskListItem__properties${settings.taskListPropertiesOnNewLine === false ? "" : " is-on-new-line"}`}>
-						{footer}
-						{(lineTags.length > 0 || frontmatterTags.length > 0) && (
-							<span className="taskBoardTaskListItem__tags" ref={(element) => {
-								if (element) renderTaskTagPills(element, lineTags, frontmatterTags, settings, style);
-							}} />
-						)}
+						{leading.length > 0 && renderTaskCardFooter(footerOptions, leading, style, "span")}
+						{tags}
+						{trailing.length > 0 && renderTaskCardFooter(footerOptions, trailing, style, "span")}
+						{!inline && isTaskNote && visibleKeys.has(keys.PomodoroProgress) && <TaskFocusProgress plugin={plugin} path={task.filePath} />}
 						{subtasks.length > 0 && (
 							<TaskProgress label={t("sub-tasks")} completed={completedSubtasks} total={subtasks.length}
 								expanded={subtasksOpen} controls={subtasksId}

@@ -69,6 +69,14 @@ export function TableToolbar(props: ToolbarProps) {
 	const updateRule = (index: number, update: Partial<TableSortRule>) =>
 		onConfig({ sortRules: rules.map((rule, i) => i === index ? { ...rule, ...update } : rule) });
 
+	const groupDirection = (column: string, label: string) => {
+		const descending = config.groupDirections?.[column] === "desc";
+		return <button type="button" aria-label={`${label}: ${descending ? "descending" : "ascending"}`}
+			onClick={() => onConfig({ groupDirections: { ...config.groupDirections, [column]: descending ? "asc" : "desc" } })}>
+			{descending ? <ArrowDown size={15} /> : <ArrowUp size={15} />}
+		</button>;
+	};
+
 	const showGantt = config.showGantt ?? config.showTimeline ?? false;
 	return (
 		<div className="taskBoardTableControls" ref={controlsRef}>
@@ -81,10 +89,12 @@ export function TableToolbar(props: ToolbarProps) {
 					<h3>Group &amp; sort</h3>
 					<div className="taskBoardTablePanelRow">Group by <DropDown label="Group by" value={groups[0] ?? ""}
 						options={[{ value: "", label: "No grouping" }, ...fieldOptions()]}
-						onChange={(key) => onConfig({ groupBy: key ? [key, ...groups.slice(1).filter((item) => item !== key)] : [] })} /></div>
+						onChange={(key) => onConfig({ groupBy: key ? [key, ...groups.slice(1).filter((item) => item !== key)] : [] })} />
+						{groups[0] && groupDirection(groups[0], "Group order")}</div>
 					{groups.length > 0 && <div className="taskBoardTablePanelRow">Subgroup by <DropDown label="Subgroup by" value={groups[1] ?? ""}
 						options={[{ value: "", label: "No subgroup" }, ...fieldOptions(columns.filter(({ key }) => key !== groups[0]))]}
-						onChange={(key) => onConfig({ groupBy: key ? [groups[0], key] : [groups[0]] })} /></div>}
+						onChange={(key) => onConfig({ groupBy: key ? [groups[0], key] : [groups[0]] })} />
+						{groups[1] && groupDirection(groups[1], "Subgroup order")}</div>}
 					<div className="taskBoardTablePanelDivider">Sort rules</div>
 					{rules.map((rule, index) => <div className="taskBoardTablePanelRow" key={index}>
 						<DropDown label={`Sort field ${index + 1}`} value={rule.column} onChange={(column) => updateRule(index, { column })}

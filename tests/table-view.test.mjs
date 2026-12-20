@@ -59,3 +59,20 @@ test("tracked time export and summaries preserve hours, minutes, and seconds", (
   assert.equal(formatTrackedTime(summarizeTableColumn(durations, (value) => value, "sum")), "1h 1m 8s");
   assert.equal(formatTrackedTime(0), "0s");
 });
+
+test("group and subgroup directions are independent, with missing values last", () => {
+  const grouped = [
+    { label: "Group 2", date: Date.UTC(2026, 0, 2) },
+    { label: "Group 10", date: Date.UTC(2026, 0, 2) },
+    { label: "Group 10", date: Date.UTC(2026, 0, 1) },
+    { label: "Group 10", date: "" },
+    { label: "", date: Date.UTC(2026, 0, 3) },
+  ];
+  const read = (row, key) => row[key];
+  const format = (row, key) => String(read(row, key));
+  const entries = buildTableEntries(grouped, ["label", "date"], read, format, new Set(), { label: "desc", date: "asc" });
+  assert.deepEqual(entries.filter(({ kind, depth }) => kind === "group" && depth === 0).map(({ label }) => label),
+    ["Group 10", "Group 2", "No value"]);
+  assert.deepEqual(entries.filter(({ kind, depth }) => kind === "group" && depth === 1).slice(0, 3).map(({ label }) => label),
+    [String(Date.UTC(2026, 0, 1)), String(Date.UTC(2026, 0, 2)), "No value"]);
+});
