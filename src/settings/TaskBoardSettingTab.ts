@@ -916,26 +916,40 @@ export class TaskBoardSettingTab extends PluginSettingTab {
 						items: [
 							{
 								name: "",
-								desc: createFragmentWithHTML(
-									t(
-										"name-of-the-file-folder-tag-for-filter-info",
-									) +
-										"<br/>" +
-										"<br/>" +
-										"In addition to the below properties, if your inline tasks are not getting scanned, then it might be due to the status is not configured in " +
-										`<span className="taskBoardSettingTabSettingDescLink" onClick={() => openAndHighlightSpecificSetting(this.plugin, "statuses")}> custom statuses setting.</span>` +
-										"<br/>" +
-										"<br/>" +
-										"And, also for task-note to be get scanned, it must have the tag identifier." +
-										"<br/>" +
-										"<br/>" +
-										"<b>" +
-										t("note") +
-										" :</b> " +
+								desc: (() => {
+									const description = createFragmentWithHTML(
 										t(
-											"name-of-the-file-folder-tag-for-filter-info-2",
+											"name-of-the-file-folder-tag-for-filter-info",
+										) +
+											"<br/><br/>" +
+											"In addition to the below properties, if your inline tasks are not getting scanned, then it might be due to the status is not configured in ",
+									);
+									const link = document.createElement("a");
+									// link.href = "#statuses";
+									link.textContent =
+										"custom statuses setting.";
+									link.addEventListener("click", (event) => {
+										event.preventDefault();
+										openAndHighlightSpecificSetting(
+											this.plugin,
+											"statuses",
+										);
+									});
+									description.appendChild(link);
+									description.appendChild(
+										createFragmentWithHTML(
+											"<br/><br/>" +
+												"And, for task-note to be get scanned, it must have the identifier tag in its frontmatter." +
+												"<br/><br/><b>" +
+												t("note") +
+												" :</b> " +
+												t(
+													"name-of-the-file-folder-tag-for-filter-info-2",
+												),
 										),
-								),
+									);
+									return description;
+								})(),
 								render: (setting) =>
 									this.renderFiltersForScanningContainer(
 										setting.settingEl,
