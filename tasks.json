@@ -1,7 +1,122 @@
 {
     "VaultName": "TemplateToDevelopPlugin",
-    "Modified_at": "2026-12-18T23:38",
+    "Modified_at": "2026-12-20T23:22",
     "Pending": {
+        "Operon/Docs/DOCS-049 Obsidian Tasks migration.md": [
+            {
+                "id": "2311",
+                "scheduledDate": 1779278400000,
+                "dueDate": 1780228800000,
+                "legacyId": "2311",
+                "status": " ",
+                "title": "- [ ] Draft release notes ⏳ 2026-05-20 📅 2026-05-31 🆔 2311",
+                "filePath": "Operon/Docs/DOCS-049 Obsidian Tasks migration.md",
+                "taskLocation": {
+                    "startLine": 23,
+                    "startCharIndex": 0,
+                    "endLine": 23,
+                    "endCharIndex": 60
+                }
+            },
+            {
+                "id": "2979749912",
+                "legacyId": "",
+                "status": " ",
+                "title": "- [ ] Draft release notes",
+                "filePath": "Operon/Docs/DOCS-049 Obsidian Tasks migration.md",
+                "taskLocation": {
+                    "startLine": 29,
+                    "startCharIndex": 0,
+                    "endLine": 29,
+                    "endCharIndex": 26
+                }
+            }
+        ],
+        "TaskNotes/2025-09-23T00_15.md": [
+            {
+                "id": 334,
+                "title": "Editing the title of this task note.",
+                "status": " ",
+                "priority": 1,
+                "tags": [
+                    "taskNote"
+                ],
+                "scheduledDate": 1764936000000,
+                "filePath": "TaskNotes/2025-09-23T00_15.md",
+                "assignee": "Marry",
+                "timeEntries": [
+                    {
+                        "totalTimeSpent": 3773
+                    },
+                    {
+                        "startTime": "2026-12-19T16:01:41.842Z",
+                        "endTime": "2026-12-19T17:04:35.586Z"
+                    }
+                ],
+                "legacyId": 334,
+                "body": [
+                    "- [ ] A small sub-task. [id:: 367] #working "
+                ],
+                "taskLocation": {
+                    "startLine": 1,
+                    "startCharIndex": 0,
+                    "endLine": 32,
+                    "endCharIndex": 7
+                }
+            }
+        ],
+        "Meta/Task_Board/Task_Notes/2026-02-09T09_38_20.md": [
+            {
+                "id": 604,
+                "title": "Pending:  Test the below things for the recurrence feature",
+                "status": "<",
+                "tags": [
+                    "taskNote"
+                ],
+                "time": "12:00 - 13:00",
+                "scheduledDate": 1796904000000,
+                "filePath": "Meta/Task_Board/Task_Notes/2026-02-09T09_38_20.md",
+                "recurrence": "DTSTART:20261201;FREQ=WEEKLY;INTERVAL=1;BYDAY=TU,TH,SA",
+                "assignee": "Marry",
+                "timeEntries": [
+                    {
+                        "totalTimeSpent": 12915
+                    },
+                    {
+                        "startTime": "2026-12-01T07:41:45.963Z",
+                        "endTime": "2026-12-01T07:42:09.011Z"
+                    },
+                    {
+                        "startTime": "2026-12-01T07:42:19.322Z",
+                        "endTime": "2026-12-01T08:01:03.075Z"
+                    },
+                    {
+                        "startTime": "2026-12-01T08:01:06.338Z",
+                        "endTime": "2026-12-01T08:06:59.537Z"
+                    },
+                    {
+                        "startTime": "2026-12-03T06:31:24.290Z",
+                        "endTime": "2026-12-03T07:34:46.706Z"
+                    },
+                    {
+                        "startTime": "2026-12-10T07:30:48.688Z",
+                        "endTime": "2026-12-10T09:37:43.360Z"
+                    }
+                ],
+                "recurrenceAnchor": "scheduled",
+                "legacyId": 604,
+                "body": [
+                    "- [ ] Use date-time value for the different dates and see if it correctly changes the time value on the date as well.",
+                    "- [ ] Allow user to select other date-type task properties other than just the Schedule and Completion."
+                ],
+                "taskLocation": {
+                    "startLine": 1,
+                    "startCharIndex": 0,
+                    "endLine": 55,
+                    "endCharIndex": 103
+                }
+            }
+        ],
         "Meta/Task_Board/Task_Notes/2026-12-11T19_48.md": [
             {
                 "id": 2329,
@@ -456,58 +571,6 @@
                 }
             }
         ],
-        "Meta/Task_Board/Task_Notes/2026-02-09T09_38_20.md": [
-            {
-                "id": 604,
-                "title": "Pending:  Test the below things for the recurrence feature",
-                "status": "<",
-                "tags": [
-                    "taskNote"
-                ],
-                "time": "12:00 - 13:00",
-                "scheduledDate": 1796904000000,
-                "filePath": "Meta/Task_Board/Task_Notes/2026-02-09T09_38_20.md",
-                "recurrence": "DTSTART:20261201;FREQ=WEEKLY;INTERVAL=1;BYDAY=TU,TH,SA",
-                "assignee": "Marry",
-                "timeEntries": [
-                    {
-                        "totalTimeSpent": 12915
-                    },
-                    {
-                        "startTime": "2026-12-01T07:41:45.963Z",
-                        "endTime": "2026-12-01T07:42:09.011Z"
-                    },
-                    {
-                        "startTime": "2026-12-01T07:42:19.322Z",
-                        "endTime": "2026-12-01T08:01:03.075Z"
-                    },
-                    {
-                        "startTime": "2026-12-01T08:01:06.338Z",
-                        "endTime": "2026-12-01T08:06:59.537Z"
-                    },
-                    {
-                        "startTime": "2026-12-03T06:31:24.290Z",
-                        "endTime": "2026-12-03T07:34:46.706Z"
-                    },
-                    {
-                        "startTime": "2026-12-10T07:30:48.688Z",
-                        "endTime": "2026-12-10T09:37:43.360Z"
-                    }
-                ],
-                "recurrenceAnchor": "scheduled",
-                "legacyId": 604,
-                "body": [
-                    "- [ ] Use date-time value for the different dates and see if it correctly changes the time value on the date as well.",
-                    "- [ ] Allow user to select other date-type task properties other than just the Schedule and Completion."
-                ],
-                "taskLocation": {
-                    "startLine": 1,
-                    "startCharIndex": 0,
-                    "endLine": 42,
-                    "endCharIndex": 103
-                }
-            }
-        ],
         "Meta/Task_Board/Task_Notes/2026-12-09T22_56.md": [
             {
                 "title": "This task-note should sync in the Google Calendar as an event.",
@@ -627,36 +690,6 @@
                     "startCharIndex": 0,
                     "endLine": 24,
                     "endCharIndex": 18
-                }
-            }
-        ],
-        "Operon/Docs/DOCS-049 Obsidian Tasks migration.md": [
-            {
-                "id": "2311",
-                "scheduledDate": 1779278400000,
-                "dueDate": 1780228800000,
-                "legacyId": "2311",
-                "status": "?",
-                "title": "- [?] Draft release notes ⏳ 2026-05-20 📅 2026-05-31 🆔 2311",
-                "filePath": "Operon/Docs/DOCS-049 Obsidian Tasks migration.md",
-                "taskLocation": {
-                    "startLine": 23,
-                    "startCharIndex": 0,
-                    "endLine": 23,
-                    "endCharIndex": 60
-                }
-            },
-            {
-                "id": "218327016",
-                "legacyId": "",
-                "status": " ",
-                "title": "- [ ] Draft release notes {{operonId:: {{operonId}}}} {{dateScheduled:: 2026-05-20}} {{dateDue:: 2026-05-31}}",
-                "filePath": "Operon/Docs/DOCS-049 Obsidian Tasks migration.md",
-                "taskLocation": {
-                    "startLine": 29,
-                    "startCharIndex": 0,
-                    "endLine": 29,
-                    "endCharIndex": 109
                 }
             }
         ],
@@ -906,30 +939,6 @@
                 }
             }
         ],
-        "TaskNotes/2025-09-23T00_15.md": [
-            {
-                "id": 334,
-                "title": "Editing the title of this task note.",
-                "status": " ",
-                "priority": 1,
-                "tags": [
-                    "taskNote"
-                ],
-                "scheduledDate": 1764936000000,
-                "filePath": "TaskNotes/2025-09-23T00_15.md",
-                "assignee": "Marry",
-                "legacyId": 334,
-                "body": [
-                    "- [ ] A small sub-task. [id:: 367] #working "
-                ],
-                "taskLocation": {
-                    "startLine": 1,
-                    "startCharIndex": 0,
-                    "endLine": 28,
-                    "endCharIndex": 7
-                }
-            }
-        ],
         "Meta/Task_Board/Task_Notes/2026-12-02T16_32.md": [
             {
                 "title": "This task-note should get auto-selected in the pomodoro when its time arrives",
@@ -1061,9 +1070,6 @@
                 "id": "383",
                 "scheduledDate": 1767096000000,
                 "dueDate": 1793880000000,
-                "blockedByTasks": [
-                    "397"
-                ],
                 "legacyId": "383",
                 "status": " ",
                 "title": "- [ ] A simple task in `doc 1`. updated ⏳ 2025-12-30 [id:: 383] 📅 2026-11-05 ⛔ 397",
@@ -1076,7 +1082,10 @@
                     "startCharIndex": 0,
                     "endLine": 3,
                     "endCharIndex": 30
-                }
+                },
+                "dependsOn": [
+                    "397"
+                ]
             }
         ],
         "A renamed folder/x/y/First note in Y.md": [
@@ -1160,9 +1169,6 @@
             {
                 "id": "240",
                 "scheduledDate": 1768564800000,
-                "blockedByTasks": [
-                    "335"
-                ],
                 "legacyId": "240",
                 "status": "<",
                 "title": "- [<] This is a task of yesterday, updated. #doc 🆔 240  [scheduled:: 2026-01-16] #*/seeding/* ⛔ 335",
@@ -1175,16 +1181,16 @@
                     "startCharIndex": 0,
                     "endLine": 3,
                     "endCharIndex": 101
-                }
+                },
+                "dependsOn": [
+                    "335"
+                ]
             }
         ],
         "Daily_Notes/2025-10-11.md": [
             {
                 "id": "330",
                 "scheduledDate": 1770724800000,
-                "blockedByTasks": [
-                    "331"
-                ],
                 "legacyId": "330",
                 "status": " ",
                 "title": "- [ ] 14:00-14:30 Task 2, updated again and again. [scheduled:: 2026-02-10]  [id:: 330]  [blockedByTasks:: 331]",
@@ -1194,7 +1200,10 @@
                     "startCharIndex": 0,
                     "endLine": 3,
                     "endCharIndex": 106
-                }
+                },
+                "dependsOn": [
+                    "331"
+                ]
             },
             {
                 "id": "392",
@@ -1444,10 +1453,6 @@
                 "startDate": 1800792000000,
                 "scheduledDate": 1771416000000,
                 "dueDate": 1777464000000,
-                "blockedByTasks": [
-                    "45",
-                    "268"
-                ],
                 "legacyId": "335",
                 "status": "?",
                 "title": "- [?] 22:06 - 23:06 This is a third task, edited. 🔽 [scheduled:: 2026-02-18] 🆔 335 [blockedByTasks:: 45, 268] [start:: 2027-01-24] #first #wip 🆔 7nxdna 📅 2026-04-29",
@@ -1461,15 +1466,16 @@
                     "startCharIndex": 0,
                     "endLine": 5,
                     "endCharIndex": 163
-                }
+                },
+                "dependsOn": [
+                    "45",
+                    "268"
+                ]
             },
             {
                 "priority": 1,
                 "id": "343",
                 "scheduledDate": 1771761600000,
-                "blockedByTasks": [
-                    "468"
-                ],
                 "legacyId": "343",
                 "status": "?",
                 "title": "- [?] 18:26 - 19:26 This task have time now and is scheduled for tomorrow. 🆔 343 🔺 [scheduled:: 2026-02-22]  ⛔ 468, 267",
@@ -1479,7 +1485,10 @@
                     "startCharIndex": 0,
                     "endLine": 6,
                     "endCharIndex": 121
-                }
+                },
+                "dependsOn": [
+                    "468"
+                ]
             }
         ],
         "Operon/Demo Workspace/Operon Basics Project.md": [
@@ -3892,9 +3901,6 @@
         ],
         "TaskBoard/Testing/Ticket-796.md": [
             {
-                "blockedByTasks": [
-                    "19"
-                ],
                 "id": "2346143466",
                 "legacyId": "",
                 "status": " ",
@@ -3908,7 +3914,10 @@
                     "startCharIndex": 0,
                     "endLine": 3,
                     "endCharIndex": 53
-                }
+                },
+                "dependsOn": [
+                    "19"
+                ]
             },
             {
                 "id": "19",
@@ -4373,9 +4382,6 @@
                 "createdDate": 1768046400000,
                 "startDate": 1768132800000,
                 "dueDate": 1779969600000,
-                "blockedByTasks": [
-                    "381⏳"
-                ],
                 "legacyId": "375",
                 "status": "<",
                 "title": "- [<] 17:30 - 18:30 Lets give a better name and lets make this task title a little longer to explain in the title itlself, updated. #pending [priority:: 2] (@09:01) [id:: 375] #first ⛔ 381⏳ 2026-01-12 🛫 2026-01-11 ➕ 2026-01-10 📅 2026-05-28",
@@ -4394,7 +4400,10 @@
                     "startCharIndex": 0,
                     "endLine": 11,
                     "endCharIndex": 33
-                }
+                },
+                "dependsOn": [
+                    "381⏳"
+                ]
             },
             {
                 "id": "389",
@@ -4565,9 +4574,6 @@
                 "startDate": 1766577600000,
                 "scheduledDate": 1779364800000,
                 "dueDate": 1766577600000,
-                "blockedByTasks": [
-                    "wgrv15"
-                ],
                 "legacyId": "2279",
                 "status": " ",
                 "title": "- [ ] This is a simple task I created through the calender of the Task Genius plugin. 🛫 2025-12-24  📅 2025-12-24  #Test ⏫ ⏳ 2026-05-21 ➕ 2026-05-20 🔁 every day ⛔ wgrv15 🏁 keep 🆔 2279",
@@ -4580,7 +4586,10 @@
                     "startCharIndex": 0,
                     "endLine": 2,
                     "endCharIndex": 187
-                }
+                },
+                "dependsOn": [
+                    "wgrv15"
+                ]
             }
         ],
         "Task/Testing Indentation.md": [
@@ -5389,7 +5398,6 @@
         "agent_sessions/session-ses_1a29.md": [],
         "A new note.qmd": [],
         "25100116f7.md": [],
-        "A temporary test.md": [],
-        "Operon/Docs/DOCS-049 Obsidian Tasks migration.md": []
+        "A temporary test.md": []
     }
 }
