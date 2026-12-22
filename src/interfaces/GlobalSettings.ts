@@ -128,6 +128,8 @@ export interface taskBoardFilesRegistryType {
 		filePath: string;
 		boardName: string;
 		boardDescription: string;
+		icon?: string;
+		iconColor?: string;
 	};
 }
 

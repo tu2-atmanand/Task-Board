@@ -1,7 +1,8 @@
+import { TaskBoardIcon } from "../../interfaces/Icons.js";
 // src/modals/BoardsExplorer.ts
 
 import { t } from "i18next";
-import { Modal, Notice } from "obsidian";
+import { Modal, Notice, setIcon } from "obsidian";
 import TaskBoard from "../../../main.js";
 import { taskBoardFilesRegistryType } from "../../interfaces/GlobalSettings.js";
 
@@ -130,6 +131,10 @@ export class BoardsExplorerModal extends Modal {
 				const cardHeader = card.createDiv({
 					cls: "boardsExplorerCardHeader",
 				});
+
+				const icon = cardHeader.createSpan({ cls: "boardsExplorerCardIcon" });
+				setIcon(icon, board.icon || TaskBoardIcon);
+				icon.style.color = board.iconColor ?? "";
 
 				cardHeader.createEl("h3", {
 					text: board.boardName,

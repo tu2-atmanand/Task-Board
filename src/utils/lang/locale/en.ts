@@ -1,4 +1,7 @@
 const en: Lang = {
+	"board-icon": "Board icon",
+	"board-icon-color": "Board icon color",
+	"board-config-save-failed": "Could not save board settings.",
 	"gantt-chart": "Gantt chart",
 	"gantt-start-property": "Start date property",
 	"gantt-end-property": "End date property",

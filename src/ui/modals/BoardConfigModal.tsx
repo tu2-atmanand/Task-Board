@@ -1,8 +1,11 @@
+import { openIconPickerModal, showIconPicker } from "./icon_picker/index.js";
+import { showColorPicker } from "./color_picker/ColorPickerModal.js";
+import { TaskBoardIcon } from "../../interfaces/Icons.js";
 import { DropDown } from "./drop_down/DropDown.js";
 import { priorityOptions, statusOption } from "./drop_down/TaskFieldOptions.js";
 // /src/modal/BoardConfigModal.tsx
 
-import { Modal, normalizePath, Notice } from "obsidian";
+import { Modal, normalizePath, Notice, Platform, setIcon } from "obsidian";
 import Sortable from "sortablejs";
 import { BrickWall, EyeIcon, EyeOffIcon, Network, SquareKanban, Table2, GripHorizontalIcon, Copy } from "lucide-react";
 import React, { useEffect, useRef, useState } from "react";
@@ -51,7 +54,8 @@ const ConfigModalContent: React.FC<ConfigModalProps> = ({
 			return [];
 		}
 	});
-	const [selectedViewIndex, setSelectedViewIndex] = useState<number>(currentViewIndex);
+	const [selectedViewIndex, setSelectedViewIndex] = useState<number>(allViewsData[currentViewIndex] ? currentViewIndex : -1);
+	const saving = useRef(false);
 	const [activeBoardData, setActiveBoardData] = useState<Board>(currentBoardData);
 	const [isAddColumnModalOpen, setIsAddColumnModalOpen] = useState(false);
 	const [inputValues, setInputValues] = useState<Record<string, string>>({});;
@@ -409,30 +413,14 @@ const ConfigModalContent: React.FC<ConfigModalProps> = ({
 	// Board Management - Function to handle configuring the board level filters
 	const handleConfigureBoardLevelFilters = () => {
 		const filterModal = new AdvancedFilterModal(
-			plugin, "board", currentBoardData.id, false, currentBoardData.name
+			plugin, "board", activeBoardData.id, false, activeBoardData.name, activeBoardData.boardFilters,
 		);
-
-		// Set initial filter state
-		if (currentBoardData.boardFilters) {
-			window.setTimeout(() => {
-				// Use type assertion to resolve non-null issues
-				// const filterState = filterModal.liveFilterState as Filter;
-				if (filterModal.advancedFilterComponent) {
-					filterModal.advancedFilterComponent.loadFilterState(currentBoardData.boardFilters);
-				}
-			}, 100);
-		}
 
 		// Set the close callback - mainly used for handling cancel actions
 		filterModal.filterCloseCallback = (filtersState) => {
-			if (filtersState) {
-				// Save the filter state to the board
-				let updatedcurrentBoardData = currentBoardData;
-				updatedcurrentBoardData.boardFilters = filtersState;
-				void plugin.taskBoardFileManager.saveBoard(updatedcurrentBoardData);
-
-				// Refresh the board view
-				eventEmitter.emit('REFRESH_BOARD');
+			if (filtersState && JSON.stringify(filtersState) !== JSON.stringify(activeBoardData.boardFilters)) {
+				setActiveBoardData((board) => ({ ...board, boardFilters: filtersState }));
+				setIsEdited(true);
 			}
 		};
 
@@ -510,31 +498,30 @@ const ConfigModalContent: React.FC<ConfigModalProps> = ({
 
 	// Board Management - Function to handle saving the complete board configuration by saving the updated board data to the file system and updating the current view with the new board data after saving.
 	const handleSave = async () => {
-		let boardToSave = { ...activeBoardData };
-		boardToSave.views = allViewsData;
-		// Sanitize the viewIndex to ensure the index numbers inside each view is correct.
-		boardToSave.views = boardToSave.views.map((view, index) => ({
-			...view,
-			viewIndex: index
-		}));
-
-		// Clamp lastViewIndex to ensure it's within valid range [0, views.length - 1]
-		if (boardToSave.views.length > 0) {
-			boardToSave.lastViewIndex = Math.max(0, Math.min(boardToSave.lastViewIndex, boardToSave.views.length - 1));
-		} else {
-			boardToSave.lastViewIndex = 0;
+		if (saving.current) return;
+		const draft = { ...activeBoardData, views: allViewsData };
+		if (JSON.stringify(draft) === JSON.stringify(currentBoardData)) {
+			setIsEdited(false);
+			onClose();
+			return;
 		}
-
-		if (boardToSave) {
-			await plugin.taskBoardFileManager.saveBoard(boardToSave);
+		const boardToSave = {
+			...draft,
+			views: draft.views.map((view, viewIndex) => ({ ...view, viewIndex })),
+			lastViewIndex: Math.max(0, Math.min(draft.lastViewIndex, draft.views.length - 1)),
+		};
+		saving.current = true;
+		try {
+			if (await plugin.taskBoardFileManager.forceSaveBoard(boardToSave)) onSave(boardToSave);
+			else new Notice(t("board-config-save-failed"));
+		} finally {
+			saving.current = false;
 		}
+	};
 
-		// Find and return the updated current view data
-		// const updatedCurrentBoard = allViewsData.find(view => view.id === currentBoardData.id);
-		// if (updatedCurrentBoard) {
-
-		onSave(boardToSave);
-		// }
+	const setAppearance = (field: "icon" | "iconColor", value: string) => {
+		setActiveBoardData((board) => ({ ...board, [field]: value || undefined }));
+		setIsEdited(true);
 	};
 
 	// --------------------------------------------------------------
@@ -654,6 +641,29 @@ const ConfigModalContent: React.FC<ConfigModalProps> = ({
 										setIsEdited(true);
 									}}
 								/>
+							</div>
+							<div className="boardConfigModalMainContent-Active-Body-InputItems">
+								<div className="boardConfigModalSettingName">{t("board-icon")}</div>
+								<div className="taskBoardAppearanceControls">
+									<button type="button" aria-label={t("board-icon")} style={{ color: activeBoardData.iconColor }}
+										ref={(element) => { if (element) setIcon(element, activeBoardData.icon || TaskBoardIcon); }}
+										onClick={(event) => {
+											const options = {
+												value: activeBoardData.icon ?? "", title: t("board-icon"),
+												onSelect: (value: string) => setAppearance("icon", value),
+												onClear: () => setAppearance("icon", ""),
+											};
+											if (Platform.isMobile) openIconPickerModal(plugin.app, options);
+											else showIconPicker(event.currentTarget, options);
+										}} />
+									<button type="button" aria-label={t("board-icon-color")} style={{ color: activeBoardData.iconColor }}
+										ref={(element) => { if (element) setIcon(element, "palette"); }}
+										onClick={(event) => showColorPicker(event.currentTarget, {
+											value: activeBoardData.iconColor ?? "", outputFormat: "rgb",
+											onSelect: (value) => setAppearance("iconColor", value),
+											onClear: () => setAppearance("iconColor", ""),
+										})} />
+								</div>
 							</div>
 							<div className="boardConfigModalMainContent-Active-Body-InputItems">
 								<div className="boardConfigModalMainContent-Active-Body-boardNameTag">

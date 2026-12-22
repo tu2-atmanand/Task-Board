@@ -46,3 +46,32 @@ test("rapid saves write the latest table configuration in order and keep other v
   assert.deepEqual(written, [board, latest]);
   assert.deepEqual(await manager.loadBoardUsingID(board.id), latest);
 });
+
+test("saving an appearance updates the board file and ribbon registry without reordering boards", async () => {
+  const registry = {
+    other: { boardId: "other", filePath: "Other.taskboard" },
+    planning: { boardId: "planning", filePath: "Planning.taskboard", boardName: "Planning", boardDescription: "" },
+  };
+  const written = [];
+  let settingsWrites = 0;
+  const plugin = {
+    app: { vault: { adapter: { write: async (_, json) => written.push(JSON.parse(json)) } } },
+    settings: { data: { taskBoardFilesRegistry: registry } },
+    saveSettings: async () => { settingsWrites++; },
+  };
+  const manager = new TaskBoardFileManager(plugin);
+  await manager.initializeFileRegistry();
+  const board = { id: "planning", name: "Planning", icon: "calendar", iconColor: "#8c42d2", views: [] };
+  assert.equal(await manager.saveBoard(board), true);
+  assert.deepEqual(written[0], board);
+  assert.equal(registry.planning.icon, "calendar");
+  assert.equal(registry.planning.iconColor, "#8c42d2");
+  assert.deepEqual(Object.keys(registry), ["other", "planning"]);
+  assert.equal(settingsWrites, 1);
+  assert.equal(await manager.saveBoard(board), true);
+  assert.equal(settingsWrites, 1);
+  assert.equal(await manager.saveBoard({ ...board, icon: undefined, iconColor: undefined }), true);
+  assert.equal(registry.planning.icon, undefined);
+  assert.equal(registry.planning.iconColor, undefined);
+  assert.equal(settingsWrites, 2);
+});

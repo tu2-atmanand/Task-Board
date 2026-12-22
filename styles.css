@@ -9618,8 +9618,8 @@ li[data-task=b]>p>input:checked {
 
 .boardsExplorerCardHeader {
 	display: flex;
-	flex-direction: column;
-	gap: 0.25rem;
+	align-items: center;
+	gap: 0.45rem;
 }
 
 .boardsExplorerCardTitle {
@@ -10841,7 +10841,7 @@ li[data-task=b]>p>input:checked {
 }
 
 .taskBoardTableTaskRow:hover,
-.taskBoardTableTaskRow[data-hovered],
+.taskBoardTableTaskRow.is-linked-hover,
 .taskBoardTableTaskRow:focus-within {
 	--tb-table-row: color-mix(in srgb, var(--tb-table-accent) 7%, var(--tb-table-surface));
 }
@@ -11127,7 +11127,7 @@ li[data-task=b]>p>input:checked {
 
 .taskBoardGanttRow.is-task { cursor: crosshair; touch-action: pan-y; user-select: none; }
 .taskBoardGanttRow.is-task:hover,
-.taskBoardGanttRow[data-hovered] { background: color-mix(in srgb, var(--tb-table-accent) 7%, transparent); }
+.taskBoardGanttRow.is-linked-hover { background: color-mix(in srgb, var(--tb-table-accent) 7%, transparent); }
 .taskBoardGanttRow.is-group { background: var(--tb-table-muted-surface); }
 
 .taskBoardGanttBar {
@@ -14242,3 +14242,6 @@ button.taskBoardCalendarSlotAction {
 	margin: 0 0.45em;
 	vertical-align: middle;
 }
+
+.taskBoardAppearanceControls { display: flex; gap: 6px; }
+.boardsExplorerCardIcon { display: inline-flex; flex: none; }
