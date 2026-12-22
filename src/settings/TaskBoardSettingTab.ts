@@ -1,3 +1,4 @@
+import { DEFAULT_SETTINGS } from "../interfaces/GlobalSettings.js";
 import { validActivityUsername } from "../utils/task_note/TaskNoteActivity.js";
 import { googleCalendarSettings } from "../services/google_calendar/GoogleCalendarSettings.js";
 import {
@@ -602,18 +603,21 @@ export class TaskBoardSettingTab extends PluginSettingTab {
 														);
 												});
 										})
-										.addColorPicker((color) =>
-											color
-												.setValue(
-													this.globalSettings
-														.activityUserColor,
-												)
-												.onChange((value) => {
-													this.globalSettings.activityUserColor =
-														value;
-													void this.saveSettings();
-												}),
-										);
+										.addButton((button) => {
+											button.setIcon("palette").setTooltip(t("choose-color"));
+											button.buttonEl.style.color = this.globalSettings.activityUserColor;
+											const updateColor = (value: string) => {
+												this.globalSettings.activityUserColor = value;
+												button.buttonEl.style.color = value;
+												void this.saveSettings();
+											};
+											button.onClick(() => showColorPicker(button.buttonEl, {
+												value: this.globalSettings.activityUserColor,
+												outputFormat: "hex",
+												onSelect: updateColor,
+												onClear: () => updateColor(DEFAULT_SETTINGS.data.activityUserColor),
+											}));
+										});
 								},
 							},
 						],

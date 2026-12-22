@@ -12,9 +12,6 @@ export type GanttRow = { key: string; kind: "group"; label: string }
 
 interface Props {
 	rows: GanttRow[];
-	hoveredTask: string | null;
-	onHoverTask: (key: string) => void;
-	onLeaveTask: (key: string) => void;
 	paneId: string;
 	tableRef: React.RefObject<HTMLDivElement>;
 	fields: Fields;
@@ -41,7 +38,7 @@ const dateLabel = new Intl.DateTimeFormat(undefined, { ...utc, dateStyle: "mediu
 const arrow = ({ x, y }: { x: number; y: number }) => `M ${x - 4} ${y - 3} L ${x} ${y} L ${x - 4} ${y + 3}`;
 const formatDay = (day: number) => dateLabel.format(day * GANTT_DAY_MS);
 
-export function TableGantt({ rows, paneId, tableRef, fields, today, disabled, onLink, onSchedule, onOpenEditor, onTaskMenu, hoveredTask, onHoverTask, onLeaveTask }: Props) {
+export function TableGantt({ rows, paneId, tableRef, fields, today, disabled, onLink, onSchedule, onOpenEditor, onTaskMenu }: Props) {
 	const [days, setDays] = useState(() => initialDayWindow(today));
 	const [width, setWidth] = useState(GANTT_DAY_WIDTH);
 	const [size, setSize] = useState({ header: 48, total: 0, rows: [] as number[] });
@@ -335,8 +332,7 @@ export function TableGantt({ rows, paneId, tableRef, fields, today, disabled, on
 					const detail = dateProperty ? `${dateProperty.name}: ${dateText}` : dateText;
 					const tooltipVisible = tooltipReady && !active && !link && tooltip?.key === row.key;
 					return <div key={row.key} className="taskBoardGanttRow is-task" style={{ height }}
-						data-hovered={hoveredTask === row.key ? "" : undefined}
-						onPointerEnter={() => onHoverTask(row.key)} onPointerLeave={() => onLeaveTask(row.key)}
+						data-linked-row={row.key}
 						onPointerDown={(event) => startDrag(event, row.key, saved)} onPointerMove={updateDrag}
 						onPointerUp={(event) => endDrag(event, row.task)} onPointerCancel={(event) => cancelDrag(event.pointerId)}
 						onLostPointerCapture={(event) => cancelDrag(event.pointerId)} onDoubleClick={(event) => { if (!(event.target as Element).closest("button")) onOpenEditor(row.task); }}>

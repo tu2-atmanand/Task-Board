@@ -266,6 +266,8 @@ export type Board = {
 	revision: number;
 	name: string;
 	description?: string;
+	icon?: string;
+	iconColor?: string;
 
 	views: TaskBoardViewType[];
 	lastViewIndex: number;

@@ -3,7 +3,7 @@ import { orderTableColumns } from "./TableView/TableModel.js";
 import { activeTaskInstance } from "../../utils/task_note/TaskNoteUtils.js";
 // src/components/TaskBoardViewContainer.tsx
 
-import { CirclePlus, RefreshCcw, Search, SearchX, Filter, Settings, EllipsisVertical, List, Network, BrickWall, SquareKanban, Save, PanelLeft, ChevronDownIcon, CalendarDays, Inbox as InboxIcon, Table2, ListIcon, PanelLeftClose } from 'lucide-react';
+import { CirclePlus, RefreshCcw, Search, SearchX, Filter, EllipsisVertical, List, Network, BrickWall, SquareKanban, Save, PanelLeft, ChevronDownIcon, CalendarDays, Inbox as InboxIcon, Table2, ListIcon, PanelLeftClose } from 'lucide-react';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { debounce, Platform, Menu, WorkspaceLeaf, Notice, Component } from "obsidian";
 import { t } from 'i18next';
@@ -27,7 +27,7 @@ import KanbanBoardView from './KanbanView/KanbanBoardView.js';
 import ListView from './ListView/ListView.js';
 import MapView from './MapView/MapView.js';
 
-const TaskBoardViewContainer: React.FC<{ plugin: TaskBoard, currentBoardData: Board, currentLeaf: WorkspaceLeaf | undefined, viewId: string }> = ({ plugin, currentBoardData, currentLeaf, viewId }) => {
+const TaskBoardViewContainer: React.FC<{ plugin: TaskBoard, currentBoardData: Board, currentLeaf: WorkspaceLeaf | undefined, viewId: string, onConfigurationContext?: (board: Board, index: number, saveMap: () => Promise<void>) => void }> = ({ plugin, currentBoardData, currentLeaf, viewId, onConfigurationContext }) => {
 	const [boardData, setCurrentBoardData] = useState<Board>(currentBoardData);
 	const [currentViewIndex, setCurrentViewIndex] = useState<number>(() => {
 		// Clamp lastViewIndex to valid range [0, views.length - 1] or default to 0
@@ -251,7 +251,12 @@ const TaskBoardViewContainer: React.FC<{ plugin: TaskBoard, currentBoardData: Bo
 
 	// Register all the EMITE event listeners
 	useEffect(() => {
-		const refreshBoardListener = () => {
+		const refreshBoardListener = (updated?: Board) => {
+			if (updated) {
+				if (updated.id !== currentBoardData.id) return;
+				setCurrentBoardData(updated);
+				setCurrentViewIndex(updated.lastViewIndex);
+			}
 			setHardRefreshCount((prev) => prev + 1);
 		}
 
@@ -323,6 +328,15 @@ const TaskBoardViewContainer: React.FC<{ plugin: TaskBoard, currentBoardData: Bo
 			// sleep(100);
 		}
 	}
+
+	useEffect(() => {
+		onConfigurationContext?.(boardData, currentViewIndex, saveMapViewIfNeeded);
+	}, [onConfigurationContext, boardData, currentViewIndex, saveMapViewIfNeeded]);
+
+	const openConfiguration = () => {
+		void saveMapViewIfNeeded();
+		openBoardConfigModal(plugin, boardData, currentViewIndex, (updated) => eventEmitter.emit("REFRESH_BOARD", updated));
+	};
 
 	const refreshBoardButton = useCallback(async () => {
 		await plugin.realTimeScanner.processAllUpdatedFiles(); //.then(() => console.log("Finished processing all updated files."));
@@ -703,15 +717,7 @@ const TaskBoardViewContainer: React.FC<{ plugin: TaskBoard, currentBoardData: Bo
 			item.setTitle(t("open-board-configuration-modal"));
 			item.setIcon("settings");
 			item.onClick(() => {
-				openBoardConfigModal(plugin, boardData, currentViewIndex, (updatedBoard: Board) => {
-					// handleUpdateBoards(plugin, updatedBoards, setCurrentBoardData)
-					setCurrentBoardData(updatedBoard);
-
-					window.setTimeout(() => {
-						eventEmitter.emit("REFRESH_BOARD");
-					}, 100);
-				}
-				)
+				openConfiguration();
 			});
 		});
 		sortMenu.addItem((item) => {
@@ -955,13 +961,7 @@ const TaskBoardViewContainer: React.FC<{ plugin: TaskBoard, currentBoardData: Bo
 			<div className="taskBoardViewContainer noViews">
 				<div className="loadingContainer">
 					<p>{t("no-views-in-board")}</p>
-					<button onClick={() => openBoardConfigModal(plugin, boardData, currentViewIndex, (updatedBoard: Board) => {
-						setCurrentBoardData(updatedBoard);
-
-						window.setTimeout(() => {
-							eventEmitter.emit("REFRESH_BOARD");
-						}, 100);
-					})}>
+					<button onClick={openConfiguration}>
 						{t("open-board-configure-modal")}
 					</button>
 				</div>
@@ -1227,22 +1227,6 @@ const TaskBoardViewContainer: React.FC<{ plugin: TaskBoard, currentBoardData: Bo
 									<Filter size={18} />
 								</button>
 
-								<button
-									className={`ConfigureBtn ${(isSmallWidthScreen || Platform.isMobile) ? "taskBoardViewHeaderHideElements" : ""}`}
-									aria-label={t("board-configure-button")}
-									onClick={() =>
-										openBoardConfigModal(plugin, boardData, currentViewIndex, (updatedBoard: Board) => {
-											// handleUpdateBoards(plugin, updatedBoards, setCurrentBoardData)
-											setCurrentBoardData(updatedBoard);
-
-											window.setTimeout(() => {
-												eventEmitter.emit("REFRESH_BOARD");
-											}, 100);
-										}
-										)}
-								>
-									<Settings size={18} />
-								</button>
 
 								{/* <button className="taskboardActionshBtn" aria-label={t("task-board-actions-button")} onClick={handleOpenTaskBoardActionsModal}><Bot size={20} /></button> */}
 

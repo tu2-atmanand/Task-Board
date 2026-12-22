@@ -414,7 +414,18 @@ export default class TaskBoardFileManager {
 			const previousWrite = this.boardWrites.get(filepathLocal);
 			const write = (previousWrite ?? Promise.resolve()).catch(() => undefined).then(async () => {
 				const saved = await this.saveBoardToDisk(filepathLocal, updatedBoardData);
-				if (saved) this.recentBoardsData[filepathLocal] = updatedBoardData;
+				if (saved) {
+					this.recentBoardsData[filepathLocal] = updatedBoardData;
+					const entry = this.taskBoardFilesRegistry[updatedBoardData.id];
+					if (entry && (entry.icon !== updatedBoardData.icon || entry.iconColor !== updatedBoardData.iconColor
+						|| entry.boardName !== updatedBoardData.name || entry.boardDescription !== (updatedBoardData.description ?? ""))) {
+						entry.icon = updatedBoardData.icon;
+						entry.iconColor = updatedBoardData.iconColor;
+						entry.boardName = updatedBoardData.name;
+						entry.boardDescription = updatedBoardData.description ?? "";
+						await this.plugin.saveSettings();
+					}
+				}
 				return saved;
 			});
 			this.boardWrites.set(filepathLocal, write);
@@ -565,6 +576,8 @@ export default class TaskBoardFileManager {
 				filePath: filePath,
 				boardName: boardData?.name || "",
 				boardDescription: boardData?.description || "",
+				icon: boardData?.icon,
+				iconColor: boardData?.iconColor,
 			};
 
 			this.plugin.settings.data.taskBoardFilesRegistry = {
@@ -925,6 +938,8 @@ export default class TaskBoardFileManager {
 					filePath: filepath,
 					boardName: boardData.name,
 					boardDescription: boardData.description ?? "",
+					icon: boardData.icon,
+					iconColor: boardData.iconColor,
 				};
 			}
 		}
