@@ -221,18 +221,16 @@ export class TaskBoardView extends ItemView {
 	 * an in-active leaf is brough to life.
 	 */
 	async onOpen() {
-		if (Platform.isMobile) {
-			this.addAction(RefreshIcon, t("refresh-board-button"), async () => {
-				const fileStackString = this.app.loadLocalStorage(PENDING_SCAN_FILE_STACK);
-				const parsedData: unknown = JSON.parse(fileStackString as string);
-				const fileStack = fileStackString ? parsedData as string[] : null;
+		this.addAction(RefreshIcon, t("refresh-board-button"), async () => {
+			const fileStackString = this.app.loadLocalStorage(PENDING_SCAN_FILE_STACK);
+			const parsedData: unknown = JSON.parse(fileStackString as string);
+			const fileStack = fileStackString ? parsedData as string[] : null;
 
-				if (fileStack && fileStack.length > 0) {
-					await this.plugin.realTimeScanner.processAllUpdatedFiles();
-				}
-				eventEmitter.emit("REFRESH_BOARD");
-			}).addClass("taskboardRefreshBtn");
-		}
+			if (fileStack && fileStack.length > 0) {
+				await this.plugin.realTimeScanner.processAllUpdatedFiles();
+			}
+			eventEmitter.emit("REFRESH_BOARD");
+		}).addClass("taskboardRefreshBtn");
 
 		this.addAction("settings", t("board-configure-button"), () => {
 			const context = this.configuration;
@@ -281,7 +279,7 @@ export class TaskBoardView extends ItemView {
 
 	private renderBoard(currentBoardData: Board) {
 		this.applyBoardAppearance(currentBoardData);
-		this.configuration = { board: currentBoardData, index: currentBoardData.lastViewIndex, saveMap: async () => {} };
+		this.configuration = { board: currentBoardData, index: currentBoardData.lastViewIndex, saveMap: async () => { } };
 		this.root ??= createRoot(this.containerEl.children[1]);
 		this.root.render(
 			<StrictMode>
