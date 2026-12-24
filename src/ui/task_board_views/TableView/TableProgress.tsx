@@ -8,7 +8,7 @@ export function TableProgress({ total, completed, width }: TableProgressValue & 
 	const segments = Array.from({ length: total }, (_, index) => index);
 	const ring = total * 9 - 3 > width - 20;
 	return <span className="taskBoardTableProgress" role="progressbar" aria-label={label}
-		aria-valuemin={0} aria-valuemax={total} aria-valuenow={completed} title={label}>
+		aria-valuemin={0} aria-valuemax={total} aria-valuenow={completed}>
 		{ring ? <svg viewBox="0 0 24 24" width={24} height={24} aria-hidden="true">
 			<circle cx={12} cy={12} r={9} pathLength={total} strokeDasharray={total > 1 ? ".78 .22" : undefined} />
 			{completed > 0 && <g className="is-complete">

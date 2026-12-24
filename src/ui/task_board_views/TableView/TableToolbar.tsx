@@ -17,16 +17,20 @@ const ganttColors = [
 	{ value: "tag", label: "Tag color" },
 ] as const;
 
-interface ToolbarProps {
-	ganttDates: { key: string; name: string }[];
+interface ArrangeProps {
 	columns: TableColumn[];
 	rules: TableSortRule[];
 	groups: string[];
 	config: TableView;
 	onConfig: (updates: Partial<TableView>) => void;
+}
+
+type ToolbarProps = ArrangeProps & ({ arrangeOnly: true } | {
+	arrangeOnly?: false;
+	ganttDates: { key: string; name: string }[];
 	onExport: (format: "csv" | "markdown") => void;
 	canExport: boolean;
-}
+});
 
 type Panel = "arrange" | "display" | "export";
 
@@ -65,22 +69,32 @@ export function TableToolbar(props: ToolbarProps) {
 	const updateRule = (index: number, update: Partial<TableSortRule>) =>
 		onConfig({ sortRules: rules.map((rule, i) => i === index ? { ...rule, ...update } : rule) });
 
+	const groupDirection = (column: string, label: string) => {
+		const descending = config.groupDirections?.[column] === "desc";
+		return <button type="button" aria-label={`${label}: ${descending ? "descending" : "ascending"}`}
+			onClick={() => onConfig({ groupDirections: { ...config.groupDirections, [column]: descending ? "asc" : "desc" } })}>
+			{descending ? <ArrowDown size={15} /> : <ArrowUp size={15} />}
+		</button>;
+	};
+
 	const showGantt = config.showGantt ?? config.showTimeline ?? false;
 	return (
 		<div className="taskBoardTableControls" ref={controlsRef}>
-			<button type="button" className="taskBoardViewHeaderOptionsBtn" aria-label="Display options" aria-expanded={panel === "display"} onClick={(event) => toggle(event, "display")}><SlidersHorizontal size={15} /></button>
+			{!props.arrangeOnly && <button type="button" className="taskBoardViewHeaderOptionsBtn" aria-label="Display options" aria-expanded={panel === "display"} onClick={(event) => toggle(event, "display")}><SlidersHorizontal size={15} /></button>}
 			<button type="button" aria-label="Group and sort" aria-expanded={panel === "arrange"} className={`taskBoardViewHeaderOptionsBtn${groups.length || rules.length ? " is-active" : ""}`} onClick={(event) => toggle(event, "arrange")}><ArrowDownUp size={15} /></button>
-			<button type="button" className="taskBoardViewHeaderOptionsBtn" aria-label="Export table" aria-expanded={panel === "export"} onClick={(event) => toggle(event, "export")}><Download size={15} /></button>
-			<button type="button" aria-label="Gantt chart" aria-pressed={showGantt} className={`taskBoardViewHeaderOptionsBtn${showGantt ? " is-active" : ""}`} onClick={() => { setPanel(null); onConfig({ showGantt: !showGantt, showTimeline: undefined }); }}><GanttChartSquare size={15} /></button>
+			{!props.arrangeOnly && <button type="button" className="taskBoardViewHeaderOptionsBtn" aria-label="Export table" aria-expanded={panel === "export"} onClick={(event) => toggle(event, "export")}><Download size={15} /></button>}
+			{!props.arrangeOnly && <button type="button" aria-label="Gantt chart" aria-pressed={showGantt} className={`taskBoardViewHeaderOptionsBtn${showGantt ? " is-active" : ""}`} onClick={() => { setPanel(null); onConfig({ showGantt: !showGantt, showTimeline: undefined }); }}><GanttChartSquare size={15} /></button>}
 			{panel && <section className="taskBoardTablePanel" aria-label={panel === "arrange" ? "Grouping and sorting" : panel}>
 				{panel === "arrange" && <>
 					<h3>Group &amp; sort</h3>
 					<div className="taskBoardTablePanelRow">Group by <DropDown label="Group by" value={groups[0] ?? ""}
 						options={[{ value: "", label: "No grouping" }, ...fieldOptions()]}
-						onChange={(key) => onConfig({ groupBy: key ? [key, ...groups.slice(1).filter((item) => item !== key)] : [] })} /></div>
+						onChange={(key) => onConfig({ groupBy: key ? [key, ...groups.slice(1).filter((item) => item !== key)] : [] })} />
+						{groups[0] && groupDirection(groups[0], "Group order")}</div>
 					{groups.length > 0 && <div className="taskBoardTablePanelRow">Subgroup by <DropDown label="Subgroup by" value={groups[1] ?? ""}
 						options={[{ value: "", label: "No subgroup" }, ...fieldOptions(columns.filter(({ key }) => key !== groups[0]))]}
-						onChange={(key) => onConfig({ groupBy: key ? [groups[0], key] : [groups[0]] })} /></div>}
+						onChange={(key) => onConfig({ groupBy: key ? [groups[0], key] : [groups[0]] })} />
+						{groups[1] && groupDirection(groups[1], "Subgroup order")}</div>}
 					<div className="taskBoardTablePanelDivider">Sort rules</div>
 					{rules.map((rule, index) => <div className="taskBoardTablePanelRow" key={index}>
 						<DropDown label={`Sort field ${index + 1}`} value={rule.column} onChange={(column) => updateRule(index, { column })}
@@ -94,7 +108,7 @@ export function TableToolbar(props: ToolbarProps) {
 						options={fieldOptions(columns.filter(({ key }) => !rules.some((rule) => rule.column === key)))}
 						onChange={(column) => onConfig({ sortRules: [...rules, { column, direction: "asc" }] })} disabled={rules.length >= columns.length} /></div>
 				</>}
-				{panel === "display" && <>
+				{!props.arrangeOnly && panel === "display" && <>
 					<h3>Display options</h3>
 					{([
 						["wrapText", "Wrap cell text", config.wrapText !== false],
@@ -113,7 +127,7 @@ export function TableToolbar(props: ToolbarProps) {
 							onChange={(value) => onConfig({ ganttColorMode: ganttColors.find(({ value: mode }) => mode === value)?.value })} />
 					</div>
 				</>}
-				{panel === "export" && <>
+				{!props.arrangeOnly && panel === "export" && <>
 					<h3>Export filtered tasks</h3>
 					<button type="button" disabled={!props.canExport} onClick={() => { props.onExport("csv"); setPanel(null); }}>Download CSV</button>
 					<button type="button" disabled={!props.canExport} onClick={() => { props.onExport("markdown"); setPanel(null); }}>Copy Markdown table</button>

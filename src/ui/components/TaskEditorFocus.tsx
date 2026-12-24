@@ -31,10 +31,10 @@ export function TaskEditorFocus({ plugin, path }: { plugin: TaskBoard; path: str
    <span>{remainingLabel}</span>
   </div>
   <button type="button" className="clickable-icon" aria-label={paused ? "Resume focus" : "Pause focus"}
-   title={paused ? "Resume focus" : "Pause focus"} disabled={busy} onClick={toggle}>
+   disabled={busy} onClick={toggle}>
    {paused ? <Play size={16} aria-hidden="true" /> : <Pause size={16} aria-hidden="true" />}
   </button>
-  <button type="button" className="clickable-icon" aria-label="Stop focus" title="Stop focus" disabled={busy}
+  <button type="button" className="clickable-icon" aria-label="Stop focus" disabled={busy}
    onClick={() => { void sessions?.active(path)?.stop(); }}><Square size={16} aria-hidden="true" /></button>
  </section>;
 }

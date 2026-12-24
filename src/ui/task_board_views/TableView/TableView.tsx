@@ -1,6 +1,7 @@
+import { bindLinkedRowHover } from "./LinkedRowHover.js";
 import { openReminderPicker } from "../../modals/reminder_picker/ReminderPicker.js";
 import { showTaskContextMenu } from "../../menus/TaskContextMenu.js";
-import React, { memo, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import React, { memo, useCallback, useEffect, useLayoutEffect, useId, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { TFile, Notice, setIcon } from "obsidian";
 import Sortable from "sortablejs";
@@ -43,7 +44,7 @@ import { getTableColumns, getVisibleTableColumns, setTableColumnVisible } from "
 import { buildTableHeaderMenu } from "./TableHeaderMenu.js";
 import { RecurrencePicker } from "../../../core/managers/Recurrence/Picker.js";
 import { describeRule } from "../../../core/managers/Recurrence/Rule.js";
-import { renderTaskTagPills } from "../../components/task_card/TaskCardHeader.js";
+import { renderTaskTagPills } from "../../components/TaskTagPills.js";
 import { compareTwoTags } from "../../../core/algorithms/ScanningFilterer.js";
 import { isTaskCompleted, isTaskLine } from "../../../utils/CheckBoxUtils.js";
 import { TableProgress, type TableProgressValue } from "./TableProgress.js";
@@ -106,8 +107,7 @@ const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndS
 	const today = localToday();
 	const [tableViewData, setTableViewData] = useState(currentView.tableView ?? EMPTY_CONFIG);
 	const ganttPaneId = useId();
-	const [hoveredTask, setHoveredTask] = useState<string | null>(null);
-	const leaveTask = (key: string) => setHoveredTask((current) => current === key ? null : current);
+	const splitRef = useRef<HTMLDivElement>(null);
 	const [ganttWidthDraft, setGanttWidthDraft] = useState<number | null>(null);
 	const [rowLimit, setRowLimit] = useState(INITIAL_ROW_COUNT);
 	const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
@@ -273,12 +273,12 @@ const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndS
 		return preferred && column ? [{ ...column, label: tableViewData.columnStyles?.[key]?.label || column.label, preferred }] : [];
 	}), [visibleColumns, tableViewData.summaries, tableViewData.columnStyles, catalog]);
 	const hasSummaries = tableViewData.showTotals !== false && summaryColumns.length > 0;
-	const entries = useMemo(() => buildTableEntries(sortedTasks, groups, getCellValue, getDisplayValue, collapsed), [sortedTasks, groups, getCellValue, getDisplayValue, collapsed]);
+	const entries = useMemo(() => buildTableEntries(sortedTasks, groups, getCellValue, getDisplayValue, collapsed, tableViewData.groupDirections), [sortedTasks, groups, getCellValue, getDisplayValue, collapsed, tableViewData.groupDirections]);
 	// Include summaries for hidden rows and collapsed groups, regardless of the loaded row count.
 	const summaryEntries = useMemo(() => {
 		if (!hasSummaries || !groups.length) return [];
-		return collapsed.size ? buildTableEntries(sortedTasks, groups, getCellValue, getDisplayValue, new Set()) : entries;
-	}, [hasSummaries, groups, collapsed, entries, sortedTasks, getCellValue, getDisplayValue]);
+		return collapsed.size ? buildTableEntries(sortedTasks, groups, getCellValue, getDisplayValue, new Set(), tableViewData.groupDirections) : entries;
+	}, [hasSummaries, groups, collapsed, entries, sortedTasks, getCellValue, getDisplayValue, tableViewData.groupDirections]);
 	const visibleEntries = useMemo(() => entries.slice(0, rowLimit), [entries, rowLimit]);
 	const showGantt = tableViewData.showGantt ?? tableViewData.showTimeline ?? false;
 	const ganttWidth = ganttWidthDraft ?? clampGanttWidth(tableViewData.ganttWidthPercent);
@@ -303,6 +303,10 @@ const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndS
 		key: taskRowKey(entry.row), task: entry.row, kind: "task", label: getDisplayValue(entry.row, "title"), completed: finished.has(entry.row), color: getGanttColor(entry.row),
 	} : { key: `${entry.kind}:${entry.key}`, label: entry.label, kind: entry.kind }) : [],
 		[showGantt, visibleEntries, getDisplayValue, finished, getGanttColor]);
+	useLayoutEffect(() => {
+		if (showGantt && splitRef.current) return bindLinkedRowHover(splitRef.current);
+	}, [showGantt, ganttRows]);
+
 	const completedCount = filteredAndSearchedTasks.Completed.length;
 
 	useEffect(() => {
@@ -693,7 +697,7 @@ const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndS
 	const exportTable = async (format: "csv" | "markdown") => {
 		const owner = tableContainerRef.current?.ownerDocument;
 		if (!owner?.defaultView) return;
-		const exportTasks = groups.length ? buildTableEntries(sortedTasks, groups, getCellValue, getDisplayValue, new Set())
+		const exportTasks = groups.length ? buildTableEntries(sortedTasks, groups, getCellValue, getDisplayValue, new Set(), tableViewData.groupDirections)
 			.flatMap((entry) => entry.kind === "task" ? [entry.row] : []) : sortedTasks;
 		const rows = [visibleColumns.map(columnLabel), ...exportTasks.map((task) => visibleColumns.map((key) => getDisplayValue(task, key)))];
 		const content = formatTableExport(rows, format);
@@ -795,7 +799,7 @@ const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndS
 		<div className={`taskBoardTableView${tableViewData.wrapText === false ? " taskBoardTableView--noWrap" : ""}${tableViewData.compact ? " taskBoardTableView--compact" : ""}${tableViewData.striped ? " taskBoardTableView--striped" : ""}`}>
 			{toolbarHost && createPortal(<TableToolbar ganttDates={ganttDates} columns={columns} config={tableViewData} rules={sortRules} groups={groups}
 				onConfig={updateTableViewData} canExport={sortedTasks.length > 0} onExport={(format) => void exportTable(format)} />, toolbarHost)}
-			<div className={`taskBoardTableSplit${showGantt ? " has-gantt" : ""}`}
+			<div ref={splitRef} className={`taskBoardTableSplit${showGantt ? " has-gantt" : ""}`}
 				style={{ "--tb-gantt-pane-width": `${ganttWidth}%` } as React.CSSProperties}>
 				<div className="taskBoardTableViewScrollContainer" ref={tableContainerRef} onScroll={(event) => loadNearBottom(event.currentTarget)}>
 					<table className="taskBoardTable" data-pinned="" aria-label={currentView.viewName || "Tasks"} style={{ width: dataWidth + SERIAL_COLUMN_WIDTH }}>
@@ -858,9 +862,7 @@ const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndS
 								const rowNumber = ++serial;
 								const tagColor = usesTagColor ? getTagColor(task) : undefined;
 								const key = taskRowKey(task);
-								return <tr key={key} className="taskBoardTableTaskRow" data-hovered={showGantt && hoveredTask === key ? "" : undefined}
-									onPointerEnter={() => { if (showGantt) setHoveredTask(key); }}
-									onPointerLeave={() => { if (showGantt) leaveTask(key); }} onDoubleClick={(event) => {
+								return <tr key={key} className="taskBoardTableTaskRow" data-linked-row={showGantt ? key : undefined} onDoubleClick={(event) => {
 									const target = event.target as HTMLElement;
 									if (!target.closest("button, input, select, textarea, a, .taskBoardTableEditor")) openEditor(task);
 								}}>
@@ -917,7 +919,7 @@ const TableView: React.FC<TableViewProps> = ({ plugin, currentView, filteredAndS
 				{showGantt && <>
 					<GanttDivider width={ganttWidth} paneId={ganttPaneId} onPreview={setGanttWidthDraft}
 						onCommit={(ganttWidthPercent) => updateTableViewData({ ganttWidthPercent })} />
-					<TableGantt rows={ganttRows} hoveredTask={hoveredTask} onHoverTask={setHoveredTask} onLeaveTask={leaveTask} paneId={ganttPaneId} tableRef={tableContainerRef} fields={ganttFields}
+					<TableGantt rows={ganttRows} paneId={ganttPaneId} tableRef={tableContainerRef} fields={ganttFields}
 						today={today} disabled={!!savingTask} onLink={(source, target) => {
 							setSavingTask(target);
 							void addTaskDependency(plugin, source, target)

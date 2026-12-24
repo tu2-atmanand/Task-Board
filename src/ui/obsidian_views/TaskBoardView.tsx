@@ -1,6 +1,6 @@
 // src/views/TaskBoardView.tsx
 
-import { ItemView, Platform, WorkspaceLeaf, ViewStateResult, Notice, Menu, TFolder, TFile } from "obsidian";
+import { ItemView, Platform, WorkspaceLeaf, ViewStateResult, Notice, Menu, TFolder, TFile, setIcon, getIcon } from "obsidian";
 import { Root, createRoot } from "react-dom/client";
 import { StrictMode } from "react";
 import { t } from "i18next";
@@ -12,7 +12,7 @@ import { TaskBoardIcon, funnelIcon, ScanVaultIcon, RefreshIcon } from "../../int
 import { bugReporterManagerInsatance } from "../../core/managers/BugReporter.js";
 import { revealFileFolderInExplorer } from "../../services/CommunityPlugins.js";
 import { eventEmitter } from "../../services/EventEmitter.js";
-import { openScanVaultModal, openBoardsExplorerModal } from "../modals/OpenModals.js";
+import { openScanVaultModal, openBoardsExplorerModal, openBoardConfigModal } from "../modals/OpenModals.js";
 import { generateRandomStringId } from "../../utils/TaskItemUtils.js";
 
 export class TaskBoardView extends ItemView {
@@ -21,6 +21,18 @@ export class TaskBoardView extends ItemView {
 	root: Root | null = null;
 	private currentFilePath: string = "";
 	boardName: string = "No Board Loaded";
+	private configuration?: { board: Board; index: number; saveMap: () => Promise<void> };
+
+	private applyBoardAppearance(board: Board) {
+		this.boardName = board.name || "Unnamed Board";
+		this.icon = board.icon && getIcon(board.icon) ? board.icon : TaskBoardIcon;
+		const target = this.leaf.tabHeaderInnerIconEl;
+		if (target) {
+			setIcon(target, this.icon);
+			target.style.color = board.iconColor ?? "";
+		}
+	}
+
 
 	constructor(plugin: TaskBoard, leaf: WorkspaceLeaf) {
 		super(leaf);
@@ -209,18 +221,25 @@ export class TaskBoardView extends ItemView {
 	 * an in-active leaf is brough to life.
 	 */
 	async onOpen() {
-		if (Platform.isMobile) {
-			this.addAction(RefreshIcon, t("refresh-board-button"), async () => {
-				const fileStackString = this.app.loadLocalStorage(PENDING_SCAN_FILE_STACK);
-				const parsedData: unknown = JSON.parse(fileStackString as string);
-				const fileStack = fileStackString ? parsedData as string[] : null;
+		this.addAction(RefreshIcon, t("refresh-board-button"), async () => {
+			const fileStackString = this.app.loadLocalStorage(PENDING_SCAN_FILE_STACK);
+			const parsedData: unknown = JSON.parse(fileStackString as string);
+			const fileStack = fileStackString ? parsedData as string[] : null;
 
-				if (fileStack && fileStack.length > 0) {
-					await this.plugin.realTimeScanner.processAllUpdatedFiles();
-				}
-				eventEmitter.emit("REFRESH_BOARD");
-			}).addClass("taskboardRefreshBtn");
-		}
+			if (fileStack && fileStack.length > 0) {
+				await this.plugin.realTimeScanner.processAllUpdatedFiles();
+			}
+			eventEmitter.emit("REFRESH_BOARD");
+		}).addClass("taskboardRefreshBtn");
+
+		this.addAction("settings", t("board-configure-button"), () => {
+			const context = this.configuration;
+			if (!context) return;
+			void context.saveMap();
+			openBoardConfigModal(this.plugin, context.board, context.index, (updated) => {
+				eventEmitter.emit("REFRESH_BOARD", updated);
+			});
+		}).addClass("taskboardConfigureBtn");
 
 		const mandatoryScanSignal = this.app.loadLocalStorage(MANDATORY_SCAN_KEY) === "true";
 
@@ -259,13 +278,19 @@ export class TaskBoardView extends ItemView {
 	// }
 
 	private renderBoard(currentBoardData: Board) {
-		this.boardName = currentBoardData.name || "Unnamed Board";
-		this.root = createRoot(this.containerEl.children[1]);
+		this.applyBoardAppearance(currentBoardData);
+		this.configuration = { board: currentBoardData, index: currentBoardData.lastViewIndex, saveMap: async () => { } };
+		this.root ??= createRoot(this.containerEl.children[1]);
 		this.root.render(
 			<StrictMode>
 				<TaskBoardViewContainer
 					plugin={this.plugin}
+					key={currentBoardData.id}
 					currentBoardData={currentBoardData}
+					onConfigurationContext={(board, index, saveMap) => {
+						if (this.configuration?.board.icon !== board.icon || this.configuration?.board.iconColor !== board.iconColor || this.configuration?.board.name !== board.name) this.applyBoardAppearance(board);
+						this.configuration = { board, index, saveMap };
+					}}
 					currentLeaf={this.leaf}
 					viewId=""
 				/>
@@ -461,6 +486,8 @@ export class TaskBoardView extends ItemView {
 	async onClose() {
 		// Clean up when view is closed
 		this.root?.unmount();
+		this.root = null;
+		this.configuration = undefined;
 		// onUnloadSave(this.plugin);
 	}
 }

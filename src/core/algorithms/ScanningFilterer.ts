@@ -264,7 +264,7 @@ export function checkFolderFilters(
  * @param plugin The main plugin instance.
  * @param file The file to scan.
  * @param scanFilters The filters to apply.
- * @returns True if the file and its front-matter match the filters for scanning, false otherwise.
+ * @returns True if the file and its front-matter match the vault filter, false otherwise.
  */
 export function scanFilterForFilesNFoldersNFrontmatter(
 	plugin: TaskBoard,

@@ -296,7 +296,7 @@ export class SettingsManager {
 		this.reloadNoticeAlreadyShown = false;
 	}
 
-	// Function to render the "Filters for scanning" tab content
+	// Function to render the "Vault filter" tab content
 	private renderGeneralSettingsTab(contentEl: HTMLElement) {
 		// contentEl.createEl("p", {
 		// 	text: t("general-settings-section-description"),
@@ -316,7 +316,7 @@ export class SettingsManager {
 		} = this.globalSettings;
 
 		new Setting(contentEl)
-			.setName(t("filters-for-scanning"))
+			.setName(t("vault-filter"))
 			.setDesc(
 				createFragmentWithHTML(
 					t("name-of-the-file-folder-tag-for-filter-info") +

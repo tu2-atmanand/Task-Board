@@ -419,15 +419,20 @@ export default class TaskBoard extends Plugin {
 					menu.addSeparator();
 				}
 
+				const addBoardItem = (label: string, board: typeof registryValues[number] | undefined, onClick: () => void) => {
+					menu.addItem((item) => {
+						item.setTitle(label).setIcon(board?.icon || TaskBoardIcon).onClick(onClick);
+						if (board?.iconColor) {
+							item.titleEl.parentElement?.querySelector<HTMLElement>(".menu-item-icon")?.style.setProperty("color", board.iconColor);
+						}
+					});
+				};
 				if (showBoards) {
-					for (const board of registryValues) {
-						menu.addItem((item) => item.setTitle(board.boardName).setIcon(TaskBoardIcon).onClick(() => openBoard(board.filePath)));
-					}
+					for (const board of registryValues) addBoardItem(board.boardName, board, () => openBoard(board.filePath));
 				} else {
-					const label = action === RibbonIconActions.lastBoard || action === RibbonIconActions.allBoardsMenu
-						? registryValues[0]?.boardName || t("open-task-board")
-						: t("boards-explorer");
-					menu.addItem((item) => item.setTitle(label).setIcon(TaskBoardIcon).onClick(openDefault));
+					const board = action === RibbonIconActions.lastBoard || action === RibbonIconActions.allBoardsMenu
+						? registryValues[0] : undefined;
+					addBoardItem(board?.boardName || (action === RibbonIconActions.boardsExplorer ? t("boards-explorer") : t("open-task-board")), board, openDefault);
 				}
 				menu.showAtMouseEvent(evt);
 			},

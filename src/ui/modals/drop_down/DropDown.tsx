@@ -133,7 +133,7 @@ export function DropDown({ label, value, options, onChange, placeholder, classNa
 			}}>
 			{options.map((option, index) => <React.Fragment key={option.value}>
 				{option.group && option.group !== options[index - 1]?.group && <div className="tbDropDownGroup" role="presentation">{option.group}</div>}
-				<button type="button" role="option" tabIndex={-1} aria-selected={option.value === value} disabled={option.disabled} title={option.title}
+				<button type="button" role="option" tabIndex={-1} aria-selected={option.value === value} disabled={option.disabled} aria-label={option.title}
 					className="tbDropDownOption" onClick={() => { close(); onChange(option.value); }}>{option.label}</button>
 			</React.Fragment>)}
 		</div>, portalHost)}

@@ -157,6 +157,12 @@ export interface MapView {
 }
 
 export type TableSortRule = { column: string; direction: "asc" | "desc" };
+export interface ListViewConfig {
+	groupBy?: string[];
+	groupDirections?: Record<string, TableSortRule["direction"]>;
+	sortRules?: TableSortRule[];
+}
+
 export type TableSummary = "count" | "sum" | "average" | "min" | "max";
 
 export type TablePriorityDisplay = "icon" | "emoji" | "icon-name" | "emoji-name" | "name";
@@ -171,6 +177,7 @@ export interface TableView {
 	sortDirection?: "asc" | "desc";
 	sortRules?: TableSortRule[];
 	groupBy?: string[];
+	groupDirections?: Record<string, TableSortRule["direction"]>;
 	summaries?: Record<string, TableSummary>;
 	showTotals?: boolean;
 	wrapText?: boolean;
@@ -224,6 +231,7 @@ export interface TaskBoardViewType {
 	 * All configurations specific to the table view
 	 */
 	tableView?: TableView;
+	listView?: ListViewConfig;
 
 	/**
 	 * All configurations specific to the map view
@@ -258,6 +266,8 @@ export type Board = {
 	revision: number;
 	name: string;
 	description?: string;
+	icon?: string;
+	iconColor?: string;
 
 	views: TaskBoardViewType[];
 	lastViewIndex: number;

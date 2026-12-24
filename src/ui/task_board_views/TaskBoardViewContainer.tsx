@@ -1,12 +1,14 @@
+import { BoardPropertiesPopover, type BoardComponentOption } from "./BoardPropertiesPopover.js";
+import { orderTableColumns } from "./TableView/TableModel.js";
 import { activeTaskInstance } from "../../utils/task_note/TaskNoteUtils.js";
 // src/components/TaskBoardViewContainer.tsx
 
-import { CirclePlus, RefreshCcw, Search, SearchX, Filter, Settings, EllipsisVertical, List, Network, BrickWall, SquareKanban, Save, PanelLeft, ChevronDownIcon, CalendarDays, Inbox as InboxIcon, Table2, ListIcon, PanelLeftClose } from 'lucide-react';
+import { CirclePlus, RefreshCcw, Search, SearchX, Filter, EllipsisVertical, List, Network, BrickWall, SquareKanban, Save, PanelLeft, ChevronDownIcon, CalendarDays, Inbox as InboxIcon, Table2, ListIcon, PanelLeftClose } from 'lucide-react';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { debounce, Platform, Menu, WorkspaceLeaf, Notice, Component } from "obsidian";
 import { t } from 'i18next';
 import TaskBoard from '../../../main.js';
-import { AdvancedFilter, Board, TableView as TableViewConfig, TaskBoardViewType } from '../../interfaces/BoardConfigs.js';
+import { AdvancedFilter, Board, ListViewConfig, TableView as TableViewConfig, TaskBoardViewType } from '../../interfaces/BoardConfigs.js';
 import { DEFAULT_DATE_FORMAT } from '../../interfaces/Constants.js';
 import { DEFAULT_TASK_CACHE_KEYS, getAllUIVisibleTaskProperties, viewTypeNames, viewsPanelPropertiesToShow } from '../../interfaces/Enums.js';
 import { funnelIcon, ScanVaultIcon, TASK_PROPERTIES_TO_ICON_MAPPING } from '../../interfaces/Icons.js';
@@ -17,7 +19,7 @@ import { openBoardConfigModal, openAddNewTaskModal, openScanVaultModal } from '.
 import { loadTasksAndMerge } from '../../utils/JsonFileOperations.js';
 import { AdvancedFilterModal } from '../components/advanced_filterer/index.js';
 import { AdvancedFilterPopover } from '../components/advanced_filterer/Popover.js';
-import { getTableColumns, getVisibleTableColumns, setTableColumnVisible } from './TableView/TableColumns.js';
+import { getTableColumns, getVisibleTableColumns } from './TableView/TableColumns.js';
 import TableView from './TableView/TableView.js';
 import InboxView from './InboxView/InboxView.js';
 import CalendarView from './CalendarView/CalendarView.js';
@@ -25,7 +27,7 @@ import KanbanBoardView from './KanbanView/KanbanBoardView.js';
 import ListView from './ListView/ListView.js';
 import MapView from './MapView/MapView.js';
 
-const TaskBoardViewContainer: React.FC<{ plugin: TaskBoard, currentBoardData: Board, currentLeaf: WorkspaceLeaf | undefined, viewId: string }> = ({ plugin, currentBoardData, currentLeaf, viewId }) => {
+const TaskBoardViewContainer: React.FC<{ plugin: TaskBoard, currentBoardData: Board, currentLeaf: WorkspaceLeaf | undefined, viewId: string, onConfigurationContext?: (board: Board, index: number, saveMap: () => Promise<void>) => void }> = ({ plugin, currentBoardData, currentLeaf, viewId, onConfigurationContext }) => {
 	const [boardData, setCurrentBoardData] = useState<Board>(currentBoardData);
 	const [currentViewIndex, setCurrentViewIndex] = useState<number>(() => {
 		// Clamp lastViewIndex to valid range [0, views.length - 1] or default to 0
@@ -249,7 +251,12 @@ const TaskBoardViewContainer: React.FC<{ plugin: TaskBoard, currentBoardData: Bo
 
 	// Register all the EMITE event listeners
 	useEffect(() => {
-		const refreshBoardListener = () => {
+		const refreshBoardListener = (updated?: Board) => {
+			if (updated) {
+				if (updated.id !== currentBoardData.id) return;
+				setCurrentBoardData(updated);
+				setCurrentViewIndex(updated.lastViewIndex);
+			}
 			setHardRefreshCount((prev) => prev + 1);
 		}
 
@@ -321,6 +328,15 @@ const TaskBoardViewContainer: React.FC<{ plugin: TaskBoard, currentBoardData: Bo
 			// sleep(100);
 		}
 	}
+
+	useEffect(() => {
+		onConfigurationContext?.(boardData, currentViewIndex, saveMapViewIfNeeded);
+	}, [onConfigurationContext, boardData, currentViewIndex, saveMapViewIfNeeded]);
+
+	const openConfiguration = () => {
+		void saveMapViewIfNeeded();
+		openBoardConfigModal(plugin, boardData, currentViewIndex, (updated) => eventEmitter.emit("REFRESH_BOARD", updated));
+	};
 
 	const refreshBoardButton = useCallback(async () => {
 		await plugin.realTimeScanner.processAllUpdatedFiles(); //.then(() => console.log("Finished processing all updated files."));
@@ -527,295 +543,65 @@ const TaskBoardViewContainer: React.FC<{ plugin: TaskBoard, currentBoardData: Bo
 		return currentView?.propertiesVisibleInUI ?? getAllUIVisibleTaskProperties(plugin.settings.data.taskProperties);
 	}
 
-	function setVisibleProperties(visibleProperties: string[]): void {
-		if (!boardData?.views?.[currentViewIndex]) return;
+	const [propertyAnchor, setPropertyAnchor] = useState<HTMLButtonElement | null>(null);
+	const closeProperties = useCallback(() => setPropertyAnchor(null), []);
+	useEffect(closeProperties, [currentView?.viewId, boardData?.id, closeProperties]);
 
-		const updatedViews = [...boardData.views];
-		const updatedView = {
-			...updatedViews[currentViewIndex],
-			propertiesVisibleInUI: visibleProperties,
-		};
-		updatedViews[currentViewIndex] = updatedView;
-		const updatedBoard = { ...boardData, views: updatedViews };
-		setCurrentBoardData(updatedBoard);
-		setCurrentView(updatedView);
-		void plugin.taskBoardFileManager.saveBoard(updatedBoard);
-		eventEmitter.emit("REFRESH_BOARD");
-	}
-
-	function togglePropertyNameInSettings(propertyName: string): void {
-		const visibleProperties = getVisibleProperties();
-		const nextProperties = visibleProperties.includes(propertyName)
-			? visibleProperties.filter((property) => property !== propertyName)
-			: [...visibleProperties, propertyName];
-
-		if (propertyName === DEFAULT_TASK_CACHE_KEYS.SubTasks) {
-			const index = nextProperties.indexOf(DEFAULT_TASK_CACHE_KEYS.SubTasksMinimized);
-			if (index !== -1) nextProperties.splice(index, 1);
-		} else if (propertyName === DEFAULT_TASK_CACHE_KEYS.SubTasksMinimized) {
-			const index = nextProperties.indexOf(DEFAULT_TASK_CACHE_KEYS.SubTasks);
-			if (index !== -1) nextProperties.splice(index, 1);
-		} else if (propertyName === DEFAULT_TASK_CACHE_KEYS.Description) {
-			const index = nextProperties.indexOf(DEFAULT_TASK_CACHE_KEYS.DescriptionMinimized);
-			if (index !== -1) nextProperties.splice(index, 1);
-		} else if (propertyName === DEFAULT_TASK_CACHE_KEYS.DescriptionMinimized) {
-			const index = nextProperties.indexOf(DEFAULT_TASK_CACHE_KEYS.Description);
-			if (index !== -1) nextProperties.splice(index, 1);
-		} else if (propertyName === DEFAULT_TASK_CACHE_KEYS.Checkbox) {
-			const index = nextProperties.indexOf(DEFAULT_TASK_CACHE_KEYS.CheckboxIcon);
-			if (index !== -1) nextProperties.splice(index, 1);
-		} else if (propertyName === DEFAULT_TASK_CACHE_KEYS.CheckboxIcon) {
-			const index = nextProperties.indexOf(DEFAULT_TASK_CACHE_KEYS.Checkbox);
-			if (index !== -1) nextProperties.splice(index, 1);
-		}
-
-		setVisibleProperties(nextProperties);
-	}
-
-	function handlePropertiesBtnClick(event: React.MouseEvent<HTMLButtonElement>) {
+	function handlePropertiesBtnClick(anchor: HTMLButtonElement) {
 		void saveMapViewIfNeeded();
+		setPropertyAnchor((previous) => previous === anchor ? null : anchor);
+	}
 
-		const propertyMenu = new Menu();
-
-		if (currentView?.viewType === viewTypeNames.table) {
-			const properties = plugin.settings.data.taskProperties;
-			const columns = getTableColumns(properties);
-			const visible = getVisibleTableColumns(currentView, properties, columns.map(({ key }) => key));
-			for (const { key, label } of columns) {
-				const checked = visible.includes(key);
-				propertyMenu.addItem((item) => item.setTitle(currentView.tableView?.columnStyles?.[key]?.label || label)
-					.setChecked(checked).setDisabled(checked && visible.length === 1)
-					.onClick(() => {
-						const next = setTableColumnVisible(currentView, properties, key, !checked);
-						handleTableConfigChange(next.tableView, next.propertiesVisibleInUI);
-					}));
-			}
-			propertyMenu.showAtMouseEvent(event.nativeEvent);
-			return;
-		}
-
-		propertyMenu.addItem((item) => {
-			item.setTitle(t("components"));
-			item.setIsLabel(true);
-		});
-
-		propertyMenu.addItem((item) => {
-			item.setTitle(t("checkbox"));
-			const subTasksMenu = item.setSubmenu()
-
-			subTasksMenu.addItem((item) => {
-				item.setTitle(t("normal"))
-				item.onClick(() => {
-					togglePropertyNameInSettings(DEFAULT_TASK_CACHE_KEYS.Checkbox);
-
-				})
-				item.setChecked(getVisibleProperties().includes(DEFAULT_TASK_CACHE_KEYS.Checkbox));
-			});
-
-			subTasksMenu.addItem((item) => {
-				item.setTitle(t("icon"))
-				item.onClick(() => {
-					togglePropertyNameInSettings(DEFAULT_TASK_CACHE_KEYS.CheckboxIcon);
-
-				})
-				item.setChecked(getVisibleProperties().includes(DEFAULT_TASK_CACHE_KEYS.CheckboxIcon));
-			});
-
-			subTasksMenu.addItem((item) => {
-				item.setTitle(t("hidden"))
-				item.onClick(() => {
-					setVisibleProperties(getVisibleProperties().filter((property) =>
-						property !== DEFAULT_TASK_CACHE_KEYS.Checkbox &&
-						property !== DEFAULT_TASK_CACHE_KEYS.CheckboxIcon));
-				})
-				item.setChecked(!getVisibleProperties().includes(DEFAULT_TASK_CACHE_KEYS.Checkbox) && !getVisibleProperties().includes(DEFAULT_TASK_CACHE_KEYS.CheckboxIcon));
-			});
-		});
-
-		propertyMenu.addItem((item) => {
-			item.setTitle(t("sub-tasks"));
-			const subTasksMenu = item.setSubmenu()
-
-			subTasksMenu.addItem((item) => {
-				item.setTitle(t("visible"))
-				item.onClick(() => {
-					togglePropertyNameInSettings(DEFAULT_TASK_CACHE_KEYS.SubTasks);
-
-				})
-				item.setChecked(getVisibleProperties().includes(DEFAULT_TASK_CACHE_KEYS.SubTasks));
-			});
-
-			subTasksMenu.addItem((item) => {
-				item.setTitle(t("minimized"))
-				item.onClick(() => {
-					togglePropertyNameInSettings(DEFAULT_TASK_CACHE_KEYS.SubTasksMinimized);
-
-				})
-				item.setChecked(getVisibleProperties().includes(DEFAULT_TASK_CACHE_KEYS.SubTasksMinimized));
-			});
-
-			subTasksMenu.addItem((item) => {
-				item.setTitle(t("hidden"))
-				item.onClick(() => {
-					setVisibleProperties(getVisibleProperties().filter((property) =>
-						property !== DEFAULT_TASK_CACHE_KEYS.SubTasks &&
-						property !== DEFAULT_TASK_CACHE_KEYS.SubTasksMinimized));
-				})
-				item.setChecked(!getVisibleProperties().includes(DEFAULT_TASK_CACHE_KEYS.SubTasks) && !getVisibleProperties().includes(DEFAULT_TASK_CACHE_KEYS.SubTasksMinimized));
-			});
-		});
-
-		propertyMenu.addItem((item) => {
-			item.setTitle(t("blocked-by-tasks"));
-			const subTasksMenu = item.setSubmenu()
-
-			subTasksMenu.addItem((item) => {
-				item.setTitle(t("visible"))
-				item.onClick(() => {
-					togglePropertyNameInSettings(DEFAULT_TASK_CACHE_KEYS.BlockedByTasks);
-
-				})
-				item.setChecked(getVisibleProperties().includes(DEFAULT_TASK_CACHE_KEYS.BlockedByTasks));
-			});
-
-			subTasksMenu.addItem((item) => {
-				item.setTitle(t("minimized"))
-				item.onClick(() => {
-					togglePropertyNameInSettings(DEFAULT_TASK_CACHE_KEYS.BlockedByTasksMinized);
-
-				})
-				item.setChecked(getVisibleProperties().includes(DEFAULT_TASK_CACHE_KEYS.BlockedByTasksMinized));
-			});
-
-			subTasksMenu.addItem((item) => {
-				item.setTitle(t("hidden"))
-				item.onClick(() => {
-					setVisibleProperties(getVisibleProperties().filter((property) =>
-						property !== DEFAULT_TASK_CACHE_KEYS.BlockedByTasks &&
-						property !== DEFAULT_TASK_CACHE_KEYS.BlockedByTasksMinized));
-				})
-				item.setChecked(!getVisibleProperties().includes(DEFAULT_TASK_CACHE_KEYS.BlockedByTasks) && !getVisibleProperties().includes(DEFAULT_TASK_CACHE_KEYS.BlockedByTasksMinized));
-			});
-		});
-
-		propertyMenu.addItem((item) => {
-			item.setTitle(t("description"));
-			const descriptionMenu = item.setSubmenu()
-
-			descriptionMenu.addItem((item) => {
-				item.setTitle(t("visible"))
-				item.onClick(() => {
-					togglePropertyNameInSettings(DEFAULT_TASK_CACHE_KEYS.Description);
-					void plugin.saveSettings();
-
-				})
-				item.setChecked(getVisibleProperties().includes(DEFAULT_TASK_CACHE_KEYS.Description));
-			});
-
-			descriptionMenu.addItem((item) => {
-				item.setTitle(t("minimized"))
-				item.onClick(() => {
-					togglePropertyNameInSettings(DEFAULT_TASK_CACHE_KEYS.DescriptionMinimized);
-					void plugin.saveSettings();
-
-				})
-				item.setChecked(getVisibleProperties().includes(DEFAULT_TASK_CACHE_KEYS.DescriptionMinimized));
-			});
-
-			descriptionMenu.addItem((item) => {
-				item.setTitle(t("hidden"))
-				item.onClick(() => {
-					setVisibleProperties(getVisibleProperties().filter((property) =>
-						property !== DEFAULT_TASK_CACHE_KEYS.Description &&
-						property !== DEFAULT_TASK_CACHE_KEYS.DescriptionMinimized));
-				})
-				item.setChecked(!getVisibleProperties().includes(DEFAULT_TASK_CACHE_KEYS.Description) && !getVisibleProperties().includes(DEFAULT_TASK_CACHE_KEYS.DescriptionMinimized));
-			});
-		});
-
-		propertyMenu.addItem((item) => {
-			item.setIcon('panel-top');
-			item.setTitle(t("file-name-in-header"));
-			item.onClick(() => {
-				togglePropertyNameInSettings(DEFAULT_TASK_CACHE_KEYS.FilePathInHeader);
-
-			})
-			item.setChecked(getVisibleProperties().includes(DEFAULT_TASK_CACHE_KEYS.FilePathInHeader))
-		});
-		propertyMenu.addItem((item) => {
-			item.setIcon('panel-bottom');
-			item.setTitle(t("pomodoro-progress"));
-			item.onClick(() => {
-				togglePropertyNameInSettings(DEFAULT_TASK_CACHE_KEYS.PomodoroProgress);
-
-			})
-			item.setChecked(getVisibleProperties().includes(DEFAULT_TASK_CACHE_KEYS.PomodoroProgress))
-		});
-
-		propertyMenu.addSeparator();
-		propertyMenu.addItem((item) => {
-			item.setTitle(t("properties"));
-			item.setIsLabel(true);
-		});
-
-		const menuExcludedProperties = new Set<string>([
-			DEFAULT_TASK_CACHE_KEYS.Title,
-			DEFAULT_TASK_CACHE_KEYS.SubTasks,
-			DEFAULT_TASK_CACHE_KEYS.SubTasksMinimized,
-			DEFAULT_TASK_CACHE_KEYS.Description,
-			DEFAULT_TASK_CACHE_KEYS.DescriptionMinimized,
-			DEFAULT_TASK_CACHE_KEYS.Checkbox,
-			DEFAULT_TASK_CACHE_KEYS.FilePathInHeader,
-			DEFAULT_TASK_CACHE_KEYS.ParentFolder,
-			DEFAULT_TASK_CACHE_KEYS.FullPath,
-			DEFAULT_TASK_CACHE_KEYS.BlockedByTasks,
-		]);
-		plugin.settings.data.taskProperties
-			.filter((property) => !menuExcludedProperties.has(property.key))
-			.sort((first, second) => first.rank - second.rank)
-			.forEach((property) => {
-				propertyMenu.addItem((item) => {
-					item.setTitle(property.name || property.key);
-					if (property.icon) {
-						item.setIcon(property.icon);
-						if (property.color) {
-							item.titleEl.parentElement
-								?.querySelector<HTMLElement>(".menu-item-icon")
-								?.style.setProperty("color", property.color);
-						}
-					}
-					item.onClick(() => {
-						togglePropertyNameInSettings(property.key);
-					});
-					item.setChecked(getVisibleProperties().includes(property.key));
+	function renderPropertiesPopover() {
+		if (!propertyAnchor || !currentView || !boardData) return null;
+		const K = DEFAULT_TASK_CACHE_KEYS;
+		const isTable = currentView.viewType === viewTypeNames.table;
+		const configured = plugin.settings.data.taskProperties;
+		const components: BoardComponentOption[] = isTable || currentView.viewType === viewTypeNames.calendar ? [] : [
+			{ label: t("checkbox"), choices: [{ key: K.Checkbox, label: t("normal") }, { key: K.CheckboxIcon, label: t("icon") }] },
+			{ label: t("sub-tasks"), choices: [{ key: K.SubTasks, label: t("visible") }, { key: K.SubTasksMinimized, label: t("minimized") }] },
+			{ label: t("blocked-by-tasks"), choices: [{ key: K.BlockedByTasks, label: t("visible") }, { key: K.BlockedByTasksMinized, label: t("minimized") }] },
+			{ label: t("description"), choices: [{ key: K.Description, label: t("visible") }, { key: K.DescriptionMinimized, label: t("minimized") }] },
+			{ label: t("file-name-in-header"), choices: [{ key: K.FilePathInHeader, label: t("visible") }] },
+			{ label: t("pomodoro-progress"), choices: [{ key: K.PomodoroProgress, label: t("visible") }] },
+		];
+		const excluded = new Set<string>([K.Title, K.SubTasks, K.SubTasksMinimized, K.BlockedByTasks, K.BlockedByTasksMinized,
+			K.Description, K.DescriptionMinimized, K.Checkbox, K.CheckboxIcon, K.FilePathInHeader, K.PomodoroProgress, K.ParentFolder, K.FullPath]);
+		const columns = isTable ? getTableColumns(configured) : [];
+		const columnKeys = orderTableColumns(columns.map(({ key }) => key), currentView.tableView?.columnOrder);
+		const tableVisible = isTable ? getVisibleTableColumns(currentView, configured, columnKeys) : [];
+		const pinned = new Set(currentView.tableView?.pinnedColumns ?? (currentView.tableView?.pinFirstColumn ? tableVisible.slice(0, 1) : []));
+		const pinFirst = (keys: string[]) => [...keys.filter((key) => pinned.has(key)), ...keys.filter((key) => !pinned.has(key))];
+		const properties = isTable ? columns.map((column) => ({
+			...column, label: currentView.tableView?.columnStyles?.[column.key]?.label || column.label,
+			color: configured.find(({ key }) => key === column.key)?.color,
+		})) : [
+			...configured.filter(({ key }) => !excluded.has(key)).sort((a, b) => a.rank - b.rank)
+				.map(({ key, name, icon, color }) => ({ key, label: name || key, icon, color })),
+			{ key: K.ParentFolder, label: t("parent-folder"), icon: TASK_PROPERTIES_TO_ICON_MAPPING.ParentFolder },
+			{ key: K.FullPath, label: t("full-path"), icon: TASK_PROPERTIES_TO_ICON_MAPPING.FullPath },
+		];
+		return <BoardPropertiesPopover anchor={propertyAnchor} properties={properties} components={components}
+			visible={isTable ? pinFirst(tableVisible) : [...new Set(getVisibleProperties())]} pinned={pinned} requireOne={isTable}
+			onClose={closeProperties} onChange={(visible) => {
+				if (isTable) {
+					const next = pinFirst(visible);
+					handleTableConfigChange({
+						...currentView.tableView,
+						columnOrder: orderTableColumns(columnKeys, next),
+						columnVisibility: undefined,
+						explicitColumnVisibility: true,
+					}, next);
+					return;
+				}
+				const updatedView = { ...currentView, propertiesVisibleInUI: visible };
+				const updatedBoard = { ...boardData, views: boardData.views.map((view) => view.viewId === updatedView.viewId ? updatedView : view) };
+				setCurrentBoardData(updatedBoard);
+				setCurrentView(updatedView);
+				void plugin.taskBoardFileManager.forceSaveBoard(updatedBoard).then((saved) => {
+					if (!saved) new Notice("Could not save property settings.");
 				});
-			});
-
-		// Add any extra properties related to the task which user cannot configure and which may not be stored directly in cache.
-		propertyMenu.addItem((item) => {
-			item.setIcon(TASK_PROPERTIES_TO_ICON_MAPPING.ParentFolder);
-			item.setTitle(t("parent-folder"));
-			item.onClick(() => {
-				togglePropertyNameInSettings(DEFAULT_TASK_CACHE_KEYS.ParentFolder);
-
-			})
-			item.setChecked(getVisibleProperties().includes(DEFAULT_TASK_CACHE_KEYS.ParentFolder))
-		});
-		propertyMenu.addItem((item) => {
-			item.setIcon(TASK_PROPERTIES_TO_ICON_MAPPING.FullPath);
-			item.setTitle(t("full-path"));
-			item.onClick(() => {
-				togglePropertyNameInSettings(DEFAULT_TASK_CACHE_KEYS.FullPath);
-
-			})
-			item.setChecked(getVisibleProperties().includes(DEFAULT_TASK_CACHE_KEYS.FullPath))
-		});
-
-
-		// Use native event if available (React event has nativeEvent property)
-		propertyMenu.showAtMouseEvent(
-			(event instanceof MouseEvent ? event : event.nativeEvent)
-		);
+			}} />;
 	}
 
 	function handleViewSelect(index: number) {
@@ -855,6 +641,19 @@ const TaskBoardViewContainer: React.FC<{ plugin: TaskBoard, currentBoardData: Bo
 		});
 	}, [boardData, currentView?.viewId, plugin]);
 
+	const handleListConfigChange = useCallback((listView: ListViewConfig) => {
+		const viewId = currentView?.viewId;
+		if (!boardData?.views.some((view) => view.viewId === viewId)) return;
+		const updatedBoard = {
+			...boardData,
+			views: boardData.views.map((view) => view.viewId === viewId ? { ...view, listView } : view),
+		};
+		setCurrentBoardData(updatedBoard);
+		void plugin.taskBoardFileManager.forceSaveBoard(updatedBoard).then((saved) => {
+			if (!saved) new Notice("Could not save list settings.");
+		});
+	}, [boardData, currentView?.viewId, plugin]);
+
 	function toggleBoardSidebar() {
 		if (boardDrawerVisible) {
 			closeBoardSidebar();
@@ -886,6 +685,7 @@ const TaskBoardViewContainer: React.FC<{ plugin: TaskBoard, currentBoardData: Bo
 	}
 
 	function openHeaderMoreOptionsMenu(event: React.MouseEvent<HTMLButtonElement, MouseEvent>) {
+		const anchor = event.currentTarget;
 		const sortMenu = new Menu();
 
 		sortMenu.addItem((item) => {
@@ -903,7 +703,7 @@ const TaskBoardViewContainer: React.FC<{ plugin: TaskBoard, currentBoardData: Bo
 			item.setTitle(t("show-hide-properties"));
 			item.setIcon("list");
 			item.onClick(() => {
-				handlePropertiesBtnClick(event);
+				handlePropertiesBtnClick(anchor);
 			});
 		});
 		sortMenu.addItem((item) => {
@@ -917,15 +717,7 @@ const TaskBoardViewContainer: React.FC<{ plugin: TaskBoard, currentBoardData: Bo
 			item.setTitle(t("open-board-configuration-modal"));
 			item.setIcon("settings");
 			item.onClick(() => {
-				openBoardConfigModal(plugin, boardData, currentViewIndex, (updatedBoard: Board) => {
-					// handleUpdateBoards(plugin, updatedBoards, setCurrentBoardData)
-					setCurrentBoardData(updatedBoard);
-
-					window.setTimeout(() => {
-						eventEmitter.emit("REFRESH_BOARD");
-					}, 100);
-				}
-				)
+				openConfiguration();
 			});
 		});
 		sortMenu.addItem((item) => {
@@ -1169,13 +961,7 @@ const TaskBoardViewContainer: React.FC<{ plugin: TaskBoard, currentBoardData: Bo
 			<div className="taskBoardViewContainer noViews">
 				<div className="loadingContainer">
 					<p>{t("no-views-in-board")}</p>
-					<button onClick={() => openBoardConfigModal(plugin, boardData, currentViewIndex, (updatedBoard: Board) => {
-						setCurrentBoardData(updatedBoard);
-
-						window.setTimeout(() => {
-							eventEmitter.emit("REFRESH_BOARD");
-						}, 100);
-					})}>
+					<button onClick={openConfiguration}>
 						{t("open-board-configure-modal")}
 					</button>
 				</div>
@@ -1416,7 +1202,7 @@ const TaskBoardViewContainer: React.FC<{ plugin: TaskBoard, currentBoardData: Bo
 									{showSearchInput ? <SearchX size={20} aria-label={t("clear-search-query")} /> : <Search size={20} aria-label={t("search-tasks")} />}
 								</button>
 
-								{currentView?.viewType === viewTypeNames.table && <div ref={setTableToolbarHost} />}
+								{(currentView?.viewType === viewTypeNames.table || currentView?.viewType === viewTypeNames.list) && <div ref={setTableToolbarHost} />}
 
 								<button className="AddNewTaskBtn" aria-label={t("add-new-task")} onClick={() => {
 									openAddNewTaskModal(plugin);
@@ -1427,7 +1213,8 @@ const TaskBoardViewContainer: React.FC<{ plugin: TaskBoard, currentBoardData: Bo
 								<button
 									className={`filterTaskBtn ${(isSmallWidthScreen || Platform.isMobile) ? "taskBoardViewHeaderHideElements" : ""}`}
 									aria-label={t("show-hide-properties")}
-									onClick={handlePropertiesBtnClick}
+									aria-expanded={!!propertyAnchor}
+									onClick={(event) => handlePropertiesBtnClick(event.currentTarget)}
 								>
 									<List size={18} />
 								</button>
@@ -1440,22 +1227,6 @@ const TaskBoardViewContainer: React.FC<{ plugin: TaskBoard, currentBoardData: Bo
 									<Filter size={18} />
 								</button>
 
-								<button
-									className={`ConfigureBtn ${(isSmallWidthScreen || Platform.isMobile) ? "taskBoardViewHeaderHideElements" : ""}`}
-									aria-label={t("board-configure-button")}
-									onClick={() =>
-										openBoardConfigModal(plugin, boardData, currentViewIndex, (updatedBoard: Board) => {
-											// handleUpdateBoards(plugin, updatedBoards, setCurrentBoardData)
-											setCurrentBoardData(updatedBoard);
-
-											window.setTimeout(() => {
-												eventEmitter.emit("REFRESH_BOARD");
-											}, 100);
-										}
-										)}
-								>
-									<Settings size={18} />
-								</button>
 
 								{/* <button className="taskboardActionshBtn" aria-label={t("task-board-actions-button")} onClick={handleOpenTaskBoardActionsModal}><Bot size={20} /></button> */}
 
@@ -1472,10 +1243,6 @@ const TaskBoardViewContainer: React.FC<{ plugin: TaskBoard, currentBoardData: Bo
 										<Save size={18} />
 									</button>
 								)}
-
-								<button className={`RefreshBtn ${Platform.isMobile ? "taskBoardViewHeaderHideElements" : ""}${editorModified ? "needrefresh" : ""}`} aria-label={t("refresh-board-button")} onClick={() => { void refreshBoardButton(); }}>
-									<RefreshCcw size={18} />
-								</button>
 
 								{(isSmallWidthScreen || Platform.isMobile) && (
 									<button className="taskBoardViewHeaderOptionsBtn" onClick={openHeaderMoreOptionsMenu}>
@@ -1510,6 +1277,8 @@ const TaskBoardViewContainer: React.FC<{ plugin: TaskBoard, currentBoardData: Bo
 						/>
 					</div>
 				) : (<></>)}
+
+				{renderPropertiesPopover()}
 
 				<div className={`taskBoardViewSectionWrapper ${boardDrawerVisible && boardData.views && boardData.views.length > 0 && !showAllElements ? 'taskBoardViewSectionWrapper--shifted' : ''}`}>
 					<div className={Platform.isMobile ? "taskBoardViewSection-mobile" : "taskBoardViewSection"}>
@@ -1587,10 +1356,12 @@ const TaskBoardViewContainer: React.FC<{ plugin: TaskBoard, currentBoardData: Bo
 								)
 							) : currentView.viewType === viewTypeNames.list ? (
 								<ListView
-									key={searchReset}
+									key={`${boardData.id}:${currentView.viewId}:${searchReset}`}
 									plugin={plugin}
 									currentView={currentView}
 									tasks={filteredAndSearchedTasks}
+									toolbarHost={tableToolbarHost}
+									onConfigChange={handleListConfigChange}
 								/>
 							) : (
 								<div className="emptyBoardMessage">

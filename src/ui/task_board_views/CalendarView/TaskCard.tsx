@@ -114,7 +114,7 @@ export default function TaskCard({ entry, types, variant, rowHeight = 0, lane = 
 			timed && onMove && properties
 		),
 		onStartFocus && <button type="button" className="clickable-icon taskBoardCalendarStartFocus"
-			aria-label="Start focus" title="Start focus" onPointerEnter={tooltip.dismiss}
+			aria-label="Start focus" onPointerEnter={tooltip.dismiss}
 			onPointerDown={event => { event.stopPropagation(); tooltip.dismiss(); }}
 			onDoubleClick={event => event.stopPropagation()}
 			onClick={event => { event.stopPropagation(); void onStartFocus(); }}>
