@@ -14256,7 +14256,7 @@ button.taskBoardCalendarSlotAction {
 .tb-analytics-header { display: flex;justify-content: center;gap: 20px;margin-bottom: 28px;flex-direction: column; }
 .tb-analytics-header p { margin-top: 8px; font-size: 14px; }
 .tb-analytics-stat-label { color: var(--text-muted); font-size: 10px; letter-spacing: .1em; font-weight: 700; }
-.tb-analytics-body {display: flex;flex-direction: row;align-items: center;justify-content: space-between;}
+.tb-analytics-body {display: flex;flex-direction: row;align-items: center;justify-content: space-between; width: stretch;}
 .tb-analytics-date-controls { display: flex; align-items: center; gap: 6px; }
 .tb-analytics-date-controls button { display: grid; place-items: center; padding: 0; width: 34px; height: 34px; }
 .tb-analytics-date-controls .tb-analytics-today { width: auto; padding-inline: 8px; }

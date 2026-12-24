@@ -311,7 +311,7 @@ export function TableGantt({ rows, paneId, tableRef, fields, today, disabled, on
 					<div className="taskBoardGanttDays">{daysInWindow.map((day) => {
 						const date = new Date(day * GANTT_DAY_MS);
 						return <span key={day} data-gantt-day={day} className={day === today ? "is-today" : date.getUTCDay() % 6 === 0 ? "is-weekend" : undefined}
-							aria-current={day === today ? "date" : undefined} title={day === today ? `Today · ${formatDay(day)}` : formatDay(day)}>{date.getUTCDate()}</span>;
+							aria-current={day === today ? "date" : undefined} aria-label={day === today ? `Today · ${formatDay(day)}` : formatDay(day)}>{date.getUTCDate()}</span>;
 					})}</div>
 				</header>
 				{rows.map((row, index) => {
