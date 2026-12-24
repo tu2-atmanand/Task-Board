@@ -604,19 +604,38 @@ export class TaskBoardSettingTab extends PluginSettingTab {
 												});
 										})
 										.addButton((button) => {
-											button.setIcon("palette").setTooltip(t("choose-color"));
-											button.buttonEl.style.color = this.globalSettings.activityUserColor;
-											const updateColor = (value: string) => {
-												this.globalSettings.activityUserColor = value;
-												button.buttonEl.style.color = value;
+											button
+												.setIcon("palette")
+												.setTooltip(t("choose-color"));
+											button.buttonEl.style.color =
+												this.globalSettings.activityUserColor;
+											const updateColor = (
+												value: string,
+											) => {
+												this.globalSettings.activityUserColor =
+													value;
+												button.buttonEl.style.color =
+													value;
 												void this.saveSettings();
 											};
-											button.onClick(() => showColorPicker(button.buttonEl, {
-												value: this.globalSettings.activityUserColor,
-												outputFormat: "hex",
-												onSelect: updateColor,
-												onClear: () => updateColor(DEFAULT_SETTINGS.data.activityUserColor),
-											}));
+											button.onClick(() =>
+												showColorPicker(
+													button.buttonEl,
+													{
+														value: this
+															.globalSettings
+															.activityUserColor,
+														outputFormat: "hex",
+														onSelect: updateColor,
+														onClear: () =>
+															updateColor(
+																DEFAULT_SETTINGS
+																	.data
+																	.activityUserColor,
+															),
+													},
+												),
+											);
 										});
 								},
 							},
@@ -2051,15 +2070,7 @@ export class TaskBoardSettingTab extends PluginSettingTab {
 								items: [
 									{
 										type: "group",
-										items: [
-											googleCalendarSettings(
-												this.plugin,
-												() => this.update(),
-											),
-										],
-									},
-									{
-										type: "group",
+										heading: t("interactions"),
 										items: [
 											{
 												name: t(
@@ -2129,6 +2140,16 @@ export class TaskBoardSettingTab extends PluginSettingTab {
 														);
 												},
 											},
+										],
+									},
+									{
+										type: "group",
+										heading: t("external-calendars"),
+										items: [
+											googleCalendarSettings(
+												this.plugin,
+												() => this.update(),
+											),
 										],
 									},
 								],
