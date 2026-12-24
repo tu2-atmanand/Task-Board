@@ -534,3 +534,17 @@ test("manual Calendar time entries preserve an active timer and refresh the trac
  await assert.rejects(addCalendarTimeEntry(f.plugin, f.task, { day, start: 30, end: 60 }), /not a list/);
  assert.equal(f.fm.timeEntries, "unrecognized");
 });
+
+test("analytics records completed and stopped Pomodoros with focus time excluding pauses", async () => {
+ const f = fixture(); const original = Date.now; let now = Date.parse("2026-12-01T07:00:00Z"); Date.now = () => now;
+ try {
+  const manager = new PomodoroManager(f.plugin); manager.initialize(); manager.setDuration(1); await manager.start("note.md");
+  now += 30_000; await manager.pause(); now += 120_000; await manager.resume(); now += 30_000;
+  await manager.stop();
+  let history = f.plugin.app.loadLocalStorage("task-board-pomodoro-history");
+  assert.equal(history.length, 1); assert.equal(history[0].completed, true); assert.equal(history[0].seconds, 60); assert.equal(history[0].taskTitle, "Note");
+  await manager.start(); now += 10_000; await manager.stop();
+  history = f.plugin.app.loadLocalStorage("task-board-pomodoro-history");
+  assert.equal(history.length, 2); assert.equal(history[1].completed, false); assert.equal(history[1].seconds, 10);
+ } finally { Date.now = original; }
+});
