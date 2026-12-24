@@ -6,7 +6,7 @@ import { createRoot, type Root } from "react-dom/client";
 import type TaskBoard from "../../../main.js";
 import { eventEmitter } from "../../services/EventEmitter.js";
 import { POMODORO_HISTORY_KEY, readPomodoroHistory } from "../../core/managers/Pomodoro/History.js";
-import { dailyCounts, dailyTotals, dayKey, duration, estimatesWithoutRecords, heatLevel, indexSlices, totalSeconds } from "./AnalyticsData.js";
+import { dailyCounts, dailyTotals, dayKey, duration, estimatesWithoutRecords, heatLevel, heatmapWindow, indexSlices, totalSeconds } from "./AnalyticsData.js";
 import { AnalyticsChart, type AnalyticsChartStyle, type AnalyticsMetric } from "./AnalyticsChart.js";
 import { indexCompletions } from "./AnalyticsCompletions.js";
 import { DEFAULT_DATE_FORMAT } from "../../interfaces/Constants.js";
@@ -152,7 +152,7 @@ function Dashboard({ plugin, subscribeRefresh, getRefreshVersion, getOptions }: 
 		const history = readPomodoroHistory(plugin.app.loadLocalStorage(POMODORO_HISTORY_KEY))
 			.filter(entry => dayKey(new Date(entry.endedAt)) === dayKey(selected)).sort((a, b) => b.endedAt - a.endedAt);
 		const completed = indexed.completions.get(key)?.length ?? 0;
-		return { calendar, calendarStart, weeks, week, today, breakdown, history, completed, total: secondsFor(key) };
+		return { calendar, calendarStart, week, today, breakdown, history, completed, total: secondsFor(key) };
 	}, [plugin, selected, now, indexed, timerRevision]);
 	const completedSessions = data.history.filter(entry => entry.completed).length;
 	const total = data.total;
@@ -160,6 +160,20 @@ function Dashboard({ plugin, subscribeRefresh, getRefreshVersion, getOptions }: 
 	const chartAverage = options.metric === "duration" ? duration(average) :
 		`${(data.week.reduce((sum, day) => sum + day.count, 0) / 7).toFixed(1)} tasks`;
 	const countCeiling = Math.max(1, ...data.calendar.map(day => day.count));
+	const heatScroll = useRef<HTMLDivElement>(null);
+	const [heatWidth, setHeatWidth] = useState(Infinity);
+	useEffect(() => {
+		const element = heatScroll.current;
+		if (!element) return;
+		const measure = () => setHeatWidth(element.clientWidth);
+		const observer = new ResizeObserver(measure);
+		measure();
+		observer.observe(element);
+		return () => observer.disconnect();
+	}, []);
+	const heat = heatmapWindow(selected, heatWidth);
+	const visibleDays = data.calendar.slice(heat.firstWeek * 7, (heat.firstWeek + heat.weeks) * 7);
+
 	const greetingHour = new Date(now).getHours();
 	const greeting = greetingHour < 12 ? "Good morning" : greetingHour < 17 ? "Good afternoon" : "Good evening";
 	const username = plugin.settings.data.activityUsername?.trim();
@@ -189,9 +203,9 @@ function Dashboard({ plugin, subscribeRefresh, getRefreshVersion, getOptions }: 
 			</div>
 		</header>
 		<section className="tb-analytics-section"><div className="tb-analytics-heading"><div><h2>Activity over the year</h2><p>{options.metric === "duration" ? "Recorded and estimated time" : "Tasks completed"} each day in {selected.getFullYear()}</p></div><div className="tb-analytics-legend">Less <i data-level="0" /><i data-level="1" /><i data-level="2" /><i data-level="3" /><i data-level="4" /> More</div></div>
-			<div className="tb-analytics-heat-scroll"><div className="tb-analytics-heat-wrap" style={{ minWidth: data.weeks * 14 + 30 }}>
-				<div className="tb-analytics-months" style={{ gridTemplateColumns: `repeat(${data.weeks}, 14px)` }}>{Array.from({ length: 12 }, (_, month) => <span key={month} style={{ gridColumn: Math.floor(differenceInCalendarDays(new Date(selected.getFullYear(), month, 1), data.calendarStart) / 7) + 1 }}>{format(new Date(selected.getFullYear(), month, 1), "MMM")}</span>)}</div>
-				<div className="tb-analytics-heat-row"><div className="tb-analytics-weekdays"><span>Sun</span><span>Tue</span><span>Thu</span><span>Sat</span></div><div className="tb-analytics-heatmap" style={{ gridTemplateColumns: `repeat(${data.weeks}, 11px)` }}>{data.calendar.map(({ date, inYear, seconds, count }) => inYear ? <button key={dayKey(date)} data-level={options.metric === "duration" ? heatLevel(seconds, 18 * 3600) : heatLevel(count, countCeiling)} className={dayKey(date) === dayKey(selected) ? "is-selected" : ""} aria-label={`${format(date, "MMMM d, yyyy")}: ${options.metric === "duration" ? duration(seconds) : `${count} tasks completed`}`} onClick={() => setSelected(date)} /> : <span key={dayKey(date)} />)}</div></div>
+			<div className="tb-analytics-heat-scroll" ref={heatScroll}><div className="tb-analytics-heat-wrap" style={{ width: heat.weeks * 14 + 30 }}>
+				<div className="tb-analytics-months" style={{ gridTemplateColumns: `repeat(${heat.weeks}, 14px)` }}>{Array.from({ length: heat.last - heat.first + 1 }, (_, i) => i + heat.first).map(month => <span key={month} style={{ gridColumn: Math.floor(differenceInCalendarDays(new Date(selected.getFullYear(), month, 1), data.calendarStart) / 7) - heat.firstWeek + 1 }}>{format(new Date(selected.getFullYear(), month, 1), "MMM")}</span>)}</div>
+				<div className="tb-analytics-heat-row"><div className="tb-analytics-weekdays"><span>Sun</span><span>Tue</span><span>Thu</span><span>Sat</span></div><div className="tb-analytics-heatmap" style={{ gridTemplateColumns: `repeat(${heat.weeks}, 11px)` }}>{visibleDays.map(({ date, inYear, seconds, count }) => inYear && date.getMonth() >= heat.first && date.getMonth() <= heat.last ? <button key={dayKey(date)} data-level={options.metric === "duration" ? heatLevel(seconds, 18 * 3600) : heatLevel(count, countCeiling)} className={dayKey(date) === dayKey(selected) ? "is-selected" : ""} aria-label={`${format(date, "MMMM d, yyyy")}: ${options.metric === "duration" ? duration(seconds) : `${count} tasks completed`}`} onClick={() => setSelected(date)} /> : <span key={dayKey(date)} />)}</div></div>
 			</div></div>
 		</section>
 		<section className="tb-analytics-section">

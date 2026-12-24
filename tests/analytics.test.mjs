@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { build } from "esbuild";
 process.env.TZ = "America/New_York";
 const result = await build({ stdin: { resolveDir: process.cwd(), contents: `export * from "./src/ui/obsidian_views/AnalyticsData.ts"; export * from "./src/core/managers/Pomodoro/History.ts";` }, bundle: true, platform: "node", format: "esm", write: false });
-const { indexSlices, dailyTotals, dailyCounts, heatLevel, chartScale, readPomodoroHistory } = await import(`data:text/javascript;base64,${Buffer.from(result.outputFiles[0].contents).toString("base64")}`);
+const { indexSlices, dailyTotals, dailyCounts, heatLevel, chartScale, durationChartScale, heatmapWindow, readPomodoroHistory } = await import(`data:text/javascript;base64,${Buffer.from(result.outputFiles[0].contents).toString("base64")}`);
 const task = entries => ({ title: "Task", filePath: "task.md", timeEntries: [{totalTimeSpent: 0}, ...entries] });
 const at = (y, m, d, h = 0, min = 0) => +new Date(y, m - 1, d, h, min);
 const stamp = time => new Date(time).toISOString();
@@ -61,4 +61,26 @@ test("heatmap saturates at eighteen hours and chart ticks use whole units", () =
  assert.deepEqual(chartScale([0, 2.05]), { step: 2, max: 4 });
  assert.deepEqual(chartScale([0]), { step: 1, max: 2 });
  assert.deepEqual(chartScale([1, 101]), { step: 100, max: 200 });
+});
+
+test("duration axis fits a two-hour peak without adding an extra hour of headroom", () => {
+ assert.equal(durationChartScale([2 + 3 / 60]).max, 2.5);
+ assert.equal(durationChartScale([0]).max, 0.5);
+ assert.equal(durationChartScale([3]).max, 3);
+});
+
+test("fitting the heatmap trims whole months from the far end and keeps the selected month", () => {
+ const december = new Date(2026, 11, 15);
+ const january = new Date(2026, 0, 15);
+ const wide = heatmapWindow(december, 800);
+ const late = heatmapWindow(december, 667);
+ const early = heatmapWindow(january, 667);
+ assert.equal(wide.first, 0);
+ assert.equal(wide.last, 11);
+ assert.equal(late.last, 11);
+ assert.ok(late.first > 0 && late.weeks * 14 + 30 <= 667);
+ assert.equal(early.first, 0);
+ assert.ok(early.last < 11 && early.weeks * 14 + 30 <= 667);
+ const june = heatmapWindow(new Date(2026, 5, 15), 180);
+ assert.ok(june.first <= 5 && june.last >= 5 && june.weeks * 14 + 30 <= 180);
 });

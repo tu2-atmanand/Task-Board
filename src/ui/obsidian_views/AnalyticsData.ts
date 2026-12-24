@@ -1,4 +1,4 @@
-import { addDays, format, startOfDay } from "date-fns";
+import { addDays, differenceInCalendarDays, format, startOfDay } from "date-fns";
 import type { taskItem } from "../../interfaces/TaskItem.js";
 
 export type ActiveEntry = { entryStart?: string; runningSince?: number; pauseStarted?: number };
@@ -59,7 +59,7 @@ export const duration = (seconds: number) => {
  return minutes >= 60 ? `${Math.floor(minutes / 60)}h ${minutes % 60}m` : `${minutes}m`;
 };
 
-/** Inclusive upper bound for two evenly spaced integer chart ticks. */
+/** Integer ticks for task counts. */
 export function chartScale(values: number[]) {
  const max = Math.max(0, ...values);
  const rough = Math.max(1, Math.ceil(max / 2));
@@ -74,4 +74,33 @@ export function heatLevel(value: number, ceiling: number) {
 
 export function dailyCounts(completions: Map<string, Completion[]>) {
  return Object.fromEntries([...completions].map(([day, rows]) => [day, rows.length]));
+}
+
+export function durationChartScale(values: number[]) {
+ const max = Math.max(0.5, Math.ceil(Math.max(0, ...values) * 2) / 2);
+ const step = Math.max(1, Math.floor(max / 2));
+ const ticks = [max];
+ for (let tick = step; tick < max; tick += step) {
+  if (max - tick >= max * 0.15) ticks.push(tick);
+ }
+ return { max, ticks };
+}
+
+const HEATMAP_WEEK_WIDTH = 14;
+const HEATMAP_LABEL_WIDTH = 30;
+
+/** Keep whole months in view, anchored toward the nearer end of the year. */
+export function heatmapWindow(selected: Date, width: number) {
+ const year = selected.getFullYear();
+ const month = selected.getMonth();
+ const offset = (m: number) => differenceInCalendarDays(new Date(year, m, 1), new Date(year, 0, 1)) + new Date(year, 0, 1).getDay();
+ const startWeek = (m: number) => Math.floor(offset(m) / 7);
+ const endWeek = (m: number) => Math.ceil(offset(m + 1) / 7);
+ let first = 0, last = 11;
+ const weekCount = () => endWeek(last) - startWeek(first);
+ while (first < last && HEATMAP_LABEL_WIDTH + weekCount() * HEATMAP_WEEK_WIDTH > width) {
+  if (first < month && (month >= 6 || last === month)) first++;
+  else last--;
+ }
+ return { first, last, firstWeek: startWeek(first), weeks: weekCount() };
 }
