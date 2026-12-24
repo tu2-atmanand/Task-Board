@@ -1,9 +1,10 @@
+import { calendarFeedSettings } from "../external_calendar/CalendarFeedSettings.js";
 import { Modal, Notice, Setting, type SettingDefinition, type SettingDefinitionPage } from "obsidian";
 import type TaskBoard from "../../../main.js";
 import { canWrite } from "./GoogleCalendarApi.js";
 import { eventEmitter } from "../EventEmitter.js";
 import { GOOGLE_CALENDAR_CHANGED, GOOGLE_CALENDAR_STATUS_CHANGED, googleErrorMessage } from "./GoogleCalendarService.js";
-import { clientIdInSecret, type GoogleMode } from "./GoogleOAuth.js";
+import { clientIdInSecret } from "./GoogleOAuth.js";
 import { eventNoteFolder } from "./GoogleEventNotes.js";
 import { showColorPicker } from "../../ui/modals/color_picker/ColorPickerModal.js";
 
@@ -24,12 +25,12 @@ export function googleCalendarSettings(plugin: TaskBoard, update: () => void): S
 			}));
 		},
 	});
-	const page = (mode: GoogleMode, name: string, desc: string, extra: SettingDefinition[]): SettingDefinitionPage => {
+	const page = (name: string, desc: string, extra: SettingDefinition[]): SettingDefinitionPage => {
+		const mode = "two-way";
 		const connected = () => service.mode === mode;
 		const healthyConnection = () => connected() && !!service.lastRefresh && !service.connectionError;
-		const missingClient = () => mode === "events" && !oauth.sharedCredentials;
 		return { type: "page", name, desc,
-			...(mode === "two-way" ? { displayValue: () => healthyConnection() ? "Connected" : "" } : {}),
+			displayValue: () => healthyConnection() ? "Connected" : "",
 			items: [{
 			type: "group",
 			items: [
@@ -52,7 +53,6 @@ export function googleCalendarSettings(plugin: TaskBoard, update: () => void): S
 							: oauth.authorizing ? "Finish signing in in your browser."
 								: connected() ? service.connectionError ?? "Connecting to Google Calendar…"
 									: service.mode ? "Connected in the other Google Calendar mode."
-										: missingClient() ? "Google sign-in is not configured in this build."
 											: service.signInError?.mode === mode ? service.signInError.message : "Not connected");
 						};
 						updateStatus();
@@ -60,15 +60,9 @@ export function googleCalendarSettings(plugin: TaskBoard, update: () => void): S
 						return () => eventEmitter.off(GOOGLE_CALENDAR_CHANGED, updateStatus);
 					},
 				},
-				action(mode === "events" ? "Sign in with Google" : "Connect Google Calendar",
-					mode === "events" ? "Sign in" : "Connect", () => service.connect(mode),
-					() => !service.mode && !oauth.authorizing && oauth.available && !missingClient(),
+				action("Connect Google Calendar", "Connect", () => service.connect(mode),
+					() => !service.mode && !oauth.authorizing && oauth.available,
 					undefined, "Opens Google in your browser. Task Board connects directly to Google Calendar."),
-				{
-					name: "Task Board Google sign-in is unavailable",
-					desc: "Install a Task Board build configured for Google sign-in, or use your own Google Cloud project in Two way sync.",
-					visible: () => oauth.available && !service.mode && missingClient(),
-				},
 				action("Cancel sign-in", "Cancel", () => oauth.cancel(), () => oauth.authorizing),
 				{
 					name: "Refresh calendar events",
@@ -115,7 +109,6 @@ export function googleCalendarSettings(plugin: TaskBoard, update: () => void): S
 					},
 				},
 				...extra,
-				...(mode === "events" ? [action("Sign out on this device", "Sign out", () => service.disconnect(false), connected)] : []),
 				action("Disconnect Google Calendar", "Disconnect", () => {
 					new DisconnectModal(plugin, async () => { try { await service.disconnect(true); } finally { update(); } }).open();
 				}, connected, undefined, "Revokes this connection in your Google Account. Existing events are kept."),
@@ -131,14 +124,8 @@ export function googleCalendarSettings(plugin: TaskBoard, update: () => void): S
 				type: "group",
 				heading: "Connection modes",
 				items: [
+					calendarFeedSettings(plugin, "google", update),
 					page(
-						"events",
-						"Only Google Events",
-						"View and edit Google events using the Task Board sign-in client.",
-						[],
-					),
-					page(
-						"two-way",
 						"Two way sync",
 						"Connect your own Google Cloud project to view and edit events and sync tasks.",
 						[

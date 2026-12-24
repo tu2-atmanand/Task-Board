@@ -1,4 +1,4 @@
-import { TFile } from "obsidian";
+import { Notice, TFile } from "obsidian";
 import { splitGoogleNoteDescription } from "./GoogleNoteDescription.js";
 import type TaskBoard from "../../../main.js";
 import { addDays, startOfDay } from "date-fns";
@@ -13,7 +13,7 @@ import { googleConnectionLog, GoogleCalendarError, GoogleOAuth, type GoogleMode 
 
 export const GOOGLE_CALENDAR_CHANGED = "GOOGLE_CALENDAR_CHANGED";
 export const GOOGLE_CALENDAR_STATUS_CHANGED = "GOOGLE_CALENDAR_STATUS_CHANGED";
-export type CalendarEntry = { calendar: GoogleCalendar; event: GoogleEvent };
+export type CalendarEntry = { calendar: GoogleCalendar; event: GoogleEvent; feed?: true };
 type RangeResult = { events: CalendarEntry[]; error?: string };
 type EventRange = { start: Date; end: Date };
 type AccountSettings = { shown?: string[]; target?: string; auto: boolean; bindings: Record<string, Binding> };
@@ -60,7 +60,7 @@ export class GoogleCalendarService {
 	get auto() { return this.settings?.auto === true; }
 	get shown() {
 		return this.settings?.shown ?? this.calendars
-			.filter(c => c.primary || (this.mode === "events" && c.selected && !c.hidden))
+			.filter(c => c.primary)
 			.map(c => c.id);
 	}
 	get ready() { return !!this.account; }
@@ -121,7 +121,11 @@ export class GoogleCalendarService {
 		}));
 		this.interval = setInterval(() => { void this.refresh().catch(() => undefined); }, REFRESH_MS);
 		const mode = this.mode;
-		if (mode && this.oauth.available) {
+		if (mode === "events" && this.oauth.available) {
+			void this.disconnect(false).then(() => {
+				new Notice("Google Calendar signed out. Set up an iCalendar subscription under One way sync.");
+			}).catch(() => new Notice("Couldn’t sign out of the previous Google Calendar mode."));
+		} else if (mode && this.oauth.available) {
 			googleConnectionLog("Restoring a connection from Obsidian Secret Storage.", { mode });
 			void this.refresh().catch(() => undefined);
 		} else if (this.oauth.available && this.oauth.ownCredentials) {
@@ -168,7 +172,7 @@ export class GoogleCalendarService {
 		});
 	}
 
-	async connect(mode: GoogleMode) {
+	async connect(mode: "two-way") {
 		this.signInError = undefined;
 		try { await this.oauth.connect(mode); }
 		catch (error) {
@@ -179,8 +183,10 @@ export class GoogleCalendarService {
 			this.invalidate();
 			throw error;
 		}
+		if (this.mode !== mode) return; // OAuth cancellation resolves without a connection.
 		this.reset();
-		await this.refresh();
+		try { this.plugin.calendarFeeds.signOutGoogle(); }
+		finally { await this.refresh(); }
 	}
 
 	async disconnect(revoke: boolean) {
@@ -310,6 +316,7 @@ export class GoogleCalendarService {
 	}
 
 	canImportEvent(entry: CalendarEntry) {
+		if (entry.feed) return false;
 		if (this.mode !== "two-way" || !this.ready || !eventSnapshot(entry.event)) return false;
 		const { googleCalendarVaultId: ownVault, syncEventNoteContent } = this.plugin.settings.data.calendarView;
 		const properties = entry.event.extendedProperties?.private;
@@ -460,7 +467,7 @@ export class GoogleCalendarService {
 
 	async update(entry: CalendarEntry, fields: GoogleEventFields) {
 		const calendar = this.calendars.find(c => c.id === entry.calendar.id);
-		if (!calendar || !canEditEvent(calendar, entry.event)) throw new GoogleCalendarError("This Google event is read only.");
+		if (entry.feed || this.mode !== "two-way" || !calendar || !canEditEvent(calendar, entry.event)) throw new GoogleCalendarError("This Google event is read only.");
 		const generation = this.generation;
 		await this.client(generation).updateEvent(calendar.id, entry.event, fields);
 		this.check(generation);
@@ -470,7 +477,7 @@ export class GoogleCalendarService {
 
 	async delete(entry: CalendarEntry) {
 		const calendar = this.calendars.find(c => c.id === entry.calendar.id);
-		if (!calendar || !canEditEvent(calendar, entry.event)) throw new GoogleCalendarError("This Google event is read only.");
+		if (entry.feed || this.mode !== "two-way" || !calendar || !canEditEvent(calendar, entry.event)) throw new GoogleCalendarError("This Google event is read only.");
 		const generation = this.generation;
 		await this.client(generation).deleteEvent(calendar.id, entry.event);
 		this.check(generation);
@@ -480,7 +487,7 @@ export class GoogleCalendarService {
 	}
 
 	async create(calendarId: string, fields: GoogleEventFields) {
-		if (!this.calendars.some(c => c.id === calendarId && canWrite(c))) throw new GoogleCalendarError("Choose a writable Google Calendar.");
+		if (this.mode !== "two-way" || !this.calendars.some(c => c.id === calendarId && canWrite(c))) throw new GoogleCalendarError("Choose a writable Google Calendar.");
 		const generation = this.generation;
 		await this.client(generation).createEvent(calendarId, fields);
 		this.check(generation);

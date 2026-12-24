@@ -11,6 +11,7 @@ const { outputFiles } = await build({
     export * from "./src/services/google_calendar/GoogleCalendarApi.ts";
     export * from "./src/services/google_calendar/GoogleCalendarSync.ts";
     export * from "./src/services/google_calendar/GoogleCalendarService.ts";
+    export * from "./src/services/external_calendar/CalendarFeeds.ts";
     export * from "./src/services/google_calendar/GoogleEventNotes.ts";
     export * from "./src/services/google_calendar/GoogleEventNoteData.ts";
     export * from "./src/services/google_calendar/GoogleNoteDescription.ts";
@@ -25,10 +26,6 @@ const { outputFiles } = await build({
     export { DEFAULT_SETTINGS } from "./src/interfaces/GlobalSettings.ts";
   ` },
   bundle: true, platform: "node", format: "esm", write: false,
-  define: {
-    TASK_BOARD_GOOGLE_OAUTH_CLIENT_ID: JSON.stringify("fixture.apps.googleusercontent.com"),
-    TASK_BOARD_GOOGLE_OAUTH_CLIENT_SECRET: JSON.stringify("desktop-fixture"),
-  },
   plugins: [{ name: "obsidian-test-adapter", setup(builder) {
     builder.onResolve({ filter: /^(obsidian|.*(?:BugReporter|OpenModals|DiffContentCompareModal|FileSystem)\.js)$/ }, ({ path }) => ({ path, namespace: "stub" }));
     builder.onLoad({ filter: /.*/, namespace: "stub" }, () => ({ contents: String.raw`
@@ -52,7 +49,7 @@ const { outputFiles } = await build({
   } }],
 });
 const {
-  authorizeDesktop, GoogleCalendarError, GoogleCalendarApi, GoogleCalendarSync, GoogleCalendarService, getTaskSchedule, scheduleToTaskFields, scheduleKey, googleEventsByDay, movedGoogleSchedule, DEFAULT_SETTINGS, applyGoogleSchedule, ensureTaskId, extractTaskNoteProperties, GoogleEventNotes, readEventNoteLink, migrateCalendarView, assignedTimeByDay, splitGoogleNoteDescription, toGoogleReminderOverrides, fromGoogleReminders, noteReminderKey, resolveReminders, GOOGLE_EVENT_START,
+  authorizeDesktop, GoogleCalendarError, GoogleCalendarApi, GoogleCalendarSync, GoogleCalendarService, CalendarFeeds, getTaskSchedule, scheduleToTaskFields, scheduleKey, googleEventsByDay, movedGoogleSchedule, DEFAULT_SETTINGS, applyGoogleSchedule, ensureTaskId, extractTaskNoteProperties, GoogleEventNotes, readEventNoteLink, migrateCalendarView, assignedTimeByDay, splitGoogleNoteDescription, toGoogleReminderOverrides, fromGoogleReminders, noteReminderKey, resolveReminders, GOOGLE_EVENT_START,
 } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString("base64")}`);
 
 const dueDate = Date.UTC(2026, 11, 9, 12);
@@ -315,8 +312,10 @@ test("task notes receive a persistent ID and update only their verified schedule
   await assert.rejects(applyGoogleSchedule(plugin, task, local, changes, scheduleKey(remote), () => {}), { status: 409 });
 });
 
-test("Only Google Events signs in with the bundled client, lists calendars, and saves edits without exporting tasks", async () => {
-  const secrets = new Map();
+test("Two way sync replaces Google feeds, lists calendars, and saves edits", async () => {
+  const secrets = new Map([["task-board-google-calendar-client", JSON.stringify({
+    clientId: "fixture.apps.googleusercontent.com", clientSecret: "desktop-fixture",
+  })]]);
   const preferences = new Map();
   const readOnly = { id: "read-only", accessRole: "reader", selected: true };
   const primary = { id: "primary", accessRole: "owner", primary: true };
@@ -327,7 +326,7 @@ test("Only Google Events signs in with the bundled client, lists calendars, and 
       loadLocalStorage: key => preferences.get(key),
       saveLocalStorage: (key, value) => preferences.set(key, structuredClone(value)),
     },
-    get vaultScanner() { assert.fail("Only Google Events must not access the vault scanner"); },
+    settings: { data: settings },
   };
   const start = new Date("2026-12-09T15:00:00Z");
   const end = new Date("2026-12-09T16:00:00Z");
@@ -405,10 +404,18 @@ test("Only Google Events signs in with the bundled client, lists calendars, and 
   };
   try {
     service = new GoogleCalendarService(plugin);
-    await service.connect("events");
+    plugin.googleCalendar = service;
+    const feeds = plugin.calendarFeeds = new CalendarFeeds(plugin);
+    feeds.sources = [
+      { id: "google", group: "google", enabled: true },
+      { id: "other", group: "other", enabled: true },
+    ];
+    await service.connect("two-way");
+    assert.deepEqual(feeds.sources.map(source => source.enabled), [false, true]);
     await callback;
     assert.equal(service.ready, true);
-    assert.deepEqual(service.shown, ["primary", "read-only"]);
+    assert.deepEqual(service.shown, ["primary"]);
+    service.setShown("read-only", true);
 
     const selected = (await service.events(start, end)).events;
     assert.deepEqual(selected.map(entry => entry.event.summary), ["Original title", "Shared event"]);
@@ -418,7 +425,7 @@ test("Only Google Events signs in with the bundled client, lists calendars, and 
 
     reopened = new GoogleCalendarService(plugin);
     await reopened.refresh();
-    assert.equal(reopened.mode, "events");
+    assert.equal(reopened.mode, "two-way");
     assert.equal(browserOpens, 1);
     assert.deepEqual((await reopened.events(start, end)).events.map(entry => entry.event.summary), ["Edited in Task Board"]);
     const unwatch = reopened.watchEventRange(start, end);

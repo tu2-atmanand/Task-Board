@@ -13,7 +13,8 @@ export function GoogleEventCard({ plugin, entry, day, variant, rowHeight = 0, la
 	onMove?: (event: React.PointerEvent) => void;
 	suppressOpen: (event: React.MouseEvent) => boolean;
 }) {
-	const { event, calendar } = entry.google;
+	const { event, calendar, feed } = entry.google;
+	const accent = feed ? { "--google-event-accent": calendar.backgroundColor } as React.CSSProperties : undefined;
 	const title = event.summary || "Untitled event";
 	const calendarName = calendar.summaryOverride || calendar.summary;
 	const start = entry.startMinutes ?? 0;
@@ -26,18 +27,19 @@ export function GoogleEventCard({ plugin, entry, day, variant, rowHeight = 0, la
 		<div className={`taskBoardCalendarCard taskBoardCalendar${kind}Task taskBoardCalendarGoogleEvent${onMove ? " is-draggable" : ""}`}
 			onPointerDown={onMove}
 			style={timed ? {
+				...accent,
 				left: `calc(${lane / lanes * 100}% + 3px)`,
 				right: `calc(${(lanes - lane - 1) / lanes * 100}% + 3px)`,
 				top: start / HALF_HOUR_MINUTES * rowHeight,
 				height: Math.max(rowHeight, TIMED_CARD_MIN_HEIGHT, (end - start) / HALF_HOUR_MINUTES * rowHeight),
-			} : undefined}>
+			} : accent}>
 			<button className="taskBoardCalendarCardOpen" type="button" {...tooltip.buttonProps}
 				onClick={event => { if (!suppressOpen(event)) new GoogleEventModal(plugin, day, entry.google).open(); }}>
 				<span className="taskBoardCalendarCardHeading">
 					<span className="taskBoardCalendarCardTitle"><CalendarDays size={12} aria-hidden="true" />{title}</span>
 				</span>
 				{timed && <span className="taskBoardCalendarCardTime">{time}</span>}
-				<span className="taskBoardCalendarCardTypes"><CalendarCardTypePill type="Google event" /></span>
+				<span className="taskBoardCalendarCardTypes"><CalendarCardTypePill type={feed ? "Read-only event" : "Google event"} /></span>
 			</button>
 			{tooltip.render(title, () => [
 				["Time", time], ["Calendar", calendarName],

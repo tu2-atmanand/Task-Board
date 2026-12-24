@@ -1,3 +1,4 @@
+import { calendarFeedSettings } from "../services/external_calendar/CalendarFeedSettings.js";
 import { DEFAULT_SETTINGS } from "../interfaces/GlobalSettings.js";
 import { validActivityUsername } from "../utils/task_note/TaskNoteActivity.js";
 import { googleCalendarSettings } from "../services/google_calendar/GoogleCalendarSettings.js";
@@ -2150,6 +2151,7 @@ export class TaskBoardSettingTab extends PluginSettingTab {
 												this.plugin,
 												() => this.update(),
 											),
+											calendarFeedSettings(this.plugin, "other", () => this.update()),
 										],
 									},
 								],

@@ -1,3 +1,4 @@
+import { CalendarFeeds } from "./src/services/external_calendar/CalendarFeeds.js";
 /**
  * Task Board - Plugin for Obsidian
  * Copyright (c) 2025-2026 tu2-atmanand
@@ -137,6 +138,7 @@ export default class TaskBoard extends Plugin {
 	isI18nInitialized: boolean;
 
 	readonly googleCalendar: GoogleCalendarService;
+	readonly calendarFeeds: CalendarFeeds;
 
 	private readonly sessionReminders = new SessionReminders(this);
 	private ribbonIconEl: HTMLElement | null; // Store ribbonIconEl globally for reference
@@ -173,6 +175,7 @@ export default class TaskBoard extends Plugin {
 		// this.plugin = this;
 		this.app = app;
 		this.googleCalendar = new GoogleCalendarService(this);
+		this.calendarFeeds = new CalendarFeeds(this);
 		// this.plugin.app = app;
 		// this.view = null;
 		this.settings = DEFAULT_SETTINGS;
@@ -230,6 +233,7 @@ export default class TaskBoard extends Plugin {
 			void this.getRibbonIcon();
 
 			this.register(startReminderNotifications(this, this.sessionReminders));
+			this.calendarFeeds.start();
 			this.googleCalendar.start();
 
 			// Creating Few Events
@@ -267,6 +271,7 @@ export default class TaskBoard extends Plugin {
 
 	onunload() {
 		this.googleCalendar?.dispose();
+		this.calendarFeeds?.dispose();
 		this.clearTaskPropertyVisibilityStyles();
 		// console.log("Task Board : Uninstalling...");
 		// deleteAllLocalStorageKeys(); // TODO : Enable this while production build. This is disabled for testing purpose because the data from localStorage is required for testing.

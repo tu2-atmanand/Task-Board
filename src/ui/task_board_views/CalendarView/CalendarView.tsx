@@ -1,3 +1,4 @@
+import { CALENDAR_FEEDS_CHANGED } from "../../../services/external_calendar/CalendarFeeds.js";
 import { eventNoteKey, readEventNoteLink } from "../../../services/google_calendar/GoogleEventNoteData.js";
 import { googleEventsByDay, movedGoogleSchedule, type GoogleDayEntry } from "../../../services/google_calendar/CalendarEventLayout.js";
 import { canEditEvent, canWrite } from "../../../services/google_calendar/GoogleCalendarApi.js";
@@ -266,6 +267,17 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat, 
 		return googleEventsByDay(googleRange.events.filter(({ calendar, event }) =>
 			!represented.has(eventNoteKey(calendar.id, event.id))), from, to);
 	}, [google, googleRange, from, to, googleRevision, tasks, showAssigned]);
+	const [feedRevision, setFeedRevision] = useState(0);
+	useEffect(() => {
+		const update = () => setFeedRevision(revision => revision + 1);
+		eventEmitter.on(CALENDAR_FEEDS_CHANGED, update);
+		return () => { eventEmitter.off(CALENDAR_FEEDS_CHANGED, update); };
+	}, []);
+	const feedsByDate = useMemo(() => {
+		const start = new Date(`${from}T00:00:00`);
+		const end = addDays(new Date(`${to}T00:00:00`), 1);
+		return googleEventsByDay(showAssigned ? plugin.calendarFeeds.events(start, end) : [], from, to);
+	}, [plugin, feedRevision, googleRevision, from, to, showAssigned]);
 	const today = format(now, "yyyy-MM-dd");
 	const currentMinute = now.getHours() * 60 + now.getMinutes();
 	const currentTimeTop = currentMinute / HALF_HOUR_MINUTES * rowHeight;
@@ -283,6 +295,7 @@ const CalendarView: React.FC<CalendarViewProps> = ({ plugin, tasks, dateFormat, 
 	const entriesForDay = (key: string): DayEntry[] => showAssigned ? [
 		...(tasksByDate.get(key) ?? []),
 		...(googleByDate.get(key) ?? []),
+		...(feedsByDate.get(key) ?? []),
 	] : [];
 	const allDayByDate = (key: string) => entriesForDay(key).filter(entry => entry.startMinutes === null);
 	const drawerVisible = showAssigned && drawerDay !== null && visibleDays.some((day) => format(day, "yyyy-MM-dd") === drawerDay);
