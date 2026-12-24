@@ -8,8 +8,6 @@ type Connection = {
 	tokens: { access: string; refresh: string; expires: number };
 };
 
-declare const TASK_BOARD_GOOGLE_OAUTH_CLIENT_ID: string;
-declare const TASK_BOARD_GOOGLE_OAUTH_CLIENT_SECRET: string;
 
 const credentialsKey = "task-board-google-calendar-client";
 const connectionKey = "task-board-google-calendar-connection";
@@ -218,11 +216,6 @@ export class GoogleOAuth {
 	get authorizing() { return !!this.authorization; }
 	get available() { return Platform.isDesktopApp && !!this.app.secretStorage; }
 	get ownCredentials() { return loadSecret<Credentials>(this.app, credentialsKey); }
-	get sharedCredentials(): Credentials | null {
-		const clientId = typeof TASK_BOARD_GOOGLE_OAUTH_CLIENT_ID === "string" ? TASK_BOARD_GOOGLE_OAUTH_CLIENT_ID : "";
-		const clientSecret = typeof TASK_BOARD_GOOGLE_OAUTH_CLIENT_SECRET === "string" ? TASK_BOARD_GOOGLE_OAUTH_CLIENT_SECRET : "";
-		return clientId && clientSecret ? { clientId, clientSecret } : null;
-	}
 
 	saveCredentials(credentials: Credentials | null) {
 		if (!this.available || this.mode === "two-way" || this.authorizing)
@@ -240,17 +233,13 @@ export class GoogleOAuth {
 			: "Application credentials cleared from Obsidian Secret Storage.", { mode: "two-way" });
 	}
 
-	private credentials(mode: GoogleMode) {
-		return mode === "events" ? this.sharedCredentials : this.ownCredentials;
-	}
-
-	async connect(mode: GoogleMode) {
+	async connect(mode: "two-way") {
 		googleConnectionLog("Sign-in requested.", { mode });
-		const credentials = this.credentials(mode);
+		const credentials = this.ownCredentials;
 		if (this.closed || !this.available) throw new GoogleCalendarError("Google sign-in is available in Obsidian Desktop.");
 		if (this.connection || this.authorizing) throw new GoogleCalendarError("Disconnect the existing Google connection before signing in.");
 		if (!credentials?.clientId || !credentials.clientSecret) throw new GoogleCalendarError(
-			mode === "events" ? "This build does not include the Task Board Google sign-in client." : "Enter a Desktop app client ID and secret first.",
+			"Enter a Desktop app client ID and secret first.",
 		);
 		if (clientIdInSecret(credentials)) {
 			googleConnectionLog("Sign-in stopped: stored Client secret is a client ID.", { mode });
@@ -285,12 +274,12 @@ export class GoogleOAuth {
 
 	async access(rejectedToken?: string) {
 		const connection = this.connection;
-		if (this.closed || !this.available || !connection) throw new GoogleCalendarError("Connect Google Calendar first.", 401);
+		if (this.closed || !this.available || !connection || connection.mode !== "two-way") throw new GoogleCalendarError("Connect Google Calendar first.", 401);
 		if (this.refreshing) return this.refreshing;
 		if (connection.tokens.expires > Date.now() + 60_000 && rejectedToken !== connection.tokens.access) {
 			return connection.tokens.access;
 		}
-		const credentials = this.credentials(connection.mode);
+		const credentials = this.ownCredentials;
 		if (!credentials) throw new GoogleCalendarError("Google client credentials are unavailable. Disconnect and reconnect.", 401);
 		const refresh = tokenRequest("refresh_token", {
 			client_id: credentials.clientId, client_secret: credentials.clientSecret,

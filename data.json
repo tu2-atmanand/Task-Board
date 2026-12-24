@@ -228,7 +228,7 @@
       "calendarShowRecurringOccurrences": true,
       "calendarShowCompletedTasks": true,
       "calendarShowAllDayRow": false,
-      "calendarTimeDisplay": "both",
+      "calendarTimeDisplay": "assigned",
       "autoConvertEventToNote": false,
       "syncEventNoteContent": false,
       "newNoteFolder": "Meta/Task_Board/Task_Notes/Google_Events",

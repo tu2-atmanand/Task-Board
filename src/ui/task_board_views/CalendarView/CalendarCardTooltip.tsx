@@ -37,7 +37,7 @@ export function useCalendarCardTooltip(enabled = true) {
 	};
 }
 
-export type CalendarCardType = "Inline task" | "Task note" | "Google event";
+export type CalendarCardType = "Inline task" | "Task note" | "Google event" | "Read-only event";
 
 export function CalendarCardTypePill({ type }: { type: CalendarCardType }) {
 	return <span className="taskBoardCalendarTypePill" data-task-type={type}>{type}</span>;

@@ -6,20 +6,48 @@
 
 <!-- coderabbit-ai-generated-section:v1:767bef3fcd5601651a09f77fe0334cf727a9b9c3714396ad453a7bf7c0ff6466 -->
 
-Go to **Settings → Task Board → Features and board views → Calendar → Google Calendar** in Obsidian Desktop. Connect one Google account in one mode at a time.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:13c44d955cc6ef2e7db37c9996283ac528d22b279c25f55bb732cb9614084160 -->
+
+Go to **Settings → Task Board → Features and board views → Calendar → Google Calendar**. Only one Google Calendar mode can be active at a time.
 
 <!-- /coderabbit-ai-generated:v1 -->
 
+<!-- /coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:269edcc8cdd7a9fd2db872f6b9c1ff68b0f73d04ee509d0f53decc36fdac03a9 -->
+
 | Mode | What it does |
 | --- | --- |
-| **Only Google Events** | Sign in with Google using the Task Board OAuth client. See the selected Google calendars in Day, Week, and Month views. Open a card to see its details or change an event on a writable calendar. Vault tasks are not exported. |
-| **Two way sync** | Connect using a Desktop app client from your own Google Cloud project. In addition to viewing and editing Google events, link Task Board tasks to Google events. |
+| **One way sync** | Subscribe to Google iCalendar feeds and view their events in Day, Week, and Month. |
+| **Two way sync** | Use a Desktop app OAuth client from your Google Cloud project to view and edit events and sync tasks. |
+
+## Subscribe to a read-only calendar
+
+1. For Google, open **Google Calendar → One way sync → Add calendar**. In Google Calendar's **Settings and sharing → Integrate calendar**, copy the secret or public address in iCal format. If you previously used **Only Google Events**, set up a feed here to replace that sign-in.
+2. For another provider, open **Calendar → Other calendar integration (Read only) → Add calendar**. Paste an HTTPS or webcal subscription URL, or select an .ics file from your vault.
+3. Set a name, color, and refresh interval, then save. Use **Edit → Sync now** to fetch a saved source immediately. You can hide a source with its toggle or remove it from settings.
+
+Subscription links are stored in Obsidian Secret Storage. Keep secret feed links private. When Google Two way sync connects, Task Board turns off the Google subscriptions and shows a notice. Subscriptions from other providers continue to work. After disconnecting Two way sync, you can turn the Google subscriptions back on.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 <!-- coderabbit-ai-generated:v1 -->
 
 <!-- coderabbit-ai-generated-section:v1:263abcc8f4583b3c7a3cd026315d8840c70dec113c48bcdeaec93347ae704fd9 -->
 
-Use **Calendars shown** to choose what appears. Click an event card to edit it or open it in Google Calendar. Drag a writable event in Day or Week to move it, or drop it on a different date in Month to keep its time and duration. All-day events stay all day. Changes to a recurring Google event apply to the selected occurrence. To create an event, choose **New Google event** in the Calendar view options.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:e754f8de7e591571e60fc6f6fd5653da6fde4a286b9680ae999cdea720b4e3d4 -->
+
+In **Two way sync**, use **Calendars shown** to choose what appears.
+
+<!-- /coderabbit-ai-generated:v1 -->
+
+Click an event card to edit it or open it in Google Calendar. Drag a writable event in Day or Week to move it, or drop it on a different date in Month to keep its time and duration. All-day events stay all day. Changes to a recurring Google event apply to the selected occurrence. To create an event, choose **New Google event** in the Calendar view options.
 
 Use **Refresh Google Calendar** in Calendar options or **Refresh now** in Google Calendar settings to reload events. Set **Google Calendar event color** under **Google Calendar → Appearance** to change how cards look in Task Board.
 
@@ -115,19 +143,15 @@ Open the Google event on another device and choose **Create task note**, or use 
 
 <!-- coderabbit-ai-generated-section:v1:428a728193bdeafc66063ae329ce490abfb6b63d7b0ced516276778232386cbd -->
 
-## Configure shared sign-in for a Task Board release
-
-The Task Board maintainer configures a Google Cloud project once. Users of the resulting plugin can click **Sign in with Google** without creating a project.
-
-1. In [Google Cloud Console](https://console.cloud.google.com/apis/library/calendar-json.googleapis.com), enable the Google Calendar API. In Google Auth Platform, set the app name to Task Board, configure the OAuth audience and consent screen, and add the Calendar List Read Only (`calendar.calendarlist.readonly`) and Calendar Events (`calendar.events`) scopes. Add test users while the app is in testing. For public distribution, follow [Google's OAuth verification process](https://support.google.com/cloud/answer/13463073).
-2. Create a dedicated [Desktop app OAuth client](https://developers.google.com/identity/protocols/oauth2/native-app). In the Task Board GitHub repository, open **Settings → Secrets and variables → Actions**. Set the variable `TASK_BOARD_GOOGLE_OAUTH_CLIENT_ID` and the secret `TASK_BOARD_GOOGLE_OAUTH_CLIENT_SECRET` from that client. Both values are embedded in the release bundle; use a Desktop app client dedicated to distribution.
-3. To test locally, provide the same environment variables to `npm run build -- --require-google-sign-in`, then install the resulting plugin bundle in an Obsidian Desktop test vault. Click **Sign in with Google**, grant both Calendar permissions, open an existing event in the Calendar view, and verify that a saved edit appears in Google Calendar.
-
 <!-- coderabbit-ai-generated:v1 -->
 
-<!-- coderabbit-ai-generated-section:v1:440e1522497f79f97709b08ca4d4ac60ca52ac346fb71a91dfe06591215a4971 -->
+<!-- coderabbit-ai-generated-section:v1:c2a8d1c86adf9f329759d1f42473824a4e6d1757ba5e5e25b2c2433aa5b25828 -->
 
-Tagged GitHub releases and local builds can ship without the shared credentials. **Two way sync** remains available with a personal project. Use `--require-google-sign-in` when you want a local build to require the shared client. Both modes use Google's desktop loopback OAuth flow with PKCE and require Obsidian Desktop.
+## Google sign-in availability
+
+Two way sync requires Obsidian Desktop and your own Google Cloud credentials. Calendar subscriptions use iCalendar feeds and do not need a Task Board OAuth client.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 <!-- /coderabbit-ai-generated:v1 -->
 

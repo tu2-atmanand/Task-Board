@@ -28,6 +28,17 @@ export class GoogleEventModal extends Modal {
 		const service = this.plugin.googleCalendar;
 		const entry = this.entry;
 		const event = entry?.event;
+		if (entry?.feed && event) {
+			this.setTitle(event.summary || "Untitled event");
+			const display = (boundary: typeof event.start) =>
+				boundary?.date ?? (boundary?.dateTime ? new Date(boundary.dateTime).toLocaleString() : "");
+			new Setting(this.contentEl).setName("Calendar").setDesc(entry.calendar.summary);
+			new Setting(this.contentEl).setName("Starts").setDesc(display(event.start));
+			new Setting(this.contentEl).setName("Ends").setDesc(display(event.end) + (event.end?.date ? " (exclusive)" : ""));
+			if (event.location) new Setting(this.contentEl).setName("Location").setDesc(event.location);
+			if (event.description) new Setting(this.contentEl).setName("Description").setDesc(event.description);
+			return;
+		}
 		const writable = !entry || canEditEvent(entry.calendar, entry.event);
 		this.setTitle(event ? (writable ? "Edit Google event" : "Google event") : "New Google event");
 		let calendarId = entry?.calendar.id ?? service.target?.id ??
