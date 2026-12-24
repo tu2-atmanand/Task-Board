@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { build } from "esbuild";
 process.env.TZ = "America/New_York";
 const result = await build({ stdin: { resolveDir: process.cwd(), contents: `export * from "./src/ui/obsidian_views/AnalyticsData.ts"; export * from "./src/core/managers/Pomodoro/History.ts";` }, bundle: true, platform: "node", format: "esm", write: false });
-const { indexSlices, dailyTotals, readPomodoroHistory } = await import(`data:text/javascript;base64,${Buffer.from(result.outputFiles[0].contents).toString("base64")}`);
+const { indexSlices, dailyTotals, dailyCounts, heatLevel, chartScale, readPomodoroHistory } = await import(`data:text/javascript;base64,${Buffer.from(result.outputFiles[0].contents).toString("base64")}`);
 const task = entries => ({ title: "Task", filePath: "task.md", timeEntries: [{totalTimeSpent: 0}, ...entries] });
 const at = (y, m, d, h = 0, min = 0) => +new Date(y, m - 1, d, h, min);
 const stamp = time => new Date(time).toISOString();
@@ -43,4 +43,22 @@ test("recorded time replaces an estimate only for the same task and day", () => 
  ]);
  assert.deepEqual(dailyTotals(indexSlices([tracked, untracked], start), completions),
   { "2026-12-01": 2700, "2026-12-02": 3600 });
+});
+
+test("daily completion counts include tasks with no estimate and recurring occurrences", () => {
+ const base = task([]);
+ const completions = new Map([
+  ["2026-12-01", [{ task: base, seconds: 0 }, { task: task([]), seconds: 3600 }]],
+  ["2026-12-02", [{ task: base, seconds: 0 }]],
+ ]);
+ assert.deepEqual(dailyCounts(completions), { "2026-12-01": 2, "2026-12-02": 1 });
+});
+test("heatmap saturates at eighteen hours and chart ticks use whole units", () => {
+ assert.equal(heatLevel(0, 18 * 3600), 0);
+ assert.equal(heatLevel(3 * 3600, 18 * 3600), 1);
+ assert.equal(heatLevel(18 * 3600, 18 * 3600), 4);
+ assert.equal(heatLevel(24 * 3600, 18 * 3600), 4);
+ assert.deepEqual(chartScale([0, 2.05]), { step: 2, max: 4 });
+ assert.deepEqual(chartScale([0]), { step: 1, max: 2 });
+ assert.deepEqual(chartScale([1, 101]), { step: 100, max: 200 });
 });

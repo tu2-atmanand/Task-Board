@@ -14280,15 +14280,27 @@ button.taskBoardCalendarSlotAction {
 .tb-analytics-heatmap button.is-selected { outline: 2px solid var(--text-normal); outline-offset: 1px; }
 .tb-analytics-heatmap button:focus-visible { outline: 2px solid var(--interactive-accent); outline-offset: 2px; }
 .tb-analytics-chip { border-radius: 20px; background: var(--background-primary); color: var(--text-muted); padding: 6px 10px; font-size: 11px; white-space: nowrap; }
-.tb-analytics-chart { display: flex; height: 210px; }
-.tb-analytics-axis { display: flex; flex-direction: column; justify-content: space-between; align-items: end; padding: 12px 12px 34px 0; width: 55px; flex-shrink: 0; color: var(--text-muted); font-size: 10px; }
-.tb-analytics-bars { flex: 1; display: flex; gap: 8px; border-bottom: 0; background: repeating-linear-gradient(to bottom, var(--background-modifier-border) 0 1px, transparent 1px calc((100% - 34px) / 2)); }
-.tb-analytics-bar-column { min-width: 0; flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: end; color: var(--text-muted); font-size: 11px; gap: 3px; }
-.tb-analytics-bar-value { height: 14px; font-size: 10px; }
-.tb-analytics-bar-track { height: 100%; width: min(40px, 65%); display: flex; align-items: end; }
-.tb-analytics-bar { width: 100%; background: #a499ef; border-radius: 5px 5px 2px 2px; min-height: 0; }
-.tb-analytics-bar.is-selected { background: #7565df; }
-.tb-analytics-bar-column small { font-size: 10px; }
+.tb-analytics-chart { display: flex; height: 230px; }
+.tb-analytics-axis { width: 46px; flex-shrink: 0; padding: 20px 10px 0 0; position: relative; color: var(--text-muted); font-size: 10px; text-align: right; }
+.tb-analytics-axis span { position: absolute; right: 10px; top: 20px; transform: translateY(-50%); }
+.tb-analytics-axis span + span { top: calc(20px + (100% - 55px) / 2); }
+.tb-analytics-chart-main { flex: 1; min-width: 0; display: flex; flex-direction: column; padding-top: 20px; }
+.tb-analytics-plot { position: relative; flex: 1; min-height: 0; }
+.tb-analytics-gridline { position: absolute; left: 0; right: 0; border-top: 1px solid var(--background-modifier-border); }
+.tb-analytics-line { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.tb-analytics-area { fill: #a499ef; fill-opacity: .18; }
+.tb-analytics-line-path { fill: none; stroke: #a499ef; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+.tb-analytics-plot-column { position: absolute; top: 0; bottom: 0; display: flex; justify-content: center; }
+.tb-analytics-plot-column .tb-analytics-bar { position: absolute; bottom: 0; width: min(40px, 65%); min-height: 4px; padding: 0; border: 0; box-shadow: none; background: #a499ef; border-radius: 5px 5px 2px 2px; }
+.tb-analytics-plot-column .tb-analytics-bar.is-selected { background: #7565df; }
+.tb-analytics-bar-value { position: absolute; bottom: calc(100% + 5px); left: 50%; transform: translateX(-50%); white-space: nowrap; color: var(--text-muted); font-size: 10px; pointer-events: none; }
+.tb-analytics-plot-column .tb-analytics-point { position: absolute; transform: translateY(50%); width: 12px; height: 12px; min-width: 12px; padding: 0; border: 2px solid var(--background-secondary); border-radius: 50%; box-shadow: 0 0 0 2px #a499ef; background: #a499ef; }
+.tb-analytics-plot-column button:focus-visible { outline: 2px solid var(--text-normal); outline-offset: 3px; }
+.tb-analytics-chart-labels { height: 35px; display: flex; color: var(--text-muted); font-size: 11px; }
+.tb-analytics-chart-labels > div { flex: 1; text-align: center; min-width: 0; padding-top: 6px; }
+.tb-analytics-chart-labels small { display: block; font-size: 10px; }
+.tb-analytics-date-controls button { background: transparent; box-shadow: none; border: 0; cursor: pointer; }
+.tb-analytics-date-controls button:focus-visible { outline: 2px solid var(--interactive-accent); }
 .tb-analytics-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 16px 0; }
 .tb-analytics-stats article { min-width: 0; display: flex; flex-direction: column; gap: 8px; }
 .tb-analytics-stat-label { display: flex; align-items: center; gap: 8px; }

@@ -58,3 +58,20 @@ export const duration = (seconds: number) => {
  const minutes = Math.round(seconds / 60);
  return minutes >= 60 ? `${Math.floor(minutes / 60)}h ${minutes % 60}m` : `${minutes}m`;
 };
+
+/** Inclusive upper bound for two evenly spaced integer chart ticks. */
+export function chartScale(values: number[]) {
+ const max = Math.max(0, ...values);
+ const rough = Math.max(1, Math.ceil(max / 2));
+ const magnitude = 10 ** Math.floor(Math.log10(rough));
+ const step = [1, 2, 5, 10].map(n => n * magnitude).find(n => n >= rough) ?? magnitude * 10;
+ return { step, max: step * 2 };
+}
+
+export function heatLevel(value: number, ceiling: number) {
+ return value <= 0 ? 0 : Math.min(4, Math.ceil(value / Math.max(1, ceiling) * 4));
+}
+
+export function dailyCounts(completions: Map<string, Completion[]>) {
+ return Object.fromEntries([...completions].map(([day, rows]) => [day, rows.length]));
+}
