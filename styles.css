@@ -14247,16 +14247,16 @@ button.taskBoardCalendarSlotAction {
 .boardsExplorerCardIcon { display: inline-flex; flex: none; }
 
 /* Task analytics */
-.tb-analytics { --tb-analytics-accent: #8c7bf0; --tb-analytics-track: var(--background-modifier-border); max-width: 1200px; margin: 0 auto; padding: 32px clamp(16px, 4vw, 52px) 56px; color: var(--text-normal); }
+.tb-analytics { --tb-analytics-accent: #8c7bf0; --tb-analytics-track: var(--background-modifier-border); max-width: 1200px; margin: 0 auto; color: var(--text-normal); }
 .tb-analytics * { box-sizing: border-box; }
 .tb-analytics h1, .tb-analytics h2, .tb-analytics p { margin: 0; }
 .tb-analytics h1 { font-size: clamp(26px, 3vw, 36px); line-height: 1.15; letter-spacing: -.035em; }
 .tb-analytics h2 { font-size: 16px; font-weight: 700; }
 .tb-analytics p, .tb-analytics small { color: var(--text-muted); font-size: 12px; }
-.tb-analytics-header { display: flex; justify-content: space-between; align-items: end; gap: 20px; margin-bottom: 28px; }
+.tb-analytics-header { display: flex;justify-content: center;gap: 20px;margin-bottom: 28px;flex-direction: column; }
 .tb-analytics-header p { margin-top: 8px; font-size: 14px; }
-.tb-analytics-eyebrow, .tb-analytics-stats article > span { color: var(--text-muted); font-size: 10px; letter-spacing: .1em; font-weight: 700; }
-.tb-analytics-eyebrow { color: var(--tb-analytics-accent); margin-bottom: 9px; }
+.tb-analytics-stats article > span { color: var(--text-muted); font-size: 10px; letter-spacing: .1em; font-weight: 700; }
+.tb-analytics-body {display: flex;flex-direction: row;align-items: center;justify-content: space-between;}
 .tb-analytics-date-controls { display: flex; align-items: center; gap: 6px; }
 .tb-analytics-date-controls button { display: grid; place-items: center; padding: 0; width: 34px; height: 34px; }
 .tb-analytics-date { display: flex; align-items: center; gap: 7px; padding: 0 10px; height: 34px; border: 1px solid var(--background-modifier-border); border-radius: 7px; color: var(--text-muted); }
@@ -14299,7 +14299,7 @@ button.taskBoardCalendarSlotAction {
 .tb-analytics-timeline-block { position: absolute; top: 8px; bottom: 8px; background: #8271e8; border: 1px solid var(--background-secondary); border-radius: 4px; }
 .tb-analytics-now { position: absolute; top: 0; bottom: 0; width: 2px; background: #e25568; }
 .tb-analytics-time-labels { display: flex; justify-content: space-between; color: var(--text-muted); font-size: 10px; margin-top: 8px; }
-.tb-analytics-bottom { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.tb-analytics-bottom { display: grid;}
 .tb-analytics-breakdown, .tb-analytics-session { padding: 10px 0; border-bottom: 1px solid var(--background-modifier-border); font-size: 12px; }
 .tb-analytics-breakdown > div:first-child, .tb-analytics-session { display: flex; justify-content: space-between; gap: 12px; }
 .tb-analytics-breakdown strong, .tb-analytics-session strong { overflow-wrap: anywhere; }
