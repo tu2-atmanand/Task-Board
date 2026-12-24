@@ -14281,8 +14281,8 @@ button.taskBoardCalendarSlotAction {
 .tb-analytics-heatmap button:focus-visible { outline: 2px solid var(--interactive-accent); outline-offset: 2px; }
 .tb-analytics-chip { border-radius: 20px; background: var(--background-primary); color: var(--text-muted); padding: 6px 10px; font-size: 11px; white-space: nowrap; }
 .tb-analytics-chart { display: flex; height: 230px; }
-.tb-analytics-axis { width: 46px; flex-shrink: 0; margin: 20px 0 35px; position: relative; color: var(--text-muted); font-size: 10px; text-align: right; }
-.tb-analytics-axis span { position: absolute; right: 10px; transform: translateY(-50%); white-space: nowrap; }
+.tb-analytics-axis { width: 30px; flex-shrink: 0; margin: 20px 0 35px; position: relative; color: var(--text-muted); font-size: 10px; text-align: right; }
+.tb-analytics-axis span { position: absolute;right: 10px;transform: translateY(-50%);white-space: nowrap;overflow: hidden;text-overflow: ellipsis;display: block;max-width: stretch; }
 .tb-analytics-chart-main { flex: 1; min-width: 0; display: flex; flex-direction: column; padding-top: 20px; }
 .tb-analytics-plot { position: relative; flex: 1; min-height: 0; }
 .tb-analytics-gridline { position: absolute; left: 0; right: 0; border-top: 1px solid var(--background-modifier-border); }
@@ -14294,7 +14294,7 @@ button.taskBoardCalendarSlotAction {
 .tb-analytics-plot-column .tb-analytics-bar.is-selected { background: #7565df; }
 .tb-analytics-bar-value { position: absolute; bottom: calc(100% + 5px); left: 50%; transform: translateX(-50%); white-space: nowrap; color: var(--text-muted); font-size: 10px; pointer-events: none; }
 .tb-analytics-plot-column .tb-analytics-point { position: absolute; transform: translateY(50%); width: 12px; height: 12px; min-width: 12px; padding: 0; border: 2px solid var(--background-secondary); border-radius: 50%; box-shadow: 0 0 0 2px #a499ef; background: #a499ef; }
-.tb-analytics-plot-column .tb-analytics-point.is-zero { border-color: #a499ef; box-shadow: none; background: transparent; }
+.tb-analytics-plot-column .tb-analytics-point.is-zero { border-color: #a499ef; box-shadow: none; background: var(--background-secondary); }
 .tb-analytics-plot-column button:focus-visible { outline: 2px solid var(--text-normal); outline-offset: 3px; }
 .tb-analytics-chart-labels { height: 35px; display: flex; color: var(--text-muted); font-size: 11px; }
 .tb-analytics-chart-labels > div { flex: 1; text-align: center; min-width: 0; padding-top: 6px; }
@@ -14320,6 +14320,6 @@ button.taskBoardCalendarSlotAction {
 .tb-analytics-session small { display: block; margin-top: 5px; }
 .tb-analytics .tb-analytics-note { margin-top: 14px; line-height: 1.5; font-size: 11px; }
 .tb-analytics .tb-analytics-empty { padding: 12px 0; }
-@container tb-analytics (width < 700px) { .tb-analytics-header { align-items: start; flex-direction: column; } .tb-analytics-bottom { grid-template-columns: 1fr; gap: 0; } .tb-analytics-section { padding: 16px; } }
+@container tb-analytics (width < 700px) { .tb-analytics-header { align-items: start; flex-direction: column; } .tb-analytics-bottom { grid-template-columns: 1fr; gap: 0; } .tb-analytics-section { padding-block: 16px; padding-inline: 10px; } }
 
 @container tb-analytics (width < 400px) { .tb-analytics-stats { grid-template-columns: minmax(0, 1fr); } .tb-analytics-body { flex-wrap: wrap; gap: 8px; } }
