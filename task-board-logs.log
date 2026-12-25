@@ -11,10 +11,10 @@
 - **Snippets enabled**: 0
 - **Plugins installed**: 57
 - **Plugins enabled**: 
+  - Task Board v2.0.0-beta-5
   - Advanced Debug Mode v1.9.1
   - Plugin Reloader v0.0.3
   - Tasks v7.22.0
-  - Task Board v2.0.0-beta-5
 
 ## Recent Bug Reports
 
@@ -83,20 +83,33 @@ undefined
 
 -------------
 
-Timestamp : 2026-12-19T21:44
+Timestamp : undefined
 ID : 103
-Message : 
-Context : MultiSuggest.ts/getQuickAddPluginChoices
-Version : 2.0.0-beta-6
+Message : undefined
+Context : undefined
+Version : Older than 1.9.3
 
 #### Bug Content
 ```log
-Error: QuickAdd plugin object is undefined.
+undefined
 ```
 
 -------------
 
-Timestamp : 2026-12-20T21:08
+Timestamp : undefined
+ID : 103
+Message : undefined
+Context : undefined
+Version : Older than 1.9.3
+
+#### Bug Content
+```log
+undefined
+```
+
+-------------
+
+Timestamp : 2026-12-25T18:40
 ID : 103
 Message : 
 Context : MultiSuggest.ts/getQuickAddPluginChoices

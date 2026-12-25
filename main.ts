@@ -1,3 +1,4 @@
+import { registerRecurringAutoSkip } from "./src/core/managers/Recurrence/AutoSkip.js";
 import { CalendarFeeds } from "./src/services/external_calendar/CalendarFeeds.js";
 /**
  * Task Board - Plugin for Obsidian
@@ -91,6 +92,7 @@ import { eventEmitter } from "./src/services/EventEmitter.js";
 import { GoogleCalendarService } from "./src/services/google_calendar/GoogleCalendarService.js";
 import { startReminderNotifications } from "./src/services/reminders/ReminderNotifications.js";
 import { SessionReminders } from "./src/services/reminders/SessionReminders.js";
+import { AnalyticsView, openAnalytics, VIEW_TYPE_ANALYTICS } from "./src/ui/obsidian_views/Analytics.js";
 import { ReminderListView, VIEW_TYPE_REMINDER_LIST } from "./src/ui/obsidian_views/ReminderListView.js";
 import { renderRibbonActivity } from "./src/services/reminders/RibbonIndicator.js";
 import { TasksPluginApi } from "./src/services/tasks_plugin/api.js";
@@ -217,9 +219,10 @@ export default class TaskBoard extends Plugin {
 		await this.vaultScanner.initializeTasksCache();
 		await this.taskBoardFileManager.initializeFileRegistry();
 
-		// Register the Kanban view
+		// Register the custom plugin view to open `.taskboard` type of files
 		this.registerTaskBoardView();
 		registerPomodoro(this);
+		this.registerView(VIEW_TYPE_ANALYTICS, leaf => new AnalyticsView(leaf, this));
 		this.registerView(VIEW_TYPE_REMINDER_LIST, (leaf) => new ReminderListView(leaf, this, this.sessionReminders));
 		this.registerEmbedRegistry();
 
@@ -235,6 +238,7 @@ export default class TaskBoard extends Plugin {
 			this.register(startReminderNotifications(this, this.sessionReminders));
 			this.calendarFeeds.start();
 			this.googleCalendar.start();
+			registerRecurringAutoSkip(this);
 
 			// Creating Few Events
 			this.registerEvents();
@@ -408,12 +412,9 @@ export default class TaskBoard extends Plugin {
 				};
 				const hasReminders = this.sessionReminders.pending.size > 0;
 				const pomodoros = this.pomodoroSessions?.entries.length ?? 0;
-				if (!hasReminders && !showBoards && pomodoros === 0) {
-					openDefault();
-					return;
-				}
-
 				const menu = new Menu();
+				menu.addItem(item => item.setTitle("Task analytics").setIcon("chart-no-axes-combined").onClick(() => { void openAnalytics(this); }));
+				menu.addSeparator();
 				if (hasReminders) {
 					menu.addItem((item) => item.setTitle(t("reminder-list")).setIcon("bell").onClick(() => this.openReminderList()));
 					menu.addSeparator();
@@ -843,6 +844,7 @@ export default class TaskBoard extends Plugin {
 	}
 
 	async registerCommands() {
+		this.addCommand({ id: "open-task-analytics", name: "Open task analytics", callback: () => { void openAnalytics(this); } });
 		this.addCommand({
 			id: "add-new-task",
 			name: t("add-new-task"),

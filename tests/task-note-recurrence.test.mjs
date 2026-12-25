@@ -17,6 +17,9 @@ const result = await build({
     export { DEFAULT_SETTINGS, migrateLegacyPropertySettings } from "./src/interfaces/GlobalSettings.ts";
     export { sanitizeTaskProperty } from "./src/utils/task_line/TaskContentFormatter.ts";
     export * from "./src/core/managers/Recurrence/TaskNoteRecurrence.ts";
+    export { planMissedOccurrences } from "./src/core/managers/Recurrence/MissedOccurrences.ts";
+    export { registerRecurringAutoSkip } from "./src/core/managers/Recurrence/AutoSkip.ts";
+    export { readModifiedInstances } from "./src/core/managers/Recurrence/Instances.ts";
     export { extractTaskPropertiesOfSingleFormat } from "./src/utils/task_line/PropertiesParsing.ts";
     export { extractTaskNoteProperties, formatTaskNoteContent, updateFrontmatterInMarkdownFile, saveTaskInstance, changeTaskInstanceOutcome, activeTaskInstance, projectTaskInstance } from "./src/utils/task_note/TaskNoteUtils.ts";
   ` },
@@ -37,7 +40,7 @@ const result = await build({
     ` }));
   } }],
 });
-const { convertInlineTaskToTaskNote, activityMetadata, addActivityComment, emptyActivity, readActivity, splitTaskNoteActivity, initialOccurrence, completeOccurrence, applyTaskNoteRecurrence, readRecurrenceAnchor, writeRecurrenceAnchor,
+const { convertInlineTaskToTaskNote, activityMetadata, addActivityComment, emptyActivity, readActivity, splitTaskNoteActivity, initialOccurrence, completeOccurrence, applyTaskNoteRecurrence, applyOccurrenceAction, planMissedOccurrences, registerRecurringAutoSkip, readModifiedInstances, readRecurrenceAnchor, writeRecurrenceAnchor,
   extractTaskPropertiesOfSingleFormat, extractTaskNoteProperties, formatTaskNoteContent, updateFrontmatterInMarkdownFile, saveTaskInstance, changeTaskInstanceOutcome, activeTaskInstance, projectTaskInstance, assignedTimeByDay,
   calendarDurationFields, withTimeEstimate, sanitizeTaskProperty, DEFAULT_TASK_CACHE_KEYS, DEFAULT_SETTINGS,
   addTaskDependency, removeTaskDependency, TFile, migrateLegacyPropertySettings, resolveGanttDateProperties, resolveGanttTaskRange, projectGanttTask, readGanttDay, writeGanttDay } =
@@ -609,4 +612,148 @@ test("converting with activity preserves the source location and replaces the or
   assert.match(source, /Original task/);
   await convertInlineTaskToTaskNote(plugin, original, original, true, staged);
   assert.equal(readActivity(splitTaskNoteActivity(created.content).activity)[0].value.body, "A draft comment");
+});
+
+test("editor draft advances past every recorded outcome and saves the new date with history", () => {
+ const settings = structuredClone(DEFAULT_SETTINGS);
+ settings.data.universalDate = "scheduledDate";
+ const field = key => settings.data.taskProperties.find(property => property.key === key).id;
+ const plugin = {settings};
+ const fm = {
+  [field("title")]: "Recurring task",
+  [field("scheduledDate")]: "2026-12-01",
+  [field("recurrence")]: "DTSTART:20261201;FREQ=DAILY",
+  modifiedInstances: [
+   {instance:"2026-12-02", completedDate:"2026-12-02"},
+   {instance:"2026-12-03", skippedDate:"2026-12-03"},
+   {instance:"2026-12-04", cancelledDate:"2026-12-04"},
+  ],
+ };
+ const draft = `---
+${JSON.stringify(fm)}
+---
+Original body
+`;
+ const task = {...extractTaskNoteProperties(fm, settings), filePath:"repeat.md"};
+ for (const outcome of ["completed", "cancelled", "skipped"]) {
+  const draftFrontmatter = structuredClone(fm);
+  const updated = applyOccurrenceAction(settings.data, draftFrontmatter, task, "2026-12-01",
+   {type:"mark", outcome, at:new Date("2026-12-01T10:00:00Z")});
+  const saved = formatTaskNoteContent(plugin, updated, draft, {
+   previousTask:task, occurrenceHistory:readModifiedInstances(draftFrontmatter),
+  });
+  const written = JSON.parse(saved.newFrontmatter);
+  assert.match(written[field("scheduledDate")], /2026-12-05/);
+  assert.equal(written.modifiedInstances[0].instance, "2026-12-01");
+  assert.ok(written.modifiedInstances[0][`${outcome}Date`]);
+  assert.equal(fm[field("scheduledDate")], "2026-12-01");
+  assert.match(saved.newContent, /Original body/);
+ }
+});
+
+test("recurrence catch-up preserves outcomes and advances over missed days to the first unhandled occurrence", () => {
+ const settings = structuredClone(DEFAULT_SETTINGS);
+ settings.data.universalDate = "scheduledDate";
+ const field = key => settings.data.taskProperties.find(property => property.key === key).id;
+ const fm = {
+  [field("scheduledDate")]: "2026-12-22",
+  [field("recurrence")]: "DTSTART:20261201;FREQ=WEEKLY;BYDAY=TU,TH,SA",
+  modifiedInstances: [
+   {instance:"2026-12-22", completedDate:"2026-12-23", description:"Preserve outcome"},
+   {instance:"2026-12-24", description:"Keep override"},
+   {instance:"2026-12-26", cancelledDate:"2026-12-25"},
+  ],
+ };
+ const task = extractTaskNoteProperties(fm, settings);
+ const now = new Date(2026, 11, 25, 8);
+ const next = planMissedOccurrences(settings.data, fm, task, now);
+ assert.equal(new Date(next.date).toISOString().slice(0,10), "2026-12-29");
+ assert.deepEqual(next.instances.get("2026-12-24"), {instance:"2026-12-24", description:"Keep override", skippedDate:now.toISOString()});
+ assert.deepEqual(next.instances.get("2026-12-22"), fm.modifiedInstances[0]);
+ assert.deepEqual(next.instances.get("2026-12-26"), fm.modifiedInstances[2]);
+ assert.equal(fm.modifiedInstances.length, 3);
+});
+
+test("recurrence catch-up handles a daily backlog and an exhausted series idempotently", () => {
+ const settings = structuredClone(DEFAULT_SETTINGS);
+ settings.data.universalDate = "scheduledDate";
+ const field = key => settings.data.taskProperties.find(property => property.key === key).id;
+ const fm = {[field("scheduledDate")]:"2026-12-22", [field("recurrence")]:"DTSTART:20261222;FREQ=DAILY"};
+ const task = extractTaskNoteProperties(fm, settings);
+ const now = new Date(2026, 11, 25);
+ const next = planMissedOccurrences(settings.data, fm, task, now);
+ assert.deepEqual([...next.instances.keys()], ["2026-12-22", "2026-12-23", "2026-12-24"]);
+ assert.equal(new Date(next.date).toISOString().slice(0,10), "2026-12-25");
+ assert.equal(planMissedOccurrences(settings.data, fm, {...task,scheduledDate:next.date}, now), undefined);
+ const terminal = {...task, recurrence: "DTSTART:20261222;FREQ=DAILY;COUNT=2"};
+ const final = planMissedOccurrences(settings.data, fm, terminal, now);
+ assert.deepEqual([...final.instances.keys()], ["2026-12-22","2026-12-23"]);
+ assert.equal(planMissedOccurrences(settings.data,{modifiedInstances:[...final.instances.values()]},{...terminal,scheduledDate:final.date},now), undefined);
+});
+
+test("recurrence catch-up runs at startup and local midnight only while enabled", async t => {
+ const clock = new Date(2026, 11, 25, 23, 59, 50);
+ let now = +clock;
+ const RealDate = Date;
+ const originalWindow = globalThis.window;
+ let callback, delay, dispose;
+ globalThis.Date = class extends RealDate {
+  constructor(...args) { super(...(args.length ? args : [now])); }
+  static now() { return now; }
+ };
+ globalThis.window = {
+  setTimeout(fn, timeout) { callback=fn; delay=timeout; return 1; },
+  clearTimeout() { callback=undefined; },
+ };
+ t.after(() => { globalThis.Date=RealDate; globalThis.window=originalWindow; });
+ const settings = structuredClone(DEFAULT_SETTINGS);
+ settings.data.universalDate = "scheduledDate";
+ settings.data.autoSkipMissedRecurringInstances = true;
+ const field = key => settings.data.taskProperties.find(property => property.key === key).id;
+ const fm = {tags:[settings.data.taskNoteIdentifierTag],[field("scheduledDate")]:"2026-12-24",[field("recurrence")]:"DTSTART:20261224;FREQ=DAILY"};
+ const file = {path:"recurring.md"};
+ let rescans = 0;
+ const plugin = {
+  settings,
+  app:{
+   vault:{getMarkdownFiles:()=>[file],read:async()=>""},
+   metadataCache:{getFileCache:()=>({frontmatter:fm})},
+   fileManager:{processFrontMatter:async(_file,update)=>update(fm)},
+  },
+  vaultScanner:{extractTasksFromFiles:async()=>{rescans++;}},
+  registerDomEvent(){},
+  register(fn){dispose=fn;},
+ };
+ registerRecurringAutoSkip(plugin);
+ assert.equal(delay, 5000);
+ now += delay; callback();
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(delay, 5000);
+ assert.equal(fm[field("scheduledDate")], "2026-12-25");
+ now += delay; callback();
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(fm[field("scheduledDate")], "2026-12-26");
+ settings.data.autoSkipMissedRecurringInstances=false;
+ now += delay; callback();
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(rescans,2);
+ assert.equal(fm[field("scheduledDate")], "2026-12-26");
+ dispose();
+ assert.equal(callback,undefined);
+});
+
+test("recurrence catch-up advances a completion anchored series from each missed date", () => {
+ const settings = structuredClone(DEFAULT_SETTINGS);
+ settings.data.universalDate = "scheduledDate";
+ const field = key => settings.data.taskProperties.find(property => property.key === key).id;
+ const fm = {
+  [field("scheduledDate")]: "2026-12-21",
+  [field("recurrence")]: "DTSTART:20261221;FREQ=DAILY;INTERVAL=2;COUNT=4",
+  recurrenceAnchor: "completion",
+ };
+ const task = extractTaskNoteProperties(fm, settings);
+ const plan = planMissedOccurrences(settings.data, fm, task, new Date(2026,11,26));
+ assert.deepEqual([...plan.instances.keys()], ["2026-12-21","2026-12-23","2026-12-25"]);
+ assert.equal(new Date(plan.date).toISOString().slice(0,10),"2026-12-27");
+ assert.match(plan.recurrence,/COUNT=1/);
 });

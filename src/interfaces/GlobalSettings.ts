@@ -240,6 +240,7 @@ export interface globalSettingsData {
 	autoAddCreatedDate?: boolean;
 	autoAddCompletedDate: boolean;
 	autoAddCancelledDate: boolean;
+	autoSkipMissedRecurringInstances: boolean;
 	// Plugins Compatibility
 	compatiblePlugins: {
 		dailyNotesPlugin: boolean;
@@ -898,6 +899,7 @@ export const DEFAULT_SETTINGS: PluginDataJson = {
 		taskcompletedShowUtcOffset: false,
 		autoAddCompletedDate: false,
 		autoAddCancelledDate: false,
+		autoSkipMissedRecurringInstances: false,
 		showModifiedFilesNotice: false,
 		scanMode: scanModeOptions.AUTOMATIC,
 		columnWidth: "300px",

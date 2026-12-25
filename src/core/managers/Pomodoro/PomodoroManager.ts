@@ -1,3 +1,4 @@
+import { POMODORO_HISTORY_KEY, readPomodoroHistory } from "./History.js";
 import { processTaskNoteFrontmatter } from "../../../utils/task_note/TaskNoteActivityWrites.js";
 import { scheduledTasks } from "./Schedule.js";
 import type { PomodoroNotify } from "./Notifications.js";
@@ -181,6 +182,7 @@ export class PomodoroManager {
   const now = Date.now();
   if (!this.state.active || await this.finishIfDue(now, false)) return;
   if (this.state.taskPath && this.state.entryStart) await this.closeEntry(now);
+  this.recordHistory(now, false);
   this.prepare(true);
   this.updateSchedule(now, false);
  }); }
@@ -225,6 +227,7 @@ export class PomodoroManager {
  private async finish(at: number, allowAutoClear: boolean) {
   const { taskPath, entryStart, selectedTaskPath } = this.state;
   if (taskPath && entryStart) await this.closeEntry(at);
+  this.recordHistory(at, true);
   const day = localDay(new Date(at));
   this.state.completed = (this.state.completedDay === day ? this.state.completed : 0) + 1;
   this.state.completedDay = day;
@@ -232,6 +235,17 @@ export class PomodoroManager {
   this.prepare(true, clear ? Date.now() + AUTO_CLEAR_DELAY : undefined);
   this.updateSchedule(Date.now(), false);
   new Notice("Focus session completed.");
+ }
+ private recordHistory(at: number, completed: boolean) {
+  const { startedAt, taskPath, duration, remaining, runningSince } = this.state;
+  if (startedAt === undefined) return;
+  const task = taskPath ? taskNotes(this.plugin).find(item => item.filePath === taskPath) : undefined;
+  const seconds = Math.max(0, duration - remaining + (runningSince === undefined ? 0 : Math.max(0, at - runningSince) / 1000));
+  const history = readPomodoroHistory(this.plugin.app.loadLocalStorage(POMODORO_HISTORY_KEY));
+  // A restored timer can retry completion after history was saved but before state was saved.
+  if (history.some(entry => entry.startedAt === startedAt && entry.endedAt === at && entry.taskPath === taskPath)) return;
+  history.push({ startedAt, endedAt: at, seconds, taskPath, taskTitle: task?.title, completed });
+  this.plugin.app.saveLocalStorage(POMODORO_HISTORY_KEY, history);
  }
  private async closeEntry(at: number) {
   const { taskPath, entryStart, pauseStarted } = this.state;

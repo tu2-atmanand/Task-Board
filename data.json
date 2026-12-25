@@ -33,6 +33,7 @@
     "taskcompletedShowUtcOffset": false,
     "autoAddCompletedDate": false,
     "autoAddCancelledDate": false,
+    "autoSkipMissedRecurringInstances": false,
     "showModifiedFilesNotice": true,
     "scanMode": "automatic",
     "columnWidth": "320px",
@@ -204,7 +205,7 @@
       }
     ],
     "autoAddUniqueID": false,
-    "uniqueIdCounter": 2329,
+    "uniqueIdCounter": 2330,
     "experimentalFeatures": false,
     "safeGuardFeature": true,
     "lastViewHistory": {
