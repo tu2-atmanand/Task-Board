@@ -790,6 +790,7 @@ export async function migrateVersion1_to_Version2(
 			data: {
 				...oldPluginSettings.data.globalSettings,
 				autoAddActivity: DEFAULT_SETTINGS.data.autoAddActivity,
+				autoSkipMissedRecurringInstances: DEFAULT_SETTINGS.data.autoSkipMissedRecurringInstances,
 				activityUsername: DEFAULT_SETTINGS.data.activityUsername,
 				activityUserIcon: DEFAULT_SETTINGS.data.activityUserIcon,
 				activityUserColor: DEFAULT_SETTINGS.data.activityUserColor,

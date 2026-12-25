@@ -239,6 +239,8 @@ const en: Lang = {
 	"auto-add-created-date-desc": "When enabled, todays date will be automatically added as the created date to the task.",
 	"auto-add-completed-date": "Auto add completed date",
 	"auto-add-completed-date-desc": "Enable this feature to automatically add current date-time value as the completed date property to the task when you will mark the task as complete through checkbox or through status change to status of type 'TODO'",
+	"auto-skip-missed-recurring-instances": "Auto skip missed recurring instances",
+	"auto-skip-missed-recurring-instances-desc": "At startup and each new day, mark overdue recurring instances as skipped and move the task to its next unhandled date.",
 	"auto-add-cancelled-date": "Auto add cancelled date",
 	"auto-add-cancelled-date-desc": "Enable this feature to automatically add current date-time value as the cancelled date property to the task when you will mark the task as cancelled through checkbox or through status change to status of type 'CANCELLED'",
 	"file-for-archived-tasks": "File for archived tasks",

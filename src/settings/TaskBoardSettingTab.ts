@@ -3298,6 +3298,19 @@ export class TaskBoardSettingTab extends PluginSettingTab {
 										);
 								},
 							},
+							{
+								name: t("auto-skip-missed-recurring-instances"),
+								desc: t("auto-skip-missed-recurring-instances-desc"),
+								render: (setting) => {
+									setting
+										.setName(t("auto-skip-missed-recurring-instances"))
+										.setDesc(t("auto-skip-missed-recurring-instances-desc"))
+										.addToggle(toggle => toggle.setValue(this.globalSettings.autoSkipMissedRecurringInstances).onChange(value => {
+											this.globalSettings.autoSkipMissedRecurringInstances = value;
+											void this.saveSettings();
+										}));
+								},
+							},
 						],
 					},
 					{

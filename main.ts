@@ -1,3 +1,4 @@
+import { registerRecurringAutoSkip } from "./src/core/managers/Recurrence/AutoSkip.js";
 import { CalendarFeeds } from "./src/services/external_calendar/CalendarFeeds.js";
 /**
  * Task Board - Plugin for Obsidian
@@ -237,6 +238,7 @@ export default class TaskBoard extends Plugin {
 			this.register(startReminderNotifications(this, this.sessionReminders));
 			this.calendarFeeds.start();
 			this.googleCalendar.start();
+			registerRecurringAutoSkip(this);
 
 			// Creating Few Events
 			this.registerEvents();
