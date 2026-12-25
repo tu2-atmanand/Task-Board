@@ -208,7 +208,7 @@ const en: Lang = {
 	"configure-tag-colors-info": "Add unique color to each tag. This will help to visually distinguish task cards based on their tag. If the task has multiple tags, then the color of the highest tag from the below ordered list will be used. Rearrange the below list by drag and move to change the order. Also remember to increase the opacity if the color is used for text.",
 	"text-of-the-tag": "Tag text",
 	"tag-background": "Tag background",
-	"background-of-the-card": "Card background",
+	"background-of-the-card": "Card/list background",
 	"liveEditor": "Live Editor",
 	"rawEditor": "Source mode",
 	"show-properties-on-new-line": "Show properties on a new line",

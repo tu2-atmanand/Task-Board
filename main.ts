@@ -219,7 +219,7 @@ export default class TaskBoard extends Plugin {
 		await this.vaultScanner.initializeTasksCache();
 		await this.taskBoardFileManager.initializeFileRegistry();
 
-		// Register the Kanban view
+		// Register the custom plugin view to open `.taskboard` type of files
 		this.registerTaskBoardView();
 		registerPomodoro(this);
 		this.registerView(VIEW_TYPE_ANALYTICS, leaf => new AnalyticsView(leaf, this));
