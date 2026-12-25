@@ -17,6 +17,7 @@ const result = await build({
     export { DEFAULT_SETTINGS, migrateLegacyPropertySettings } from "./src/interfaces/GlobalSettings.ts";
     export { sanitizeTaskProperty } from "./src/utils/task_line/TaskContentFormatter.ts";
     export * from "./src/core/managers/Recurrence/TaskNoteRecurrence.ts";
+    export { readModifiedInstances } from "./src/core/managers/Recurrence/Instances.ts";
     export { extractTaskPropertiesOfSingleFormat } from "./src/utils/task_line/PropertiesParsing.ts";
     export { extractTaskNoteProperties, formatTaskNoteContent, updateFrontmatterInMarkdownFile, saveTaskInstance, changeTaskInstanceOutcome, activeTaskInstance, projectTaskInstance } from "./src/utils/task_note/TaskNoteUtils.ts";
   ` },
@@ -37,7 +38,7 @@ const result = await build({
     ` }));
   } }],
 });
-const { convertInlineTaskToTaskNote, activityMetadata, addActivityComment, emptyActivity, readActivity, splitTaskNoteActivity, initialOccurrence, completeOccurrence, applyTaskNoteRecurrence, readRecurrenceAnchor, writeRecurrenceAnchor,
+const { convertInlineTaskToTaskNote, activityMetadata, addActivityComment, emptyActivity, readActivity, splitTaskNoteActivity, initialOccurrence, completeOccurrence, applyTaskNoteRecurrence, applyOccurrenceAction, readModifiedInstances, readRecurrenceAnchor, writeRecurrenceAnchor,
   extractTaskPropertiesOfSingleFormat, extractTaskNoteProperties, formatTaskNoteContent, updateFrontmatterInMarkdownFile, saveTaskInstance, changeTaskInstanceOutcome, activeTaskInstance, projectTaskInstance, assignedTimeByDay,
   calendarDurationFields, withTimeEstimate, sanitizeTaskProperty, DEFAULT_TASK_CACHE_KEYS, DEFAULT_SETTINGS,
   addTaskDependency, removeTaskDependency, TFile, migrateLegacyPropertySettings, resolveGanttDateProperties, resolveGanttTaskRange, projectGanttTask, readGanttDay, writeGanttDay } =
@@ -609,4 +610,41 @@ test("converting with activity preserves the source location and replaces the or
   assert.match(source, /Original task/);
   await convertInlineTaskToTaskNote(plugin, original, original, true, staged);
   assert.equal(readActivity(splitTaskNoteActivity(created.content).activity)[0].value.body, "A draft comment");
+});
+
+test("editor draft advances past every recorded outcome and saves the new date with history", () => {
+ const settings = structuredClone(DEFAULT_SETTINGS);
+ settings.data.universalDate = "scheduledDate";
+ const field = key => settings.data.taskProperties.find(property => property.key === key).id;
+ const plugin = {settings};
+ const fm = {
+  [field("title")]: "Recurring task",
+  [field("scheduledDate")]: "2026-12-01",
+  [field("recurrence")]: "DTSTART:20261201;FREQ=DAILY",
+  modifiedInstances: [
+   {instance:"2026-12-02", completedDate:"2026-12-02"},
+   {instance:"2026-12-03", skippedDate:"2026-12-03"},
+   {instance:"2026-12-04", cancelledDate:"2026-12-04"},
+  ],
+ };
+ const draft = `---
+${JSON.stringify(fm)}
+---
+Original body
+`;
+ const task = {...extractTaskNoteProperties(fm, settings), filePath:"repeat.md"};
+ for (const outcome of ["completed", "cancelled", "skipped"]) {
+  const draftFrontmatter = structuredClone(fm);
+  const updated = applyOccurrenceAction(settings.data, draftFrontmatter, task, "2026-12-01",
+   {type:"mark", outcome, at:new Date("2026-12-01T10:00:00Z")});
+  const saved = formatTaskNoteContent(plugin, updated, draft, {
+   previousTask:task, occurrenceHistory:readModifiedInstances(draftFrontmatter),
+  });
+  const written = JSON.parse(saved.newFrontmatter);
+  assert.match(written[field("scheduledDate")], /2026-12-05/);
+  assert.equal(written.modifiedInstances[0].instance, "2026-12-01");
+  assert.ok(written.modifiedInstances[0][`${outcome}Date`]);
+  assert.equal(fm[field("scheduledDate")], "2026-12-01");
+  assert.match(saved.newContent, /Original body/);
+ }
 });

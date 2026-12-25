@@ -14323,3 +14323,22 @@ button.taskBoardCalendarSlotAction {
 @container tb-analytics (width < 700px) { .tb-analytics-header { align-items: start; flex-direction: column; } .tb-analytics-bottom { grid-template-columns: 1fr; gap: 0; } .tb-analytics-section { padding-block: 16px; padding-inline: 10px; } }
 
 @container tb-analytics (width < 400px) { .tb-analytics-stats { grid-template-columns: minmax(0, 1fr); } .tb-analytics-body { flex-wrap: wrap; gap: 8px; } }
+
+.tb-completion-layout {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(0, 22rem);
+	gap: var(--size-4-4);
+	align-items: start;
+}
+.tb-completion-layout .tb-completion-calendar { grid-column: 2; grid-row: 1; }
+.tb-completion-chart { grid-column: 1; grid-row: 1; min-width: 0; margin-block: var(--size-4-2); }
+.tb-completion-chart-header { display: flex; justify-content: space-between; align-items: center; }
+.tb-completion-chart .tb-analytics-chart { height: 190px; }
+.tb-completion-chart .tb-analytics-plot-column .tb-analytics-point { width: 8px; height: 8px; min-width: 8px; border-width: 1px; }
+.tb-completion-chart .tb-analytics-plot-column .tb-analytics-bar { border-radius: 3px 3px 0 0; }
+.tb-editor-disclosure:has(> .tb-completion-layout) { container-type: inline-size; }
+@container (width < 620px) {
+	.tb-completion-layout { grid-template-columns: minmax(0, 1fr); }
+	.tb-completion-layout .tb-completion-calendar { grid-column: 1; }
+	.tb-completion-chart { grid-row: 2; }
+}

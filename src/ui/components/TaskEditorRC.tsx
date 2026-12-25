@@ -1,5 +1,7 @@
 import { extractFrontmatterFromContent } from "../../utils/task_note/FrontmatterOperations.js";
-import { writeModifiedInstances } from "../../core/managers/Recurrence/Instances.js";
+import { readModifiedInstances, writeModifiedInstances } from "../../core/managers/Recurrence/Instances.js";
+import { applyOccurrenceAction } from "../../core/managers/Recurrence/TaskNoteRecurrence.js";
+import { confirmTaskActivityConversion } from "../modals/ConfirmTaskActivityConversion.js";
 import { TaskNoteActivityPanel, type CommentDraft } from "./TaskNoteActivityPanel.js";
 import { activityMetadata, attachActivity, emptyActivity, enableActivity, splitTaskNoteActivity } from "../../utils/task_note/TaskNoteActivity.js";
 import { recordDraftChanges } from "../../utils/task_note/TaskNoteActivityWrites.js";
@@ -45,7 +47,7 @@ import {
 	getCurrentLocalDateString,
 	robustDateParser,
 } from "../../utils/DateTimeCalculations.js";
-import { applyTaskInstanceOutcome, formatTaskNoteContent, isTaskNotePresentInTags, updateFrontmatterInMarkdownFile } from "../../utils/task_note/TaskNoteUtils.js";
+import { formatTaskNoteContent, isTaskNotePresentInTags, updateFrontmatterInMarkdownFile } from "../../utils/task_note/TaskNoteUtils.js";
 import { updateRGBAOpacity } from "../../utils/UIHelpers.js";
 import { t } from "../../utils/lang/helper.js";
 import { openTaskSelector } from "../modals/TaskSelectorWithCreateModal.js";
@@ -315,13 +317,19 @@ export const TaskEditorRC: React.FC<{
 
 	const setIsEdited = setHasUnsavedChanges;
 	const [occurrenceHistory, setOccurrenceHistory] = useState<Map<string, ModifiedInstance>>();
-	const markOccurrence = async (day: string, outcome: OccurrenceOutcome) => {
+	const markOccurrence = (day: string, outcome: OccurrenceOutcome) => {
 		const frontmatter = extractFrontmatterFromContent(plugin, initialNote.editable) ?? {};
 		if (occurrenceHistory) writeModifiedInstances(frontmatter, occurrenceHistory);
-		const history = applyTaskInstanceOutcome(plugin, frontmatter, task, day, { type: "mark", outcome, at: new Date() }, false);
+		const advanced = applyOccurrenceAction(globalSettings, frontmatter, modifiedTask, day, { type: "mark", outcome, at: new Date() });
+		const updates = inlineGenericTaskProperties.filter(property =>
+			(property.key === universalDateKey(globalSettings) || property.key === String(DEFAULT_TASK_CACHE_KEYS.Recurrence)) &&
+			modifiedTask[property.key] !== advanced[property.key]);
+		if (updates.length) setCustomPropertyValues(values => ({
+			...values, ...Object.fromEntries(updates.map(property => [property.id, advanced[property.key]])),
+		}));
+		const history = readModifiedInstances(frontmatter);
 		setOccurrenceHistory(history);
 		setIsEdited(true);
-		return history;
 	};
 
 	const [formattedTaskContent, setFormattedTaskContent] = useState<string>(isTaskNote ? initialNote.editable : getFormattedTaskContentSync(task));
@@ -906,8 +914,12 @@ export const TaskEditorRC: React.FC<{
 	});
 
 	const handleEnableActivity = () => {
-		const action = isTaskNote ? "Activity was enabled." : "Inline task was converted to task-note.";
-		setActivity(splitTaskNoteActivity(enableActivity("", { ...activityMetadata(globalSettings), action })).activity);
+		const enable = () => {
+			const action = isTaskNote ? "Activity was enabled." : "Inline task was converted to task-note.";
+			setActivity(splitTaskNoteActivity(enableActivity("", { ...activityMetadata(globalSettings), action })).activity);
+		};
+		if (isTaskNote) enable();
+		else confirmTaskActivityConversion(plugin.app, enable);
 	};
 	const useDuration = getDurationDate(globalSettings, modifiedTask) !== undefined;
 
@@ -2011,8 +2023,8 @@ export const TaskEditorRC: React.FC<{
 										})}
 									/>)}
 							</details>
-							{isTaskNote && taskExists && task[DEFAULT_TASK_CACHE_KEYS.Recurrence] && (
-								<RecurringTaskCompletions plugin={plugin} task={task} onMark={markOccurrence} />
+							{isTaskNote && taskExists && modifiedTask[DEFAULT_TASK_CACHE_KEYS.Recurrence] && (
+								<RecurringTaskCompletions plugin={plugin} task={task} history={occurrenceHistory} onMark={instance ? undefined : markOccurrence} />
 							)}
 
 							</>}
